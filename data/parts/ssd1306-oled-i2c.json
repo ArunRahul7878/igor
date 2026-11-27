@@ -1,0 +1,151 @@
+{
+  "schema_version": "1.0",
+  "id": "ssd1306-oled-i2c",
+  "kind": "module",
+  "identity": {
+    "name": "SSD1306 OLED display, 0.96 inch, 128x64, I2C",
+    "category": "display",
+    "summary": "Small 4-pin I2C display. The pin order differs between sellers: GND-VCC or VCC-GND first.",
+    "aliases": ["SSD1306", "OLED", "0.96 OLED", "0.96 inch OLED", "128x64 OLED", "I2C OLED", "OLED display", "SSD1306 OLED"],
+    "markings": [
+      { "text": "GND VCC SCL SDA", "where": "silkscreen", "note": "Or VCC GND SCL SDA." },
+      { "text": "IIC ADDRESS SELECT 0x78 0x7A", "where": "silkscreen", "note": "On the back. These are the 8-bit forms of 0x3C and 0x3D." }
+    ],
+    "lookalikes": [
+      { "name": "SH1106 1.3 inch OLED", "how_to_tell": "Larger 1.3 inch glass. Answers at 0x3C too, but the picture is shifted two pixels with SSD1306 code." },
+      { "name": "0.91 inch 128x32 SSD1306", "how_to_tell": "Long thin glass, half the height. Same wiring, different height setting." }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "gnd-vcc-scl-sda",
+      "name": "GND first",
+      "how_to_tell": "Reading the header labels left to right with the display facing you: GND VCC SCL SDA.",
+      "default": true,
+      "pin_order": ["GND", "VCC", "SCL", "SDA"]
+    },
+    {
+      "id": "vcc-gnd-scl-sda",
+      "name": "VCC first",
+      "how_to_tell": "Reading the header labels left to right with the display facing you: VCC GND SCL SDA.",
+      "pin_order": ["VCC", "GND", "SCL", "SDA"]
+    }
+  ],
+  "pins": [
+    { "id": "GND", "label": "GND", "role": "ground", "direction": "power" },
+    { "id": "VCC", "label": "VCC", "label_variants": ["VDD", "3V3", "VIN"], "role": "power", "direction": "power" },
+    { "id": "SCL", "label": "SCL", "label_variants": ["SCK", "D0"], "role": "i2c-scl", "direction": "in" },
+    { "id": "SDA", "label": "SDA", "label_variants": ["D1"], "role": "i2c-sda", "direction": "bidir" }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.0,
+      "typ_v": 3.3,
+      "max_v": 5.0,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Most modules carry a small regulator and accept 3.3 to 5 V. IGOR uses 3V3 so the I2C pull-ups cannot sit above 3.3 V. The controller's own logic supply is 1.65 to 3.3 V."
+    },
+    "logic": {
+      "family": "3v3",
+      "input_high_min_v": 2.64,
+      "input_low_max_v": 0.66,
+      "output_high_max_v": null,
+      "tolerant_5v": false,
+      "note": "Thresholds are 0.8 and 0.2 of a 3.3 V logic supply."
+    },
+    "current_ma": { "idle": 1, "typ": 10, "max": 25, "note": "Depends on how many pixels are lit." }
+  },
+  "interface": {
+    "type": "i2c",
+    "addresses": ["0x3C", "0x3D"],
+    "default_address": "0x3C",
+    "address_select": "A resistor position on the back, labelled 0x78 / 0x7A.",
+    "id_register": null,
+    "pullups_onboard": { "present": "varies", "ohms": null, "to": "unknown" },
+    "max_khz": 400,
+    "note": "No chip-ID register. The self-test checks for an answer at the address, then shows a pattern a person confirms."
+  },
+  "runtime": {
+    "driver": "ssd1306",
+    "readings": [],
+    "actions": [
+      { "id": "show", "description": "Show up to four lines of text." },
+      { "id": "clear", "description": "Blank the display." }
+    ]
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": { "l": 27, "w": 27 },
+    "note": "Header is pre-soldered on most modules. The module stands upright in the breadboard."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "pullup-sda",
+        "title": "Does this display have its own SDA pull-up?",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:SDA",
+        "black": "pin:VCC",
+        "expect": { "min": 2000, "max": 12000, "unit": "ohm" },
+        "why": "Tells IGOR whether pull-up resistors must be added. If another I2C module on the bus already has them, an open reading here is fine.",
+        "protects_against": ["missing-component"],
+        "if_fail": [
+          { "reading": "Open (OL) or far above 12 kilohm", "likely": "No pull-ups on this module, or they go to an internal regulator.", "fix": "If no other part on the bus has pull-ups, IGOR adds 4.7 kilohm from SDA and SCL to 3V3." }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "i2c-ack-then-observe",
+      "command": "oled_pattern",
+      "params": { "addresses": ["0x3C", "0x3D"], "width": 128, "height": 64, "pattern": "border-and-text" },
+      "pass": { "found_one_of": ["0x3C", "0x3D"], "user_confirms": true },
+      "needs_user": true,
+      "prompt": "Do you see a clean border with the word IGOR in the middle?",
+      "if_fail": [
+        { "reading": "No device answers", "likely": "VCC and GND are swapped (this module comes in two pin orders), or SDA and SCL are swapped.", "fix": "Unplug USB now. Read the labels on the module again and compare with the step." },
+        { "reading": "Answers, but the screen stays dark", "likely": "Faulty panel, or a protective film glare.", "fix": "Peel the film. Try the other address. Replace the module if still dark." },
+        { "reading": "Picture is shifted or has a noisy column", "likely": "This is an SH1106, not an SSD1306.", "fix": "Tell IGOR it is an SH1106." }
+      ]
+    }
+  },
+  "code": {
+    "library": {
+      "name": "Adafruit SSD1306",
+      "include": "Adafruit_SSD1306.h",
+      "url": "https://github.com/adafruit/Adafruit_SSD1306",
+      "depends_on": ["Adafruit GFX Library", "Adafruit BusIO"]
+    },
+    "snippet": {
+      "globals": "Adafruit_SSD1306 {{ref}}(128, 64, &Wire, -1);",
+      "setup": "Wire.begin({{pin.SDA}}, {{pin.SCL}});\nif (!{{ref}}.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {\n  Serial.println(\"OLED not found\");\n}\n{{ref}}.clearDisplay();\n{{ref}}.setTextSize(1);\n{{ref}}.setTextColor(SSD1306_WHITE);",
+      "loop": "{{ref}}.clearDisplay();\n{{ref}}.setCursor(0, 0);\n{{ref}}.println(\"Hello from IGOR\");\n{{ref}}.display();"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      { "title": "SSD1306 datasheet (Solomon Systech), hosted by Crystalfontz", "url": "https://www.crystalfontz.com/controllers/SSD1306", "kind": "datasheet", "accessed": "2026-11-28", "note": "Logic supply 1.65 to 3.3 V; I2C address bits." },
+      { "title": "SSD1306 datasheet rev 1.1 (copy)", "url": "https://academy.cba.mit.edu/classes/output_devices/OLED/SSD1306.pdf", "kind": "datasheet", "accessed": "2026-11-28" },
+      { "title": "Adafruit SSD1306 library", "url": "https://github.com/adafruit/Adafruit_SSD1306", "kind": "library", "accessed": "2026-11-28" }
+    ],
+    "hand_checks": [
+      { "id": "pin-order", "what": "Pin order printed on your module.", "how": "Display facing you, read the four labels left to right.", "expect": "GND VCC SCL SDA or VCC GND SCL SDA.", "affects": ["variants"], "safety": true, "done": false, "result": null },
+      { "id": "address", "what": "Address your module answers at.", "how": "Run the self-test.", "expect": "0x3C.", "affects": ["interface.default_address"], "done": false, "result": null },
+      { "id": "controller", "what": "It is an SSD1306, not an SH1106.", "how": "Run the self-test pattern and look for a shifted picture.", "expect": "Clean border, nothing shifted.", "affects": ["identity.lookalikes"], "done": false, "result": null },
+      { "id": "pullups", "what": "Whether the module has pull-ups, their value, and which rail they go to.", "how": "Unpowered: resistance SDA to VCC and SCL to VCC.", "expect": "4.7 or 10 kilohm, or open.", "affects": ["interface.pullups_onboard", "checks.meter"], "done": false, "result": null },
+      { "id": "current", "what": "Current with all pixels lit.", "how": "Meter in series with VCC on the mA range while the test pattern shows.", "expect": "Under 25 mA.", "affects": ["electrical.current_ma"], "done": false, "result": null },
+      { "id": "works-at-3v3", "what": "Display is bright enough on 3V3.", "how": "Power from 3V3 and look.", "expect": "Clear and steady.", "affects": ["electrical.supply"], "done": false, "result": null }
+    ]
+  }
+}

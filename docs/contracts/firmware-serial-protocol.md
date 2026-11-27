@@ -1,0 +1,393 @@
+# IGOR firmware serial protocol — contract v1
+
+**Status:** draft for spec 6 (firmware and bridge). **Protocol version:** `proto: 1`.
+**Parties:** the *host* (IGOR web app, `src/bridge`, over Web Serial) and the *board* (IGOR firmware on an ESP32 DevKit V1).
+
+This document is the contract. Firmware and bridge are each tested against it, not against each other. A change here comes first; code follows; contract tests change in the same commit.
+
+Words: **must** is a requirement on the named party. **Host must ignore** means tolerate without error.
+
+---
+
+## 1. Principles
+
+1. **The board is a measuring instrument, not a decision maker.** It reports what it measured. The host compares results with the pass criteria from the part card.
+2. **The board protects itself.** It refuses commands that touch forbidden pins, whatever the host sends.
+3. **Safe by default.** Outside a running command, every user pin is a high-impedance input in test mode.
+4. **One firmware for every project.** Pins and behaviour arrive as data (`config_set`). Nothing is compiled per project.
+5. **Pin sync.** The board echoes the pin map it stored. The host must compare that echo with the plan before leaving test mode.
+
+## 2. Transport
+
+| Item | Value |
+|---|---|
+| Link | UART0 through the on-board USB-serial chip |
+| Settings | 115200 baud, 8 data bits, no parity, 1 stop bit, no flow control |
+| Framing | One JSON object per line (NDJSON). UTF-8. Board ends lines with `\n`; host may send `\n` or `\r\n`. |
+| Max line, host → board | 12 000 bytes. The board must set its receive buffer to at least 16 384 bytes. |
+| Max line, board → host | 4 096 bytes |
+| Numbers | JSON numbers. Integers unless stated. Times in `_ms` or `_us` as named. |
+
+- Every line the board sends after start-up must be a complete JSON object beginning with `{`.
+- The ESP32 boot ROM prints plain text at reset. **The host must ignore any line that does not parse as a JSON object.**
+- The board must ignore empty lines. A line that is not valid JSON gets `{"id":null,"ok":false,"err":{"code":"E_BAD_JSON",...}}`.
+- Unknown fields must be ignored by both sides. This is how the protocol grows.
+
+## 3. Connecting and reset
+
+- Opening the port may reset the board through DTR/RTS. After opening, the host must set `dataTerminalReady: false` and `requestToSend: false`, so the board is not held in reset or forced into download mode.
+- On every start the board must send one `boot` event within 2 000 ms:
+
+```json
+{"evt":"boot","fw":"igor","fw_version":"0.1.0","proto":1,"proto_minor":0,"board":"esp32-devkit-v1-30pin","mode":"test","reset_reason":"poweron"}
+```
+
+- The host waits up to 3 000 ms for `boot`. If none arrives it sends `hello` and waits 1 000 ms. If that fails too, the board has no IGOR firmware: offer to flash.
+- `reset_reason` is one of `poweron`, `external` (EN button or DTR), `software`, `brownout`, `watchdog`, `panic`, `other`. A `brownout` during a test is a result the host uses (servo self-test).
+- If `proto` differs from the host's major version, the host must not send test commands. It offers to reflash.
+- Flashing uses esptool-js on the same port and is outside this contract. After flashing, the host hard-resets the board and expects `boot`.
+
+## 4. Frames
+
+**Request (host → board)**
+
+```json
+{"id":12,"cmd":"adc_read","pin":34,"samples":32}
+```
+
+`id` is an integer from 1 to 2 147 483 647, chosen by the host, unique among requests in flight.
+
+**Response (board → host)** — exactly one per request, carrying the same `id`:
+
+```json
+{"id":12,"ok":true,"res":{"mv":2412,"mv_min":2398,"mv_max":2425,"raw":2990,"clipped":false}}
+{"id":12,"ok":false,"err":{"code":"E_PIN_FORBIDDEN","msg":"GPIO1 is the USB serial link","detail":{"pin":1}}}
+```
+
+`err.msg` is for developers and logs. The host must build user-facing text from `err.code`, never from `msg`.
+
+**Event (board → host)** — unsolicited, or progress for a running command (then it carries that command's `id`):
+
+```json
+{"evt":"pulses","id":7,"count":18,"t_ms":1250,"level":1}
+```
+
+## 5. Concurrency, timeouts, cancel
+
+- The board runs **one command at a time**. While one runs, only `ping` and `cancel` are accepted; anything else gets `E_BUSY` immediately.
+- Each command has a maximum duration (section 8). The board must answer within it. The host times out at that maximum plus 1 000 ms, then sends `cancel`, then treats the link as lost if no answer comes within 1 000 ms more.
+- `cancel` stops the running command. The cancelled command answers `ok:false` with `E_CANCELLED`, and `err.detail` holds whatever partial result exists. `cancel` itself then answers `ok:true`. With nothing running, `cancel` answers `ok:true` with `"res":{"cancelled":false}`.
+
+## 6. Pins and the pin policy
+
+Pins are **GPIO numbers** on the wire. Printed labels (`D21`, `TX2`) exist only on the host, mapped through the board profile.
+
+The board holds this table for its board id and enforces it on every command:
+
+| Class | GPIOs | Board behaviour |
+|---|---|---|
+| Forbidden | 0, 1, 3, 6, 7, 8, 9, 10, 11, and any number not on the headers | `E_PIN_FORBIDDEN`, always |
+| Input only | 34, 35, 36, 39 | Any output use → `E_PIN_INPUT_ONLY`. Any internal pull → `E_NO_INTERNAL_PULL`. |
+| Strapping | 2, 5, 12, 15 | `E_PIN_STRAPPING` unless the request carries `"allow_strapping":true` |
+| General | 4, 13, 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33 | Allowed |
+
+- The same GPIO used twice in one command (for example `sda` = `scl`) → `E_BAD_PARAM`.
+- A GPIO claimed by the stored run-mode config is still usable in test mode; test mode owns all pins.
+
+**Safe state (test mode).** At boot, after every command (success, error or cancel) and after `release_all`, every general, strapping and input-only pin must be an input with no pull. The exceptions are explicit and time-limited: `gpio_write` with `hold_ms`, and `servo_write` with `hold_ms`. If no line arrives from the host for 10 000 ms while any pin is held, the board must release all pins and send `{"evt":"released","reason":"host_silent"}`.
+
+## 7. Modes
+
+| Mode | Purpose | Entered |
+|---|---|---|
+| `test` | Self-test commands. No project behaviour runs. | Default at boot when no config is stored, or config has `autostart:false`; or `mode_set` |
+| `run` | The project's behaviour from the stored config. | At boot when a valid config with `autostart:true` is stored; or `mode_set` |
+
+- In `run` mode, test commands (section 8.2 to 8.6) answer `E_WRONG_MODE`. `hello`, `ping`, `mode_set`, `config_get`, `read_now` and `cal_set` work in both modes.
+- `mode_set` to `run` with no valid config → `E_NO_CONFIG`.
+- Switching to `test` must release every pin to the safe state before the response is sent.
+
+## 8. Commands
+
+Maximum durations are in the last column. `(R)` marks required parameters. Defaults are in brackets.
+
+### 8.1 Session
+
+| `cmd` | Parameters | `res` | Max |
+|---|---|---|---|
+| `hello` | — | `fw`, `fw_version`, `proto`, `proto_minor`, `board`, `chip`, `mac`, `mode`, `reset_reason`, `uptime_ms`, `caps` (array of command names), `config` (`null` or `{plan_hash, rev, title}`) | 200 ms |
+| `ping` | — | `uptime_ms` | 100 ms |
+| `cancel` | — | `cancelled` (bool) | 500 ms |
+| `release_all` | — | `released` (count of pins) | 200 ms |
+| `mode_set` | `mode` (R): `"test"` or `"run"` | `mode` | 1 000 ms |
+
+### 8.2 Basic pin commands
+
+| `cmd` | Parameters | `res` | Max |
+|---|---|---|---|
+| `gpio_read` | `pin` (R); `pull`: `"none"`, `"up"`, `"down"` [`none`] | `level` (0 or 1) | 100 ms |
+| `gpio_write` | `pin` (R); `level` (R) 0 or 1; `hold_ms` 1..5000 [1000] | `level` — the pin drives for `hold_ms`, then returns to input. The response is sent when driving starts. | 100 ms |
+| `gpio_pulse` | `pin` (R); `active`: `"high"` or `"low"` [`high`]; `on_ms` 1..2000 [200]; `off_ms` 1..2000 [200]; `count` 1..20 [3] | `count` — sent after the last pulse. Between pulses and afterwards the pin is driven to the inactive level, then released. | `count` × (`on_ms` + `off_ms`) + 200 ms |
+| `line_probe` | `pin` (R) | `with_pullup` (0/1), `with_pulldown` (0/1), `state`: `"floating"`, `"pulled_or_driven_high"`, `"pulled_or_driven_low"` | 100 ms |
+| `short_scan` | `pins` (R): 2..16 GPIOs | `shorts`: array of `[a,b]` pairs that follow each other; `stuck_low`: pins that read 0 with pull-up; `stuck_high`: pins that read 1 with pull-down | 1 000 ms |
+| `adc_read` | `pin` (R); `samples` 1..256 [32]; `atten_db`: 0, 2.5, 6, 11 [11] | `mv` (mean, calibrated), `mv_min`, `mv_max`, `raw` (mean), `clipped` (true if outside the usable range for that attenuation) | 500 ms |
+| `wait_edge` | `pin` (R); `pull` (R); `edge` (R): `"rising"`, `"falling"`, `"both"`; `timeout_ms` 100..30000 [10000]; `glitch_us` 0..10000 [2000] | `idle_level` (level before waiting), `edge_seen` (bool), `t_ms` (time to first edge, or `null`), `edge_count` (accepted edges in the 500 ms after the first) | `timeout_ms` + 600 ms |
+
+`line_probe` reads the pin once with the internal pull-up and once with the pull-down. Different readings mean nothing external holds the line. On input-only pins it answers `E_NO_INTERNAL_PULL`.
+
+`short_scan` drives each listed pin low in turn through its own output while the others are inputs with pull-ups, and reports which others follow. It must never drive two pins at once, and it must skip input-only pins as drivers (they are still read).
+
+### 8.3 I2C
+
+| `cmd` | Parameters | `res` | Max |
+|---|---|---|---|
+| `i2c_scan` | `sda` (R), `scl` (R); `khz` 10..400 [100] | `found`: array of `"0x.."` strings; `bus`: `"ok"`, `"sda_low"`, `"scl_low"`, `"no_pullups"` | 2 000 ms |
+| `i2c_id` | `sda` (R), `scl` (R); `addresses` (R): array of `"0x.."`; `reg` (R) `"0x.."`; `len` 1..4 [1]; `khz` [100] | `bus`; `found`: addresses that answered; `address`: the first that answered, or `null`; `data`: bytes read from `reg` as `"0x.."` strings, or `null` | 1 000 ms |
+| `i2c_read` | `sda` (R), `scl` (R), `address` (R), `reg` (R), `len` 1..32 (R) | `data` | 500 ms |
+| `oled_pattern` | `sda` (R), `scl` (R); `addresses` (R); `width` [128]; `height` [64]; `pattern`: `"border-and-text"`, `"checker"`, `"blank"` [`border-and-text`]; `hold_ms` 0..60000 [0 = until the next command that uses these pins] | `bus`, `found`, `address` | 1 500 ms |
+
+- Before any I2C transaction the board must check the idle bus: both lines released should read high. `sda_low` / `scl_low` mean a line is stuck. `no_pullups` means a line reads low with internal pull-ups off and high with them on (nothing external is pulling up).
+- The board uses its internal pull-ups during I2C so a bus with weak or missing pull-ups can still be probed at 100 kHz, but it must report `no_pullups` truthfully.
+- There is no general `i2c_write`. Writes happen only inside named commands.
+
+### 8.4 HX711
+
+| `cmd` | Parameters | `res` | Max |
+|---|---|---|---|
+| `hx711_read` | `dout` (R), `sck` (R); `samples` 1..80 [10]; `gain`: 128, 64 or 32 [128]; `ready_timeout_ms` 100..3000 [1000] | `ready` (bool); `ready_ms` (time until DOUT first went low, or `null`); `samples` (array of signed 24-bit integers); `mean`; `noise_pp` (max − min); `saturated` (any sample at 8388607 or −8388608); `stuck` (all samples identical); `samples_per_s` (measured, 1 decimal) | `ready_timeout_ms` + `samples` × 150 ms |
+
+- `sck` must idle low. The board must never leave `sck` high for more than 50 µs while clocking (interrupts off around each bit), because 60 µs high puts the HX711 to sleep.
+- `ready:false` is a normal `ok:true` response with `samples: []`. It is a measurement, not an error.
+- The first sample after power-up or a gain change is discarded.
+
+### 8.5 Pulses
+
+| `cmd` | Parameters | `res` | Max |
+|---|---|---|---|
+| `pulse_echo` | `trig` (R), `echo` (R); `trig_us` 5..1000 [10]; `timeout_ms` 10..200 [60]; `repeats` 1..20 [5]; `gap_ms` 20..500 [60] | `echoes_us`: array, one per repeat, the high time of `echo` or `null` on timeout; `valid` (count of non-null); `echo_idle_level` (level of `echo` before the first trigger) | `repeats` × (`timeout_ms` + `gap_ms`) + 200 ms |
+| `count_pulses` | see section 9 | see section 9 | `window_ms` + 500 ms |
+
+`echo_idle_level: 1` means the echo line is stuck high before any trigger (wiring fault, missing divider bottom resistor).
+
+### 8.6 Servo
+
+| `cmd` | Parameters | `res` | Max |
+|---|---|---|---|
+| `servo_write` | `pin` (R); `us` (R) 500..2500; `hold_ms` 100..5000 [1000] | `us` | 100 ms |
+| `servo_sweep` | `pin` (R); `from_us` (R), `to_us` (R), each 500..2500; `step_us` 5..200 [20]; `step_ms` 5..200 [20]; `end_us` [1500] | `steps` (count), `done` (bool) — sent after the sweep there and back and the move to `end_us` | 30 s |
+
+- Pulses repeat at 50 Hz. After the command the pin is released, so the servo relaxes.
+- If the board browns out during a sweep it resets; the host sees a `boot` event with `reset_reason: "brownout"` in place of the response. The host must treat that as the test result "supply cannot carry the servo".
+
+### 8.7 Config and run mode
+
+| `cmd` | Parameters | `res` | Max |
+|---|---|---|---|
+| `config_set` | `config` (R): object, section 10; `autostart` (bool) [true] | `stored` (bool), `bytes`, `plan_hash`, `pins_echo`: array of `{ref, role, gpio}` exactly as the board parsed them | 2 000 ms |
+| `config_get` | — | `config` (or `null`), `autostart`, `pins_echo` | 500 ms |
+| `config_clear` | — | `cleared` (bool) | 1 000 ms |
+| `read_now` | `refs`: array of refs [all] | `values`: object of `"<ref>.<reading>"` → number or `null` | 3 000 ms |
+| `cal_set` | `ref` (R); `kind` (R): `"two-point"` with `raw_lo`, `raw_hi`, `out_lo`, `out_hi`; or `"tare-and-scale"` with `offset`, `scale` | `stored` | 1 000 ms |
+
+- `config_set` must validate everything before storing: every GPIO against the pin policy (strapping pins are refused here with no override), every driver name, every reference between rules and devices. Nothing is stored on failure, and the previous config stays.
+- `config_set` is allowed only in `test` mode.
+- Storage is non-volatile and survives power loss. A half-written config must never be loaded: write to a spare slot, verify by reading back, then switch.
+
+## 9. `count_pulses`
+
+Counts edges on one pin for a fixed window. Used to prove that a Hall, inductive or optical pulse sensor is alive and wired, and to identify an unknown wheel-speed or RPM sensor.
+
+**Request**
+
+```json
+{"id":7,"cmd":"count_pulses","pin":27,"pull":"up","edge":"falling","window_ms":3000,"glitch_us":200,"progress_ms":250,"stop_after":0}
+```
+
+| Parameter | Type and range | Default | Meaning |
+|---|---|---|---|
+| `pin` (R) | GPIO, input-capable | — | The signal pin. |
+| `pull` (R) | `"up"`, `"down"`, `"none"` | — | Internal pull during the count. Required, so the choice is always deliberate. `"up"` suits open-collector (NPN) sensors with no external resistor. Use `"none"` when the plan has an external pull-up. Input-only pins accept only `"none"`. |
+| `edge` | `"rising"`, `"falling"`, `"both"` | `"falling"` | Which edges count. |
+| `window_ms` | 10..10000 | 2000 | Counting time. |
+| `glitch_us` | 0..10000 | 100 | An edge is rejected if it comes sooner than this after the previous accepted edge. |
+| `progress_ms` | 0, or 100..1000 | 0 | If not 0, send a `pulses` event at this interval. |
+| `stop_after` | 0..1000000 | 0 | If not 0, finish as soon as this many edges are accepted. |
+
+**Progress event** (only when `progress_ms` > 0)
+
+```json
+{"evt":"pulses","id":7,"count":18,"t_ms":1250,"level":1}
+```
+
+**Response**
+
+```json
+{"id":7,"ok":true,"res":{
+  "count":42,
+  "elapsed_ms":3000,
+  "hz":14.0,
+  "period_us":{"min":70120,"avg":71400,"max":73010},
+  "first_edge_ms":112,
+  "level_start":1,
+  "level_end":1,
+  "rejected":3,
+  "stuck":null,
+  "overflow":false
+}}
+```
+
+| Field | Meaning |
+|---|---|
+| `count` | Accepted edges of the chosen kind. |
+| `elapsed_ms` | Actual counting time. Equals `window_ms` unless `stop_after` ended it early. |
+| `hz` | `count` × 1000 / `elapsed_ms`, one decimal. For `edge:"both"` it is half of that, so it is still pulses per second. |
+| `period_us` | Min, mean and max time between consecutive accepted edges of the same direction. `null` when fewer than 2 such edges were seen. |
+| `first_edge_ms` | Time from start to the first accepted edge, or `null`. |
+| `level_start`, `level_end` | Pin level when counting began and ended. |
+| `rejected` | Edges discarded by `glitch_us`. A large number means contact bounce or noise. |
+| `stuck` | When `count` is 0: `"high"` or `"low"`, the level seen throughout. Otherwise `null`. |
+| `overflow` | `true` if edges arrived faster than the board can timestamp. Then `count` is a lower bound and `period_us` is `null`. |
+
+**Board requirements**
+
+- `count` must be exact for edge rates up to 10 000 per second with `glitch_us` at or below 50.
+- Timestamps must have a resolution of 10 µs or better.
+- The pin and its pull are released to the safe state before the response is sent.
+- The command must not block `ping` or `cancel`.
+
+**Errors:** `E_PIN_FORBIDDEN`, `E_PIN_STRAPPING`, `E_NO_INTERNAL_PULL`, `E_BAD_PARAM`, `E_BUSY`, `E_CANCELLED` (with the partial result in `err.detail`).
+
+**How the host reads the result** (from the part card's pass criteria, e.g. `min_count`):
+
+| Result | Meaning for the user |
+|---|---|
+| `count` ≥ required | Sensor is alive and wired. |
+| `count` 0, `stuck:"high"` | The sensor never pulled the line low: target not passing the sensor, gap too wide, sensor unpowered, or signal wire on the wrong pin. |
+| `count` 0, `stuck:"low"` | Line held low: signal shorted to GND, an NPN sensor permanently on (target parked in front of it), or a PNP sensor with no pull-down. |
+| `rejected` much larger than `count` | Bounce or noise: mechanical switch, long unshielded wire, missing pull-up. |
+| `overflow:true` | Signal faster than expected: wrong pin (a clock or PWM line), or mains pickup on a floating wire. |
+
+## 10. Run-mode config
+
+The host derives this object from the plan and the build. It is the only project-specific data the board ever receives.
+
+```json
+{
+  "plan_hash": "sha256:9f2c…",
+  "title": "Plant alarm",
+  "rev": "A",
+  "sample_ms": 2000,
+  "devices": [
+    {"ref":"U1","driver":"adc","pins":{"signal":34},"opts":{"atten_db":11},"readings":["moisture_mv","moisture_pct"]},
+    {"ref":"BZ1","driver":"digital-out","pins":{"signal":25},"opts":{"active":"low"}},
+    {"ref":"LED1","driver":"digital-out","pins":{"signal":26},"opts":{"active":"high"}},
+    {"ref":"SW1","driver":"digital-in","pins":{"signal":27},"opts":{"pull":"up","active":"low","debounce_ms":20}}
+  ],
+  "rules": [
+    {"when":{"reading":"U1.moisture_pct","op":"lt","value":30,"for_ms":10000},
+     "then":[{"target":"LED1","action":"on"},{"target":"BZ1","action":"beep","params":{"on_ms":200,"off_ms":1800,"count":0}}],
+     "otherwise":[{"target":"LED1","action":"off"},{"target":"BZ1","action":"off"}]}
+  ],
+  "display": []
+}
+```
+
+- `driver` is one of the part card `runtime.driver` values: `adc`, `digital-in`, `digital-out`, `pwm-servo`, `pulse-echo`, `pulse-count`, `hx711`, `i2c-generic`, `bme280`, `ssd1306`.
+- `pins` keys by driver: `adc`, `digital-in`, `digital-out`, `pwm-servo`, `pulse-count` → `signal`; `pulse-echo` → `trig`, `echo`; `hx711` → `dout`, `sck`; I2C drivers → `sda`, `scl` (plus `address` in `opts`).
+- `rules` and `display` have the same shape as `behavior.rules` and `behavior.display` in the IGOR Plan schema. Limits: 12 devices, 8 rules, 2 displays, 12 000 bytes as one line.
+- `plan_hash` is the host's SHA-256 of the canonical plan JSON. The board stores and returns it; it does not compute it.
+- In run mode the board must drive every output device to its inactive level before the first sample, and must apply `otherwise` actions when a rule's condition is false.
+
+**Pin sync (property P14).** After `config_set`, the host must compare `pins_echo` with the build's pin map, entry by entry, and `plan_hash` with its own. Any difference: send `config_clear`, stay in test mode, and report a blocker. The same comparison runs against `config_get` each time the host connects to a board that reports a stored config.
+
+**Run-mode events**
+
+```json
+{"evt":"reading","t_ms":120000,"values":{"U1.moisture_pct":27.5,"U1.moisture_mv":2110,"SW1.pressed":0}}
+{"evt":"rule","t_ms":130000,"index":0,"state":true}
+{"evt":"fault","t_ms":131000,"ref":"U1","code":"E_DEVICE_SILENT"}
+```
+
+`reading` is sent every `sample_ms`. A device that stops answering yields `null` for its values and one `fault` event; outputs driven by rules that depend on it go to their inactive level.
+
+## 11. Self-test methods → commands
+
+Part cards name a `self_test.method` and `command`. The host fills in GPIO numbers from the build and copies the card's `params`.
+
+| Card `method` | Command(s) | Host adds | Host decides pass from |
+|---|---|---|---|
+| `i2c-id` | `i2c_id` | `sda`, `scl` | `address` in `found_one_of`, `data[0]` in `id_one_of` |
+| `i2c-ack-then-observe` | `oled_pattern` | `sda`, `scl` | `address` found, then the user's yes |
+| `hx711-read` | `hx711_read` twice (at rest, while pressed) | `dout`, `sck` | `ready`, not `saturated`, not `stuck`, noise limit, press delta |
+| `pulse-echo` | `pulse_echo` | `trig`, `echo` | enough echoes inside the range |
+| `count-pulses` | `count_pulses` | `pin`, `pull` from the plan | `count` ≥ minimum |
+| `adc-range` | `adc_read` once per phase | `pin` | each phase's range and the drop between phases |
+| `digital-edge-prompt` | `wait_edge` | `pin` | `idle_level`, `edge_seen` |
+| `output-observe` | `gpio_pulse` | `pin`, `active` from the build | the user's yes |
+| `servo-sweep-observe` | `servo_sweep` | `pin` | the user's yes, and no `brownout` boot event |
+
+Before each stage's self-test the host should run `short_scan` on that stage's signal pins and `line_probe` on any pin that is supposed to have an external pull-up.
+
+## 12. Error codes
+
+| Code | Meaning |
+|---|---|
+| `E_BAD_JSON` | Line was not a JSON object. `id` is `null`. |
+| `E_UNKNOWN_CMD` | Command name not known to this firmware. |
+| `E_BAD_PARAM` | Missing, mistyped or out-of-range parameter. `detail.param` names it. |
+| `E_BUSY` | Another command is running. |
+| `E_CANCELLED` | The command was cancelled. `detail` holds partial results. |
+| `E_WRONG_MODE` | Command not allowed in the current mode. |
+| `E_PIN_FORBIDDEN` | GPIO is never usable on this board. |
+| `E_PIN_INPUT_ONLY` | Output requested on an input-only GPIO. |
+| `E_NO_INTERNAL_PULL` | Pull requested on a GPIO that has none. |
+| `E_PIN_STRAPPING` | Strapping GPIO without `allow_strapping`. |
+| `E_NO_CONFIG` | Run mode requested with no valid stored config. |
+| `E_CONFIG_INVALID` | `config_set` failed validation. `detail.path` and `detail.reason` say where. |
+| `E_STORAGE` | Non-volatile storage failed. |
+| `E_DEVICE_SILENT` | Run mode: a device stopped answering. |
+| `E_INTERNAL` | Firmware bug. `detail` carries a short diagnostic. |
+
+A bus that does not answer, an HX711 that is not ready, an echo that times out: these are **results** (`ok:true`), not errors. Errors are for requests the board could not or would not carry out.
+
+## 13. Versioning
+
+- `proto` (major) changes only for breaking changes: a removed command or field, a changed meaning, a changed unit.
+- `proto_minor` increases when commands or fields are added.
+- The host must read `caps` from `hello` and must not send a command that is not listed.
+- The firmware manifest in `public/firmware/manifest.json` carries `fw_version`, `proto`, `proto_minor` and the binary's SHA-256.
+
+## 14. Contract tests
+
+Host-side tests run `src/bridge` against a scripted fake board. Firmware-side tests run the firmware's command dispatcher natively (PlatformIO `native` env) against scripted requests, with pins mocked. Each row is at least one test on each side where both columns apply.
+
+| Id | Statement | Host | Board |
+|---|---|---|---|
+| CT-01 | Non-JSON lines before `boot` are ignored and do not break the session. | ✓ | |
+| CT-02 | Exactly one response per request, with the same `id`. | ✓ | ✓ |
+| CT-03 | Unknown fields in requests and responses are ignored. | ✓ | ✓ |
+| CT-04 | A second command while one runs gets `E_BUSY`; `ping` and `cancel` still work. | ✓ | ✓ |
+| CT-05 | Every command answers within its maximum duration. | | ✓ |
+| CT-06 | Host times out at maximum + 1 000 ms, sends `cancel`, then reports link lost. | ✓ | |
+| CT-07 | For every command and every forbidden GPIO: `E_PIN_FORBIDDEN`, and no pin changes state. | | ✓ |
+| CT-08 | Output or pull on GPIO 34, 35, 36, 39 is refused with the right code. | | ✓ |
+| CT-09 | Strapping GPIOs are refused without `allow_strapping`, and always in `config_set`. | | ✓ |
+| CT-10 | After any command, success or error or cancel, all pins are in the safe state. | | ✓ |
+| CT-11 | Host silent for 10 s with a pin held → pins released and `released` event sent. | | ✓ |
+| CT-12 | `count_pulses`: exact count for generated trains from 1 Hz to 10 kHz; `glitch_us` rejects injected glitches; `stuck` is correct for constant levels. | | ✓ |
+| CT-13 | `count_pulses`: `pull:"up"` on an input-only GPIO → `E_NO_INTERNAL_PULL`. | | ✓ |
+| CT-14 | `hx711_read`: `sck` never high for more than 50 µs; not-ready is `ok:true`, `ready:false`. | | ✓ |
+| CT-15 | `config_set` with any invalid field stores nothing and keeps the old config. | | ✓ |
+| CT-16 | `pins_echo` equals the pins in the config that was sent, for random valid configs. | ✓ | ✓ |
+| CT-17 | Host refuses to enter run mode when `pins_echo` or `plan_hash` differ from the build (P14). | ✓ | |
+| CT-18 | `proto` mismatch: host sends no test command and offers reflash. | ✓ | |
+| CT-19 | A `boot` event with `reset_reason:"brownout"` during `servo_sweep` becomes a failed self-test with the brownout hint, not a link error. | ✓ | |
+| CT-20 | Power loss during `config_set` never yields a loadable half config. | | ✓ |
+| CT-21 | Run mode drives all outputs inactive before the first sample and on `E_DEVICE_SILENT`. | | ✓ |
+| CT-22 | Every `self_test.command` named by any card in `data/parts/` exists in `caps`. | ✓ | ✓ |
+
+## 15. Open points (decide in spec 6)
+
+- Whether `oled_pattern` should also support SH1106, so the lookalike can be identified rather than only suspected.
+- Whether `i2c-generic` run-mode devices need a write step (some sensors need a "start measurement" register write). If so, add it as declarative data in the card, never as a general `i2c_write` command.
+- Baud rate: 115200 is chosen so boot ROM text stays readable. A faster rate is not needed for any command here.

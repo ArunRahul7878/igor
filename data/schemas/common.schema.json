@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/common.schema.json",
+  "title": "IGOR common definitions",
+  "description": "Shared definitions used by the part card, board profile and recipe schemas.",
+  "$defs": {
+    "id": {
+      "description": "Lower-case kebab-case identifier. Equals the file name without .json.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64
+    },
+    "hexByte": {
+      "description": "One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.",
+      "type": "string",
+      "pattern": "^0x[0-9A-F]{2}$"
+    },
+    "source": {
+      "type": "object",
+      "required": ["title", "url", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "url": { "type": "string", "format": "uri", "pattern": "^https?://" },
+        "kind": {
+          "enum": ["datasheet", "vendor-page", "schematic", "library", "tutorial", "measurement", "photo"]
+        },
+        "accessed": { "type": "string", "format": "date" },
+        "licence": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "handCheck": {
+      "description": "One thing a person must confirm on the real part before the card can be marked verified.",
+      "type": "object",
+      "required": ["id", "what", "how", "done"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "what": { "type": "string", "minLength": 1 },
+        "how": { "type": "string", "minLength": 1 },
+        "expect": { "type": "string" },
+        "affects": {
+          "description": "Card fields that must be corrected if the check disagrees.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "safety": {
+          "description": "True when a wrong value here could damage a part.",
+          "type": "boolean"
+        },
+        "done": { "type": "boolean" },
+        "result": { "type": ["string", "null"] }
+      }
+    },
+    "trust": {
+      "type": "object",
+      "required": ["level", "verified", "verified_by", "verified_on", "origin", "builds_passed", "sources", "hand_checks"],
+      "additionalProperties": false,
+      "properties": {
+        "level": { "enum": ["verified", "community-tested", "imported"] },
+        "verified": { "type": "boolean" },
+        "verified_by": { "type": ["string", "null"] },
+        "verified_on": { "type": ["string", "null"], "format": "date" },
+        "origin": { "enum": ["igor-library", "ai-draft", "fritzing", "wippersnapper", "user-import"] },
+        "drafted_by": { "type": "string" },
+        "builds_passed": { "type": "integer", "minimum": 0 },
+        "sources": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/source" } },
+        "hand_checks": { "type": "array", "items": { "$ref": "#/$defs/handCheck" } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "verified": { "const": true } }, "required": ["verified"] },
+          "then": {
+            "properties": {
+              "level": { "const": "verified" },
+              "verified_by": { "type": "string", "minLength": 1 },
+              "verified_on": { "type": "string" },
+              "hand_checks": { "items": { "properties": { "done": { "const": true } } } }
+            }
+          },
+          "else": {
+            "properties": {
+              "level": { "enum": ["community-tested", "imported"] },
+              "verified_by": { "type": "null" },
+              "verified_on": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "probePoint": {
+      "description": "Where a meter probe goes. pin:<pin id> is a pin of this part, board:<label> is a board header pin, ref:<REF>.<pin> is a pin of another part in the plan, body:<where> is a place on the part that is not a pin (metal case, mounting hole).",
+      "type": "string",
+      "pattern": "^(pin|board|ref|body):\\S.*$"
+    },
+    "expectation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["min", "max", "unit"],
+          "additionalProperties": false,
+          "properties": {
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "unit": { "enum": ["ohm", "V", "mV", "mA"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["state"],
+          "additionalProperties": false,
+          "properties": {
+            "state": { "enum": ["open", "continuity", "no-continuity"] }
+          }
+        }
+      ]
+    },
+    "failureHint": {
+      "type": "object",
+      "required": ["reading", "likely", "fix"],
+      "additionalProperties": false,
+      "properties": {
+        "reading": { "type": "string" },
+        "likely": { "type": "string" },
+        "fix": { "type": "string" }
+      }
+    },
+    "meterCheck": {
+      "description": "A multimeter check with the reading the user should see.",
+      "type": "object",
+      "required": ["id", "title", "phase", "mode", "red", "black", "why"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string" },
+        "phase": {
+          "description": "part-alone: the part on its own, nothing connected. unpowered: wired in, USB unplugged. powered: USB plugged in.",
+          "enum": ["part-alone", "unpowered", "powered"]
+        },
+        "mode": { "enum": ["resistance", "continuity", "dc-voltage", "diode"] },
+        "red": { "$ref": "#/$defs/probePoint" },
+        "black": { "$ref": "#/$defs/probePoint" },
+        "expect": { "$ref": "#/$defs/expectation" },
+        "expect_by_variant": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "$ref": "#/$defs/expectation" }
+        },
+        "user_action": {
+          "description": "Something the user does while measuring, e.g. hold the button down.",
+          "type": "string"
+        },
+        "why": { "type": "string" },
+        "protects_against": {
+          "description": "Fault classes this check catches before power-on. Used for gate coverage.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "supply-short",
+              "reversed-supply",
+              "wrong-rail",
+              "wrong-row",
+              "missing-wire",
+              "missing-component",
+              "wrong-value",
+              "reversed-polarity",
+              "broken-part",
+              "wrong-variant"
+            ]
+          }
+        },
+        "if_fail": { "type": "array", "items": { "$ref": "#/$defs/failureHint" } }
+      },
+      "anyOf": [{ "required": ["expect"] }, { "required": ["expect_by_variant"] }]
+    }
+  }
+}

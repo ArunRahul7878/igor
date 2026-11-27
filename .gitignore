@@ -1,0 +1,22 @@
+# The /.kiro directory must stay in the repository. Never add it here.
+
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts
+
+.env
+.env.*
+!.env.example
+.vercel/
+
+firmware/.pio/
+.pio/
+
+*.log
+.DS_Store
+Thumbs.db

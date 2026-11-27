@@ -1,0 +1,188 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/igor-plan.schema.json",
+  "title": "IGOR Plan",
+  "description": "A wiring plan: which parts, which pins connect, what the project does. It is small on purpose so any AI can write it. It carries intent only. Breadboard holes, wire colours, steps and gates are derived by the planner, never stored here.",
+  "type": "object",
+  "required": ["igor_plan", "title", "board", "parts", "connections"],
+  "additionalProperties": false,
+  "properties": {
+    "igor_plan": { "description": "Format version.", "const": "1.0" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "description": { "type": "string", "maxLength": 600 },
+    "board": { "description": "Board profile id.", "$ref": "common.schema.json#/$defs/id" },
+    "power": {
+      "type": "object",
+      "required": ["source"],
+      "additionalProperties": false,
+      "properties": {
+        "source": { "enum": ["usb", "external-vin"] },
+        "external_v": { "description": "Only with external-vin. IGOR refuses anything above 12 V.", "type": "number", "exclusiveMinimum": 0, "maximum": 12 }
+      }
+    },
+    "wifi": { "description": "True if the project uses Wi-Fi. Blocks ADC2 pins for analog.", "type": "boolean", "default": false },
+    "parts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": { "$ref": "#/$defs/part" }
+    },
+    "connections": {
+      "description": "One entry per intended electrical connection between two pins. Order does not matter. Several entries may share an endpoint.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 120,
+      "items": { "$ref": "#/$defs/connection" }
+    },
+    "behavior": { "$ref": "#/$defs/behavior" },
+    "notes": { "type": "array", "items": { "type": "string" } },
+    "source": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["ai-chat", "igor-ai", "starter", "human"] },
+        "ai": { "description": "Which assistant wrote it, e.g. ChatGPT.", "type": "string" },
+        "prompt_version": { "type": "string" }
+      }
+    },
+    "revision": {
+      "description": "Set by IGOR when fixes are accepted. An AI must not write this.",
+      "type": "object",
+      "required": ["rev"],
+      "additionalProperties": false,
+      "properties": {
+        "rev": { "type": "string", "pattern": "^[A-Z]$" },
+        "based_on": { "type": ["string", "null"] },
+        "changes": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "ref": {
+      "description": "Reference designator, unique in the plan: U1, DS1, R2, SW1.",
+      "type": "string",
+      "pattern": "^[A-Z]{1,3}[0-9]{1,2}$"
+    },
+    "endpoint": {
+      "description": "<ref>.<pin id> for a part pin, or board.<label> for a board pin. Use pin ids and labels from the part cards and board profile.",
+      "type": "string",
+      "pattern": "^(board|[A-Z]{1,3}[0-9]{1,2})\\.[A-Za-z0-9+_-]+$"
+    },
+    "part": {
+      "type": "object",
+      "required": ["ref", "part"],
+      "additionalProperties": false,
+      "properties": {
+        "ref": { "$ref": "#/$defs/ref" },
+        "part": { "description": "Part card id, or 'unknown'.", "type": "string", "pattern": "^([a-z0-9]+(-[a-z0-9]+)*)$" },
+        "variant": { "$ref": "common.schema.json#/$defs/id" },
+        "name": { "description": "Friendly name shown in the guide.", "type": "string", "maxLength": 40 },
+        "value": {
+          "description": "For passives: 220R, 4.7k, 3k3, 470uF, 100nF.",
+          "type": "string",
+          "pattern": "^[0-9]+(\\.[0-9]+)?(R|k|M|pF|nF|uF)$|^[0-9]+(R|k|M)[0-9]+$"
+        },
+        "params": { "description": "Recipe parameters for this part.", "type": "object" },
+        "unknown": {
+          "description": "Required when part is 'unknown'. IGOR then offers Identify or Import.",
+          "type": "object",
+          "required": ["description"],
+          "additionalProperties": false,
+          "properties": {
+            "description": { "type": "string" },
+            "markings": { "type": "array", "items": { "type": "string" } },
+            "link": { "type": "string", "format": "uri" },
+            "pins": { "description": "Pin labels as the user or AI understands them.", "type": "array", "items": { "type": "string" } }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "part": { "const": "unknown" } } },
+          "then": { "required": ["unknown"] }
+        }
+      ]
+    },
+    "connection": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/endpoint" },
+        "to": { "$ref": "#/$defs/endpoint" },
+        "note": { "type": "string", "maxLength": 160 }
+      }
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["reading", "op", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "reading": { "description": "<ref>.<reading id> from the part card's runtime.readings.", "type": "string", "pattern": "^[A-Z]{1,3}[0-9]{1,2}\\.[a-z][a-z0-9_]*$" },
+            "op": { "enum": ["lt", "le", "gt", "ge", "eq", "ne"] },
+            "value": { "type": "number" },
+            "for_ms": { "description": "Condition must hold this long before it counts.", "type": "integer", "minimum": 0, "maximum": 600000 }
+          }
+        },
+        { "type": "object", "required": ["all"], "additionalProperties": false, "properties": { "all": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "$ref": "#/$defs/condition" } } } },
+        { "type": "object", "required": ["any"], "additionalProperties": false, "properties": { "any": { "type": "array", "minItems": 2, "maxItems": 4, "items": { "$ref": "#/$defs/condition" } } } }
+      ]
+    },
+    "command": {
+      "type": "object",
+      "required": ["target", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "target": { "$ref": "#/$defs/ref" },
+        "action": { "description": "Action id from the part card's runtime.actions.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "params": { "type": "object" }
+      }
+    },
+    "behavior": {
+      "description": "What the project does in run mode. Declarative, so one precompiled firmware can run it. Anything richer goes through sketch export.",
+      "type": "object",
+      "required": ["summary"],
+      "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string", "maxLength": 300 },
+        "sample_ms": { "description": "How often sensors are read.", "type": "integer", "minimum": 50, "maximum": 600000, "default": 1000 },
+        "rules": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": ["when", "then"],
+            "additionalProperties": false,
+            "properties": {
+              "when": { "$ref": "#/$defs/condition" },
+              "then": { "type": "array", "minItems": 1, "maxItems": 4, "items": { "$ref": "#/$defs/command" } },
+              "otherwise": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/command" } }
+            }
+          }
+        },
+        "display": {
+          "type": "array",
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["target", "lines"],
+            "additionalProperties": false,
+            "properties": {
+              "target": { "$ref": "#/$defs/ref" },
+              "lines": {
+                "description": "Up to 4 lines of at most 21 characters after substitution. {U1.temperature_c} inserts a reading; {U1.temperature_c:1} sets decimals.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 4,
+                "items": { "type": "string", "maxLength": 48 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

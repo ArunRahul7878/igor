@@ -1,0 +1,56 @@
+{
+  "igor_plan": "1.0",
+  "title": "Plant alarm",
+  "description": "Beeps and lights a red LED when the soil is dry. A button silences it for ten minutes.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    { "ref": "U1", "part": "soil-moisture-capacitive", "variant": "v1-2", "name": "Soil sensor" },
+    { "ref": "BZ1", "part": "active-buzzer", "variant": "module-low-trigger", "name": "Buzzer" },
+    { "ref": "LED1", "part": "led-5mm", "variant": "red", "name": "Dry warning LED" },
+    { "ref": "R1", "part": "resistor", "value": "220R", "name": "LED resistor" },
+    { "ref": "SW1", "part": "push-button", "variant": "four-leg", "name": "Silence button" }
+  ],
+  "connections": [
+    { "from": "U1.VCC", "to": "board.3V3" },
+    { "from": "U1.GND", "to": "board.GND" },
+    { "from": "U1.AOUT", "to": "board.D34", "note": "Analog input on ADC1." },
+
+    { "from": "BZ1.VCC", "to": "board.3V3" },
+    { "from": "BZ1.GND", "to": "board.GND" },
+    { "from": "board.D25", "to": "BZ1.IO", "note": "Low = beep." },
+
+    { "from": "board.D26", "to": "R1.1" },
+    { "from": "R1.2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" },
+
+    { "from": "SW1.A", "to": "board.D27", "note": "Uses the internal pull-up." },
+    { "from": "SW1.B", "to": "board.GND" }
+  ],
+  "behavior": {
+    "summary": "When soil moisture stays under 30 % for ten seconds, light the LED and beep every two seconds. Pressing the button silences the buzzer for ten minutes.",
+    "sample_ms": 2000,
+    "rules": [
+      {
+        "when": { "reading": "U1.moisture_pct", "op": "lt", "value": 30, "for_ms": 10000 },
+        "then": [
+          { "target": "LED1", "action": "on" },
+          { "target": "BZ1", "action": "beep", "params": { "on_ms": 200, "off_ms": 1800, "count": 0 } }
+        ],
+        "otherwise": [
+          { "target": "LED1", "action": "off" },
+          { "target": "BZ1", "action": "off" }
+        ]
+      },
+      {
+        "when": { "reading": "SW1.pressed", "op": "eq", "value": 1 },
+        "then": [{ "target": "BZ1", "action": "mute", "params": { "for_s": 600 } }]
+      }
+    ]
+  },
+  "notes": [
+    "Calibrate the soil sensor in air and in water before relying on the 30 % threshold."
+  ],
+  "source": { "kind": "starter", "prompt_version": "igor-prompt-1" }
+}

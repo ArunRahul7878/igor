@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0",
+  "id": "hx711",
+  "title": "HX711: 3V3 supply, safe pins, fixed sample rate, bridge mid-point gate",
+  "applies_to": { "parts": ["hx711"] },
+  "priority": 100,
+  "params": {
+    "rate_sps": {
+      "type": "number",
+      "enum": [10, 80],
+      "default": 10,
+      "description": "Readings per second. Set by the RATE pin on the chip, which is not on the header. Most green boards are wired for 10."
+    }
+  },
+  "when": { "always": true },
+  "actions": [
+    {
+      "do": "require-supply",
+      "rail": "3V3",
+      "code": "HX711_SUPPLY_3V3",
+      "message": "HX711 moved to 3V3. Its DT output swings to its supply voltage, and the ESP32 cannot take 5 V."
+    },
+    {
+      "do": "constrain-pin",
+      "pin": "DT",
+      "board_pin_class": ["safe", "caution"],
+      "not_strapping": true,
+      "code": "HX711_DT_PIN",
+      "message": "DT sits high whenever no reading is ready, so it must not be on a boot-sensitive pin."
+    },
+    {
+      "do": "constrain-pin",
+      "pin": "SCK",
+      "board_pin_class": ["safe"],
+      "not_strapping": true,
+      "code": "HX711_SCK_PIN",
+      "message": "SCK must be an ordinary output pin. If SCK stays high for more than 60 microseconds the HX711 goes to sleep."
+    },
+    { "do": "set-runtime", "key": "hx711_gain", "value": 128 },
+    { "do": "set-runtime", "key": "hx711_rate_sps", "value": "param.rate_sps" },
+    { "do": "set-runtime", "key": "settle_ms", "value": 500 },
+    {
+      "do": "add-gate",
+      "gate": {
+        "id": "hx711-bridge-midpoint",
+        "title": "Signal wire sits at half the excitation voltage",
+        "phase": "powered",
+        "mode": "dc-voltage",
+        "red": "pin:A+",
+        "black": "pin:E-",
+        "expect": { "min": 1.2, "max": 1.8, "unit": "V" },
+        "why": "With the load cell connected correctly, each signal wire rests at about half of the E+ to E- voltage. Zero or the full voltage means a load-cell wire is on the wrong pad or broken.",
+        "protects_against": ["missing-wire", "wrong-row"],
+        "if_fail": [
+          { "reading": "About 0 V", "likely": "The red (E+) wire is open, or green is on E-.", "fix": "Unplug USB. Repeat the load-cell wire checks and compare colours with the step." },
+          { "reading": "About 3 V (same as E+ to E-)", "likely": "The black (E-) wire is open, or green is on E+.", "fix": "Unplug USB. Repeat the load-cell wire checks and compare colours with the step." }
+        ]
+      }
+    },
+    {
+      "do": "raise",
+      "severity": "info",
+      "code": "HX711_RATE_INFO",
+      "message": "This HX711 gives about 10 readings a second, which is right for a scale. The first reading after power-up takes about half a second."
+    }
+  ],
+  "explain": {
+    "why": "The HX711 is not I2C or SPI, its output level follows its supply, it sleeps if its clock pin is held high, and its sample rate is fixed by a pin that is not on the header. None of that can be expressed by a generic interface rule.",
+    "source": "Avia Semiconductor HX711 datasheet V2.0: supply range, power-down via PD_SCK, RATE pin, output settling time."
+  },
+  "tests": [
+    {
+      "name": "Plan powers the HX711 from VIN",
+      "given": { "part.supply_rail": "5V", "pin.DT.board_pin": "D19", "pin.SCK.board_pin": "D18" },
+      "expect": { "fires": true, "problem_codes": ["HX711_SUPPLY_3V3", "HX711_RATE_INFO"], "adds_gates": 1 }
+    },
+    {
+      "name": "Plan puts DT on strapping pin D12",
+      "given": { "part.supply_rail": "3V3", "pin.DT.board_pin": "D12", "pin.SCK.board_pin": "D18" },
+      "expect": { "fires": true, "problem_codes": ["HX711_DT_PIN", "HX711_RATE_INFO"], "adds_gates": 1 }
+    },
+    {
+      "name": "Already correct plan",
+      "given": { "part.supply_rail": "3V3", "pin.DT.board_pin": "D19", "pin.SCK.board_pin": "D18" },
+      "expect": { "fires": true, "problem_codes": ["HX711_RATE_INFO"], "adds_gates": 1 }
+    }
+  ],
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude",
+    "builds_passed": 0,
+    "sources": [
+      { "title": "HX711 datasheet V2.0 (Avia Semiconductor)", "url": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/73/HX711.pdf", "kind": "datasheet", "accessed": "2026-11-28" }
+    ],
+    "hand_checks": [
+      { "id": "midpoint-voltage", "what": "A+ to E- voltage on the real thrust-stand wiring, on 3V3.", "how": "Powered, red on A+, black on E-.", "expect": "About half of the E+ to E- reading. Record both.", "affects": ["actions[add-gate].gate.expect"], "done": false, "result": null },
+      { "id": "settle-time", "what": "Time from power-up to the first valid reading.", "how": "Read ready_ms from the hx711_read self-test.", "expect": "Under 500 ms at 10 readings a second.", "affects": ["actions[set-runtime settle_ms]"], "done": false, "result": null }
+    ]
+  }
+}

@@ -1,0 +1,223 @@
+{
+  "schema_version": "1.0",
+  "id": "hx711",
+  "kind": "module",
+  "identity": {
+    "name": "HX711 load-cell amplifier module",
+    "category": "amplifier",
+    "summary": "24-bit amplifier and ADC for a 4-wire load cell. Two signal wires to the board (DT and SCK).",
+    "aliases": ["HX711", "HX711 module", "load cell amplifier", "load cell amp", "weight sensor amplifier", "XFW-HX711"],
+    "markings": [
+      { "text": "HX711", "where": "chip" },
+      { "text": "XFW-HX711", "where": "silkscreen", "note": "Common green board." },
+      { "text": "E+ E- A- A+ B- B+", "where": "silkscreen" },
+      { "text": "GND DT SCK VCC", "where": "silkscreen" }
+    ],
+    "lookalikes": [
+      { "name": "HX710B pressure sensor board", "how_to_tell": "Chip is marked HX710B and has a pressure port; it has no E+/E- pads." }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "green-xfw",
+      "name": "Green XFW-HX711 board",
+      "how_to_tell": "Green board. One edge reads E+ E- A- A+ B- B+, the other reads GND DT SCK VCC.",
+      "default": true,
+      "pin_order": ["GND", "DT", "SCK", "VCC", "E+", "E-", "A-", "A+", "B-", "B+"]
+    },
+    {
+      "id": "sparkfun-red",
+      "name": "SparkFun red board (SEN-13879)",
+      "how_to_tell": "Red board. Board side reads VDD VCC DAT CLK GND; load-cell side reads RED BLK WHT GRN YLW.",
+      "pins": [
+        { "id": "VDD", "label": "VDD", "role": "power", "direction": "power", "notes": "Logic supply. Connect to 3V3 so DAT is 3.3 V." },
+        { "id": "VCC", "label": "VCC", "role": "power", "direction": "power", "notes": "Analog supply, 2.7 to 5 V." },
+        { "id": "DT", "label": "DAT", "role": "digital-out", "direction": "out" },
+        { "id": "SCK", "label": "CLK", "role": "clock-in", "direction": "in" },
+        { "id": "GND", "label": "GND", "role": "ground", "direction": "power" },
+        { "id": "E+", "label": "RED", "role": "bridge-exc+", "direction": "passive", "connects_to": "part" },
+        { "id": "E-", "label": "BLK", "role": "bridge-exc-", "direction": "passive", "connects_to": "part" },
+        { "id": "A-", "label": "WHT", "role": "bridge-sig-", "direction": "passive", "connects_to": "part" },
+        { "id": "A+", "label": "GRN", "role": "bridge-sig+", "direction": "passive", "connects_to": "part" },
+        { "id": "SHIELD", "label": "YLW", "role": "nc", "direction": "passive", "connects_to": "part", "required": false, "notes": "Cable shield, optional." }
+      ],
+      "notes": "Not yet checked against a real board."
+    }
+  ],
+  "pins": [
+    { "id": "GND", "label": "GND", "role": "ground", "direction": "power" },
+    { "id": "DT", "label": "DT", "label_variants": ["DOUT", "DAT", "DO", "DATA"], "role": "digital-out", "direction": "out", "notes": "Goes low when a reading is ready. Swings to VCC, so VCC decides its logic level." },
+    { "id": "SCK", "label": "SCK", "label_variants": ["PD_SCK", "CLK", "CK"], "role": "clock-in", "direction": "in", "notes": "Held high for more than 60 microseconds it puts the chip to sleep." },
+    { "id": "VCC", "label": "VCC", "label_variants": ["VDD", "5V", "+"], "role": "power", "direction": "power" },
+    { "id": "E+", "label": "E+", "role": "bridge-exc+", "direction": "passive", "connects_to": "part" },
+    { "id": "E-", "label": "E-", "role": "bridge-exc-", "direction": "passive", "connects_to": "part" },
+    { "id": "A-", "label": "A-", "role": "bridge-sig-", "direction": "passive", "connects_to": "part" },
+    { "id": "A+", "label": "A+", "role": "bridge-sig+", "direction": "passive", "connects_to": "part" },
+    { "id": "B-", "label": "B-", "role": "nc", "direction": "passive", "connects_to": "part", "required": false, "notes": "Second channel, gain 32. Unused in IGOR builds." },
+    { "id": "B+", "label": "B+", "role": "nc", "direction": "passive", "connects_to": "part", "required": false }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 2.6,
+      "typ_v": 3.3,
+      "max_v": 5.5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "The chip runs from 2.6 to 5.5 V. IGOR powers it from 3V3 so DT can never exceed 3.3 V. On the green board the excitation regulator is set for about 4.3 V and drops out at 3.3 V; it still works, with a slightly lower excitation voltage."
+    },
+    "logic": {
+      "family": "follows-supply",
+      "input_high_min_v": 2.31,
+      "input_low_max_v": 0.99,
+      "output_high_max_v": null,
+      "tolerant_5v": null,
+      "note": "Thresholds shown are 0.7 and 0.3 of a 3.3 V supply; the datasheet gives ratios, not volts."
+    },
+    "current_ma": {
+      "idle": 0.001,
+      "typ": 5,
+      "max": 15,
+      "note": "Chip about 1.5 mA plus the load cell's own draw (excitation voltage divided by bridge resistance). A 350 ohm bridge draws about 10 mA."
+    }
+  },
+  "interface": {
+    "type": "digital",
+    "output_type": "push-pull",
+    "active_level": "n/a",
+    "needs_pullup": false,
+    "protocol": "hx711",
+    "note": "Not I2C or SPI. The board clocks out 24 bits on DT with 25 pulses on SCK (channel A, gain 128)."
+  },
+  "hosts": [
+    {
+      "passive_kind": "bridge",
+      "pin_map": { "bridge-exc+": "E+", "bridge-exc-": "E-", "bridge-sig+": "A+", "bridge-sig-": "A-" },
+      "note": "Channel A only."
+    }
+  ],
+  "runtime": {
+    "driver": "hx711",
+    "readings": [
+      { "id": "raw", "unit": "counts", "description": "Signed 24-bit reading, channel A gain 128.", "calibration": "none" },
+      { "id": "weight_g", "unit": "g", "description": "Weight after tare and scale calibration.", "calibration": "tare-and-scale" }
+    ],
+    "actions": [
+      { "id": "tare", "description": "Take the current reading as zero." }
+    ]
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": { "l": 34, "w": 21 },
+    "note": "Headers are usually supplied loose and must be soldered. The two header rows are on opposite short edges."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": { "min": 500, "max": 100000000, "unit": "ohm" },
+        "why": "A solder bridge between VCC and GND would short the 3V3 rail.",
+        "protects_against": ["supply-short", "broken-part"],
+        "if_fail": [
+          { "reading": "Under 10 ohm", "likely": "Solder bridge on the header or a damaged board.", "fix": "Inspect the header joints with a magnifier. Do not connect this board." }
+        ]
+      },
+      {
+        "id": "e-minus-to-gnd",
+        "title": "E- is tied to GND on this board",
+        "phase": "part-alone",
+        "mode": "continuity",
+        "red": "pin:E-",
+        "black": "pin:GND",
+        "expect": { "state": "continuity" },
+        "why": "Some clone boards leave E- unconnected from GND, which gives noisy, drifting readings.",
+        "protects_against": ["broken-part"],
+        "if_fail": [
+          { "reading": "No beep", "likely": "Clone board with the E- to GND link missing.", "fix": "Solder a short wire from the E- pad to the GND pad, or use another board." }
+        ]
+      },
+      {
+        "id": "excitation-voltage",
+        "title": "Excitation voltage is present",
+        "phase": "powered",
+        "mode": "dc-voltage",
+        "red": "pin:E+",
+        "black": "pin:E-",
+        "expect": { "min": 2.6, "max": 3.4, "unit": "V" },
+        "why": "The load cell needs this voltage across its red and black wires. No voltage means the amplifier is asleep or dead.",
+        "if_fail": [
+          { "reading": "0 V", "likely": "SCK is stuck high, so the chip is asleep, or VCC is not connected.", "fix": "Check the SCK wire and the VCC wire." },
+          { "reading": "Above 3.4 V", "likely": "Module is on VIN, not 3V3.", "fix": "Unplug USB and move the VCC wire to 3V3." }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "hx711-read",
+      "command": "hx711_read",
+      "params": { "samples": 10, "gain": 128, "ready_timeout_ms": 1000 },
+      "pass": {
+        "ready": true,
+        "not_saturated": true,
+        "not_stuck": true,
+        "noise_pp_max_counts": 5000,
+        "press_delta_min_counts": 2000
+      },
+      "needs_user": true,
+      "prompt": "Press gently on the free end of the load cell for two seconds, then let go.",
+      "if_fail": [
+        { "reading": "Not ready (DT never went low)", "likely": "DT or SCK is on the wrong pin, or the module has no power.", "fix": "Recheck the DT and SCK wires against the step, then the VCC and GND wires." },
+        { "reading": "Saturated (reading stuck at maximum or minimum)", "likely": "A load-cell wire is off, or A+ and E+ are swapped.", "fix": "Repeat the load-cell wire checks, then compare wire colours with the step." },
+        { "reading": "Reading does not change when pressed", "likely": "A+ and A- are both on the same pad, or the cell is mounted so it cannot bend.", "fix": "Check the green and white wires. Make sure only one end of the cell is fixed." },
+        { "reading": "Reading goes down when pressed", "likely": "A+ and A- are swapped. Harmless.", "fix": "Swap green and white, or accept it; IGOR can flip the sign." }
+      ]
+    }
+  },
+  "recipes": ["hx711"],
+  "code": {
+    "library": {
+      "name": "HX711",
+      "include": "HX711.h",
+      "url": "https://github.com/bogde/HX711",
+      "depends_on": []
+    },
+    "snippet": {
+      "globals": "HX711 {{ref}};\nfloat {{ref}}_scale = 1.0f;  // counts per gram, from calibration",
+      "setup": "{{ref}}.begin({{pin.DT}}, {{pin.SCK}});\n{{ref}}.set_scale({{ref}}_scale);\n{{ref}}.tare();",
+      "loop": "if ({{ref}}.is_ready()) {\n  float grams = {{ref}}.get_units(5);\n  Serial.println(grams, 1);\n}"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      { "title": "HX711 datasheet V2.0 (Avia Semiconductor)", "url": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/73/HX711.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Any copy of the Avia V2.0 datasheet will do. Supply range, timing, gain selection, power-down." },
+      { "title": "bogde/HX711 Arduino library", "url": "https://github.com/bogde/HX711", "kind": "library", "accessed": "2026-11-28" },
+      { "title": "SparkFun: Getting Started with Load Cells", "url": "https://learn.sparkfun.com/tutorials/getting-started-with-load-cells", "kind": "tutorial", "accessed": "2026-11-28", "note": "Wire colours and amplifier hookup." }
+    ],
+    "hand_checks": [
+      { "id": "silkscreen-order", "what": "Pin labels and order on your board.", "how": "Read both header edges and compare with the default variant.", "expect": "GND DT SCK VCC on one edge; E+ E- A- A+ B- B+ on the other.", "affects": ["pins", "variants"], "safety": true, "done": false, "result": null },
+      { "id": "dt-level-at-3v3", "what": "DT never exceeds 3.3 V when VCC is on 3V3.", "how": "Module powered from 3V3, nothing on SCK. Meter on DC volts, red on DT, black on GND.", "expect": "0 V or about 3.3 V, never more.", "affects": ["electrical.logic", "electrical.supply.recommended_rail"], "safety": true, "done": false, "result": null },
+      { "id": "excitation-at-3v3", "what": "E+ to E- voltage with VCC on 3V3.", "how": "Powered from 3V3. Red on E+, black on E-.", "expect": "2.6 to 3.4 V. Record the value.", "affects": ["checks.meter[excitation-voltage].expect"], "done": false, "result": null },
+      { "id": "e-minus-link", "what": "Whether E- is connected to GND on your board.", "how": "Unpowered, continuity between E- and GND.", "expect": "Beep.", "affects": ["checks.meter[e-minus-to-gnd]"], "done": false, "result": null },
+      { "id": "rate-pad", "what": "Sample rate of your board (10 or 80 per second).", "how": "Run the self-test and read samples_per_s in the result, or follow the track from chip pin 15 (RATE): to GND is 10, to VCC is 80.", "expect": "10 on most green boards.", "affects": ["recipes"], "done": false, "result": null },
+      { "id": "vcc-gnd-resistance", "what": "Unpowered VCC to GND resistance of a good board.", "how": "Meter on resistance, wait for the reading to settle (a capacitor charges).", "expect": "Well above 500 ohm. Record the value.", "affects": ["checks.meter[supply-not-shorted].expect"], "done": false, "result": null },
+      { "id": "noise-and-press", "what": "Realistic noise and press values for the self-test.", "how": "With your load cell connected, record peak-to-peak noise at rest and the change when pressing gently.", "expect": "Noise far below the press change.", "affects": ["checks.self_test.pass"], "done": false, "result": null },
+      { "id": "outline", "what": "Board outline.", "how": "Vernier.", "expect": "About 34 x 21 mm.", "affects": ["physical.body_mm"], "done": false, "result": null }
+    ]
+  },
+  "notes": [
+    "The thrust-stand build used this module; its measured values are the best source for the hand checks."
+  ]
+}

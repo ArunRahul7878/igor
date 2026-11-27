@@ -1,0 +1,171 @@
+{
+  "schema_version": "1.0",
+  "id": "load-cell-4wire",
+  "kind": "passive",
+  "identity": {
+    "name": "Load cell, 4-wire",
+    "category": "sensor",
+    "summary": "Strain-gauge bridge with four wires. Connects to a bridge amplifier such as the HX711, never straight to the board.",
+    "aliases": ["load cell", "bar load cell", "straight bar load cell", "strain gauge load cell", "weight sensor", "TAL220", "1kg load cell", "5kg load cell", "10kg load cell", "20kg load cell", "100kg load cell", "S-type load cell"],
+    "markings": [
+      { "text": "1kg / 5kg / 10kg / 20kg", "where": "label", "note": "Capacity sticker on the bar." },
+      { "text": "arrow", "where": "label", "note": "Shows the direction to push." },
+      { "text": "red black green white", "where": "wire" }
+    ],
+    "lookalikes": [
+      { "name": "3-wire half-bridge load sensor (bathroom-scale type)", "how_to_tell": "Three wires and a flat square body. Needs two or four units wired as a full bridge. Not this card." }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "bar-1k",
+      "name": "Aluminium bar, about 1 kilohm bridge (1 to 20 kg hobby cells)",
+      "how_to_tell": "Small aluminium bar with a white blob of sealant in the middle. Red to black reads about 1000 ohm.",
+      "default": true,
+      "pin_order": ["E+", "E-", "A+", "A-"]
+    },
+    {
+      "id": "bridge-350",
+      "name": "About 350 ohm bridge (S-type and industrial cells)",
+      "how_to_tell": "Excitation pair reads about 350 to 450 ohm.",
+      "pin_order": ["E+", "E-", "A+", "A-"],
+      "electrical": { "current_ma": { "typ": 9, "max": 13 } },
+      "notes": "Draws about three times the current of a 1 kilohm cell."
+    }
+  ],
+  "pins": [
+    { "id": "E+", "label": "red wire", "role": "bridge-exc+", "direction": "passive", "connects_to": "part", "wire_color": "red", "notes": "Excitation +." },
+    { "id": "E-", "label": "black wire", "role": "bridge-exc-", "direction": "passive", "connects_to": "part", "wire_color": "black", "notes": "Excitation -." },
+    { "id": "A+", "label": "green wire", "label_variants": ["S+", "O+", "signal+", "blue wire"], "role": "bridge-sig+", "direction": "passive", "connects_to": "part", "wire_color": "green", "notes": "Signal +. Some cells use blue." },
+    { "id": "A-", "label": "white wire", "label_variants": ["S-", "O-", "signal-"], "role": "bridge-sig-", "direction": "passive", "connects_to": "part", "wire_color": "white", "notes": "Signal -." }
+  ],
+  "electrical": {
+    "supply": null,
+    "logic": { "family": "none", "tolerant_5v": null, "note": "Passive bridge. Excitation of 3 to 10 V comes from the amplifier." },
+    "current_ma": { "idle": null, "typ": 3.3, "max": 5, "note": "Excitation voltage divided by bridge resistance, drawn through the amplifier." }
+  },
+  "interface": {
+    "type": "passive",
+    "passive_kind": "bridge",
+    "bridge_ohm": { "min": 330, "max": 1200 },
+    "rated_output_mv_per_v": 1.0,
+    "note": "Wire colours are common but not guaranteed. The meter checks below are the proof."
+  },
+  "runtime": { "driver": "none", "readings": [], "actions": [] },
+  "physical": {
+    "mount": "off-board",
+    "connector": "wire-leads",
+    "pitch_mm": null,
+    "body_mm": { "l": 80, "w": 12.7, "h": 12.7 },
+    "note": "Thin stranded leads. They do not hold in a breadboard: solder them to header pins or use the amplifier's screw or solder pads. Fix one end of the bar only."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "excitation-pair",
+        "title": "Red to black (excitation pair)",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:E+",
+        "black": "pin:E-",
+        "expect_by_variant": {
+          "bar-1k": { "min": 900, "max": 1200, "unit": "ohm" },
+          "bridge-350": { "min": 330, "max": 460, "unit": "ohm" }
+        },
+        "why": "Proves both excitation wires and the bridge are intact, and tells you which variant you have.",
+        "protects_against": ["broken-part", "wrong-variant"],
+        "if_fail": [
+          { "reading": "Open (OL)", "likely": "A broken wire, usually where the lead leaves the sealant.", "fix": "Flex the lead gently while measuring. Replace the cell if it stays open." },
+          { "reading": "About three quarters of the expected value", "likely": "You are on one excitation wire and one signal wire.", "fix": "Use the identification steps: measure all six pairs; the highest pair is excitation." }
+        ]
+      },
+      {
+        "id": "signal-pair",
+        "title": "Green to white (signal pair)",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:A+",
+        "black": "pin:A-",
+        "expect_by_variant": {
+          "bar-1k": { "min": 900, "max": 1200, "unit": "ohm" },
+          "bridge-350": { "min": 330, "max": 380, "unit": "ohm" }
+        },
+        "why": "Proves both signal wires are intact.",
+        "protects_against": ["broken-part"],
+        "if_fail": [
+          { "reading": "Open (OL)", "likely": "Broken signal wire.", "fix": "Replace the cell or repair the lead." }
+        ]
+      },
+      {
+        "id": "adjacent-pair",
+        "title": "Red to green (one arm)",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:E+",
+        "black": "pin:A+",
+        "expect_by_variant": {
+          "bar-1k": { "min": 650, "max": 950, "unit": "ohm" },
+          "bridge-350": { "min": 240, "max": 330, "unit": "ohm" }
+        },
+        "why": "An excitation wire to a signal wire reads about three quarters of the bridge value. Confirms the colours are the usual way round.",
+        "protects_against": ["wrong-variant"],
+        "if_fail": [
+          { "reading": "Same as the excitation pair", "likely": "Wire colours on this cell are not the usual ones.", "fix": "Run the load-cell identification steps and relabel the wires." }
+        ]
+      },
+      {
+        "id": "isolation",
+        "title": "Wires are isolated from the metal body",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:E+",
+        "black": "body:bare metal of the bar (inside a screw hole)",
+        "user_action": "Repeat with the red probe on each of the four wires in turn.",
+        "expect": { "state": "open" },
+        "why": "A gauge shorted to the body gives unstable readings.",
+        "protects_against": ["broken-part"],
+        "if_fail": [
+          { "reading": "Any resistance reading", "likely": "Damaged gauge insulation.", "fix": "Replace the cell." }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "hx711-read",
+      "command": "hx711_read",
+      "params": { "samples": 10, "gain": 128, "ready_timeout_ms": 1000 },
+      "pass": { "press_delta_min_counts": 2000 },
+      "needs_user": true,
+      "via_host": true,
+      "prompt": "Press gently on the free end of the load cell for two seconds, then let go.",
+      "if_fail": [
+        { "reading": "No change when pressed", "likely": "Signal wires on the wrong pads, or the bar cannot bend.", "fix": "Check green on A+ and white on A-. Fix only one end of the bar." }
+      ]
+    }
+  },
+  "identify_tree": "load-cell-4wire",
+  "code": null,
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      { "title": "TAL220 parallel beam load cell datasheet (HT Sensor)", "url": "https://proto-pic.co.uk/wp-content/uploads/2016/05/TAL220_Datasheet.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Input resistance, rated output, excitation range, wire colours." },
+      { "title": "SparkFun: Getting Started with Load Cells", "url": "https://learn.sparkfun.com/tutorials/getting-started-with-load-cells", "kind": "tutorial", "accessed": "2026-11-28" }
+    ],
+    "hand_checks": [
+      { "id": "wire-colours", "what": "Which colour is which on your cell.", "how": "Measure all six wire pairs. Highest pair is excitation, next is signal.", "expect": "Red/black highest, green/white next.", "affects": ["pins"], "done": false, "result": null },
+      { "id": "pair-resistances", "what": "Actual resistance of each pair on your cells.", "how": "Record red-black, green-white and red-green for each cell you own.", "expect": "The thrust-stand cell is a 100 kg cell and read about 400 ohm red to black, which is the bridge-350 variant.", "affects": ["checks.meter", "variants"], "done": false, "result": null },
+      { "id": "capacity-label", "what": "Capacity printed on the bar.", "how": "Read the sticker.", "expect": "For the scale starter build: 1 to 5 kg.", "affects": ["identity.markings"], "done": false, "result": null },
+      { "id": "press-direction", "what": "Pressing in the arrow direction gives a positive change.", "how": "Self-test with the cell mounted.", "expect": "Reading rises.", "affects": ["checks.self_test"], "done": false, "result": null },
+      { "id": "signal-pair-350", "what": "Signal-pair range for the 350 ohm variant.", "how": "Measure green to white on the 350 ohm cell.", "expect": "Slightly lower than red to black.", "affects": ["checks.meter[signal-pair].expect_by_variant"], "done": false, "result": null }
+    ]
+  },
+  "notes": [
+    "Ranges for the 1 kilohm variant are deliberately wide: datasheets for hobby cells quote anything from 1000 +/- 15 to 1050 +/- 100 ohm."
+  ]
+}

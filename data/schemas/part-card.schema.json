@@ -1,0 +1,552 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/part-card.schema.json",
+  "title": "IGOR part card",
+  "description": "One part = one card. Rules read cards; no part needs its own code. See .kiro/steering/parts-library.md.",
+  "type": "object",
+  "required": ["schema_version", "id", "kind", "identity", "pins", "electrical", "interface", "runtime", "physical", "checks", "trust"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "id": { "$ref": "common.schema.json#/$defs/id" },
+    "kind": { "enum": ["module", "component", "actuator", "passive"] },
+    "identity": {
+      "type": "object",
+      "required": ["name", "category", "summary", "aliases", "markings"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "enum": ["sensor", "display", "actuator", "input", "indicator", "amplifier", "passive"] },
+        "summary": { "type": "string" },
+        "aliases": {
+          "description": "Other names people and AIs use. Matched case-insensitively when parsing a pasted plan.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "markings": {
+          "description": "Text printed on the board, chip or body. Used for photo identification.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["text", "where"],
+            "additionalProperties": false,
+            "properties": {
+              "text": { "type": "string" },
+              "where": { "enum": ["chip", "silkscreen", "label", "body", "wire"] },
+              "note": { "type": "string" }
+            }
+          }
+        },
+        "lookalikes": {
+          "description": "Parts that look the same but behave differently.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "how_to_tell"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "how_to_tell": { "type": "string" },
+              "part": { "$ref": "common.schema.json#/$defs/id" }
+            }
+          }
+        },
+        "image": { "type": ["string", "null"] }
+      }
+    },
+    "variants": {
+      "description": "Vendor variants. Exactly one has default: true. When variants differ in pin_order or pins, the user must confirm which one they hold before any wiring step.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/variant" }
+    },
+    "pins": {
+      "description": "Pins of the default variant, in printed order.",
+      "type": "array",
+      "minItems": 2,
+      "items": { "$ref": "#/$defs/pin" }
+    },
+    "electrical": { "$ref": "#/$defs/electrical" },
+    "interface": { "$ref": "#/$defs/interface" },
+    "hosts": {
+      "description": "Passive parts this part accepts on its own pins (e.g. HX711 hosts a bridge). Maps the guest's pin roles to this part's pin ids.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["passive_kind", "pin_map"],
+        "additionalProperties": false,
+        "properties": {
+          "passive_kind": { "enum": ["bridge", "resistor", "capacitor", "diode", "potentiometer"] },
+          "pin_map": { "type": "object", "additionalProperties": { "type": "string" } },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "runtime": {
+      "description": "What the IGOR firmware does with this part in run mode. Drivers are generic; i2c-generic covers simple register sensors without new firmware code.",
+      "type": "object",
+      "required": ["driver", "readings", "actions"],
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "enum": ["none", "adc", "digital-in", "digital-out", "pwm-servo", "pulse-echo", "pulse-count", "hx711", "i2c-generic", "bme280", "ssd1306"]
+        },
+        "readings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "unit", "description"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+              "unit": { "type": "string" },
+              "description": { "type": "string" },
+              "calibration": { "enum": ["none", "two-point", "tare-and-scale"] }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "description"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+              "description": { "type": "string" },
+              "params": { "type": "object" }
+            }
+          }
+        }
+      }
+    },
+    "physical": {
+      "type": "object",
+      "required": ["mount", "connector"],
+      "additionalProperties": false,
+      "properties": {
+        "mount": { "enum": ["breadboard", "flying-leads", "off-board"] },
+        "connector": { "enum": ["male-header", "female-socket", "wire-leads", "legs"] },
+        "pitch_mm": { "type": ["number", "null"] },
+        "body_mm": {
+          "type": ["object", "null"],
+          "required": ["l", "w"],
+          "additionalProperties": false,
+          "properties": {
+            "l": { "type": "number" },
+            "w": { "type": "number" },
+            "h": { "type": "number" }
+          }
+        },
+        "note": { "type": "string" }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "required": ["meter", "self_test"],
+      "additionalProperties": false,
+      "properties": {
+        "meter": {
+          "description": "Part-specific meter checks. Generic wiring gates (continuity to rails, no supply short) are generated by the rules and do not belong here.",
+          "type": "array",
+          "items": { "$ref": "common.schema.json#/$defs/meterCheck" }
+        },
+        "self_test": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/selfTest" }]
+        }
+      }
+    },
+    "recipes": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/id" }
+    },
+    "identify_tree": {
+      "description": "Id of the identification tree for this part family (spec 9).",
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "code": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["library", "snippet"],
+          "additionalProperties": false,
+          "properties": {
+            "library": {
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["name", "include"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "description": "Name in the Arduino Library Manager.", "type": "string" },
+                    "include": { "type": "string" },
+                    "url": { "type": "string", "format": "uri" },
+                    "depends_on": { "type": "array", "items": { "type": "string" } }
+                  }
+                }
+              ]
+            },
+            "snippet": {
+              "description": "Arduino code. {{pin.<PIN_ID>}} becomes the GPIO number that drives or reads that pin in the plan (through any driver or divider the rules added); {{ref}} becomes the part ref in lower case.",
+              "type": "object",
+              "required": ["globals", "setup", "loop"],
+              "additionalProperties": false,
+              "properties": {
+                "globals": { "type": "string" },
+                "setup": { "type": "string" },
+                "loop": { "type": "string" }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "trust": { "$ref": "common.schema.json#/$defs/trust" },
+    "notes": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "pin": {
+      "type": "object",
+      "required": ["id", "label", "role", "direction"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "Stable id used in plans, e.g. U1.SDA. Matches the default printed label where one exists.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9+_-]+$"
+        },
+        "label": { "description": "Exactly as printed on the part. For unlabelled leads, how a person would point at it.", "type": "string", "minLength": 1 },
+        "label_variants": { "type": "array", "items": { "type": "string" } },
+        "role": {
+          "enum": [
+            "power", "ground",
+            "i2c-sda", "i2c-scl",
+            "spi-sck", "spi-mosi", "spi-miso", "spi-cs",
+            "uart-tx", "uart-rx",
+            "analog-out", "digital-out", "digital-in", "pulse-out", "pwm-in", "clock-in", "onewire",
+            "bridge-exc+", "bridge-exc-", "bridge-sig+", "bridge-sig-",
+            "anode", "cathode", "terminal", "config", "nc"
+          ]
+        },
+        "direction": {
+          "description": "Seen from the part: out = the part drives it.",
+          "enum": ["in", "out", "bidir", "passive", "power"]
+        },
+        "connects_to": {
+          "description": "board = a board pin or rail. part = a pin of another part. any = either.",
+          "enum": ["board", "part", "any"],
+          "default": "board"
+        },
+        "required": { "type": "boolean", "default": true },
+        "wire_color": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "variant": {
+      "type": "object",
+      "required": ["id", "name", "how_to_tell"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/id" },
+        "name": { "type": "string" },
+        "how_to_tell": { "type": "string" },
+        "default": { "type": "boolean" },
+        "pin_order": {
+          "description": "Pin ids in printed order for this variant, when it only reorders the default pins.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "pins": {
+          "description": "Full replacement pin list, when this variant has different pins.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/pin" }
+        },
+        "electrical": { "description": "Partial override of the card's electrical block.", "type": "object" },
+        "interface": { "description": "Partial override of the card's interface block.", "type": "object" },
+        "recipes": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" } },
+        "notes": { "type": "string" }
+      }
+    },
+    "electrical": {
+      "type": "object",
+      "required": ["supply", "logic", "current_ma"],
+      "additionalProperties": false,
+      "properties": {
+        "supply": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["min_v", "typ_v", "max_v", "abs_max_v", "recommended_rail"],
+              "additionalProperties": false,
+              "properties": {
+                "min_v": { "type": "number" },
+                "typ_v": { "type": "number" },
+                "max_v": { "type": "number" },
+                "abs_max_v": { "type": ["number", "null"] },
+                "recommended_rail": {
+                  "description": "3V3 or 5V. The board profile says which header pin provides each.",
+                  "enum": ["3V3", "5V"]
+                },
+                "note": { "type": "string" }
+              }
+            }
+          ]
+        },
+        "logic": {
+          "type": "object",
+          "required": ["family", "tolerant_5v"],
+          "additionalProperties": false,
+          "properties": {
+            "family": {
+              "description": "follows-supply: outputs swing to the supply the part is given.",
+              "enum": ["3v3", "5v", "follows-supply", "none"]
+            },
+            "input_high_min_v": { "type": ["number", "null"] },
+            "input_low_max_v": { "type": ["number", "null"] },
+            "output_high_max_v": { "description": "null = equals the supply voltage.", "type": ["number", "null"] },
+            "tolerant_5v": { "description": "null = unknown; rules treat unknown as false.", "type": ["boolean", "null"] },
+            "note": { "type": "string" }
+          }
+        },
+        "current_ma": {
+          "type": "object",
+          "required": ["typ", "max"],
+          "additionalProperties": false,
+          "properties": {
+            "idle": { "type": ["number", "null"] },
+            "typ": { "type": ["number", "null"] },
+            "max": { "type": ["number", "null"] },
+            "note": { "type": "string" }
+          }
+        },
+        "surge": {
+          "description": "Short current peaks (motors, servos). Triggers the bulk-capacitor rule.",
+          "type": "object",
+          "required": ["peak_ma", "bulk_cap_uf_min", "reason"],
+          "additionalProperties": false,
+          "properties": {
+            "peak_ma": { "type": "number" },
+            "bulk_cap_uf_min": { "type": "number" },
+            "reason": { "type": "string" }
+          }
+        }
+      }
+    },
+    "interface": {
+      "description": "Section 5.2 of the build plan lists nine types. 'passive' is the tenth, added for parts that never talk to the board themselves (bridges, resistors).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["type", "addresses", "default_address", "id_register", "pullups_onboard"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "i2c" },
+            "addresses": { "type": "array", "minItems": 1, "items": { "$ref": "common.schema.json#/$defs/hexByte" } },
+            "default_address": { "$ref": "common.schema.json#/$defs/hexByte" },
+            "address_select": { "type": "string" },
+            "id_register": {
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["reg", "expect"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "reg": { "$ref": "common.schema.json#/$defs/hexByte" },
+                    "expect": { "type": "array", "minItems": 1, "items": { "$ref": "common.schema.json#/$defs/hexByte" } },
+                    "other_values": {
+                      "description": "Values that identify a lookalike chip.",
+                      "type": "object",
+                      "additionalProperties": { "type": "string" }
+                    }
+                  }
+                }
+              ]
+            },
+            "pullups_onboard": {
+              "type": "object",
+              "required": ["present"],
+              "additionalProperties": false,
+              "properties": {
+                "present": { "enum": ["yes", "no", "varies"] },
+                "ohms": { "type": ["number", "null"] },
+                "to": { "enum": ["supply", "regulated-3v3", "unknown"] }
+              }
+            },
+            "max_khz": { "type": "number" },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "spi" },
+            "mode": { "enum": [0, 1, 2, 3] },
+            "max_mhz": { "type": "number" },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "baud"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "uart" },
+            "baud": { "type": "integer" },
+            "identity_sentence": { "description": "Text the part sends that proves it is alive, e.g. $GP.", "type": "string" },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "out_min_v", "out_max_v"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "analog" },
+            "out_min_v": { "type": "number" },
+            "out_max_v": { "description": "Highest voltage the output can reach at the recommended supply.", "type": "number" },
+            "out_max_v_at_5v": { "description": "Highest output if someone powers it from 5 V. null = unknown.", "type": ["number", "null"] },
+            "ratiometric": { "type": "boolean" },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "output_type", "active_level"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "digital" },
+            "output_type": { "enum": ["push-pull", "open-collector", "switch-to-gnd", "input-only"] },
+            "active_level": { "enum": ["high", "low", "n/a"] },
+            "needs_pullup": { "type": "boolean" },
+            "debounce_ms": { "type": "number" },
+            "protocol": { "description": "Named bit-level protocol on these pins, if any (e.g. hx711).", "type": "string" },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "pulse_kind", "output_type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "pulse" },
+            "pulse_kind": { "enum": ["echo", "frequency", "count"] },
+            "output_type": { "enum": ["push-pull", "open-collector"] },
+            "trigger": {
+              "type": ["object", "null"],
+              "required": ["pin", "pulse_us", "level"],
+              "additionalProperties": false,
+              "properties": {
+                "pin": { "type": "string" },
+                "pulse_us": { "type": "number" },
+                "level": { "enum": ["high", "low"] }
+              }
+            },
+            "pulse_min_us": { "type": "number" },
+            "pulse_max_us": { "type": "number" },
+            "timeout_us": { "type": "number" },
+            "max_hz": { "type": "number" },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "onewire" },
+            "family_code": { "$ref": "common.schema.json#/$defs/hexByte" },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "freq_hz", "pulse_min_us", "pulse_max_us"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "pwm-in" },
+            "freq_hz": { "type": "number" },
+            "pulse_min_us": { "type": "number" },
+            "pulse_max_us": { "type": "number" },
+            "neutral_us": { "type": "number" },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "load_kind", "current_ma", "inductive", "polarized", "needs_series_resistor", "drive"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "load" },
+            "load_kind": { "enum": ["led", "buzzer", "motor", "relay", "resistive"] },
+            "current_ma": { "description": "Current at rated voltage. For LEDs, the absolute maximum.", "type": "number" },
+            "inductive": { "type": "boolean" },
+            "polarized": { "type": "boolean" },
+            "needs_series_resistor": { "type": "boolean" },
+            "forward_voltage_v": {
+              "type": ["object", "null"],
+              "required": ["min", "typ", "max"],
+              "additionalProperties": false,
+              "properties": {
+                "min": { "type": "number" },
+                "typ": { "type": "number" },
+                "max": { "type": "number" }
+              }
+            },
+            "drive": {
+              "description": "direct-gpio: within the board's per-pin design limit. needs-driver: rules add a transistor. module-has-driver: a signal pin switches an onboard transistor.",
+              "enum": ["direct-gpio", "needs-driver", "module-has-driver"]
+            },
+            "active_level": { "enum": ["high", "low"] },
+            "note": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "passive_kind"],
+          "additionalProperties": false,
+          "properties": {
+            "type": { "const": "passive" },
+            "passive_kind": { "enum": ["bridge", "resistor", "capacitor", "diode", "potentiometer"] },
+            "value_required": { "description": "True when a plan entry must carry a value (e.g. 220R).", "type": "boolean" },
+            "tolerance_pct": { "type": "number" },
+            "power_rating_w": { "type": "number" },
+            "bridge_ohm": {
+              "type": "object",
+              "required": ["min", "max"],
+              "additionalProperties": false,
+              "properties": { "min": { "type": "number" }, "max": { "type": "number" } }
+            },
+            "rated_output_mv_per_v": { "type": "number" },
+            "note": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "selfTest": {
+      "description": "How the board proves this part is wired and alive. command is a firmware protocol command (docs/contracts/firmware-serial-protocol.md).",
+      "type": "object",
+      "required": ["method", "command", "params", "pass", "needs_user", "if_fail"],
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "i2c-id", "i2c-ack-then-observe", "hx711-read", "pulse-echo", "count-pulses",
+            "adc-range", "digital-edge-prompt", "output-observe", "servo-sweep-observe"
+          ]
+        },
+        "command": { "type": "string" },
+        "params": { "type": "object" },
+        "pass": { "description": "Pass criteria, evaluated by the host against the command result.", "type": "object" },
+        "needs_user": { "description": "True when a person must do or confirm something.", "type": "boolean" },
+        "prompt": { "type": "string" },
+        "via_host": { "description": "True when the test runs through the part that hosts this one.", "type": "boolean" },
+        "if_fail": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/failureHint" } }
+      }
+    }
+  }
+}

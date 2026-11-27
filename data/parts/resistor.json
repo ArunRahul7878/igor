@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "id": "resistor",
+  "kind": "passive",
+  "identity": {
+    "name": "Resistor, through-hole, 1/4 W",
+    "category": "passive",
+    "summary": "Generic resistor. Every plan entry carries its value (220R, 2.2k, 4.7k). Used for LED current limiting, dividers and pull-ups.",
+    "aliases": ["resistor", "220 ohm resistor", "330 ohm resistor", "1k resistor", "10k resistor", "pull-up resistor", "current limiting resistor"],
+    "markings": [
+      { "text": "colour bands", "where": "body", "note": "Four bands on 5 % parts, five bands on 1 % parts." }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "carbon-5pct",
+      "name": "5 % carbon film (beige body, four bands)",
+      "how_to_tell": "Beige or tan body, last band gold.",
+      "default": true,
+      "pin_order": ["1", "2"]
+    },
+    {
+      "id": "metal-1pct",
+      "name": "1 % metal film (blue body, five bands)",
+      "how_to_tell": "Blue body, last band brown.",
+      "pin_order": ["1", "2"],
+      "interface": { "tolerance_pct": 1 }
+    }
+  ],
+  "pins": [
+    { "id": "1", "label": "either leg", "label_variants": ["a", "A", "left"], "role": "terminal", "direction": "passive", "connects_to": "any" },
+    { "id": "2", "label": "other leg", "label_variants": ["b", "B", "right"], "role": "terminal", "direction": "passive", "connects_to": "any" }
+  ],
+  "electrical": {
+    "supply": null,
+    "logic": { "family": "none", "tolerant_5v": null },
+    "current_ma": { "idle": 0, "typ": null, "max": null, "note": "Set by the circuit. The rules check dissipation against power_rating_w." }
+  },
+  "interface": {
+    "type": "passive",
+    "passive_kind": "resistor",
+    "value_required": true,
+    "tolerance_pct": 5,
+    "power_rating_w": 0.25,
+    "note": "Worst-case analysis uses tolerance_pct of the chosen variant."
+  },
+  "runtime": { "driver": "none", "readings": [], "actions": [] },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "legs",
+    "pitch_mm": 2.54,
+    "body_mm": { "l": 6.3, "w": 2.4 },
+    "note": "Bend the legs and span at least three holes."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "value",
+        "title": "Resistor value",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:1",
+        "black": "pin:2",
+        "expect": { "min": 0, "max": 100000000, "unit": "ohm" },
+        "why": "Colour bands are easy to misread: 220 ohm and 2.2 kilohm differ by one band. The planner replaces this placeholder range with the plan value plus or minus tolerance (and 1 % for the meter).",
+        "protects_against": ["wrong-value"],
+        "if_fail": [
+          { "reading": "Ten times too high or too low", "likely": "Wrong multiplier band.", "fix": "Pick another resistor and measure it before fitting." },
+          { "reading": "Reading drifts or is lower than expected", "likely": "Your fingers are touching both probe tips.", "fix": "Hold the resistor by one leg only." }
+        ]
+      }
+    ],
+    "self_test": null
+  },
+  "code": null,
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude. Added so the example plans stay inside the library; not one of the ten requested cards.",
+    "builds_passed": 0,
+    "sources": [
+      { "title": "SparkFun: Resistors tutorial (colour code, power rating)", "url": "https://learn.sparkfun.com/tutorials/resistors", "kind": "tutorial", "accessed": "2026-11-28" }
+    ],
+    "hand_checks": [
+      { "id": "kit-tolerance", "what": "Tolerance of the resistors in your kit.", "how": "Read the last band; measure five of one value.", "expect": "Gold = 5 %. All five within 5 % of the marked value.", "affects": ["interface.tolerance_pct", "variants"], "safety": true, "done": false, "result": null },
+      { "id": "power-rating", "what": "They are 1/4 W parts.", "how": "Body length about 6 mm. 1/8 W parts are about 3.5 mm.", "expect": "About 6 mm.", "affects": ["interface.power_rating_w"], "done": false, "result": null }
+    ]
+  }
+}

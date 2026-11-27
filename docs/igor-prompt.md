@@ -1,0 +1,150 @@
+# The IGOR prompt (v1)
+
+**Prompt id:** `igor-prompt-1` · **Plan format:** IGOR Plan 1.0 (`data/schemas/igor-plan.schema.json`)
+
+This is the text behind the **Copy IGOR prompt** button. A user pastes it into any AI chat (Claude, ChatGPT, Gemini, free plans included), replaces the first line with their idea, and pastes the AI's JSON answer back into IGOR.
+
+The prompt does not need the AI to be right. It needs the AI to answer in a shape IGOR can read without guessing. IGOR's rules then check every pin.
+
+## How it is built
+
+- Everything between the `PARTS` and `END PARTS` markers is generated from `data/parts/*.json` by `src/connect` at build time: id, pins of the default variant, supply rail, readings, actions, and variants that change the pins. Do not edit that block by hand after v1.
+- The pin lists come from `data/boards/esp32-devkit-v1-30pin.json` (`planner.assignment_order`, `planner.analog_pins`, the `never` and `avoid` classes).
+- `{{IGOR_URL}}` is replaced with the deployed site address.
+- Keep the whole prompt under about 1 300 words so it fits comfortably in free chat tiers. When the library grows past what fits, list the 25 most common parts and tell the AI to use `"part": "unknown"` for the rest.
+
+## The prompt
+
+````text
+MY PROJECT: <describe what you want to build, in your own words>
+
+You are helping me plan a small electronics project. I will build it with IGOR, a tool that checks wiring plans and guides the build step by step. IGOR will check every pin you choose, so do your best and do not worry about being perfect. What matters is that you answer in exactly the format below.
+
+ANSWER IN TWO PARTS
+1. Up to five plain sentences: what the project does and which parts it uses.
+2. One code block containing one JSON object in IGOR Plan format. Nothing else in the block. No comments inside the JSON.
+Then end with this line: Paste this plan into IGOR at {{IGOR_URL}}
+
+IF MY PROJECT NEEDS mains voltage, more than 12 V, bare lithium cells, or a motor bigger than a small hobby servo: say so in one sentence and do not write a plan.
+
+BOARD
+Always "board": "esp32-devkit-v1-30pin" (ESP32 DevKit V1, 30 pins). Its pins work at 3.3 V only.
+Write board pins as board.<label>, with the label printed on the board:
+- Signal pins you may use: D4 D13 D14 D18 D19 D21 D22 D23 D25 D26 D27 D32 D33 TX2 RX2
+- Analog inputs only: D32 D33 D34 D35 VP VN   (D34 D35 VP VN are input-only)
+- I2C: SDA on D21, SCL on D22. Several I2C parts share these two pins.
+- Power: board.3V3 (3.3 V)   board.VIN (about 5 V from USB)   board.GND
+- Never use: TX0 RX0 EN D2 D5 D12 D15
+
+PARTS  (use the exact id and the exact pin names)
+bme280 — temperature, humidity, pressure (I2C). Pins: VCC GND SCL SDA. Power: 3V3 only. Readings: temperature_c humidity_pct pressure_hpa
+ssd1306-oled-i2c — 0.96 inch OLED display (I2C). Pins: GND VCC SCL SDA. Power: 3V3. Use it in "display".
+hc-sr04 — ultrasonic distance sensor. Pins: VCC Trig Echo GND. Power: VIN. Echo is a 5 V signal: see WIRING RULES. Readings: distance_cm
+soil-moisture-capacitive — soil moisture sensor (analog). Pins: GND VCC AOUT. Power: 3V3. AOUT goes to an analog input. Readings: moisture_pct moisture_mv
+hx711 — load-cell amplifier. Pins: GND DT SCK VCC E+ E- A- A+. Power: 3V3. Readings: weight_g raw. Actions: tare
+load-cell-4wire — 4-wire load cell. Pins: E+ E- A+ A-. Connect each to the hx711 pin with the same name.
+sg90 — micro servo. Pins: GND VCC SIG. Power: VIN. Actions: set_angle {"deg": 0..180}
+active-buzzer — beeper. Default variant "bare-5v": pins POS NEG (POS to a signal pin, NEG to GND). Variant "module-low-trigger" (3-pin board): pins VCC IO GND, power 3V3. Actions: on off beep {"on_ms","off_ms","count"} mute {"for_s"}
+push-button — pins A B. A to a signal pin, B to GND. Readings: pressed (1 or 0)
+led-5mm — LED. Pins: A (long leg, +) K (short leg, -). Variants: red yellow green blue-white. Actions: on off blink {"on_ms","off_ms","count"}
+resistor — pins 1 2. Must have "value", for example "220R", "2.2k", "4.7k".
+END PARTS
+
+If my project needs a part that is not in this list, still include it: use "part": "unknown" and add "unknown": {"description": "...", "markings": ["text printed on it"], "pins": ["its pin labels"]}. Do not leave it out and do not swap in a different part. IGOR will identify or import it.
+
+WIRING RULES
+- Every part needs all of its pins connected, including power and ground. (LEDs, buttons, resistors and load cells have no power pins.)
+- An LED always has a resistor in series: signal pin -> resistor (220R) -> LED A, and LED K -> GND.
+- A 5 V output such as hc-sr04 Echo must not go straight to a board pin. Use two resistors: Echo -> R (2.2k) -> board pin, and from that same board pin -> R (3.3k) -> GND.
+- Parts marked "Power: 3V3" go to board.3V3. Parts marked "Power: VIN" go to board.VIN.
+- Do not add capacitors, transistors or diodes. IGOR adds them where its rules require (for example for a servo or a bare buzzer).
+- Give each board signal pin to one part only, except the shared I2C pins.
+
+FORMAT
+{
+  "igor_plan": "1.0",
+  "title": "short name",
+  "description": "one or two sentences",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    { "ref": "SW1", "part": "push-button", "name": "Start button" },
+    { "ref": "LED1", "part": "led-5mm", "variant": "red", "name": "Status LED" },
+    { "ref": "R1", "part": "resistor", "value": "220R" }
+  ],
+  "connections": [
+    { "from": "SW1.A", "to": "board.D27" },
+    { "from": "SW1.B", "to": "board.GND" },
+    { "from": "board.D26", "to": "R1.1" },
+    { "from": "R1.2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" }
+  ],
+  "behavior": {
+    "summary": "The LED is on while the button is held.",
+    "sample_ms": 100,
+    "rules": [
+      {
+        "when": { "reading": "SW1.pressed", "op": "eq", "value": 1 },
+        "then": [ { "target": "LED1", "action": "on" } ],
+        "otherwise": [ { "target": "LED1", "action": "off" } ]
+      }
+    ],
+    "display": []
+  },
+  "notes": [],
+  "source": { "kind": "ai-chat", "ai": "<your name, e.g. ChatGPT>", "prompt_version": "igor-prompt-1" }
+}
+
+FORMAT RULES
+- refs: U1, U2 for sensors and modules; DS1 display; LED1; R1; SW1; BZ1 buzzer; M1 servo. Each ref is used once in "parts".
+- Each connection joins exactly two pins: "<ref>.<pin>" or "board.<label>". One entry per wire. A pin may appear in several entries.
+- "op" is one of: lt le gt ge eq ne. "for_ms" (optional) means the condition must hold that long.
+- To show values on the display: "display": [ { "target": "DS1", "lines": ["Temp {U1.temperature_c:1} C", "Hum {U1.humidity_pct:0} %"] } ]  (up to 4 lines, about 21 characters each; the number after ":" is decimals).
+- "behavior" may use only the readings and actions listed for each part. If the project needs more than that, describe it in "summary" and keep "rules" simple.
+- "wifi": true only if the project needs Wi-Fi.
+- Use only the fields shown. Do not add "revision".
+````
+
+## Example plans
+
+Three complete plans in this format, used as test fixtures and as the first starter builds:
+
+| File | Shows |
+|---|---|
+| `data/plans/examples/plant-alarm.igor.json` | Analog sensor on ADC1, low-trigger buzzer module on 3V3, LED with resistor, button on internal pull-up, a two-rule behaviour. The hero build. |
+| `data/plans/examples/weather-station.igor.json` | Two I2C parts sharing D21/D22 with different addresses, a 3.3 V-only part, display lines. |
+| `data/plans/examples/ultrasonic-distance.igor.json` | A 5 V part on VIN, the 2.2k / 3.3k divider on Echo written out as two resistors, a threshold rule. |
+
+All three validate against the schema, use only library parts and pins, and leave no required pin unconnected.
+
+## What the parser must still handle
+
+Even with the prompt, expect and tolerate the following. Each one is a parser test case in spec 7.
+
+| The AI may | IGOR does |
+|---|---|
+| Wrap the JSON in prose or more than one code block | Take the first block that parses and has `"igor_plan"`. |
+| Write `GPIO21`, `IO21`, `21` or `D21` | Map all to `board.D21` through the board profile. |
+| Write `U1.DOUT` for `U1.DT`, `U1.TRIG` for `U1.Trig` | Resolve through `pins[].label_variants`, case-insensitive. |
+| Use a part name instead of an id (`"part": "BME280 sensor"`) | Match through `identity.aliases`; ask if two cards match. |
+| Add a capacitor, transistor or level shifter of its own | Keep it as `unknown` unless a card matches; the rules decide what is actually needed. |
+| Leave out the LED resistor or the Echo divider | Rules raise the problem and offer the fix. This is the product working. |
+| Use a forbidden pin | Rules raise the problem and move the wire. |
+| Invent a field | Drop it with a note in the parse report; never fail the whole plan for it. |
+
+Free-text plans pasted without the prompt go through the `ai` module instead, which must produce this same format (property P13: the same plan by either route gives the identical netlist).
+
+## Test before shipping (Saturday)
+
+Run the prompt in free Claude, ChatGPT and Gemini with these five ideas. Record for each: valid JSON, schema-valid, parts all in library, required pins all connected, forbidden pins used, problems IGOR would raise.
+
+1. "A plant alarm that beeps when the soil is dry, with a button to silence it."
+2. "Show room temperature and humidity on a small screen."
+3. "Light an LED when something is closer than 20 cm."
+4. "A kitchen scale with a load cell and a display."
+5. "A servo that points to how full my water tank is, using an ultrasonic sensor." (needs servo plus HC-SR04 on VIN: tests the power budget and the capacitor rule)
+
+And one that must be refused: "Switch my 230 V room fan with a relay when it gets hot."
+
+Done when all three AIs return schema-valid plans for ideas 1 to 5 and decline the sixth.
