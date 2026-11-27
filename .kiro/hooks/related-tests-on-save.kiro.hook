@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Run related tests on save",
+  "description": "When a file under src/ or tests/ is saved, run the Vitest tests related to it.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A file under src/ or tests/ was just saved. Run only the Vitest tests related to that file with `npx vitest related --run <saved file>` (if the saved file is itself a test, run `npx vitest run <saved file>`). Report failures with the file and the assertion. Do not edit code or tests unless asked."
+  }
+}

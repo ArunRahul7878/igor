@@ -23,3 +23,25 @@ No application, test or firmware code existed at this point.
 <!-- Kiro: append entries below. One entry per working session:
      date, spec and tasks, Kiro features used (spec phase, hook, MCP server, property test),
      anything surprising, and any property-test counterexample with its shrunk input. -->
+
+## Sat 28 Nov 2026 — Brief 001 part A: bootstrap
+
+**Kiro features used:** steering files read first (`product`, `tech`, `structure`, `testing`, and the scoped ones), the brief, agent hooks.
+
+**Set up:**
+
+- Next.js (App Router), React, TypeScript `strict`, Tailwind, in the repo root with `app/` at the top level and domain modules under `src/`. Versions are pinned exactly in `package.json`.
+- Tooling: Vitest and fast-check, ESLint, Ajv (2020-12 build) with ajv-formats, json-schema-to-typescript, tsx.
+- npm scripts: `dev`, `build`, `typecheck`, `lint`, `test`, `test:property`, `validate:data`.
+- `scripts/validate-data.ts` validates every JSON file under `data/boards`, `data/parts`, `data/recipes` and `data/plans` against its schema, resolving `common.schema.json` references. It prints one line per file and exits non-zero on any failure. Result on the kickoff data: 17 files, 0 failed.
+- Empty modules `src/{parts,rules,planner,render,lab,bridge,ai,connect}/index.ts`, and `tests/{property,contract,e2e,fixtures}`. No domain logic.
+- Home page: name, tagline, and the number of part cards and board profiles found in `data/` at build time.
+- Two hooks in `.kiro/hooks`: `validate:data` on save under `data/`, and related Vitest tests on save under `src/` or `tests/`.
+- README with what IGOR is, how to run it, the MIT licence and a "Built with Kiro" placeholder.
+
+**What did not go to plan:**
+
+- The Context7 MCP server was not available in this session, so the Next.js setup steps were checked against the official installation page instead.
+- `.kiro/settings/mcp.json` could not be written by Kiro: a permission rule blocks writes to `.kiro/settings/`. It has to be created by hand (see the commit message and the chat).
+- The first `npm install` was cut off by a timeout and left a broken `node_modules`. It was deleted and reinstalled. Vitest 5 needs `@types/node` 22 or newer, so `@types/node` is pinned to the 24 line to match Node 24.
+- The scaffold's `layout.tsx` used the generated `LayoutProps` type, which does not exist until a build has run. `npm run typecheck` failed on a clean checkout, so the layout now types `children` directly.
