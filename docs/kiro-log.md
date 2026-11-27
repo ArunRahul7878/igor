@@ -45,3 +45,8 @@ No application, test or firmware code existed at this point.
 - `.kiro/settings/mcp.json` could not be written by Kiro: a permission rule blocks writes to `.kiro/settings/`. It has to be created by hand (see the commit message and the chat).
 - The first `npm install` was cut off by a timeout and left a broken `node_modules`. It was deleted and reinstalled. Vitest 5 needs `@types/node` 22 or newer, so `@types/node` is pinned to the 24 line to match Node 24.
 - The scaffold's `layout.tsx` used the generated `LayoutProps` type, which does not exist until a build has run. `npm run typecheck` failed on a clean checkout, so the layout now types `children` directly.
+
+**Follow-ups after review:**
+
+- `.kiro/settings/mcp.json` was added by hand by Arun, with the Context7 and Playwright MCP servers. Kiro did not edit it.
+- The tests-on-save hook was an `askAgent` hook, which spends credits on every save and can fire mid-edit. It is now a `runCommand` hook that runs `npm test` on save under `src/` or `tests/`.
