@@ -6,14 +6,36 @@
     "name": "Capacitive soil moisture sensor v1.2",
     "category": "sensor",
     "summary": "Analog sensor: output voltage falls as the soil gets wetter. Three pins.",
-    "aliases": ["capacitive soil moisture sensor", "soil moisture sensor", "soil sensor", "capacitive soil sensor v1.2", "capacitive soil sensor v2.0", "SEN0193", "moisture sensor"],
+    "aliases": [
+      "capacitive soil moisture sensor",
+      "soil moisture sensor",
+      "soil sensor",
+      "capacitive soil sensor v1.2",
+      "capacitive soil sensor v2.0",
+      "SEN0193",
+      "moisture sensor"
+    ],
     "markings": [
-      { "text": "Capacitive Soil Moisture Sensor v1.2", "where": "silkscreen" },
-      { "text": "GND VCC AOUT", "where": "silkscreen", "note": "Often misprinted AUOT." },
-      { "text": "TLC555", "where": "chip", "note": "Clones may carry NE555, which does not work properly at 3.3 V." }
+      {
+        "text": "Capacitive Soil Moisture Sensor v1.2",
+        "where": "silkscreen"
+      },
+      {
+        "text": "GND VCC AOUT",
+        "where": "silkscreen",
+        "note": "Often misprinted AUOT."
+      },
+      {
+        "text": "TLC555",
+        "where": "chip",
+        "note": "Clones may carry NE555, which does not work properly at 3.3 V."
+      }
     ],
     "lookalikes": [
-      { "name": "Resistive soil sensor (two bare metal prongs, YL-69 / FC-28)", "how_to_tell": "Fork with two exposed metal legs and a separate small board. A different part; it corrodes." }
+      {
+        "name": "Resistive soil sensor (two bare metal prongs, YL-69 / FC-28)",
+        "how_to_tell": "Fork with two exposed metal legs and a separate small board. A different part; it corrodes."
+      }
     ],
     "image": null
   },
@@ -23,19 +45,51 @@
       "name": "v1.2",
       "how_to_tell": "Black board about 98 mm long with a white line across it; printed v1.2.",
       "default": true,
-      "pin_order": ["GND", "VCC", "AOUT"]
+      "pin_order": [
+        "GND",
+        "VCC",
+        "AOUT"
+      ]
     },
     {
       "id": "v2-0",
       "name": "v2.0",
       "how_to_tell": "Printed v2.0. Same three pins.",
-      "pin_order": ["GND", "VCC", "AOUT"]
+      "pin_order": [
+        "GND",
+        "VCC",
+        "AOUT"
+      ]
     }
   ],
   "pins": [
-    { "id": "GND", "label": "GND", "role": "ground", "direction": "power", "wire_color": "black" },
-    { "id": "VCC", "label": "VCC", "role": "power", "direction": "power", "wire_color": "red" },
-    { "id": "AOUT", "label": "AOUT", "label_variants": ["AUOT", "A", "SIG", "OUT"], "role": "analog-out", "direction": "out", "wire_color": "yellow" }
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "ground",
+      "direction": "power",
+      "wire_color": "black"
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "role": "power",
+      "direction": "power",
+      "wire_color": "red"
+    },
+    {
+      "id": "AOUT",
+      "label": "AOUT",
+      "label_variants": [
+        "AUOT",
+        "A",
+        "SIG",
+        "OUT"
+      ],
+      "role": "analog-out",
+      "direction": "out",
+      "wire_color": "yellow"
+    }
   ],
   "electrical": {
     "supply": {
@@ -46,13 +100,20 @@
       "recommended_rail": "3V3",
       "note": "IGOR uses 3V3 so the output cannot exceed 3.3 V whatever the clone does."
     },
-    "logic": { "family": "none", "tolerant_5v": null },
-    "current_ma": { "idle": null, "typ": 5, "max": 8 }
+    "logic": {
+      "family": "none",
+      "tolerant_5v": null
+    },
+    "current_ma": {
+      "idle": null,
+      "typ": 5,
+      "max": 8
+    }
   },
   "interface": {
     "type": "analog",
-    "out_min_v": 0.0,
-    "out_max_v": 3.0,
+    "out_min_v": 0,
+    "out_max_v": 3,
     "out_max_v_at_5v": null,
     "ratiometric": false,
     "note": "The vendor quotes 0 to 3.0 V. In practice about 2.2 to 2.8 V in dry air and 1.0 to 1.6 V in water. Clones without the on-board regulator may output more when fed 5 V."
@@ -60,49 +121,102 @@
   "runtime": {
     "driver": "adc",
     "readings": [
-      { "id": "moisture_mv", "unit": "mV", "description": "Raw output voltage. Higher is drier.", "calibration": "none" },
-      { "id": "moisture_pct", "unit": "%", "description": "0 = dry air, 100 = in water, after a two-point calibration.", "calibration": "two-point" }
+      {
+        "id": "moisture_mv",
+        "unit": "mV",
+        "description": "Raw output voltage. Higher is drier.",
+        "calibration": "none"
+      },
+      {
+        "id": "moisture_pct",
+        "unit": "%",
+        "description": "0 = dry air, 100 = in water, after a two-point calibration.",
+        "calibration": "two-point"
+      }
     ],
     "actions": []
   },
   "physical": {
     "mount": "flying-leads",
     "connector": "wire-leads",
-    "pitch_mm": 2.0,
-    "body_mm": { "l": 98, "w": 23 },
+    "pitch_mm": 2,
+    "body_mm": {
+      "l": 98,
+      "w": 23
+    },
     "note": "Comes with a 3-wire JST PH lead. The loose ends are female or bare; add male jumper pins to reach the breadboard. Insert in soil only up to the white line; the electronics above it are not sealed."
   },
   "checks": {
     "meter": [
       {
-        "id": "output-in-air",
-        "title": "Output in dry air",
-        "phase": "powered",
-        "mode": "dc-voltage",
-        "red": "pin:AOUT",
         "black": "pin:GND",
-        "user_action": "Hold the sensor in the air, not touching the blade.",
-        "expect": { "min": 1.8, "max": 3.0, "unit": "V" },
-        "why": "Proves the sensor's oscillator is running and the output is safe for the board.",
-        "protects_against": ["broken-part"],
+        "expect": {
+          "max": 3,
+          "min": 1.8,
+          "unit": "V"
+        },
+        "id": "output-in-air",
         "if_fail": [
-          { "reading": "0 V", "likely": "No power to the sensor, or VCC and GND swapped.", "fix": "Unplug USB and check the three wires against the step." },
-          { "reading": "Above 3.3 V", "likely": "Sensor is on VIN and has no regulator.", "fix": "Unplug USB now. Move VCC to 3V3." },
-          { "reading": "Stuck near 0.1 to 0.5 V", "likely": "Clone with an NE555 chip, which does not run at 3.3 V.", "fix": "Read the chip marking. Replace with a TLC555 version." }
-        ]
+          {
+            "fix": "Unplug USB and check the three wires against the step.",
+            "likely": "No power to the sensor, or VCC and GND swapped.",
+            "reading": "0 V"
+          },
+          {
+            "fix": "Unplug USB now. Move VCC to 3V3.",
+            "likely": "Sensor is on VIN and has no regulator.",
+            "reading": "Above 3.3 V"
+          },
+          {
+            "fix": "Read the chip marking. Replace with a TLC555 version.",
+            "likely": "Clone with an NE555 chip, which does not run at 3.3 V.",
+            "reading": "Stuck near 0.1 to 0.5 V"
+          }
+        ],
+        "mode": "dc-voltage",
+        "phase": "powered",
+        "protects_against": [
+          "broken-part"
+        ],
+        "red": "pin:AOUT",
+        "title": "Output in dry air",
+        "user_action": "Hold the sensor in the air, not touching the blade.",
+        "why": "Proves the sensor's oscillator is running and the output is safe for the board."
       }
     ],
     "self_test": {
       "method": "adc-range",
       "command": "adc_read",
-      "params": { "samples": 32 },
-      "pass": { "phases": ["air", "water"], "air_mv_min": 1500, "air_mv_max": 3100, "wet_drop_min_mv": 400 },
+      "params": {
+        "samples": 32
+      },
+      "pass": {
+        "air_mv_max": 3100,
+        "air_mv_min": 1500,
+        "phases": [
+          "air",
+          "water"
+        ],
+        "wet_drop_min_mv": 400
+      },
       "needs_user": true,
       "prompt": "First hold the sensor in the air. When asked, dip the blade in a glass of water up to the white line.",
       "if_fail": [
-        { "reading": "Reads 0 mV", "likely": "AOUT wire on the wrong pin, or the sensor has no power.", "fix": "Check AOUT goes to the analog pin in the step." },
-        { "reading": "No change between air and water", "likely": "Faulty sensor, or the AOUT wire is floating.", "fix": "Measure AOUT with the meter in air and in water. If the meter shows a change, the wire to the board is wrong." },
-        { "reading": "Reading keeps drifting for many seconds", "likely": "Clone with the 1 megohm discharge resistor not connected.", "fix": "Usable but slow. A 1 megohm resistor from AOUT to GND fixes it." }
+        {
+          "reading": "Reads 0 mV",
+          "likely": "AOUT wire on the wrong pin, or the sensor has no power.",
+          "fix": "Check AOUT goes to the analog pin in the step."
+        },
+        {
+          "reading": "No change between air and water",
+          "likely": "Faulty sensor, or the AOUT wire is floating.",
+          "fix": "Measure AOUT with the meter in air and in water. If the meter shows a change, the wire to the board is wrong."
+        },
+        {
+          "reading": "Reading keeps drifting for many seconds",
+          "likely": "Clone with the 1 megohm discharge resistor not connected.",
+          "fix": "Usable but slow. A 1 megohm resistor from AOUT to GND fixes it."
+        }
       ]
     }
   },
@@ -123,16 +237,92 @@
     "drafted_by": "Claude, from the sources below",
     "builds_passed": 0,
     "sources": [
-      { "title": "DFRobot SEN0193 Capacitive Soil Moisture Sensor wiki", "url": "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193", "kind": "vendor-page", "accessed": "2026-11-28", "note": "3.3 to 5.5 V, output 0 to 3.0 V, 5 mA. This is the original; v1.2 boards are clones of it." },
-      { "title": "DFRobot SEN0193 product page", "url": "https://www.dfrobot.com/product-1385.html", "kind": "vendor-page", "accessed": "2026-11-28" }
+      {
+        "title": "DFRobot SEN0193 Capacitive Soil Moisture Sensor wiki",
+        "url": "https://wiki.dfrobot.com/Capacitive_Soil_Moisture_Sensor_SKU_SEN0193",
+        "kind": "vendor-page",
+        "accessed": "2026-11-28",
+        "note": "3.3 to 5.5 V, output 0 to 3.0 V, 5 mA. This is the original; v1.2 boards are clones of it."
+      },
+      {
+        "title": "DFRobot SEN0193 product page",
+        "url": "https://www.dfrobot.com/product-1385.html",
+        "kind": "vendor-page",
+        "accessed": "2026-11-28"
+      }
     ],
     "hand_checks": [
-      { "id": "chip-marking", "what": "Timer chip on your board.", "how": "Read the 8-pin chip with a magnifier.", "expect": "TLC555 (or TL555). NE555 means a bad clone.", "affects": ["identity.markings"], "done": false, "result": null },
-      { "id": "regulator-present", "what": "The 3-legged regulator is fitted.", "how": "Look for a small SOT-23 part marked 662K near the connector.", "expect": "Present.", "affects": ["interface.out_max_v_at_5v"], "safety": true, "done": false, "result": null },
-      { "id": "air-water-voltages", "what": "Output in air and in water on 3V3.", "how": "Meter on AOUT in air, then with the blade in water to the line.", "expect": "Air about 2.2 to 2.8 V, water about 1.0 to 1.6 V. Record both.", "affects": ["interface", "checks.meter[output-in-air].expect", "checks.self_test.pass"], "done": false, "result": null },
-      { "id": "output-at-5v", "what": "Highest output if powered from VIN.", "how": "Sensor alone on VIN, AOUT not connected to the board. Measure AOUT in air.", "expect": "Still under 3.3 V on a board with a regulator.", "affects": ["interface.out_max_v_at_5v"], "safety": true, "done": false, "result": null },
-      { "id": "pin-order", "what": "Printed pin order and wire colours of the supplied lead.", "how": "Read the silkscreen; follow each wire.", "expect": "GND VCC AOUT; black, red, yellow.", "affects": ["pins"], "safety": true, "done": false, "result": null },
-      { "id": "response-time", "what": "How fast the reading settles.", "how": "Dip in water and watch the meter.", "expect": "Under one second. Many seconds means the 1 megohm resistor is not connected.", "affects": ["checks.self_test"], "done": false, "result": null }
+      {
+        "id": "chip-marking",
+        "what": "Timer chip on your board.",
+        "how": "Read the 8-pin chip with a magnifier.",
+        "expect": "TLC555 (or TL555). NE555 means a bad clone.",
+        "affects": [
+          "identity.markings"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "regulator-present",
+        "what": "The 3-legged regulator is fitted.",
+        "how": "Look for a small SOT-23 part marked 662K near the connector.",
+        "expect": "Present.",
+        "affects": [
+          "interface.out_max_v_at_5v"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "air-water-voltages",
+        "what": "Output in air and in water on 3V3.",
+        "how": "Meter on AOUT in air, then with the blade in water to the line.",
+        "expect": "Air about 2.2 to 2.8 V, water about 1.0 to 1.6 V. Record both.",
+        "affects": [
+          "interface",
+          "checks.meter[output-in-air].expect",
+          "checks.self_test.pass"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "output-at-5v",
+        "what": "Highest output if powered from VIN.",
+        "how": "Sensor alone on VIN, AOUT not connected to the board. Measure AOUT in air.",
+        "expect": "Still under 3.3 V on a board with a regulator.",
+        "affects": [
+          "interface.out_max_v_at_5v"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pin-order",
+        "what": "Printed pin order and wire colours of the supplied lead.",
+        "how": "Read the silkscreen; follow each wire.",
+        "expect": "GND VCC AOUT; black, red, yellow.",
+        "affects": [
+          "pins"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "response-time",
+        "what": "How fast the reading settles.",
+        "how": "Dip in water and watch the meter.",
+        "expect": "Under one second. Many seconds means the 1 megohm resistor is not connected.",
+        "affects": [
+          "checks.self_test"
+        ],
+        "done": false,
+        "result": null
+      }
     ]
   },
   "notes": [

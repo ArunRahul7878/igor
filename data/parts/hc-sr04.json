@@ -6,15 +6,38 @@
     "name": "HC-SR04 ultrasonic distance sensor",
     "category": "sensor",
     "summary": "Measures 2 cm to 4 m by timing an echo. Needs 5 V, and its Echo pin outputs 5 V, which is too high for the ESP32 without a divider.",
-    "aliases": ["HC-SR04", "HCSR04", "ultrasonic sensor", "ultrasonic distance sensor", "ultrasonic ranging module", "sonar sensor"],
+    "aliases": [
+      "HC-SR04",
+      "HCSR04",
+      "ultrasonic sensor",
+      "ultrasonic distance sensor",
+      "ultrasonic ranging module",
+      "sonar sensor"
+    ],
     "markings": [
-      { "text": "HC-SR04", "where": "silkscreen" },
-      { "text": "Vcc Trig Echo Gnd", "where": "silkscreen" },
-      { "text": "T R", "where": "silkscreen", "note": "Beside the two round transducers." }
+      {
+        "text": "HC-SR04",
+        "where": "silkscreen"
+      },
+      {
+        "text": "Vcc Trig Echo Gnd",
+        "where": "silkscreen"
+      },
+      {
+        "text": "T R",
+        "where": "silkscreen",
+        "note": "Beside the two round transducers."
+      }
     ],
     "lookalikes": [
-      { "name": "HC-SR04P / HC-SR04+ / RCWL-1601 (3 to 5.5 V versions)", "how_to_tell": "Marked HC-SR04P, HC-SR04+ or RCWL-1601 on the back. See the 3V3 variant." },
-      { "name": "US-100", "how_to_tell": "Five pins and a jumper on the back." }
+      {
+        "name": "HC-SR04P / HC-SR04+ / RCWL-1601 (3 to 5.5 V versions)",
+        "how_to_tell": "Marked HC-SR04P, HC-SR04+ or RCWL-1601 on the back. See the 3V3 variant."
+      },
+      {
+        "name": "US-100",
+        "how_to_tell": "Five pins and a jumper on the back."
+      }
     ],
     "image": null
   },
@@ -24,30 +47,85 @@
       "name": "Standard HC-SR04 (5 V only)",
       "how_to_tell": "Marked HC-SR04 with no P or +. A silver crystal can sits on the front between the transducers on most boards.",
       "default": true,
-      "pin_order": ["VCC", "Trig", "Echo", "GND"]
+      "pin_order": [
+        "VCC",
+        "Trig",
+        "Echo",
+        "GND"
+      ]
     },
     {
       "id": "hc-sr04p-3v3",
       "name": "HC-SR04P / HC-SR04+ / RCWL-1601 (3 to 5.5 V)",
       "how_to_tell": "Marked HC-SR04P, HC-SR04+ or RCWL-1601.",
-      "pin_order": ["VCC", "Trig", "Echo", "GND"],
+      "pin_order": [
+        "VCC",
+        "Trig",
+        "Echo",
+        "GND"
+      ],
       "electrical": {
-        "supply": { "min_v": 3.0, "typ_v": 3.3, "max_v": 5.5, "abs_max_v": null, "recommended_rail": "3V3" },
-        "logic": { "family": "follows-supply", "tolerant_5v": null }
+        "logic": {
+          "family": "follows-supply",
+          "tolerant_5v": null
+        },
+        "supply": {
+          "abs_max_v": null,
+          "max_v": 5.5,
+          "min_v": 3,
+          "recommended_rail": "3V3",
+          "typ_v": 3.3
+        }
       },
       "notes": "Powered from 3V3 its Echo is 3.3 V, so no divider is needed."
     }
   ],
   "pins": [
-    { "id": "VCC", "label": "Vcc", "label_variants": ["VCC", "5V"], "role": "power", "direction": "power" },
-    { "id": "Trig", "label": "Trig", "label_variants": ["TRIG", "Trigger"], "role": "digital-in", "direction": "in", "notes": "A 10 microsecond high pulse starts a measurement." },
-    { "id": "Echo", "label": "Echo", "label_variants": ["ECHO"], "role": "pulse-out", "direction": "out", "notes": "High for the echo time. Swings to the supply voltage: 5 V on the standard module." },
-    { "id": "GND", "label": "Gnd", "label_variants": ["GND"], "role": "ground", "direction": "power" }
+    {
+      "id": "VCC",
+      "label": "Vcc",
+      "label_variants": [
+        "VCC",
+        "5V"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "Trig",
+      "label": "Trig",
+      "label_variants": [
+        "TRIG",
+        "Trigger"
+      ],
+      "role": "digital-in",
+      "direction": "in",
+      "notes": "A 10 microsecond high pulse starts a measurement."
+    },
+    {
+      "id": "Echo",
+      "label": "Echo",
+      "label_variants": [
+        "ECHO"
+      ],
+      "role": "pulse-out",
+      "direction": "out",
+      "notes": "High for the echo time. Swings to the supply voltage: 5 V on the standard module."
+    },
+    {
+      "id": "GND",
+      "label": "Gnd",
+      "label_variants": [
+        "GND"
+      ],
+      "role": "ground",
+      "direction": "power"
+    }
   ],
   "electrical": {
     "supply": {
       "min_v": 4.5,
-      "typ_v": 5.0,
+      "typ_v": 5,
       "max_v": 5.5,
       "abs_max_v": null,
       "recommended_rail": "5V",
@@ -61,13 +139,21 @@
       "tolerant_5v": true,
       "note": "Trig is described as a TTL input, so a 3.3 V high from the ESP32 should be enough. Echo high equals the supply voltage."
     },
-    "current_ma": { "idle": 2, "typ": 15, "max": 20 }
+    "current_ma": {
+      "idle": 2,
+      "typ": 15,
+      "max": 20
+    }
   },
   "interface": {
     "type": "pulse",
     "pulse_kind": "echo",
     "output_type": "push-pull",
-    "trigger": { "pin": "Trig", "pulse_us": 10, "level": "high" },
+    "trigger": {
+      "pin": "Trig",
+      "pulse_us": 10,
+      "level": "high"
+    },
     "pulse_min_us": 116,
     "pulse_max_us": 23500,
     "timeout_us": 40000,
@@ -76,7 +162,12 @@
   "runtime": {
     "driver": "pulse-echo",
     "readings": [
-      { "id": "distance_cm", "unit": "cm", "description": "Distance to the nearest object, 2 to 400 cm.", "calibration": "none" }
+      {
+        "id": "distance_cm",
+        "unit": "cm",
+        "description": "Distance to the nearest object, 2 to 400 cm.",
+        "calibration": "none"
+      }
     ],
     "actions": []
   },
@@ -84,54 +175,105 @@
     "mount": "breadboard",
     "connector": "male-header",
     "pitch_mm": 2.54,
-    "body_mm": { "l": 45, "w": 20, "h": 15 },
+    "body_mm": {
+      "l": 45,
+      "w": 20,
+      "h": 15
+    },
     "note": "Right-angle header. The module stands at the edge of the breadboard facing outward."
   },
   "checks": {
     "meter": [
       {
-        "id": "supply-not-shorted",
-        "title": "Module supply is not shorted",
-        "phase": "part-alone",
-        "mode": "resistance",
-        "red": "pin:VCC",
         "black": "pin:GND",
-        "expect": { "min": 200, "max": 100000000, "unit": "ohm" },
-        "why": "A shorted module would pull down the 5 V rail.",
-        "protects_against": ["supply-short", "broken-part"],
+        "expect": {
+          "max": 100000000,
+          "min": 200,
+          "unit": "ohm"
+        },
+        "id": "supply-not-shorted",
         "if_fail": [
-          { "reading": "Under 10 ohm", "likely": "Damaged module.", "fix": "Do not connect it." }
-        ]
+          {
+            "fix": "Do not connect it.",
+            "likely": "Damaged module.",
+            "reading": "Under 10 ohm"
+          }
+        ],
+        "mode": "resistance",
+        "phase": "part-alone",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "red": "pin:VCC",
+        "title": "Module supply is not shorted",
+        "why": "A shorted module would pull down the 5 V rail."
       },
       {
-        "id": "supply-voltage",
-        "title": "The module is getting about 5 V",
-        "phase": "powered",
-        "mode": "dc-voltage",
-        "red": "pin:VCC",
         "black": "pin:GND",
         "expect_by_variant": {
-          "hc-sr04-5v": { "min": 4.4, "max": 5.3, "unit": "V" },
-          "hc-sr04p-3v3": { "min": 3.2, "max": 3.4, "unit": "V" }
+          "hc-sr04-5v": {
+            "max": 5.3,
+            "min": 4.4,
+            "unit": "V"
+          },
+          "hc-sr04p-3v3": {
+            "max": 3.4,
+            "min": 3.2,
+            "unit": "V"
+          }
         },
-        "why": "Below about 4.5 V the standard module can give short or missing echoes.",
+        "id": "supply-voltage",
         "if_fail": [
-          { "reading": "About 3.3 V on the standard module", "likely": "VCC is on 3V3 instead of VIN.", "fix": "Unplug USB and move the wire to VIN." },
-          { "reading": "Under 4.4 V", "likely": "Weak USB port or a long thin cable.", "fix": "Try a different port, a shorter cable or a powered hub." }
-        ]
+          {
+            "fix": "Unplug USB and move the wire to VIN.",
+            "likely": "VCC is on 3V3 instead of VIN.",
+            "reading": "About 3.3 V on the standard module"
+          },
+          {
+            "fix": "Try a different port, a shorter cable or a powered hub.",
+            "likely": "Weak USB port or a long thin cable.",
+            "reading": "Under 4.4 V"
+          }
+        ],
+        "mode": "dc-voltage",
+        "phase": "powered",
+        "red": "pin:VCC",
+        "title": "The module is getting about 5 V",
+        "why": "Below about 4.5 V the standard module can give short or missing echoes."
       }
     ],
     "self_test": {
       "method": "pulse-echo",
       "command": "pulse_echo",
-      "params": { "trig_us": 10, "timeout_ms": 60, "repeats": 5 },
-      "pass": { "echo_us_min": 116, "echo_us_max": 23500, "min_valid_of_repeats": 3 },
+      "params": {
+        "repeats": 5,
+        "timeout_ms": 60,
+        "trig_us": 10
+      },
+      "pass": {
+        "echo_us_max": 23500,
+        "echo_us_min": 116,
+        "min_valid_of_repeats": 3
+      },
       "needs_user": true,
       "prompt": "Hold a book or your hand flat, about 20 cm in front of the two round sensors.",
       "if_fail": [
-        { "reading": "No echo pulse at all", "likely": "Trig or Echo on the wrong pin, or the module has no 5 V.", "fix": "Check the Trig wire, then the Echo wire through the divider, then VCC on VIN." },
-        { "reading": "Echo always about 38 ms", "likely": "Nothing in range, or the sensor is pointing at something soft or angled.", "fix": "Use a hard flat object, square to the sensor, 10 to 50 cm away." },
-        { "reading": "Echo pin always high", "likely": "The divider's bottom resistor is missing, or Echo is wired straight to 3V3.", "fix": "Unplug USB. Repeat the divider resistance check." }
+        {
+          "reading": "No echo pulse at all",
+          "likely": "Trig or Echo on the wrong pin, or the module has no 5 V.",
+          "fix": "Check the Trig wire, then the Echo wire through the divider, then VCC on VIN."
+        },
+        {
+          "reading": "Echo always about 38 ms",
+          "likely": "Nothing in range, or the sensor is pointing at something soft or angled.",
+          "fix": "Use a hard flat object, square to the sensor, 10 to 50 cm away."
+        },
+        {
+          "reading": "Echo pin always high",
+          "likely": "The divider's bottom resistor is missing, or Echo is wired straight to 3V3.",
+          "fix": "Unplug USB. Repeat the divider resistance check."
+        }
       ]
     }
   },
@@ -152,18 +294,109 @@
     "drafted_by": "Claude, from the sources below",
     "builds_passed": 0,
     "sources": [
-      { "title": "HC-SR04 datasheet (ElecFreaks), hosted by SparkFun", "url": "https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "5 V, 15 mA, 10 microsecond trigger, 2 to 400 cm." },
-      { "title": "HC-SR04 Product User's Manual (Cytron)", "url": "https://web.eece.maine.edu/~zhu/book/lab/HC-SR04%20User%20Manual.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Min/typ/max table: 4.5 to 5.5 V, 10 to 20 mA working, 1.5 to 2.5 mA quiescent." },
-      { "title": "HC-SR04-33 datasheet (3.3 to 5 V version), hosted by SparkFun", "url": "https://cdn.sparkfun.com/assets/a/8/9/c/a/HC-SR04-33_Datasheet.pdf", "kind": "datasheet", "accessed": "2026-11-28" }
+      {
+        "title": "HC-SR04 datasheet (ElecFreaks), hosted by SparkFun",
+        "url": "https://cdn.sparkfun.com/datasheets/Sensors/Proximity/HCSR04.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-28",
+        "note": "5 V, 15 mA, 10 microsecond trigger, 2 to 400 cm."
+      },
+      {
+        "title": "HC-SR04 Product User's Manual (Cytron)",
+        "url": "https://web.eece.maine.edu/~zhu/book/lab/HC-SR04%20User%20Manual.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-28",
+        "note": "Min/typ/max table: 4.5 to 5.5 V, 10 to 20 mA working, 1.5 to 2.5 mA quiescent."
+      },
+      {
+        "title": "HC-SR04-33 datasheet (3.3 to 5 V version), hosted by SparkFun",
+        "url": "https://cdn.sparkfun.com/assets/a/8/9/c/a/HC-SR04-33_Datasheet.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-28"
+      }
     ],
     "hand_checks": [
-      { "id": "variant", "what": "Standard 5 V module or a 3.3 V capable one.", "how": "Read the marking on both faces.", "expect": "HC-SR04 (standard) unless marked P, + or RCWL-1601.", "affects": ["variants"], "safety": true, "done": false, "result": null },
-      { "id": "echo-high-level", "what": "Echo high voltage on your module.", "how": "Powered from VIN, measure Echo with a scope, or with a meter while triggering continuously against a far wall.", "expect": "Close to the VCC voltage (about 4.7 V on USB).", "affects": ["electrical.logic"], "safety": true, "done": false, "result": null },
-      { "id": "divider-output", "what": "Divider output never exceeds 3.3 V and still reads as high.", "how": "With the 2.2k / 3.3k divider fitted, measure the divider tap during an echo.", "expect": "About 2.7 to 3.1 V. Must be under 3.6 V and above 2.5 V.", "affects": ["electrical.logic"], "safety": true, "done": false, "result": null },
-      { "id": "trig-at-3v3", "what": "A 3.3 V trigger pulse works.", "how": "Run the self-test.", "expect": "Valid echoes.", "affects": ["electrical.logic.input_high_min_v"], "done": false, "result": null },
-      { "id": "vin-voltage", "what": "VCC voltage when fed from the board's VIN on USB.", "how": "Red on Vcc, black on Gnd, USB plugged in.", "expect": "4.5 to 4.9 V.", "affects": ["checks.meter[supply-voltage]"], "done": false, "result": null },
-      { "id": "pin-order", "what": "Printed pin order.", "how": "Read the silkscreen with the transducers facing you.", "expect": "Vcc Trig Echo Gnd.", "affects": ["pins"], "safety": true, "done": false, "result": null },
-      { "id": "no-echo-time", "what": "Echo length with nothing in range.", "how": "Point at open space and read echo_us from the self-test.", "expect": "About 38 000 microseconds, or a timeout.", "affects": ["interface.timeout_us"], "done": false, "result": null }
+      {
+        "id": "variant",
+        "what": "Standard 5 V module or a 3.3 V capable one.",
+        "how": "Read the marking on both faces.",
+        "expect": "HC-SR04 (standard) unless marked P, + or RCWL-1601.",
+        "affects": [
+          "variants"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "echo-high-level",
+        "what": "Echo high voltage on your module.",
+        "how": "Powered from VIN, measure Echo with a scope, or with a meter while triggering continuously against a far wall.",
+        "expect": "Close to the VCC voltage (about 4.7 V on USB).",
+        "affects": [
+          "electrical.logic"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "divider-output",
+        "what": "Divider output never exceeds 3.3 V and still reads as high.",
+        "how": "With the 2.2k / 3.3k divider fitted, measure the divider tap during an echo.",
+        "expect": "About 2.7 to 3.1 V. Must be under 3.6 V and above 2.5 V.",
+        "affects": [
+          "electrical.logic"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "trig-at-3v3",
+        "what": "A 3.3 V trigger pulse works.",
+        "how": "Run the self-test.",
+        "expect": "Valid echoes.",
+        "affects": [
+          "electrical.logic.input_high_min_v"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "vin-voltage",
+        "what": "VCC voltage when fed from the board's VIN on USB.",
+        "how": "Red on Vcc, black on Gnd, USB plugged in.",
+        "expect": "4.5 to 4.9 V.",
+        "affects": [
+          "checks.meter[supply-voltage]"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pin-order",
+        "what": "Printed pin order.",
+        "how": "Read the silkscreen with the transducers facing you.",
+        "expect": "Vcc Trig Echo Gnd.",
+        "affects": [
+          "pins"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "no-echo-time",
+        "what": "Echo length with nothing in range.",
+        "how": "Point at open space and read echo_us from the self-test.",
+        "expect": "About 38 000 microseconds, or a timeout.",
+        "affects": [
+          "interface.timeout_us"
+        ],
+        "done": false,
+        "result": null
+      }
     ]
   }
 }

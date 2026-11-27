@@ -6,15 +6,37 @@
     "name": "BME280 temperature, humidity and pressure sensor module",
     "category": "sensor",
     "summary": "I2C environmental sensor. 3.3 V part: the common 6-pin purple board must never see 5 V.",
-    "aliases": ["BME280", "GY-BME280", "BME280 breakout", "temperature humidity pressure sensor", "BME/BMP280"],
+    "aliases": [
+      "BME280",
+      "GY-BME280",
+      "BME280 breakout",
+      "temperature humidity pressure sensor",
+      "BME/BMP280"
+    ],
     "markings": [
-      { "text": "GY-BME280", "where": "silkscreen" },
-      { "text": "BME/BMP280", "where": "silkscreen", "note": "This label is printed on both BME280 and BMP280 boards." },
-      { "text": "VCC GND SCL SDA CSB SDO", "where": "silkscreen" }
+      {
+        "text": "GY-BME280",
+        "where": "silkscreen"
+      },
+      {
+        "text": "BME/BMP280",
+        "where": "silkscreen",
+        "note": "This label is printed on both BME280 and BMP280 boards."
+      },
+      {
+        "text": "VCC GND SCL SDA CSB SDO",
+        "where": "silkscreen"
+      }
     ],
     "lookalikes": [
-      { "name": "BMP280 (pressure and temperature only, no humidity)", "how_to_tell": "Chip-ID register 0xD0 reads 0x58, not 0x60. The sensor can is rectangular; the BME280's is square. Very often sold as BME280." },
-      { "name": "BME680", "how_to_tell": "Chip-ID register reads 0x61." }
+      {
+        "name": "BMP280 (pressure and temperature only, no humidity)",
+        "how_to_tell": "Chip-ID register 0xD0 reads 0x58, not 0x60. The sensor can is rectangular; the BME280's is square. Very often sold as BME280."
+      },
+      {
+        "name": "BME680",
+        "how_to_tell": "Chip-ID register reads 0x61."
+      }
     ],
     "image": null
   },
@@ -24,29 +46,116 @@
       "name": "Purple 6-pin GY-BME280 (3.3 V only)",
       "how_to_tell": "Six holes: VCC GND SCL SDA CSB SDO. No regulator on the board.",
       "default": true,
-      "pin_order": ["VCC", "GND", "SCL", "SDA", "CSB", "SDO"]
+      "pin_order": [
+        "VCC",
+        "GND",
+        "SCL",
+        "SDA",
+        "CSB",
+        "SDO"
+      ]
     },
     {
       "id": "gy-4pin-5v",
       "name": "4-pin board with regulator and level shifter",
       "how_to_tell": "Four holes: VIN GND SCL SDA. A small 3-legged regulator (marked 662K) sits beside the sensor.",
       "pins": [
-        { "id": "VCC", "label": "VIN", "role": "power", "direction": "power" },
-        { "id": "GND", "label": "GND", "role": "ground", "direction": "power" },
-        { "id": "SCL", "label": "SCL", "role": "i2c-scl", "direction": "in" },
-        { "id": "SDA", "label": "SDA", "role": "i2c-sda", "direction": "bidir" }
+        {
+          "id": "VCC",
+          "label": "VIN",
+          "role": "power",
+          "direction": "power"
+        },
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "ground",
+          "direction": "power"
+        },
+        {
+          "id": "SCL",
+          "label": "SCL",
+          "role": "i2c-scl",
+          "direction": "in"
+        },
+        {
+          "id": "SDA",
+          "label": "SDA",
+          "role": "i2c-sda",
+          "direction": "bidir"
+        }
       ],
-      "electrical": { "supply": { "min_v": 3.3, "typ_v": 3.3, "max_v": 5.5, "abs_max_v": null, "recommended_rail": "3V3" } },
+      "electrical": {
+        "supply": {
+          "abs_max_v": null,
+          "max_v": 5.5,
+          "min_v": 3.3,
+          "recommended_rail": "3V3",
+          "typ_v": 3.3
+        }
+      },
       "notes": "Accepts 5 V, but IGOR still powers it from 3V3 so the I2C pull-ups cannot sit above 3.3 V."
     }
   ],
   "pins": [
-    { "id": "VCC", "label": "VCC", "label_variants": ["VIN", "3V3", "3.3V"], "role": "power", "direction": "power" },
-    { "id": "GND", "label": "GND", "role": "ground", "direction": "power" },
-    { "id": "SCL", "label": "SCL", "label_variants": ["SCK"], "role": "i2c-scl", "direction": "in" },
-    { "id": "SDA", "label": "SDA", "label_variants": ["SDI"], "role": "i2c-sda", "direction": "bidir" },
-    { "id": "CSB", "label": "CSB", "label_variants": ["CS"], "role": "config", "direction": "in", "required": false, "notes": "Leave unconnected for I2C. The board pulls it high." },
-    { "id": "SDO", "label": "SDO", "label_variants": ["SD0", "ADDR"], "role": "config", "direction": "in", "required": false, "notes": "Address select. Unconnected or GND gives 0x76; tied to VCC gives 0x77." }
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "label_variants": [
+        "VIN",
+        "3V3",
+        "3.3V"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "ground",
+      "direction": "power"
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "label_variants": [
+        "SCK"
+      ],
+      "role": "i2c-scl",
+      "direction": "in"
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "label_variants": [
+        "SDI"
+      ],
+      "role": "i2c-sda",
+      "direction": "bidir"
+    },
+    {
+      "id": "CSB",
+      "label": "CSB",
+      "label_variants": [
+        "CS"
+      ],
+      "role": "config",
+      "direction": "in",
+      "required": false,
+      "notes": "Leave unconnected for I2C. The board pulls it high."
+    },
+    {
+      "id": "SDO",
+      "label": "SDO",
+      "label_variants": [
+        "SD0",
+        "ADDR"
+      ],
+      "role": "config",
+      "direction": "in",
+      "required": false,
+      "notes": "Address select. Unconnected or GND gives 0x76; tied to VCC gives 0x77."
+    }
   ],
   "electrical": {
     "supply": {
@@ -64,32 +173,61 @@
       "output_high_max_v": null,
       "tolerant_5v": false
     },
-    "current_ma": { "idle": 0.001, "typ": 0.01, "max": 1, "note": "Microamps on average; under 1 mA while measuring." }
+    "current_ma": {
+      "idle": 0.001,
+      "typ": 0.01,
+      "max": 1,
+      "note": "Microamps on average; under 1 mA while measuring."
+    }
   },
   "interface": {
     "type": "i2c",
-    "addresses": ["0x76", "0x77"],
+    "addresses": [
+      "0x76",
+      "0x77"
+    ],
     "default_address": "0x76",
     "address_select": "SDO pin: low or unconnected = 0x76, high = 0x77.",
     "id_register": {
       "reg": "0xD0",
-      "expect": ["0x60"],
+      "expect": [
+        "0x60"
+      ],
       "other_values": {
-        "0x58": "BMP280: no humidity. Works for temperature and pressure only.",
         "0x56": "BMP280 engineering sample.",
         "0x57": "BMP280 engineering sample.",
+        "0x58": "BMP280: no humidity. Works for temperature and pressure only.",
         "0x61": "BME680: a different part."
       }
     },
-    "pullups_onboard": { "present": "yes", "ohms": 10000, "to": "supply" },
+    "pullups_onboard": {
+      "present": "yes",
+      "ohms": 10000,
+      "to": "supply"
+    },
     "max_khz": 400
   },
   "runtime": {
     "driver": "bme280",
     "readings": [
-      { "id": "temperature_c", "unit": "C", "description": "Air temperature.", "calibration": "none" },
-      { "id": "humidity_pct", "unit": "%", "description": "Relative humidity.", "calibration": "none" },
-      { "id": "pressure_hpa", "unit": "hPa", "description": "Barometric pressure.", "calibration": "none" }
+      {
+        "id": "temperature_c",
+        "unit": "C",
+        "description": "Air temperature.",
+        "calibration": "none"
+      },
+      {
+        "id": "humidity_pct",
+        "unit": "%",
+        "description": "Relative humidity.",
+        "calibration": "none"
+      },
+      {
+        "id": "pressure_hpa",
+        "unit": "hPa",
+        "description": "Barometric pressure.",
+        "calibration": "none"
+      }
     ],
     "actions": []
   },
@@ -97,50 +235,100 @@
     "mount": "breadboard",
     "connector": "male-header",
     "pitch_mm": 2.54,
-    "body_mm": { "l": 15, "w": 11.5 },
+    "body_mm": {
+      "l": 15,
+      "w": 11.5
+    },
     "note": "Header usually supplied loose and must be soldered."
   },
   "checks": {
     "meter": [
       {
-        "id": "pullup-sda",
-        "title": "SDA pull-up is on the board",
-        "phase": "part-alone",
-        "mode": "resistance",
-        "red": "pin:SDA",
         "black": "pin:VCC",
-        "expect": { "min": 2000, "max": 12000, "unit": "ohm" },
-        "why": "I2C needs pull-up resistors. This proves the module has its own, so none need adding.",
-        "protects_against": ["missing-component"],
+        "expect": {
+          "max": 12000,
+          "min": 2000,
+          "unit": "ohm"
+        },
+        "id": "pullup-sda",
         "if_fail": [
-          { "reading": "Open (OL)", "likely": "This board has no pull-ups.", "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3." }
-        ]
+          {
+            "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3.",
+            "likely": "This board has no pull-ups.",
+            "reading": "Open (OL)"
+          }
+        ],
+        "mode": "resistance",
+        "phase": "part-alone",
+        "protects_against": [
+          "missing-component"
+        ],
+        "red": "pin:SDA",
+        "title": "SDA pull-up is on the board",
+        "why": "I2C needs pull-up resistors. This proves the module has its own, so none need adding."
       },
       {
-        "id": "pullup-scl",
-        "title": "SCL pull-up is on the board",
-        "phase": "part-alone",
-        "mode": "resistance",
-        "red": "pin:SCL",
         "black": "pin:VCC",
-        "expect": { "min": 2000, "max": 12000, "unit": "ohm" },
-        "why": "Same as SDA.",
-        "protects_against": ["missing-component"],
+        "expect": {
+          "max": 12000,
+          "min": 2000,
+          "unit": "ohm"
+        },
+        "id": "pullup-scl",
         "if_fail": [
-          { "reading": "Open (OL)", "likely": "This board has no pull-ups.", "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3." }
-        ]
+          {
+            "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3.",
+            "likely": "This board has no pull-ups.",
+            "reading": "Open (OL)"
+          }
+        ],
+        "mode": "resistance",
+        "phase": "part-alone",
+        "protects_against": [
+          "missing-component"
+        ],
+        "red": "pin:SCL",
+        "title": "SCL pull-up is on the board",
+        "why": "Same as SDA."
       }
     ],
     "self_test": {
       "method": "i2c-id",
       "command": "i2c_id",
-      "params": { "addresses": ["0x76", "0x77"], "reg": "0xD0", "len": 1 },
-      "pass": { "found_one_of": ["0x76", "0x77"], "id_one_of": ["0x60"] },
+      "params": {
+        "addresses": [
+          "0x76",
+          "0x77"
+        ],
+        "len": 1,
+        "reg": "0xD0"
+      },
+      "pass": {
+        "found_one_of": [
+          "0x76",
+          "0x77"
+        ],
+        "id_one_of": [
+          "0x60"
+        ]
+      },
       "needs_user": false,
       "if_fail": [
-        { "reading": "No device answers", "likely": "SDA and SCL swapped, or no power to the module.", "fix": "Check SDA on D21 and SCL on D22, then VCC and GND." },
-        { "reading": "ID reads 0x58", "likely": "This is a BMP280, not a BME280.", "fix": "It will work without humidity. Tell IGOR to continue as BMP280 or fit a real BME280." },
-        { "reading": "Bus stuck low", "likely": "SDA or SCL is shorted to GND, or the module is in backwards.", "fix": "Unplug USB. Check each module pin sits in the row the step shows." }
+        {
+          "reading": "No device answers",
+          "likely": "SDA and SCL swapped, or no power to the module.",
+          "fix": "Check SDA on D21 and SCL on D22, then VCC and GND."
+        },
+        {
+          "reading": "ID reads 0x58",
+          "likely": "This is a BMP280, not a BME280.",
+          "fix": "It will work without humidity. Tell IGOR to continue as BMP280 or fit a real BME280."
+        },
+        {
+          "reading": "Bus stuck low",
+          "likely": "SDA or SCL is shorted to GND, or the module is in backwards.",
+          "fix": "Unplug USB. Check each module pin sits in the row the step shows."
+        }
       ]
     }
   },
@@ -149,7 +337,10 @@
       "name": "Adafruit BME280 Library",
       "include": "Adafruit_BME280.h",
       "url": "https://github.com/adafruit/Adafruit_BME280_Library",
-      "depends_on": ["Adafruit Unified Sensor", "Adafruit BusIO"]
+      "depends_on": [
+        "Adafruit Unified Sensor",
+        "Adafruit BusIO"
+      ]
     },
     "snippet": {
       "globals": "Adafruit_BME280 {{ref}};",
@@ -166,16 +357,91 @@
     "drafted_by": "Claude, from the sources below",
     "builds_passed": 0,
     "sources": [
-      { "title": "BME280 data sheet BST-BME280-DS002 (Bosch Sensortec)", "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Supply range, absolute maximum, I2C addresses, chip-ID register." },
-      { "title": "Adafruit BME280 Library", "url": "https://github.com/adafruit/Adafruit_BME280_Library", "kind": "library", "accessed": "2026-11-28" }
+      {
+        "title": "BME280 data sheet BST-BME280-DS002 (Bosch Sensortec)",
+        "url": "https://www.bosch-sensortec.com/media/boschsensortec/downloads/datasheets/bst-bme280-ds002.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-28",
+        "note": "Supply range, absolute maximum, I2C addresses, chip-ID register."
+      },
+      {
+        "title": "Adafruit BME280 Library",
+        "url": "https://github.com/adafruit/Adafruit_BME280_Library",
+        "kind": "library",
+        "accessed": "2026-11-28"
+      }
     ],
     "hand_checks": [
-      { "id": "variant", "what": "Which board you have.", "how": "Count the holes and read the labels.", "expect": "6-pin purple (3.3 V only) or 4-pin with regulator.", "affects": ["variants"], "safety": true, "done": false, "result": null },
-      { "id": "chip-id", "what": "It is a real BME280.", "how": "Run the self-test and read the ID.", "expect": "0x60. If 0x58 it is a BMP280.", "affects": ["identity.lookalikes"], "done": false, "result": null },
-      { "id": "address", "what": "The address with SDO unconnected.", "how": "Run the self-test; note which address answers.", "expect": "0x76.", "affects": ["interface.default_address"], "done": false, "result": null },
-      { "id": "pullup-value", "what": "Pull-up resistor value on your board.", "how": "Unpowered, resistance from SDA to VCC and from SCL to VCC.", "expect": "About 4.7 or 10 kilohm. Record it.", "affects": ["interface.pullups_onboard", "checks.meter"], "done": false, "result": null },
-      { "id": "pin-order", "what": "Printed pin order.", "how": "Read the silkscreen left to right with the labels upright.", "expect": "VCC GND SCL SDA CSB SDO.", "affects": ["pins", "variants"], "safety": true, "done": false, "result": null },
-      { "id": "outline", "what": "Board outline.", "how": "Vernier.", "expect": "About 15 x 11.5 mm.", "affects": ["physical.body_mm"], "done": false, "result": null }
+      {
+        "id": "variant",
+        "what": "Which board you have.",
+        "how": "Count the holes and read the labels.",
+        "expect": "6-pin purple (3.3 V only) or 4-pin with regulator.",
+        "affects": [
+          "variants"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "chip-id",
+        "what": "It is a real BME280.",
+        "how": "Run the self-test and read the ID.",
+        "expect": "0x60. If 0x58 it is a BMP280.",
+        "affects": [
+          "identity.lookalikes"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "address",
+        "what": "The address with SDO unconnected.",
+        "how": "Run the self-test; note which address answers.",
+        "expect": "0x76.",
+        "affects": [
+          "interface.default_address"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pullup-value",
+        "what": "Pull-up resistor value on your board.",
+        "how": "Unpowered, resistance from SDA to VCC and from SCL to VCC.",
+        "expect": "About 4.7 or 10 kilohm. Record it.",
+        "affects": [
+          "interface.pullups_onboard",
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pin-order",
+        "what": "Printed pin order.",
+        "how": "Read the silkscreen left to right with the labels upright.",
+        "expect": "VCC GND SCL SDA CSB SDO.",
+        "affects": [
+          "pins",
+          "variants"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "outline",
+        "what": "Board outline.",
+        "how": "Vernier.",
+        "expect": "About 15 x 11.5 mm.",
+        "affects": [
+          "physical.body_mm"
+        ],
+        "done": false,
+        "result": null
+      }
     ]
   }
 }

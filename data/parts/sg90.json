@@ -6,14 +6,35 @@
     "name": "SG90 micro servo (9 g)",
     "category": "actuator",
     "summary": "Small hobby servo, about 180 degrees. Signal can come from a 3.3 V pin; power must come from 5 V, never from 3V3 or a GPIO.",
-    "aliases": ["SG90", "SG-90", "micro servo", "9g servo", "servo", "servo motor", "Tower Pro SG90", "TowerPro micro servo"],
+    "aliases": [
+      "SG90",
+      "SG-90",
+      "micro servo",
+      "9g servo",
+      "servo",
+      "servo motor",
+      "Tower Pro SG90",
+      "TowerPro micro servo"
+    ],
     "markings": [
-      { "text": "Tower Pro Micro Servo 9g SG90", "where": "label" },
-      { "text": "brown red orange", "where": "wire" }
+      {
+        "text": "Tower Pro Micro Servo 9g SG90",
+        "where": "label"
+      },
+      {
+        "text": "brown red orange",
+        "where": "wire"
+      }
     ],
     "lookalikes": [
-      { "name": "MG90S (metal gear)", "how_to_tell": "Label reads MG90S. Same wiring, higher current." },
-      { "name": "SG90 continuous-rotation (360 degree) version", "how_to_tell": "Label mentions 360. It spins instead of holding an angle." }
+      {
+        "name": "MG90S (metal gear)",
+        "how_to_tell": "Label reads MG90S. Same wiring, higher current."
+      },
+      {
+        "name": "SG90 continuous-rotation (360 degree) version",
+        "how_to_tell": "Label mentions 360. It spins instead of holding an angle."
+      }
     ],
     "image": null
   },
@@ -23,19 +44,59 @@
       "name": "Standard SG90, about 180 degrees",
       "how_to_tell": "Blue translucent case, three-wire lead ending in a 3-way socket: brown, red, orange.",
       "default": true,
-      "pin_order": ["GND", "VCC", "SIG"]
+      "pin_order": [
+        "GND",
+        "VCC",
+        "SIG"
+      ]
     }
   ],
   "pins": [
-    { "id": "GND", "label": "brown wire", "label_variants": ["black wire", "GND", "-"], "role": "ground", "direction": "power", "wire_color": "brown" },
-    { "id": "VCC", "label": "red wire", "label_variants": ["V+", "5V", "+"], "role": "power", "direction": "power", "wire_color": "red", "notes": "Middle wire." },
-    { "id": "SIG", "label": "orange wire", "label_variants": ["yellow wire", "white wire", "signal", "PWM", "S"], "role": "pwm-in", "direction": "in", "wire_color": "orange" }
+    {
+      "id": "GND",
+      "label": "brown wire",
+      "label_variants": [
+        "black wire",
+        "GND",
+        "-"
+      ],
+      "role": "ground",
+      "direction": "power",
+      "wire_color": "brown"
+    },
+    {
+      "id": "VCC",
+      "label": "red wire",
+      "label_variants": [
+        "V+",
+        "5V",
+        "+"
+      ],
+      "role": "power",
+      "direction": "power",
+      "wire_color": "red",
+      "notes": "Middle wire."
+    },
+    {
+      "id": "SIG",
+      "label": "orange wire",
+      "label_variants": [
+        "yellow wire",
+        "white wire",
+        "signal",
+        "PWM",
+        "S"
+      ],
+      "role": "pwm-in",
+      "direction": "in",
+      "wire_color": "orange"
+    }
   ],
   "electrical": {
     "supply": {
       "min_v": 4.8,
-      "typ_v": 5.0,
-      "max_v": 6.0,
+      "typ_v": 5,
+      "max_v": 6,
       "abs_max_v": null,
       "recommended_rail": "5V",
       "note": "Datasheets quote 4.8 V nominal. On USB the board's VIN is about 4.5 to 4.8 V, which works for a lightly loaded servo."
@@ -72,58 +133,111 @@
     "driver": "pwm-servo",
     "readings": [],
     "actions": [
-      { "id": "set_angle", "description": "Move to an angle from 0 to 180 degrees.", "params": { "deg": "number 0..180" } },
-      { "id": "release", "description": "Stop sending pulses so the servo relaxes." }
+      {
+        "id": "set_angle",
+        "description": "Move to an angle from 0 to 180 degrees.",
+        "params": {
+          "deg": "number 0..180"
+        }
+      },
+      {
+        "id": "release",
+        "description": "Stop sending pulses so the servo relaxes."
+      }
     ]
   },
   "physical": {
     "mount": "flying-leads",
     "connector": "female-socket",
     "pitch_mm": 2.54,
-    "body_mm": { "l": 22.2, "w": 11.8, "h": 31 },
+    "body_mm": {
+      "l": 22.2,
+      "w": 11.8,
+      "h": 31
+    },
     "note": "The lead ends in a 3-way socket. Use three male-to-male jumpers, or a 3-pin header strip, to reach the breadboard."
   },
   "checks": {
     "meter": [
       {
-        "id": "supply-not-shorted",
-        "title": "Servo supply is not shorted",
-        "phase": "part-alone",
-        "mode": "resistance",
-        "red": "pin:VCC",
         "black": "pin:GND",
-        "expect": { "min": 100, "max": 100000000, "unit": "ohm" },
-        "why": "A burnt-out servo can read as a short and would pull down the 5 V rail.",
-        "protects_against": ["supply-short", "broken-part"],
+        "expect": {
+          "max": 100000000,
+          "min": 100,
+          "unit": "ohm"
+        },
+        "id": "supply-not-shorted",
         "if_fail": [
-          { "reading": "Under 10 ohm", "likely": "Burnt motor or driver.", "fix": "Do not connect this servo." }
-        ]
+          {
+            "fix": "Do not connect this servo.",
+            "likely": "Burnt motor or driver.",
+            "reading": "Under 10 ohm"
+          }
+        ],
+        "mode": "resistance",
+        "phase": "part-alone",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "red": "pin:VCC",
+        "title": "Servo supply is not shorted",
+        "why": "A burnt-out servo can read as a short and would pull down the 5 V rail."
       },
       {
-        "id": "supply-at-servo",
-        "title": "Servo is fed from the 5 V rail",
-        "phase": "powered",
-        "mode": "dc-voltage",
-        "red": "pin:VCC",
         "black": "pin:GND",
-        "expect": { "min": 4.4, "max": 5.3, "unit": "V" },
-        "why": "A servo on 3V3 overloads the regulator and resets the board.",
+        "expect": {
+          "max": 5.3,
+          "min": 4.4,
+          "unit": "V"
+        },
+        "id": "supply-at-servo",
         "if_fail": [
-          { "reading": "About 3.3 V", "likely": "Red wire is on 3V3.", "fix": "Unplug USB and move the red wire to VIN." }
-        ]
+          {
+            "fix": "Unplug USB and move the red wire to VIN.",
+            "likely": "Red wire is on 3V3.",
+            "reading": "About 3.3 V"
+          }
+        ],
+        "mode": "dc-voltage",
+        "phase": "powered",
+        "red": "pin:VCC",
+        "title": "Servo is fed from the 5 V rail",
+        "why": "A servo on 3V3 overloads the regulator and resets the board."
       }
     ],
     "self_test": {
       "method": "servo-sweep-observe",
       "command": "servo_sweep",
-      "params": { "from_us": 1200, "to_us": 1800, "step_us": 20, "step_ms": 20, "end_us": 1500 },
-      "pass": { "user_confirms": true, "no_brownout": true },
+      "params": {
+        "end_us": 1500,
+        "from_us": 1200,
+        "step_ms": 20,
+        "step_us": 20,
+        "to_us": 1800
+      },
+      "pass": {
+        "no_brownout": true,
+        "user_confirms": true
+      },
       "needs_user": true,
       "prompt": "Did the servo horn swing one way, then the other, and stop in the middle?",
       "if_fail": [
-        { "reading": "Board reset during the sweep (brownout)", "likely": "The capacitor is missing or the wrong way round, or the USB port is weak.", "fix": "Unplug USB. Check the 470 microfarad capacitor: stripe side to GND, across VIN and GND close to the servo." },
-        { "reading": "No movement", "likely": "Orange wire on the wrong pin, or red and brown swapped.", "fix": "Check the three wires against the step. Brown is GND, red is VIN, orange is the signal." },
-        { "reading": "Buzzes or twitches without moving", "likely": "Supply too low or a stripped gear.", "fix": "Measure the supply at the servo while it moves. Try another servo." }
+        {
+          "reading": "Board reset during the sweep (brownout)",
+          "likely": "The capacitor is missing or the wrong way round, or the USB port is weak.",
+          "fix": "Unplug USB. Check the 470 microfarad capacitor: stripe side to GND, across VIN and GND close to the servo."
+        },
+        {
+          "reading": "No movement",
+          "likely": "Orange wire on the wrong pin, or red and brown swapped.",
+          "fix": "Check the three wires against the step. Brown is GND, red is VIN, orange is the signal."
+        },
+        {
+          "reading": "Buzzes or twitches without moving",
+          "likely": "Supply too low or a stripped gear.",
+          "fix": "Measure the supply at the servo while it moves. Try another servo."
+        }
       ]
     }
   },
@@ -149,17 +263,96 @@
     "drafted_by": "Claude, from the sources below",
     "builds_passed": 0,
     "sources": [
-      { "title": "SG90 9 g Micro Servo datasheet (copy, Universitaet Hamburg)", "url": "https://tams.informatik.uni-hamburg.de/lehre/2023ss/vorlesung/es/doc/sg90.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Size, stall torque 1.8 kgf.cm, 4.8 V, wire colours, 50 Hz pulse." },
-      { "title": "Servo motor TowerPro SG90 datasheet (Soldered)", "url": "https://soldered.com/productdata/2015/02/Soldered_SG90Servo_datasheet.pdf", "kind": "datasheet", "accessed": "2026-11-28" },
-      { "title": "ESP32Servo library", "url": "https://github.com/madhephaestus/ESP32Servo", "kind": "library", "accessed": "2026-11-28" }
+      {
+        "title": "SG90 9 g Micro Servo datasheet (copy, Universitaet Hamburg)",
+        "url": "https://tams.informatik.uni-hamburg.de/lehre/2023ss/vorlesung/es/doc/sg90.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-28",
+        "note": "Size, stall torque 1.8 kgf.cm, 4.8 V, wire colours, 50 Hz pulse."
+      },
+      {
+        "title": "Servo motor TowerPro SG90 datasheet (Soldered)",
+        "url": "https://soldered.com/productdata/2015/02/Soldered_SG90Servo_datasheet.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-28"
+      },
+      {
+        "title": "ESP32Servo library",
+        "url": "https://github.com/madhephaestus/ESP32Servo",
+        "kind": "library",
+        "accessed": "2026-11-28"
+      }
     ],
     "hand_checks": [
-      { "id": "wire-colours", "what": "Wire colours and order in the plug.", "how": "Look at the plug: order and colours.", "expect": "Brown, red (middle), orange.", "affects": ["pins"], "safety": true, "done": false, "result": null },
-      { "id": "stall-current", "what": "Peak and stall current of your servo.", "how": "Meter on the 10 A range in series with the red wire. Hold the horn gently while commanding a move for one second only.", "expect": "Roughly 500 to 800 mA. Record it.", "affects": ["electrical.surge.peak_ma"], "safety": true, "done": false, "result": null },
-      { "id": "moving-current", "what": "Current while moving freely.", "how": "Same setup, no load on the horn.", "expect": "100 to 250 mA.", "affects": ["electrical.current_ma"], "done": false, "result": null },
-      { "id": "cap-needed", "what": "The board resets without the capacitor and does not with it.", "how": "Run the sweep self-test with and without the 470 microfarad capacitor and read reset_reason afterwards.", "expect": "Brownout without, clean with. If it never browns out, note that too.", "affects": ["electrical.surge"], "done": false, "result": null },
-      { "id": "signal-at-3v3", "what": "A 3.3 V signal drives it reliably.", "how": "Run the sweep from a board pin with no level shifter.", "expect": "Smooth movement.", "affects": ["electrical.logic"], "done": false, "result": null },
-      { "id": "end-stops", "what": "Pulse widths where your servo hits its end stops.", "how": "Step the pulse outward from 1000 and 2000 in 50 microsecond steps until it stops moving; back off 100.", "expect": "Around 500 and 2400.", "affects": ["interface.pulse_min_us", "interface.pulse_max_us"], "done": false, "result": null }
+      {
+        "id": "wire-colours",
+        "what": "Wire colours and order in the plug.",
+        "how": "Look at the plug: order and colours.",
+        "expect": "Brown, red (middle), orange.",
+        "affects": [
+          "pins"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "stall-current",
+        "what": "Peak and stall current of your servo.",
+        "how": "Meter on the 10 A range in series with the red wire. Hold the horn gently while commanding a move for one second only.",
+        "expect": "Roughly 500 to 800 mA. Record it.",
+        "affects": [
+          "electrical.surge.peak_ma"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "moving-current",
+        "what": "Current while moving freely.",
+        "how": "Same setup, no load on the horn.",
+        "expect": "100 to 250 mA.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "cap-needed",
+        "what": "The board resets without the capacitor and does not with it.",
+        "how": "Run the sweep self-test with and without the 470 microfarad capacitor and read reset_reason afterwards.",
+        "expect": "Brownout without, clean with. If it never browns out, note that too.",
+        "affects": [
+          "electrical.surge"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "signal-at-3v3",
+        "what": "A 3.3 V signal drives it reliably.",
+        "how": "Run the sweep from a board pin with no level shifter.",
+        "expect": "Smooth movement.",
+        "affects": [
+          "electrical.logic"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "end-stops",
+        "what": "Pulse widths where your servo hits its end stops.",
+        "how": "Step the pulse outward from 1000 and 2000 in 50 microsecond steps until it stops moving; back off 100.",
+        "expect": "Around 500 and 2400.",
+        "affects": [
+          "interface.pulse_min_us",
+          "interface.pulse_max_us"
+        ],
+        "done": false,
+        "result": null
+      }
     ]
   },
   "notes": [

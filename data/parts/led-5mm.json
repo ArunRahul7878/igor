@@ -6,14 +6,38 @@
     "name": "LED, 5 mm (or 3 mm) through-hole",
     "category": "indicator",
     "summary": "Single-colour indicator LED. Always needs a series resistor. Long leg is +.",
-    "aliases": ["LED", "5mm LED", "3mm LED", "red LED", "green LED", "yellow LED", "blue LED", "white LED", "light emitting diode", "indicator LED"],
+    "aliases": [
+      "LED",
+      "5mm LED",
+      "3mm LED",
+      "red LED",
+      "green LED",
+      "yellow LED",
+      "blue LED",
+      "white LED",
+      "light emitting diode",
+      "indicator LED"
+    ],
     "markings": [
-      { "text": "no printing", "where": "body", "note": "Long leg = anode (+). Flat edge on the rim = cathode (-)." }
+      {
+        "text": "no printing",
+        "where": "body",
+        "note": "Long leg = anode (+). Flat edge on the rim = cathode (-)."
+      }
     ],
     "lookalikes": [
-      { "name": "RGB LED", "how_to_tell": "Four legs." },
-      { "name": "Infrared LED or photodiode", "how_to_tell": "Clear or dark-tinted lens that never lights visibly." },
-      { "name": "Flashing or 5 V LED with built-in resistor", "how_to_tell": "Sold as 'self-flashing' or '5V LED'." }
+      {
+        "name": "RGB LED",
+        "how_to_tell": "Four legs."
+      },
+      {
+        "name": "Infrared LED or photodiode",
+        "how_to_tell": "Clear or dark-tinted lens that never lights visibly."
+      },
+      {
+        "name": "Flashing or 5 V LED with built-in resistor",
+        "how_to_tell": "Sold as 'self-flashing' or '5V LED'."
+      }
     ],
     "image": null
   },
@@ -23,39 +47,103 @@
       "name": "Red",
       "how_to_tell": "Red lens, or lights red.",
       "default": true,
-      "pin_order": ["A", "K"]
+      "pin_order": [
+        "A",
+        "K"
+      ]
     },
     {
       "id": "yellow",
       "name": "Yellow or orange",
       "how_to_tell": "Yellow or orange lens.",
-      "pin_order": ["A", "K"],
-      "interface": { "forward_voltage_v": { "min": 1.9, "typ": 2.1, "max": 2.5 } }
+      "pin_order": [
+        "A",
+        "K"
+      ],
+      "interface": {
+        "forward_voltage_v": {
+          "max": 2.5,
+          "min": 1.9,
+          "typ": 2.1
+        }
+      }
     },
     {
       "id": "green",
       "name": "Green (standard yellow-green)",
       "how_to_tell": "Green lens, soft yellow-green light.",
-      "pin_order": ["A", "K"],
-      "interface": { "forward_voltage_v": { "min": 1.9, "typ": 2.2, "max": 2.6 } }
+      "pin_order": [
+        "A",
+        "K"
+      ],
+      "interface": {
+        "forward_voltage_v": {
+          "max": 2.6,
+          "min": 1.9,
+          "typ": 2.2
+        }
+      }
     },
     {
       "id": "blue-white",
       "name": "Blue, white or pure green",
       "how_to_tell": "Clear lens, or lights blue, white or a vivid emerald green.",
-      "pin_order": ["A", "K"],
-      "interface": { "forward_voltage_v": { "min": 2.8, "typ": 3.1, "max": 3.6 } },
+      "pin_order": [
+        "A",
+        "K"
+      ],
+      "interface": {
+        "forward_voltage_v": {
+          "max": 3.6,
+          "min": 2.8,
+          "typ": 3.1
+        }
+      },
       "notes": "Forward voltage is close to 3.3 V, so on a 3.3 V pin it lights dimly or not at all. IGOR warns and suggests red, yellow or green."
     }
   ],
   "pins": [
-    { "id": "A", "label": "long leg (+)", "label_variants": ["anode", "+", "positive", "long leg"], "role": "anode", "direction": "passive", "connects_to": "any" },
-    { "id": "K", "label": "short leg (-)", "label_variants": ["cathode", "-", "negative", "short leg", "flat side", "C"], "role": "cathode", "direction": "passive", "connects_to": "any" }
+    {
+      "id": "A",
+      "label": "long leg (+)",
+      "label_variants": [
+        "anode",
+        "+",
+        "positive",
+        "long leg"
+      ],
+      "role": "anode",
+      "direction": "passive",
+      "connects_to": "any"
+    },
+    {
+      "id": "K",
+      "label": "short leg (-)",
+      "label_variants": [
+        "cathode",
+        "-",
+        "negative",
+        "short leg",
+        "flat side",
+        "C"
+      ],
+      "role": "cathode",
+      "direction": "passive",
+      "connects_to": "any"
+    }
   ],
   "electrical": {
     "supply": null,
-    "logic": { "family": "none", "tolerant_5v": null },
-    "current_ma": { "idle": 0, "typ": 6, "max": 20, "note": "IGOR designs for 5 to 10 mA. 20 mA is the usual continuous maximum." }
+    "logic": {
+      "family": "none",
+      "tolerant_5v": null
+    },
+    "current_ma": {
+      "idle": 0,
+      "typ": 6,
+      "max": 20,
+      "note": "IGOR designs for 5 to 10 mA. 20 mA is the usual continuous maximum."
+    }
   },
   "interface": {
     "type": "load",
@@ -64,7 +152,11 @@
     "inductive": false,
     "polarized": true,
     "needs_series_resistor": true,
-    "forward_voltage_v": { "min": 1.6, "typ": 1.9, "max": 2.3 },
+    "forward_voltage_v": {
+      "min": 1.6,
+      "typ": 1.9,
+      "max": 2.3
+    },
     "drive": "direct-gpio",
     "active_level": "high",
     "note": "The series-resistor rule sizes the resistor from the lowest forward voltage and the highest pin voltage, so current stays under the board's per-pin design limit at every tolerance corner. 220 ohm is the default on 3.3 V."
@@ -73,53 +165,120 @@
     "driver": "digital-out",
     "readings": [],
     "actions": [
-      { "id": "on", "description": "Light." },
-      { "id": "off", "description": "Dark." },
-      { "id": "blink", "description": "Blink.", "params": { "on_ms": "number", "off_ms": "number", "count": "number, 0 = until told off" } }
+      {
+        "id": "on",
+        "description": "Light."
+      },
+      {
+        "id": "off",
+        "description": "Dark."
+      },
+      {
+        "id": "blink",
+        "description": "Blink.",
+        "params": {
+          "count": "number, 0 = until told off",
+          "off_ms": "number",
+          "on_ms": "number"
+        }
+      }
     ]
   },
   "physical": {
     "mount": "breadboard",
     "connector": "legs",
     "pitch_mm": 2.54,
-    "body_mm": { "l": 5, "w": 5, "h": 8.6 },
+    "body_mm": {
+      "l": 5,
+      "w": 5,
+      "h": 8.6
+    },
     "note": "Legs go in two different rows."
   },
   "checks": {
     "meter": [
       {
-        "id": "polarity",
-        "title": "LED polarity and health",
-        "phase": "part-alone",
-        "mode": "diode",
-        "red": "pin:A",
         "black": "pin:K",
         "expect_by_variant": {
-          "red": { "min": 1.5, "max": 2.3, "unit": "V" },
-          "yellow": { "min": 1.7, "max": 2.5, "unit": "V" },
-          "green": { "min": 1.7, "max": 2.6, "unit": "V" },
-          "blue-white": { "min": 2.4, "max": 3.4, "unit": "V" }
+          "blue-white": {
+            "max": 3.4,
+            "min": 2.4,
+            "unit": "V"
+          },
+          "green": {
+            "max": 2.6,
+            "min": 1.7,
+            "unit": "V"
+          },
+          "red": {
+            "max": 2.3,
+            "min": 1.5,
+            "unit": "V"
+          },
+          "yellow": {
+            "max": 2.5,
+            "min": 1.7,
+            "unit": "V"
+          }
         },
-        "why": "On the diode setting the LED glows faintly and the meter shows its forward voltage. Reversed, it reads open. This finds the + leg even if the legs have been trimmed.",
-        "protects_against": ["reversed-polarity", "broken-part"],
+        "id": "polarity",
         "if_fail": [
-          { "reading": "Open (OL) both ways", "likely": "Dead LED, or a blue/white LED on a meter whose diode test voltage is too low.", "fix": "Try another LED. For blue or white, test it on 3V3 through 220 ohm instead." },
-          { "reading": "Open one way, a reading the other way", "likely": "Probes are reversed: the leg under the red probe when it reads is the +.", "fix": "Note which leg is + and continue." },
-          { "reading": "Near 0 V both ways", "likely": "Shorted LED.", "fix": "Replace it." }
-        ]
+          {
+            "fix": "Try another LED. For blue or white, test it on 3V3 through 220 ohm instead.",
+            "likely": "Dead LED, or a blue/white LED on a meter whose diode test voltage is too low.",
+            "reading": "Open (OL) both ways"
+          },
+          {
+            "fix": "Note which leg is + and continue.",
+            "likely": "Probes are reversed: the leg under the red probe when it reads is the +.",
+            "reading": "Open one way, a reading the other way"
+          },
+          {
+            "fix": "Replace it.",
+            "likely": "Shorted LED.",
+            "reading": "Near 0 V both ways"
+          }
+        ],
+        "mode": "diode",
+        "phase": "part-alone",
+        "protects_against": [
+          "reversed-polarity",
+          "broken-part"
+        ],
+        "red": "pin:A",
+        "title": "LED polarity and health",
+        "why": "On the diode setting the LED glows faintly and the meter shows its forward voltage. Reversed, it reads open. This finds the + leg even if the legs have been trimmed."
       }
     ],
     "self_test": {
       "method": "output-observe",
       "command": "gpio_pulse",
-      "params": { "on_ms": 300, "off_ms": 300, "count": 3 },
-      "pass": { "user_confirms": true },
+      "params": {
+        "count": 3,
+        "off_ms": 300,
+        "on_ms": 300
+      },
+      "pass": {
+        "user_confirms": true
+      },
       "needs_user": true,
       "prompt": "Did the LED blink three times?",
       "if_fail": [
-        { "reading": "Stays dark", "likely": "LED is the wrong way round, or the resistor and LED do not share a row.", "fix": "Unplug USB. Long leg goes toward the board pin. Check the resistor's rows against the step." },
-        { "reading": "Very dim", "likely": "Blue or white LED on 3.3 V, or a resistor ten times too large (2.2 kilohm instead of 220 ohm).", "fix": "Measure the resistor. Use a red, yellow or green LED." },
-        { "reading": "Lit all the time", "likely": "The LED's + side is on 3V3, not on the board pin.", "fix": "Check the wire from the board pin against the step." }
+        {
+          "reading": "Stays dark",
+          "likely": "LED is the wrong way round, or the resistor and LED do not share a row.",
+          "fix": "Unplug USB. Long leg goes toward the board pin. Check the resistor's rows against the step."
+        },
+        {
+          "reading": "Very dim",
+          "likely": "Blue or white LED on 3.3 V, or a resistor ten times too large (2.2 kilohm instead of 220 ohm).",
+          "fix": "Measure the resistor. Use a red, yellow or green LED."
+        },
+        {
+          "reading": "Lit all the time",
+          "likely": "The LED's + side is on 3V3, not on the board pin.",
+          "fix": "Check the wire from the board pin against the step."
+        }
       ]
     }
   },
@@ -140,13 +299,62 @@
     "drafted_by": "Claude, from the sources below",
     "builds_passed": 0,
     "sources": [
-      { "title": "Kingbright WP7113ID 5 mm red LED (DigiKey listing with datasheet)", "url": "https://www.digikey.com/en/products/detail/kingbright/WP7113ID/1747663", "kind": "datasheet", "accessed": "2026-11-28", "note": "Representative red 5 mm LED: forward voltage about 2 V typical, 30 mA maximum." }
+      {
+        "title": "Kingbright WP7113ID 5 mm red LED (DigiKey listing with datasheet)",
+        "url": "https://www.digikey.com/en/products/detail/kingbright/WP7113ID/1747663",
+        "kind": "datasheet",
+        "accessed": "2026-11-28",
+        "note": "Representative red 5 mm LED: forward voltage about 2 V typical, 30 mA maximum."
+      }
     ],
     "hand_checks": [
-      { "id": "forward-voltage", "what": "Forward voltage of the LEDs in your kit, by colour.", "how": "Meter on diode mode, red probe on the long leg.", "expect": "Red about 1.8 V, yellow and green about 2 V, blue and white about 2.7 V or open.", "affects": ["interface.forward_voltage_v", "variants", "checks.meter[polarity].expect_by_variant"], "done": false, "result": null },
-      { "id": "long-leg-is-anode", "what": "Long leg and flat edge agree.", "how": "Look at the rim: the flat is on the short-leg side.", "expect": "They agree.", "affects": ["pins"], "done": false, "result": null },
-      { "id": "current-with-220r", "what": "Current through a red LED with 220 ohm on a 3.3 V pin.", "how": "Measure the voltage across the 220 ohm resistor while lit and divide by 220.", "expect": "5 to 7 mA (1.1 to 1.5 V across the resistor).", "affects": ["electrical.current_ma"], "safety": true, "done": false, "result": null },
-      { "id": "blue-on-3v3", "what": "Whether your blue and white LEDs light usefully on a 3.3 V pin.", "how": "Same circuit with a blue LED.", "expect": "Dim. Decide whether IGOR should allow it with a warning.", "affects": ["variants[blue-white].notes"], "done": false, "result": null }
+      {
+        "id": "forward-voltage",
+        "what": "Forward voltage of the LEDs in your kit, by colour.",
+        "how": "Meter on diode mode, red probe on the long leg.",
+        "expect": "Red about 1.8 V, yellow and green about 2 V, blue and white about 2.7 V or open.",
+        "affects": [
+          "interface.forward_voltage_v",
+          "variants",
+          "checks.meter[polarity].expect_by_variant"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "long-leg-is-anode",
+        "what": "Long leg and flat edge agree.",
+        "how": "Look at the rim: the flat is on the short-leg side.",
+        "expect": "They agree.",
+        "affects": [
+          "pins"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current-with-220r",
+        "what": "Current through a red LED with 220 ohm on a 3.3 V pin.",
+        "how": "Measure the voltage across the 220 ohm resistor while lit and divide by 220.",
+        "expect": "5 to 7 mA (1.1 to 1.5 V across the resistor).",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "blue-on-3v3",
+        "what": "Whether your blue and white LEDs light usefully on a 3.3 V pin.",
+        "how": "Same circuit with a blue LED.",
+        "expect": "Dim. Decide whether IGOR should allow it with a warning.",
+        "affects": [
+          "variants[blue-white].notes"
+        ],
+        "done": false,
+        "result": null
+      }
     ]
   }
 }

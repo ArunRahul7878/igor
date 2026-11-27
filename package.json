@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:property": "vitest run tests/property",
+    "generate:types": "tsx scripts/generate-types.ts",
     "validate:data": "tsx scripts/validate-data.ts"
   },
   "dependencies": {
