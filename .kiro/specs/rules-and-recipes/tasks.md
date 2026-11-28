@@ -135,7 +135,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add pin legality rules and pin chooser [spec rules-and-recipes task 4]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 5.1, 5.12_
 
-- [ ] 5. Supplies, shorts and signal levels
+- [x] 5. Supplies, shorts and signal levels
   - [x] 5.1 Implement the supply rules
     - Create `src/rules/rules/supply.ts`: `SUPPLY_OVERVOLTAGE` (fix to `recommended_rail` only when in range, otherwise no fix), `SUPPLY_MARGINAL`, `POWER_FROM_GPIO`, `RAIL_BACKFEED`, `GROUND_MISSING`, `EXTERNAL_V_MISSING`, `EXTERNAL_V_OUT_OF_RANGE` (against the 5 V rail's `as_input`), `MOVE_TO_3V3`. Fill the `supply` assignment in the result.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8_
@@ -158,34 +158,34 @@ Rules that apply to every task:
     - **Property 8: P3b, no voltage above a limit goes unflagged**
     - **Validates: Requirements 6.2, 7.1, 7.9, 9.8, 10.2**
 
-  - [-] 5.6 Commit and push group 5
+  - [x] 5.6 Commit and push group 5
     - Run the full gate. Commit `feat(rules): add supply and signal level rules [spec rules-and-recipes task 5]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 6.1, 7.1_
 
 - [ ] 6. Loads, currents and the power budget
-  - [~] 6.1 Implement the load rules
+  - [x] 6.1 Implement the load rules
     - Create `src/rules/rules/loads.ts`: `SERIES_RESISTOR_MISSING` (LED resistor sized from the highest driving voltage, lowest forward voltage and lowest resistor value, default 220 Ω only if every corner stays within `design_limit_ma`), `LED_TOO_DIM`, `LOAD_NEEDS_DRIVER` (transistor and base resistor fix), `FLYBACK_MISSING`, `BULK_CAP_MISSING`, `SURGE_ABOVE_BUDGET`.
     - _Requirements: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 17.14_
 
-  - [~] 6.2 Implement the current and budget rules
+  - [x] 6.2 Implement the current and budget rules
     - Add to `loads.ts` or a new `src/rules/rules/budget.ts`: per-pin and total GPIO current against `design_limit_ma` and `total_design_limit_ma`, `RAIL_OVER_BUDGET` listing each part's share, `RESISTOR_OVERPOWER` against `power_rating_w`, `DATA_MISSING` for null currents that a rule needs.
     - _Requirements: 8.1, 8.9, 8.10, 8.11_
 
-  - [~] 6.3 Write example tests for loads and budgets
+  - [x] 6.3 Write example tests for loads and budgets
     - One passing and one failing case per criterion of Requirement 8, including the SG90 surge capacitor, the buzzer driver case and the LED at 3.3 V with its arithmetic in a comment.
     - _Requirements: 8.1 to 8.11_
 
-  - [~] 6.4 Write property test for currents
+  - [x] 6.4 Write property test for currents
     - File `tests/property/p03c-currents.property.test.ts`. Oracle: sum currents straight from the cards and the board profile.
     - **Property 9: P3c, no current above a limit goes unflagged**
     - **Validates: Requirements 8.1, 8.2, 8.9, 8.10**
 
-  - [~] 6.5 Write property test for LED sizing
+  - [x] 6.5 Write property test for LED sizing
     - File `tests/property/rules-led-resistor.property.test.ts`.
     - **Property 10: LED resistor sizing holds at every corner**
     - **Validates: Requirements 8.3**
 
-  - [~] 6.6 Commit and push group 6
+  - [-] 6.6 Commit and push group 6
     - Run the full gate. Commit `feat(rules): add load, current and budget rules [spec rules-and-recipes task 6]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 8.1, 8.3_
 

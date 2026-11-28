@@ -10,6 +10,8 @@ import { dataMissingRule } from "./refuse";
 import { resolutionRule } from "./resolve";
 import { pinsRule } from "./rules/pins";
 import { levelsRule } from "./rules/levels";
+import { loadsRule } from "./rules/loads";
+import { budgetRule } from "./rules/budget";
 import { supplyRule } from "./rules/supply";
 import type { ResolutionResult } from "./resolve";
 import type {
@@ -55,6 +57,8 @@ export const RULES: readonly Rule[] = [
   pinsRule,
   supplyRule,
   levelsRule,
+  loadsRule,
+  budgetRule,
 ];
 
 const PHASE_SEQUENCE: readonly GatePhase[] = ["part-alone", "unpowered", "powered", "self-test"];

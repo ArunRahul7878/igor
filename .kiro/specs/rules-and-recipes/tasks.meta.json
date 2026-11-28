@@ -31,6 +31,14 @@
     "5.4 Write property test for shorts": {
       "status": "passed",
       "lastRunTimestamp": 1795879157644
+    },
+    "6.5 Write property test for LED sizing": {
+      "status": "passed",
+      "lastRunTimestamp": 1795880740943
+    },
+    "6.4 Write property test for currents": {
+      "status": "passed",
+      "lastRunTimestamp": 1795880760305
     }
   },
   "executionHistory": {
@@ -554,6 +562,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795879174025
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795879283885
       }
     ],
     "6.1 Implement the load rules": [
@@ -561,6 +574,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858372193
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795879288442
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795879911706
       }
     ],
     "6.2 Implement the current and budget rules": [
@@ -568,6 +591,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858372336
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795879916047
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795880226077
       }
     ],
     "6.3 Write example tests for loads and budgets": [
@@ -575,6 +608,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858372472
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795880279734
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795880608899
       }
     ],
     "6.4 Write property test for currents": [
@@ -582,6 +625,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858372640
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795880612915
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795880773443
       }
     ],
     "6.5 Write property test for LED sizing": [
@@ -589,6 +642,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858372825
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795880613931
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795880774739
       }
     ],
     "6.6 Commit and push group 6": [
@@ -596,6 +659,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858373041
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795880780351
       }
     ],
     "7.1 Implement the I2C and analog rules": [
@@ -897,6 +965,13 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795877943221
+      }
+    ],
+    "5. Supplies, shorts and signal levels": [
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795879284090
       }
     ]
   }

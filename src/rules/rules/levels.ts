@@ -98,7 +98,7 @@ function railNameOf(net: Net): RailName | null {
 }
 
 /** Tolerance of a resistor card for the chosen (or default) variant, or null when the card gives none. */
-function resistorTolerance(part: ResolvedPart): number | null {
+export function resistorTolerance(part: ResolvedPart): number | null {
   const card = part.card;
   if (card === null || card.interface.type !== "passive") return null;
   const variants = card.variants ?? [];
@@ -111,7 +111,7 @@ function resistorTolerance(part: ResolvedPart): number | null {
   return card.interface.tolerance_pct ?? null;
 }
 
-function isResistorCard(card: IGORPartCard): boolean {
+export function isResistorCard(card: IGORPartCard): boolean {
   return (
     card.interface.type === "passive" &&
     RESISTOR_KINDS.includes(card.interface.passive_kind) &&
