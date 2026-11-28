@@ -249,6 +249,18 @@ class PinChecker {
     return true;
   }
 
+  /**
+   * Legality of `candidate` for one part pin (`<ref>.<pin id>`), as the pin chooser
+   * judges it. False when the part pin is not in the netlist.
+   */
+  isLegalForPartPin(candidate: BoardPin, endpoint: string): boolean {
+    const key = `${PART_PREFIX}${endpoint}`;
+    const net = this.lookup.get(key);
+    const pp = partPinOf(key, this.byRef);
+    if (net === undefined || pp === null) return false;
+    return this.isLegalFor(candidate, net, [pp]);
+  }
+
   /** Runs the legality tests for a candidate pin without recording problems. */
   private isLegalFor(candidate: BoardPin, net: Net, moving: PartPinRef[]): boolean {
     if (candidate.class === "never") return false;
@@ -490,6 +502,19 @@ class PinChecker {
       });
     }
   }
+}
+
+/**
+ * The generic pin legality test for moving one part pin (`<ref>.<pin id>`) to a board pin.
+ * Recipes use it so a recipe's move never lands on a pin the generic rules reject.
+ */
+export function pinLegalityFor(
+  resolved: ResolvedPlan,
+  netlist: Netlist,
+  endpoint: string,
+): (candidate: BoardPin) => boolean {
+  const checker = new PinChecker(resolved, netlist);
+  return (candidate) => checker.isLegalForPartPin(candidate, endpoint);
 }
 
 export const pinsRule: Rule = {

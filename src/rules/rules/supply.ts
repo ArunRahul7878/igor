@@ -80,7 +80,7 @@ function makeProblem(
  * Moves the far end of every connection that touches `partKey` and whose far
  * end satisfies `isMovable` to the board pin `target`. Null when none does.
  */
-function moveFarEnd(
+export function moveFarEnd(
   resolved: ResolvedPlan,
   partKey: string,
   isMovable: (kind: string, key: string) => boolean,

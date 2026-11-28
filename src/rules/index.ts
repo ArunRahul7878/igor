@@ -3,7 +3,7 @@
  * Bodies are filled in by later task groups.
  */
 import { validateDocument } from "../parts";
-import type { IGORPlan, Library } from "../parts";
+import type { IGORPlan } from "../parts";
 import { buildModel } from "./context";
 import { defaultSeverity } from "./problems";
 import { refusalProblems } from "./refuse";
@@ -11,8 +11,6 @@ import { RULES, buildResult, runRules } from "./runner";
 import type {
   AcceptResult,
   CheckResult,
-  RecipeIssue,
-  RecipeTestFailure,
   RuleContext,
 } from "./types";
 
@@ -93,14 +91,5 @@ export function acceptFixes(
   return { plan, result, passes: 1, converged: result.buildable };
 }
 
-/** Skeleton: no issues. Group 8 checks references inside recipes. */
-export function validateRecipes(library: Library): RecipeIssue[] {
-  void library;
-  return [];
-}
-
-/** Skeleton: no failures. Group 8 runs each recipe's `tests`. */
-export function runRecipeTests(library: Library): RecipeTestFailure[] {
-  void library;
-  return [];
-}
+export { validateRecipes } from "./recipes/validate";
+export { runRecipeTests } from "./recipes/tests";

@@ -39,6 +39,18 @@
     "6.4 Write property test for currents": {
       "status": "passed",
       "lastRunTimestamp": 1795880760305
+    },
+    "8.7 Write property test for the recipe round trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1795885264868
+    },
+    "8.6 Write property test for \"only tighten\"": {
+      "status": "passed",
+      "lastRunTimestamp": 1795885273738
+    },
+    "8.5 Write property test for applicability and order": {
+      "status": "passed",
+      "lastRunTimestamp": 1795885339840
     }
   },
   "executionHistory": {
@@ -749,6 +761,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795882243144
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795882379690
       }
     ],
     "8.1 Implement facts and conditions": [
@@ -756,6 +773,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858373893
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795882384160
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795882624439
       }
     ],
     "8.2 Implement recipe actions and ordering": [
@@ -763,6 +790,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858374030
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795882629370
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795882994339
       }
     ],
     "8.3 Implement `validateRecipes` and `runRecipeTests`": [
@@ -770,6 +807,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858374357
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795882998923
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795883172344
       }
     ],
     "8.4 Write example tests for recipes": [
@@ -777,6 +824,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858374563
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795883177290
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795885200172
       }
     ],
     "8.5 Write property test for applicability and order": [
@@ -784,6 +841,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858374889
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795885205808
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795885352739
       }
     ],
     "8.6 Write property test for \"only tighten\"": [
@@ -791,6 +858,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858375085
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795885206910
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795885353994
       }
     ],
     "8.7 Write property test for the recipe round trip": [
@@ -798,6 +875,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858375297
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795885208226
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795885351817
       }
     ],
     "8.8 Commit and push group 8": [
@@ -805,6 +892,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858375802
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795885358362
       }
     ],
     "9.1 Implement gate generation": [
@@ -1029,6 +1121,13 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795881146706
+      }
+    ],
+    "7. Interface rules (I2C, analog, digital, pulse, UART, 1-Wire, hosted passives)": [
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795882380008
       }
     ]
   }

@@ -17,6 +17,7 @@ import { analogRule } from "./rules/analog";
 import { digitalRule } from "./rules/digital";
 import { passivesRule } from "./rules/passives";
 import { supplyRule } from "./rules/supply";
+import { recipesRule } from "./recipes/actions";
 import type { ResolutionResult } from "./resolve";
 import type {
   CheckResult,
@@ -67,6 +68,8 @@ export const RULES: readonly Rule[] = [
   analogRule,
   digitalRule,
   passivesRule,
+  // Recipes run after every generic rule and only add to the result.
+  recipesRule,
 ];
 
 const PHASE_SEQUENCE: readonly GatePhase[] = ["part-alone", "unpowered", "powered", "self-test"];

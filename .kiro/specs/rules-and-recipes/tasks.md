@@ -189,7 +189,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add load, current and budget rules [spec rules-and-recipes task 6]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 8.1, 8.3_
 
-- [ ] 7. Interface rules (I2C, analog, digital, pulse, UART, 1-Wire, hosted passives)
+- [x] 7. Interface rules (I2C, analog, digital, pulse, UART, 1-Wire, hosted passives)
   - [x] 7.1 Implement the I2C and analog rules
     - Create `src/rules/rules/i2c.ts`: `I2C_PINS`, `I2C_ADDRESS_CLASH` (fix with `address_select` when another address exists), effective pull-up from `pullups_onboard` and plan resistors, `I2C_PULLUPS_MISSING` (4.7 kΩ fix, conditional on a reading when `present` is `varies`), `I2C_PULLUPS_STRONG`. Create `src/rules/rules/analog.ts`: `ANALOG_OVER_RANGE` (move to 3V3 or checked divider), null `out_max_v_at_5v` uses the rail maximum, `ADC_CLIPPING` info.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 10.1, 10.2, 10.3, 10.4_
@@ -206,43 +206,43 @@ Rules that apply to every task:
     - One passing and one failing case per criterion of Requirements 9 to 12, including two SSD1306 displays (address clash with and without an alternative address), the BME280 plus SSD1306 weather station with no false finding, the load cell on the HX711 with signal wires swapped (info) and excitation swapped (blocker).
     - _Requirements: 9.1 to 9.8, 10.1 to 10.4, 11.1 to 11.6, 12.1 to 12.5_
 
-  - [-] 7.5 Commit and push group 7
+  - [x] 7.5 Commit and push group 7
     - Run the full gate. Commit `feat(rules): add interface rules [spec rules-and-recipes task 7]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 9.1, 12.1_
 
 - [ ] 8. Recipe engine
-  - [~] 8.1 Implement facts and conditions
+  - [x] 8.1 Implement facts and conditions
     - Create `src/rules/recipes/facts.ts` (`FactView` interface, the fact vocabulary from the design, one implementation from a model and one from a recipe test's `given` map) and `src/rules/recipes/condition.ts` (closed predicate language; unresolved facts evaluated with each truth value, `RECIPE_FACT_UNKNOWN` warning).
     - _Requirements: 14.2, 14.12_
 
-  - [~] 8.2 Implement recipe actions and ordering
+  - [x] 8.2 Implement recipe actions and ordering
     - Create `src/rules/recipes/actions.ts`: `require-supply`, `constrain-pin`, `add-component` (no duplicate when an equivalent component joins the nets), `add-gate`, `set-runtime` (resolve `param.<name>`), `ask-user` (blocker until the plan `params` has the answer), `raise`. Run recipes after all generic rules, ascending `priority` then `id`. Add `RECIPE_CONFLICT` while keeping the individual blockers and offering no fix for the conflicting wire. A fix identical to one from a generic rule is applied once.
     - _Requirements: 14.3, 14.4, 14.5, 14.6, 14.7, 14.8, 14.9, 14.10, 14.11, 14.17_
 
-  - [~] 8.3 Implement `validateRecipes` and `runRecipeTests`
+  - [x] 8.3 Implement `validateRecipes` and `runRecipeTests`
     - Create `src/rules/recipes/validate.ts` (endpoint pins exist on the target card, `new.<ref>` defined before use, `param.<name>` declared, `when` facts inside the vocabulary, `add-gate` probe points name existing pins) and `src/rules/recipes/tests.ts` (execute each `tests` entry through the same action code and compare `fires`, `problem_codes`, `adds_components`, `adds_gates`). Export both from `src/rules/index.ts`.
     - _Requirements: 14.1, 14.13_
 
-  - [~] 8.4 Write example tests for recipes
+  - [x] 8.4 Write example tests for recipes
     - One data-driven test running `validateRecipes` and `runRecipeTests` over the real `data/recipes/`. Examples: HX711 on VIN gives `HX711_SUPPLY_3V3` and `MOVE_TO_3V3` with one shared fix; `ask-user` blocks until answered; two conflicting recipes give `RECIPE_CONFLICT` and keep their blockers; an unresolved fact under `not` still applies the recipe; a broken in-memory recipe makes `validateRecipes` name it.
     - _Requirements: 14.1, 14.5 to 14.13, 14.15, 14.17_
 
-  - [~] 8.5 Write property test for applicability and order
+  - [x] 8.5 Write property test for applicability and order
     - File `tests/property/rules-recipe-applicability.property.test.ts`.
     - **Property 13: Recipe applicability and order**
     - **Validates: Requirements 14.2, 14.3, 14.12**
 
-  - [~] 8.6 Write property test for "only tighten"
+  - [x] 8.6 Write property test for "only tighten"
     - File `tests/property/rules-recipes-tighten.property.test.ts`.
     - **Property 14: Recipes only tighten**
     - **Validates: Requirements 14.4, 14.11**
 
-  - [~] 8.7 Write property test for the recipe round trip
+  - [x] 8.7 Write property test for the recipe round trip
     - File `tests/property/rules-recipe-round-trip.property.test.ts`. Uses `arbRecipe` and `serializeDocument(recipe, "recipe")` from `src/parts`.
     - **Property 15: Recipe round trip**
     - **Validates: Requirements 14.14**
 
-  - [~] 8.8 Commit and push group 8
+  - [-] 8.8 Commit and push group 8
     - Run the full gate. Commit `feat(rules): add recipe engine [spec rules-and-recipes task 8]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 14.1, 14.3_
 
