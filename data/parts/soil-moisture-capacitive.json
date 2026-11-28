@@ -149,39 +149,39 @@
   "checks": {
     "meter": [
       {
+        "id": "output-in-air",
+        "title": "Output in dry air",
+        "phase": "powered",
+        "mode": "dc-voltage",
+        "red": "pin:AOUT",
         "black": "pin:GND",
         "expect": {
-          "max": 3,
           "min": 1.8,
+          "max": 3,
           "unit": "V"
         },
-        "id": "output-in-air",
-        "if_fail": [
-          {
-            "fix": "Unplug USB and check the three wires against the step.",
-            "likely": "No power to the sensor, or VCC and GND swapped.",
-            "reading": "0 V"
-          },
-          {
-            "fix": "Unplug USB now. Move VCC to 3V3.",
-            "likely": "Sensor is on VIN and has no regulator.",
-            "reading": "Above 3.3 V"
-          },
-          {
-            "fix": "Read the chip marking. Replace with a TLC555 version.",
-            "likely": "Clone with an NE555 chip, which does not run at 3.3 V.",
-            "reading": "Stuck near 0.1 to 0.5 V"
-          }
-        ],
-        "mode": "dc-voltage",
-        "phase": "powered",
+        "user_action": "Hold the sensor in the air, not touching the blade.",
+        "why": "Proves the sensor's oscillator is running and the output is safe for the board.",
         "protects_against": [
           "broken-part"
         ],
-        "red": "pin:AOUT",
-        "title": "Output in dry air",
-        "user_action": "Hold the sensor in the air, not touching the blade.",
-        "why": "Proves the sensor's oscillator is running and the output is safe for the board."
+        "if_fail": [
+          {
+            "reading": "0 V",
+            "likely": "No power to the sensor, or VCC and GND swapped.",
+            "fix": "Unplug USB and check the three wires against the step."
+          },
+          {
+            "reading": "Above 3.3 V",
+            "likely": "Sensor is on VIN and has no regulator.",
+            "fix": "Unplug USB now. Move VCC to 3V3."
+          },
+          {
+            "reading": "Stuck near 0.1 to 0.5 V",
+            "likely": "Clone with an NE555 chip, which does not run at 3.3 V.",
+            "fix": "Read the chip marking. Replace with a TLC555 version."
+          }
+        ]
       }
     ],
     "self_test": {

@@ -244,52 +244,52 @@
   "checks": {
     "meter": [
       {
+        "id": "pullup-sda",
+        "title": "SDA pull-up is on the board",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:SDA",
         "black": "pin:VCC",
         "expect": {
-          "max": 12000,
           "min": 2000,
+          "max": 12000,
           "unit": "ohm"
         },
-        "id": "pullup-sda",
-        "if_fail": [
-          {
-            "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3.",
-            "likely": "This board has no pull-ups.",
-            "reading": "Open (OL)"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "I2C needs pull-up resistors. This proves the module has its own, so none need adding.",
         "protects_against": [
           "missing-component"
         ],
-        "red": "pin:SDA",
-        "title": "SDA pull-up is on the board",
-        "why": "I2C needs pull-up resistors. This proves the module has its own, so none need adding."
+        "if_fail": [
+          {
+            "reading": "Open (OL)",
+            "likely": "This board has no pull-ups.",
+            "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3."
+          }
+        ]
       },
       {
+        "id": "pullup-scl",
+        "title": "SCL pull-up is on the board",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:SCL",
         "black": "pin:VCC",
         "expect": {
-          "max": 12000,
           "min": 2000,
+          "max": 12000,
           "unit": "ohm"
         },
-        "id": "pullup-scl",
-        "if_fail": [
-          {
-            "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3.",
-            "likely": "This board has no pull-ups.",
-            "reading": "Open (OL)"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "Same as SDA.",
         "protects_against": [
           "missing-component"
         ],
-        "red": "pin:SCL",
-        "title": "SCL pull-up is on the board",
-        "why": "Same as SDA."
+        "if_fail": [
+          {
+            "reading": "Open (OL)",
+            "likely": "This board has no pull-ups.",
+            "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3."
+          }
+        ]
       }
     ],
     "self_test": {

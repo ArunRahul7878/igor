@@ -160,50 +160,50 @@
   "checks": {
     "meter": [
       {
+        "id": "supply-not-shorted",
+        "title": "Servo supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
         "black": "pin:GND",
         "expect": {
-          "max": 100000000,
           "min": 100,
+          "max": 100000000,
           "unit": "ohm"
         },
-        "id": "supply-not-shorted",
-        "if_fail": [
-          {
-            "fix": "Do not connect this servo.",
-            "likely": "Burnt motor or driver.",
-            "reading": "Under 10 ohm"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "A burnt-out servo can read as a short and would pull down the 5 V rail.",
         "protects_against": [
           "supply-short",
           "broken-part"
         ],
-        "red": "pin:VCC",
-        "title": "Servo supply is not shorted",
-        "why": "A burnt-out servo can read as a short and would pull down the 5 V rail."
-      },
-      {
-        "black": "pin:GND",
-        "expect": {
-          "max": 5.3,
-          "min": 4.4,
-          "unit": "V"
-        },
-        "id": "supply-at-servo",
         "if_fail": [
           {
-            "fix": "Unplug USB and move the red wire to VIN.",
-            "likely": "Red wire is on 3V3.",
-            "reading": "About 3.3 V"
+            "reading": "Under 10 ohm",
+            "likely": "Burnt motor or driver.",
+            "fix": "Do not connect this servo."
           }
-        ],
-        "mode": "dc-voltage",
-        "phase": "powered",
-        "red": "pin:VCC",
+        ]
+      },
+      {
+        "id": "supply-at-servo",
         "title": "Servo is fed from the 5 V rail",
-        "why": "A servo on 3V3 overloads the regulator and resets the board."
+        "phase": "powered",
+        "mode": "dc-voltage",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 4.4,
+          "max": 5.3,
+          "unit": "V"
+        },
+        "why": "A servo on 3V3 overloads the regulator and resets the board.",
+        "if_fail": [
+          {
+            "reading": "About 3.3 V",
+            "likely": "Red wire is on 3V3.",
+            "fix": "Unplug USB and move the red wire to VIN."
+          }
+        ]
       }
     ],
     "self_test": {

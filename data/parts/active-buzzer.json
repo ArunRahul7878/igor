@@ -210,28 +210,28 @@
   "checks": {
     "meter": [
       {
+        "id": "not-shorted",
+        "title": "Buzzer is not a dead short",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:POS",
         "black": "pin:NEG",
         "expect": {
-          "max": 100000000,
           "min": 30,
+          "max": 100000000,
           "unit": "ohm"
         },
-        "id": "not-shorted",
-        "if_fail": [
-          {
-            "fix": "Check the underside. If you can see a green board it is passive; choose the passive buzzer part.",
-            "likely": "This may be a passive buzzer (a bare coil reads about 16 ohm).",
-            "reading": "Under 20 ohm and steady"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "A shorted buzzer would overload its driver.",
         "protects_against": [
           "broken-part"
         ],
-        "red": "pin:POS",
-        "title": "Buzzer is not a dead short",
-        "why": "A shorted buzzer would overload its driver."
+        "if_fail": [
+          {
+            "reading": "Under 20 ohm and steady",
+            "likely": "This may be a passive buzzer (a bare coil reads about 16 ohm).",
+            "fix": "Check the underside. If you can see a green board it is passive; choose the passive buzzer part."
+          }
+        ]
       }
     ],
     "self_test": {

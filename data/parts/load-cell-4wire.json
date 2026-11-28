@@ -168,126 +168,126 @@
   "checks": {
     "meter": [
       {
+        "id": "excitation-pair",
+        "title": "Red to black (excitation pair)",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:E+",
         "black": "pin:E-",
         "expect_by_variant": {
           "bar-1k": {
-            "max": 1200,
             "min": 900,
+            "max": 1200,
             "unit": "ohm"
           },
           "bridge-350": {
-            "max": 460,
             "min": 330,
+            "max": 460,
             "unit": "ohm"
           }
         },
-        "id": "excitation-pair",
-        "if_fail": [
-          {
-            "fix": "Flex the lead gently while measuring. Replace the cell if it stays open.",
-            "likely": "A broken wire, usually where the lead leaves the sealant.",
-            "reading": "Open (OL)"
-          },
-          {
-            "fix": "Use the identification steps: measure all six pairs; the highest pair is excitation.",
-            "likely": "You are on one excitation wire and one signal wire.",
-            "reading": "About three quarters of the expected value"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "Proves both excitation wires and the bridge are intact, and tells you which variant you have.",
         "protects_against": [
           "broken-part",
           "wrong-variant"
         ],
-        "red": "pin:E+",
-        "title": "Red to black (excitation pair)",
-        "why": "Proves both excitation wires and the bridge are intact, and tells you which variant you have."
+        "if_fail": [
+          {
+            "reading": "Open (OL)",
+            "likely": "A broken wire, usually where the lead leaves the sealant.",
+            "fix": "Flex the lead gently while measuring. Replace the cell if it stays open."
+          },
+          {
+            "reading": "About three quarters of the expected value",
+            "likely": "You are on one excitation wire and one signal wire.",
+            "fix": "Use the identification steps: measure all six pairs; the highest pair is excitation."
+          }
+        ]
       },
       {
+        "id": "signal-pair",
+        "title": "Green to white (signal pair)",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:A+",
         "black": "pin:A-",
         "expect_by_variant": {
           "bar-1k": {
-            "max": 1200,
             "min": 900,
+            "max": 1200,
             "unit": "ohm"
           },
           "bridge-350": {
-            "max": 380,
             "min": 330,
+            "max": 380,
             "unit": "ohm"
           }
         },
-        "id": "signal-pair",
-        "if_fail": [
-          {
-            "fix": "Replace the cell or repair the lead.",
-            "likely": "Broken signal wire.",
-            "reading": "Open (OL)"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "Proves both signal wires are intact.",
         "protects_against": [
           "broken-part"
         ],
-        "red": "pin:A+",
-        "title": "Green to white (signal pair)",
-        "why": "Proves both signal wires are intact."
+        "if_fail": [
+          {
+            "reading": "Open (OL)",
+            "likely": "Broken signal wire.",
+            "fix": "Replace the cell or repair the lead."
+          }
+        ]
       },
       {
+        "id": "adjacent-pair",
+        "title": "Red to green (one arm)",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:E+",
         "black": "pin:A+",
         "expect_by_variant": {
           "bar-1k": {
-            "max": 950,
             "min": 650,
+            "max": 950,
             "unit": "ohm"
           },
           "bridge-350": {
-            "max": 330,
             "min": 240,
+            "max": 330,
             "unit": "ohm"
           }
         },
-        "id": "adjacent-pair",
-        "if_fail": [
-          {
-            "fix": "Run the load-cell identification steps and relabel the wires.",
-            "likely": "Wire colours on this cell are not the usual ones.",
-            "reading": "Same as the excitation pair"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "An excitation wire to a signal wire reads about three quarters of the bridge value. Confirms the colours are the usual way round.",
         "protects_against": [
           "wrong-variant"
         ],
-        "red": "pin:E+",
-        "title": "Red to green (one arm)",
-        "why": "An excitation wire to a signal wire reads about three quarters of the bridge value. Confirms the colours are the usual way round."
+        "if_fail": [
+          {
+            "reading": "Same as the excitation pair",
+            "likely": "Wire colours on this cell are not the usual ones.",
+            "fix": "Run the load-cell identification steps and relabel the wires."
+          }
+        ]
       },
       {
+        "id": "isolation",
+        "title": "Wires are isolated from the metal body",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:E+",
         "black": "body:bare metal of the bar (inside a screw hole)",
         "expect": {
           "state": "open"
         },
-        "id": "isolation",
-        "if_fail": [
-          {
-            "fix": "Replace the cell.",
-            "likely": "Damaged gauge insulation.",
-            "reading": "Any resistance reading"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "user_action": "Repeat with the red probe on each of the four wires in turn.",
+        "why": "A gauge shorted to the body gives unstable readings.",
         "protects_against": [
           "broken-part"
         ],
-        "red": "pin:E+",
-        "title": "Wires are isolated from the metal body",
-        "user_action": "Repeat with the red probe on each of the four wires in turn.",
-        "why": "A gauge shorted to the body gives unstable readings."
+        "if_fail": [
+          {
+            "reading": "Any resistance reading",
+            "likely": "Damaged gauge insulation.",
+            "fix": "Replace the cell."
+          }
+        ]
       }
     ],
     "self_test": {

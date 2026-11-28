@@ -113,33 +113,33 @@
   "checks": {
     "meter": [
       {
+        "id": "value",
+        "title": "Resistor value",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:1",
         "black": "pin:2",
         "expect": {
-          "max": 100000000,
           "min": 0,
+          "max": 100000000,
           "unit": "ohm"
         },
-        "id": "value",
-        "if_fail": [
-          {
-            "fix": "Pick another resistor and measure it before fitting.",
-            "likely": "Wrong multiplier band.",
-            "reading": "Ten times too high or too low"
-          },
-          {
-            "fix": "Hold the resistor by one leg only.",
-            "likely": "Your fingers are touching both probe tips.",
-            "reading": "Reading drifts or is lower than expected"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "Colour bands are easy to misread: 220 ohm and 2.2 kilohm differ by one band. The planner replaces this placeholder range with the plan value plus or minus tolerance (and 1 % for the meter).",
         "protects_against": [
           "wrong-value"
         ],
-        "red": "pin:1",
-        "title": "Resistor value",
-        "why": "Colour bands are easy to misread: 220 ohm and 2.2 kilohm differ by one band. The planner replaces this placeholder range with the plan value plus or minus tolerance (and 1 % for the meter)."
+        "if_fail": [
+          {
+            "reading": "Ten times too high or too low",
+            "likely": "Wrong multiplier band.",
+            "fix": "Pick another resistor and measure it before fitting."
+          },
+          {
+            "reading": "Reading drifts or is lower than expected",
+            "likely": "Your fingers are touching both probe tips.",
+            "fix": "Hold the resistor by one leg only."
+          }
+        ]
       }
     ],
     "self_test": null

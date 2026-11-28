@@ -171,28 +171,28 @@
   "checks": {
     "meter": [
       {
+        "id": "pullup-sda",
+        "title": "Does this display have its own SDA pull-up?",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:SDA",
         "black": "pin:VCC",
         "expect": {
-          "max": 12000,
           "min": 2000,
+          "max": 12000,
           "unit": "ohm"
         },
-        "id": "pullup-sda",
-        "if_fail": [
-          {
-            "fix": "If no other part on the bus has pull-ups, IGOR adds 4.7 kilohm from SDA and SCL to 3V3.",
-            "likely": "No pull-ups on this module, or they go to an internal regulator.",
-            "reading": "Open (OL) or far above 12 kilohm"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "Tells IGOR whether pull-up resistors must be added. If another I2C module on the bus already has them, an open reading here is fine.",
         "protects_against": [
           "missing-component"
         ],
-        "red": "pin:SDA",
-        "title": "Does this display have its own SDA pull-up?",
-        "why": "Tells IGOR whether pull-up resistors must be added. If another I2C module on the bus already has them, an open reading here is fine."
+        "if_fail": [
+          {
+            "reading": "Open (OL) or far above 12 kilohm",
+            "likely": "No pull-ups on this module, or they go to an internal regulator.",
+            "fix": "If no other part on the bus has pull-ups, IGOR adds 4.7 kilohm from SDA and SCL to 3V3."
+          }
+        ]
       }
     ],
     "self_test": {

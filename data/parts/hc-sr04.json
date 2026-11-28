@@ -185,62 +185,62 @@
   "checks": {
     "meter": [
       {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
         "black": "pin:GND",
         "expect": {
-          "max": 100000000,
           "min": 200,
+          "max": 100000000,
           "unit": "ohm"
         },
-        "id": "supply-not-shorted",
-        "if_fail": [
-          {
-            "fix": "Do not connect it.",
-            "likely": "Damaged module.",
-            "reading": "Under 10 ohm"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "A shorted module would pull down the 5 V rail.",
         "protects_against": [
           "supply-short",
           "broken-part"
         ],
-        "red": "pin:VCC",
-        "title": "Module supply is not shorted",
-        "why": "A shorted module would pull down the 5 V rail."
+        "if_fail": [
+          {
+            "reading": "Under 10 ohm",
+            "likely": "Damaged module.",
+            "fix": "Do not connect it."
+          }
+        ]
       },
       {
+        "id": "supply-voltage",
+        "title": "The module is getting about 5 V",
+        "phase": "powered",
+        "mode": "dc-voltage",
+        "red": "pin:VCC",
         "black": "pin:GND",
         "expect_by_variant": {
           "hc-sr04-5v": {
-            "max": 5.3,
             "min": 4.4,
+            "max": 5.3,
             "unit": "V"
           },
           "hc-sr04p-3v3": {
-            "max": 3.4,
             "min": 3.2,
+            "max": 3.4,
             "unit": "V"
           }
         },
-        "id": "supply-voltage",
+        "why": "Below about 4.5 V the standard module can give short or missing echoes.",
         "if_fail": [
           {
-            "fix": "Unplug USB and move the wire to VIN.",
+            "reading": "About 3.3 V on the standard module",
             "likely": "VCC is on 3V3 instead of VIN.",
-            "reading": "About 3.3 V on the standard module"
+            "fix": "Unplug USB and move the wire to VIN."
           },
           {
-            "fix": "Try a different port, a shorter cable or a powered hub.",
+            "reading": "Under 4.4 V",
             "likely": "Weak USB port or a long thin cable.",
-            "reading": "Under 4.4 V"
+            "fix": "Try a different port, a shorter cable or a powered hub."
           }
-        ],
-        "mode": "dc-voltage",
-        "phase": "powered",
-        "red": "pin:VCC",
-        "title": "The module is getting about 5 V",
-        "why": "Below about 4.5 V the standard module can give short or missing echoes."
+        ]
       }
     ],
     "self_test": {

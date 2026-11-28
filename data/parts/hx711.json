@@ -307,77 +307,77 @@
   "checks": {
     "meter": [
       {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
         "black": "pin:GND",
         "expect": {
-          "max": 100000000,
           "min": 500,
+          "max": 100000000,
           "unit": "ohm"
         },
-        "id": "supply-not-shorted",
-        "if_fail": [
-          {
-            "fix": "Inspect the header joints with a magnifier. Do not connect this board.",
-            "likely": "Solder bridge on the header or a damaged board.",
-            "reading": "Under 10 ohm"
-          }
-        ],
-        "mode": "resistance",
-        "phase": "part-alone",
+        "why": "A solder bridge between VCC and GND would short the 3V3 rail.",
         "protects_against": [
           "supply-short",
           "broken-part"
         ],
-        "red": "pin:VCC",
-        "title": "Module supply is not shorted",
-        "why": "A solder bridge between VCC and GND would short the 3V3 rail."
+        "if_fail": [
+          {
+            "reading": "Under 10 ohm",
+            "likely": "Solder bridge on the header or a damaged board.",
+            "fix": "Inspect the header joints with a magnifier. Do not connect this board."
+          }
+        ]
       },
       {
+        "id": "e-minus-to-gnd",
+        "title": "E- is tied to GND on this board",
+        "phase": "part-alone",
+        "mode": "continuity",
+        "red": "pin:E-",
         "black": "pin:GND",
         "expect": {
           "state": "continuity"
         },
-        "id": "e-minus-to-gnd",
-        "if_fail": [
-          {
-            "fix": "Solder a short wire from the E- pad to the GND pad, or use another board.",
-            "likely": "Clone board with the E- to GND link missing.",
-            "reading": "No beep"
-          }
-        ],
-        "mode": "continuity",
-        "phase": "part-alone",
+        "why": "Some clone boards leave E- unconnected from GND, which gives noisy, drifting readings.",
         "protects_against": [
           "broken-part"
         ],
-        "red": "pin:E-",
-        "title": "E- is tied to GND on this board",
-        "why": "Some clone boards leave E- unconnected from GND, which gives noisy, drifting readings."
-      },
-      {
-        "black": "pin:E-",
-        "expect": {
-          "max": 3.4,
-          "min": 2.6,
-          "unit": "V"
-        },
-        "id": "excitation-voltage",
         "if_fail": [
           {
-            "fix": "Check the SCK wire and the VCC wire.",
+            "reading": "No beep",
+            "likely": "Clone board with the E- to GND link missing.",
+            "fix": "Solder a short wire from the E- pad to the GND pad, or use another board."
+          }
+        ]
+      },
+      {
+        "id": "excitation-voltage",
+        "title": "Excitation voltage is present",
+        "phase": "powered",
+        "mode": "dc-voltage",
+        "red": "pin:E+",
+        "black": "pin:E-",
+        "expect": {
+          "min": 2.6,
+          "max": 3.4,
+          "unit": "V"
+        },
+        "why": "The load cell needs this voltage across its red and black wires. No voltage means the amplifier is asleep or dead.",
+        "if_fail": [
+          {
+            "reading": "0 V",
             "likely": "SCK is stuck high, so the chip is asleep, or VCC is not connected.",
-            "reading": "0 V"
+            "fix": "Check the SCK wire and the VCC wire."
           },
           {
-            "fix": "Unplug USB and move the VCC wire to 3V3.",
+            "reading": "Above 3.4 V",
             "likely": "Module is on VIN, not 3V3.",
-            "reading": "Above 3.4 V"
+            "fix": "Unplug USB and move the VCC wire to 3V3."
           }
-        ],
-        "mode": "dc-voltage",
-        "phase": "powered",
-        "red": "pin:E+",
-        "title": "Excitation voltage is present",
-        "why": "The load cell needs this voltage across its red and black wires. No voltage means the amplifier is asleep or dead."
+        ]
       }
     ],
     "self_test": {

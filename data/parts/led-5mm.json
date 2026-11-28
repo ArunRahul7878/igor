@@ -198,56 +198,56 @@
   "checks": {
     "meter": [
       {
+        "id": "polarity",
+        "title": "LED polarity and health",
+        "phase": "part-alone",
+        "mode": "diode",
+        "red": "pin:A",
         "black": "pin:K",
         "expect_by_variant": {
           "blue-white": {
-            "max": 3.4,
             "min": 2.4,
+            "max": 3.4,
             "unit": "V"
           },
           "green": {
-            "max": 2.6,
             "min": 1.7,
+            "max": 2.6,
             "unit": "V"
           },
           "red": {
-            "max": 2.3,
             "min": 1.5,
+            "max": 2.3,
             "unit": "V"
           },
           "yellow": {
-            "max": 2.5,
             "min": 1.7,
+            "max": 2.5,
             "unit": "V"
           }
         },
-        "id": "polarity",
-        "if_fail": [
-          {
-            "fix": "Try another LED. For blue or white, test it on 3V3 through 220 ohm instead.",
-            "likely": "Dead LED, or a blue/white LED on a meter whose diode test voltage is too low.",
-            "reading": "Open (OL) both ways"
-          },
-          {
-            "fix": "Note which leg is + and continue.",
-            "likely": "Probes are reversed: the leg under the red probe when it reads is the +.",
-            "reading": "Open one way, a reading the other way"
-          },
-          {
-            "fix": "Replace it.",
-            "likely": "Shorted LED.",
-            "reading": "Near 0 V both ways"
-          }
-        ],
-        "mode": "diode",
-        "phase": "part-alone",
+        "why": "On the diode setting the LED glows faintly and the meter shows its forward voltage. Reversed, it reads open. This finds the + leg even if the legs have been trimmed.",
         "protects_against": [
           "reversed-polarity",
           "broken-part"
         ],
-        "red": "pin:A",
-        "title": "LED polarity and health",
-        "why": "On the diode setting the LED glows faintly and the meter shows its forward voltage. Reversed, it reads open. This finds the + leg even if the legs have been trimmed."
+        "if_fail": [
+          {
+            "reading": "Open (OL) both ways",
+            "likely": "Dead LED, or a blue/white LED on a meter whose diode test voltage is too low.",
+            "fix": "Try another LED. For blue or white, test it on 3V3 through 220 ohm instead."
+          },
+          {
+            "reading": "Open one way, a reading the other way",
+            "likely": "Probes are reversed: the leg under the red probe when it reads is the +.",
+            "fix": "Note which leg is + and continue."
+          },
+          {
+            "reading": "Near 0 V both ways",
+            "likely": "Shorted LED.",
+            "fix": "Replace it."
+          }
+        ]
       }
     ],
     "self_test": {

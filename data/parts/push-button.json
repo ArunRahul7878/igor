@@ -135,51 +135,51 @@
   "checks": {
     "meter": [
       {
+        "id": "open-when-released",
+        "title": "Open when not pressed",
+        "phase": "unpowered",
+        "mode": "continuity",
+        "red": "pin:A",
         "black": "pin:B",
         "expect": {
           "state": "no-continuity"
         },
-        "id": "open-when-released",
-        "if_fail": [
-          {
-            "fix": "Turn the button a quarter turn, or move one wire to the diagonally opposite leg.",
-            "likely": "A 4-leg button turned a quarter turn: both wires are on the same internal pair.",
-            "reading": "Beeps without pressing"
-          }
-        ],
-        "mode": "continuity",
-        "phase": "unpowered",
+        "why": "If it beeps without being pressed, the button is sitting the wrong way round and the board pin is shorted to GND all the time.",
         "protects_against": [
           "wrong-row",
           "broken-part"
         ],
-        "red": "pin:A",
-        "title": "Open when not pressed",
-        "why": "If it beeps without being pressed, the button is sitting the wrong way round and the board pin is shorted to GND all the time."
+        "if_fail": [
+          {
+            "reading": "Beeps without pressing",
+            "likely": "A 4-leg button turned a quarter turn: both wires are on the same internal pair.",
+            "fix": "Turn the button a quarter turn, or move one wire to the diagonally opposite leg."
+          }
+        ]
       },
       {
+        "id": "closed-when-pressed",
+        "title": "Closes when pressed",
+        "phase": "unpowered",
+        "mode": "continuity",
+        "red": "pin:A",
         "black": "pin:B",
         "expect": {
           "state": "continuity"
         },
-        "id": "closed-when-pressed",
-        "if_fail": [
-          {
-            "fix": "Push the button fully in. Check both wires against the step.",
-            "likely": "A leg is not seated in the breadboard, or a wire is in the wrong row.",
-            "reading": "No beep while pressed"
-          }
-        ],
-        "mode": "continuity",
-        "phase": "unpowered",
+        "user_action": "Hold the button down.",
+        "why": "Proves the button works and both wires reach it.",
         "protects_against": [
           "missing-wire",
           "broken-part"
         ],
-        "red": "pin:A",
-        "title": "Closes when pressed",
-        "user_action": "Hold the button down.",
-        "why": "Proves the button works and both wires reach it."
+        "if_fail": [
+          {
+            "reading": "No beep while pressed",
+            "likely": "A leg is not seated in the breadboard, or a wire is in the wrong row.",
+            "fix": "Push the button fully in. Check both wires against the step."
+          }
+        ]
       }
     ],
     "self_test": {
