@@ -7,6 +7,14 @@
     "2.6 Write property test for refusals": {
       "status": "passed",
       "lastRunTimestamp": 1795863327335
+    },
+    "3.4 Write property test for interval soundness": {
+      "status": "passed",
+      "lastRunTimestamp": 1795864187536
+    },
+    "3.5 Write property test for imported cards": {
+      "status": "passed",
+      "lastRunTimestamp": 1795864364911
     }
   },
   "executionHistory": {
@@ -224,6 +232,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795863354381
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863488080
       }
     ],
     "3.1 Implement the worst-case analyzer": [
@@ -231,6 +244,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858369245
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863496036
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863647444
       }
     ],
     "3.2 Implement the conservative card view": [
@@ -238,6 +261,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858369368
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863656293
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863761071
       }
     ],
     "3.3 Write the HC-SR04 divider worked example": [
@@ -245,6 +278,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858369531
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863769019
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863968988
       }
     ],
     "3.4 Write property test for interval soundness": [
@@ -252,6 +295,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858369662
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863976884
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795864386239
       }
     ],
     "3.5 Write property test for imported cards": [
@@ -259,6 +312,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858369775
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863977641
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795864386898
       }
     ],
     "3.6 Commit and push group 3": [
@@ -266,6 +329,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858369942
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795864396191
       }
     ],
     "4.1 Implement role mapping and the pin rules": [
@@ -672,6 +740,13 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795862259567
+      }
+    ],
+    "2. Resolution, netlist and refusals": [
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863488304
       }
     ]
   }

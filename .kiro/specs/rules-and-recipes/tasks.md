@@ -47,7 +47,7 @@ Rules that apply to every task:
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm test`. When all pass, commit `feat(rules): add foundations and boundary tests [spec rules-and-recipes task 1]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 19.1_
 
-- [ ] 2. Resolution, netlist and refusals
+- [x] 2. Resolution, netlist and refusals
   - [x] 2.1 Implement plan resolution
     - Create `src/rules/context.ts` and `src/rules/resolve.ts`: board lookup (`BOARD_UNKNOWN`), part lookup (`PART_NEEDS_IDENTIFY` for `unknown` or a missing card, no wording such as "not supported"), variant rules (`VARIANT_UNCONFIRMED`, `VARIANT_UNKNOWN`), pin resolution through `resolvePin` (`ENDPOINT_UNKNOWN`, `ENDPOINT_AMBIGUOUS`), board pin lookup by exact label ignoring case (`PIN_NOT_ON_BOARD` for a missing label or a flash GPIO), `PIN_UNCONNECTED`, `VALUE_MISSING` (uses `parseValue`), `REF_DUPLICATE`.
     - Produce `NodeKey` strings: `board:<label>`, `rail:<provides>` (every ground header pin is `rail:GND`), `part:<ref>.<pinId>`.
@@ -76,35 +76,35 @@ Rules that apply to every task:
     - **Property 4: Refusals decide first and leave no fix**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5**
 
-  - [-] 2.7 Commit and push group 2
+  - [x] 2.7 Commit and push group 2
     - Run the full gate. Commit `feat(rules): add resolution, netlist and refusals [spec rules-and-recipes task 2]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 2.1, 3.1, 4.1_
 
 - [ ] 3. Worst-case analyzer and conservative card view
-  - [~] 3.1 Implement the worst-case analyzer
+  - [x] 3.1 Implement the worst-case analyzer
     - Create `src/rules/worst-case.ts`: constraints as functions of a corner, evaluated at every corner, reporting worst value, limit, margin and corner for each (`ConstraintReport`). Rail ranges from the board profile, resistor tolerance from the card and chosen variant, forward voltage and output levels from cards. Missing tolerance: ±10 % and the full supply range with a `DATA_ASSUMED` info. Round toward safety.
     - Safety violations are blockers naming the corner and worst value; function violations are warnings with the margin; function margins below 100 mV or 10 % add `MARGIN_TIGHT` with the change that widens it.
     - _Requirements: 13.2, 13.4, 13.5, 13.6, 13.7, 13.8, 13.10, 18.2_
 
-  - [~] 3.2 Implement the conservative card view
+  - [x] 3.2 Implement the conservative card view
     - Create `src/rules/conservative.ts` with `CardView`: imported cards ignore `output_high_max_v` and `tolerant_5v`, take the supplying rail's maximum as the output level, and treat inputs as not 5 V tolerant. Null `tolerant_5v` means not tolerant; null `output_high_max_v` means the rail maximum. `community-tested` is treated as verified for levels.
     - _Requirements: 7.5, 7.6, 15.2, 15.8, 18.1_
 
-  - [~] 3.3 Write the HC-SR04 divider worked example
+  - [x] 3.3 Write the HC-SR04 divider worked example
     - In `src/rules/worst-case.test.ts`: 2.2 kΩ over 3.3 kΩ, 5 % resistors, rail 4.3 to 5.25 V, tap 2.476 to 3.275 V, limit 3.6 V, margin 1 mV above 2.475 V, `MARGIN_TIGHT` suggests 1 % resistors (margin about 84 mV). Arithmetic in a comment. Add the LED resistor at 3.3 V example.
     - _Requirements: 13.2, 13.7, 13.8, 13.10_
 
-  - [~] 3.4 Write property test for interval soundness
+  - [x] 3.4 Write property test for interval soundness
     - File `tests/property/p04-worst-case.property.test.ts`. Oracle: a brute-force loop over every corner, written in the test and not importing `corners.ts`.
     - **Property 11: P4, interval soundness against a brute-force oracle**
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4**
 
-  - [~] 3.5 Write property test for imported cards
+  - [x] 3.5 Write property test for imported cards
     - File `tests/property/rules-imported-levels.property.test.ts`.
     - **Property 17: Imported cards ignore claimed levels**
     - **Validates: Requirements 15.2, 7.5, 7.6**
 
-  - [~] 3.6 Commit and push group 3
+  - [-] 3.6 Commit and push group 3
     - Run the full gate. Commit `feat(rules): add worst-case analyzer and conservative card view [spec rules-and-recipes task 3]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 13.2, 15.2_
 

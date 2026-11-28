@@ -122,3 +122,9 @@ No application, test or firmware code existed at this point.
 ## Spec rules-and-recipes, task 2 (resolution, netlist, refusals)
 - Added `context.ts`, `resolve.ts`, `netlist.ts`, `refuse.ts`, example tests and properties 3 and 4. Full gate passed; `npm test` took 31.8 s (46 files, 313 tests). No counterexample found.
 - Note: requirement 4.1's `external_v > 12` branch cannot be reached through `checkPlan`, because the plan schema caps `external_v` at 12 and `PLAN_INVALID` stops first. The branch is covered only by calling the refusal function directly.
+
+## Spec rules-and-recipes, task 3.4 (Property 11, interval soundness)
+- Added `tests/property/p04-worst-case.property.test.ts`. Oracle is a bit-mask loop over all 2^n corners inside the test; it does not import `corners.ts` or call the analyzer for expected values. 500-run floor from `fcParams()`.
+- **Counterexample (real).** Seed `1542502992`, path `62:9:10:16:1:4:0:0:0:1:1:1`. Shrunk input: LED current `(vs - vf) / r * 1000`, `vs` = 1 V, `vf` in [1.67, 1.73] V, `r` = 100 ohm, direction `max`, limit = 50 % of worst, function constraint. The corner value was -6.699999999999999 but `evaluateConstraint` returned a range ending at -6.7, so the range did not contain a corner value. Cause: `roundMaxUp` and `roundMinDown` allow a few ulps of slack, which can round a bound inside the raw extreme.
+- Fix: in `src/rules/worst-case.ts`, the reported worst and best bounds are clamped so rounding never moves them inside the raw corner extreme. Property unchanged. Saved as `tests/fixtures/counterexamples/worst-case-range-rounding.test.ts`.
+- After the fix: property, `src/rules/worst-case.test.ts` (7 tests, re-run after its edit) and the counterexample test pass. Only these files were run. Nothing committed.

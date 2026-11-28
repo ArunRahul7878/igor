@@ -6,6 +6,9 @@
  * move results toward safety: maximums up, minimums down.
  */
 
+/** Decimal places kept in reports. Fine enough for millivolts and microamps. */
+export const REPORT_DECIMALS = 6;
+
 export interface Interval {
   min: number;
   max: number;
