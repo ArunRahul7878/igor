@@ -254,7 +254,9 @@ Two `FactView` implementations exist: one built from a model (real checks) and o
 
 A gate claims a fault class only when its evaluated faulted measurement is decided and does not overlap the expected interval. A damage fault with no claiming `part-alone` or `unpowered` gate gives `GATE_COVERAGE_GAP`.
 
-Phase invariants: `powered` and `self-test` gates never carry a `protects_against` list that counts toward coverage. The sole exception in the generated set is Requirement 15.5, which is itself a pre-signal-wire measurement and is sorted before the signal wire's gate. Self-test gates keep phase `self-test` always (analysis answer, Requirement 16.12).
+Phase invariants: `powered` and `self-test` gates never carry a `protects_against` list that counts toward coverage. The sole exception in the generated set is Requirement 15.5, which is itself a pre-signal-wire measurement and is sorted before the signal wire's gate. Self-test gates keep phase `self-test` always (analysis answer, Requirement 16.12). Both the generic generator and recipe `add-gate` apply the invariant through one helper, `withPhaseProtection` in `gates/generate.ts`.
+
+**Open point for the planner (spec 3):** `order_before` can point across phases. Requirement 15.5 puts a powered gate (`imported-out-v:*`) before the unpowered signal-continuity gate (`sig-cont:*`), while the phase order puts every unpowered gate first. A flat gate list cannot hold both. Spec 2 only emits the `order_before` link; spec 3 must decide how it is read (for example, per-wire staging of the signal wire) and keep P5 intact.
 
 ### Fixes (`fixes/`)
 

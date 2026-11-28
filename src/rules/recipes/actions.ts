@@ -21,6 +21,7 @@ import type {
   RecipeAction,
 } from "../../parts";
 import { buildMoveFix, chooseBoardPin } from "../fixes/chooser";
+import { withPhaseProtection } from "../gates/generate";
 import { netOf } from "../netlist";
 import { defaultSeverity } from "../problems";
 import type { ResolvedPart, ResolvedPlan } from "../resolve";
@@ -510,7 +511,7 @@ function applyAddGate(ctx: ActionContext, action: AddGateAction, out: ActionEffe
     ref: ctx.ref,
     source: `recipe:${ctx.recipe.id}`,
     phase: g.phase,
-    check,
+    check: withPhaseProtection(g.phase, check),
     // A gate never passes without a reading.
     requires_reading: true,
   });

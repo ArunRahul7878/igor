@@ -90,7 +90,11 @@ export interface Problem {
 /** The meter check part of a gate: the fields of the `meterCheck` definition, without id and phase. */
 export interface GateCheck {
   title: string;
-  mode: MeterCheck["mode"];
+  /**
+   * A meter mode, `self-test` for a check the board runs itself, or `label-confirm`
+   * for a look-and-confirm check with no meter (imported cards, Requirement 15.3).
+   */
+  mode: MeterCheck["mode"] | "self-test" | "label-confirm";
   /** Probe point: `pin:`, `board:`, `ref:` or `body:`. */
   red: string;
   black: string;

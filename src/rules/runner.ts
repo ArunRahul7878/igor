@@ -18,6 +18,8 @@ import { digitalRule } from "./rules/digital";
 import { passivesRule } from "./rules/passives";
 import { supplyRule } from "./rules/supply";
 import { recipesRule } from "./recipes/actions";
+import { gatesRule } from "./gates/generate";
+import { coverageRule } from "./gates/coverage";
 import type { ResolutionResult } from "./resolve";
 import type {
   CheckResult,
@@ -70,6 +72,10 @@ export const RULES: readonly Rule[] = [
   passivesRule,
   // Recipes run after every generic rule and only add to the result.
   recipesRule,
+  // Gate requirements read the resolved plan and netlist only.
+  gatesRule,
+  // Coverage: every damage fault needs a part-alone or unpowered gate that claims it.
+  coverageRule,
 ];
 
 const PHASE_SEQUENCE: readonly GatePhase[] = ["part-alone", "unpowered", "powered", "self-test"];

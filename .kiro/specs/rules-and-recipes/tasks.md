@@ -210,7 +210,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add interface rules [spec rules-and-recipes task 7]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 9.1, 12.1_
 
-- [ ] 8. Recipe engine
+- [x] 8. Recipe engine
   - [x] 8.1 Implement facts and conditions
     - Create `src/rules/recipes/facts.ts` (`FactView` interface, the fact vocabulary from the design, one implementation from a model and one from a recipe test's `given` map) and `src/rules/recipes/condition.ts` (closed predicate language; unresolved facts evaluated with each truth value, `RECIPE_FACT_UNKNOWN` warning).
     - _Requirements: 14.2, 14.12_
@@ -242,43 +242,43 @@ Rules that apply to every task:
     - **Property 15: Recipe round trip**
     - **Validates: Requirements 14.14**
 
-  - [-] 8.8 Commit and push group 8
+  - [x] 8.8 Commit and push group 8
     - Run the full gate. Commit `feat(rules): add recipe engine [spec rules-and-recipes task 8]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 14.1, 14.3_
 
 - [ ] 9. Gate requirements
-  - [~] 9.1 Implement gate generation
+  - [x] 9.1 Implement gate generation
     - Create `src/rules/gates/generate.ts`: per-connection and per-part gates of Requirements 16.3 to 16.9 (rail continuity and no-continuity to other rails, ground continuity and no supply-ground continuity per part, rail-to-ground at the board repeated per stage, resistor value, divider tap-to-ground before the tap is wired, polarity, signal continuity and no continuity to a rail), the interface gates (`part-alone` pull-up for `varies`, I2C scan and ID self-test, analog `powered` and `self-test` gates, ADC clipping interval widening, hosted part `part-alone` checks), card meter checks, and recipe gates. Self-test gates carry the card's command, params, pass criteria and hints, attach to the host when `via_host` is true, and always keep phase `self-test`.
     - _Requirements: 9.7, 9.9, 10.4, 10.5, 11.2, 12.6, 16.1, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.12, 16.13_
 
-  - [~] 9.2 Implement the imported-card gates
+  - [x] 9.2 Implement the imported-card gates
     - Add to `gates/generate.ts`: for imported cards a `part-alone` pin-label confirmation gate, a `part-alone` supply-to-ground gate, a `powered` output-voltage gate with the signal wire not yet connected (expect at most the 3V3 rail maximum, ordered before the signal wire with `order_before`), `requires_reading` on every gate that involves the card, and a note on any problem that depends on imported data (`dataFrom`). `community-tested` gets the label confirmation gate only.
     - _Requirements: 15.3, 15.4, 15.5, 15.6, 15.7, 15.8_
 
-  - [~] 9.3 Implement gate evaluation and coverage
+  - [x] 9.3 Implement gate evaluation and coverage
     - Create `src/rules/gates/evaluate.ts` (continuity by net membership, resistance as 0 or the parallel of resistors that directly join the two nets, otherwise indeterminate) and `src/rules/gates/coverage.ts` (build each damage fault by mutating a copy of the netlist per the design table, a gate claims a fault class only when the faulted reading is decided and disjoint from the expected interval, `GATE_COVERAGE_GAP` for any damage fault without a claiming `part-alone` or `unpowered` gate). Only `part-alone` and `unpowered` gates count as protection.
     - _Requirements: 16.2, 16.10, 16.11_
 
-  - [~] 9.4 Write example tests for gates
+  - [x] 9.4 Write example tests for gates
     - Per criterion of Requirements 15 and 16: gate lists for the ultrasonic plan, an LED with a missing resistor (`GATE_COVERAGE_GAP` when its resistor gate is removed in memory), the HX711 plus load cell gates before the hosted part is wired, the imported card gate set, `via_host` attachment.
     - _Requirements: 15.3 to 15.8, 16.1 to 16.13_
 
-  - [~] 9.5 Write property test for P12
+  - [x] 9.5 Write property test for P12
     - File `tests/property/p12-imported-gates.property.test.ts`. The verified case is built in memory by changing `trust` in a copy of the card, never by editing `data/`.
     - **Property 16: P12, unverified never gets fewer gates**
     - **Validates: Requirements 15.1, 15.3, 15.4, 15.5, 15.6**
 
-  - [~] 9.6 Write property test for gate phases
+  - [x] 9.6 Write property test for gate phases
     - File `tests/property/rules-gate-phases.property.test.ts`.
     - **Property 18: Phase invariants**
     - **Validates: Requirements 16.2, 16.12**
 
-  - [~] 9.7 Write property test for gate claims
+  - [x] 9.7 Write property test for gate claims
     - File `tests/property/rules-gate-claims.property.test.ts`. Oracle: an independent netlist walk in the test.
     - **Property 19: Gate claims are sound**
     - **Validates: Requirements 16.10, 16.11**
 
-  - [~] 9.8 Commit and push group 9
+  - [-] 9.8 Commit and push group 9
     - Run the full gate. Commit `feat(rules): add gate requirements and coverage [spec rules-and-recipes task 9]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 15.1, 16.1_
 
