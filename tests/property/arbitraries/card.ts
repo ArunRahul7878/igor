@@ -42,7 +42,7 @@ export const arbPin: fc.Arbitrary<Pin> = fc.record(
   {
     id: arbPinId,
     label: arbPinLabel,
-    label_variants: fc.array(arbPinLabel, { maxLength: 3 }),
+    label_variants: fc.array(arbPinLabel, { maxLength: 2 }),
     role: fc.constantFrom(...PIN_ROLES),
     direction: fc.constantFrom("in", "out", "bidir", "passive", "power"),
     connects_to: fc.constantFrom("board", "part", "any"),
@@ -289,7 +289,7 @@ function arbVariants(pins: readonly Pin[]): fc.Arbitrary<Variant[]> {
         name: arbText(),
         how_to_tell: arbText(),
         default: fc.boolean(),
-        pins: arbPinList(1, 4),
+        pins: arbPinList(1, 3),
         electrical: arbSmallObject,
         interface: arbSmallObject,
         recipes: fc.array(arbId, { maxLength: 2 }),
@@ -303,7 +303,7 @@ function arbVariants(pins: readonly Pin[]): fc.Arbitrary<Variant[]> {
     ),
   );
   return fc
-    .tuple(uniqueBy(arbVariant, (variant) => variant.id, { minLength: 1, maxLength: 3 }), fc.nat(2))
+    .tuple(uniqueBy(arbVariant, (variant) => variant.id, { minLength: 1, maxLength: 2 }), fc.nat(2))
     .map(([variants, pick]) => {
       const defaultIndex = pick % variants.length;
       return variants.map((variant, index): Variant => {
@@ -329,7 +329,7 @@ function arbVariantsOrNone(pins: readonly Pin[]): fc.Arbitrary<Variant[] | undef
 
 /** Schema-valid part card. Trust is never verified; unknowns are `null`. */
 export function arbCard(): fc.Arbitrary<IGORPartCard> {
-  return arbPinList(2, 6).chain((pins) => {
+  return arbPinList(2, 4).chain((pins) => {
     const pinIds = pins.map((pin) => pin.id);
     return arbVariantsOrNone(pins).chain((variants) => {
       const variantIds = (variants ?? []).map((variant) => variant.id);

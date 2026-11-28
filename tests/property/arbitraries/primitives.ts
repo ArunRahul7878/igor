@@ -13,27 +13,37 @@ const UPPER_ALNUM = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".split("");
 /** Letters outside ASCII that have a simple one-to-one upper/lower case mapping. */
 export const NON_ASCII_LETTERS: readonly string[] = ["é", "ü", "ñ", "å", "ö", "λ"];
 
+// Built once: the document arbitraries call arbText() inside chains, and rebuilding
+// these unit arbitraries on every sample dominated the generation time.
+const TEXT_UNIT: fc.Arbitrary<string> = fc.oneof(
+  { weight: 8, arbitrary: fc.constantFrom(...ASCII_ALNUM, " ", ".", ",", "-", "+", "_") },
+  { weight: 1, arbitrary: fc.constantFrom(...NON_ASCII_LETTERS, "µ", "Ω", "→") },
+);
+const NON_EMPTY_TEXT_UNIT: fc.Arbitrary<string> = fc.oneof(
+  { weight: 8, arbitrary: fc.constantFrom(...ASCII_ALNUM, ".", "-") },
+  { weight: 1, arbitrary: fc.constantFrom(...NON_ASCII_LETTERS, "µ", "Ω") },
+);
+const textCache = new Map<number, fc.Arbitrary<string>>();
+const nonEmptyTextCache = new Map<number, fc.Arbitrary<string>>();
+
 /** Free text with a few non-ASCII characters. May be empty. */
 export function arbText(maxLength = 20): fc.Arbitrary<string> {
-  return fc.string({
-    unit: fc.oneof(
-      { weight: 8, arbitrary: fc.constantFrom(...ASCII_ALNUM, " ", ".", ",", "-", "+", "_") },
-      { weight: 1, arbitrary: fc.constantFrom(...NON_ASCII_LETTERS, "µ", "Ω", "→") },
-    ),
-    maxLength,
-  });
+  let arb = textCache.get(maxLength);
+  if (arb === undefined) {
+    arb = fc.string({ unit: TEXT_UNIT, maxLength });
+    textCache.set(maxLength, arb);
+  }
+  return arb;
 }
 
 /** Free text with at least one character. */
 export function arbNonEmptyText(maxLength = 20): fc.Arbitrary<string> {
-  return fc.string({
-    unit: fc.oneof(
-      { weight: 8, arbitrary: fc.constantFrom(...ASCII_ALNUM, ".", "-") },
-      { weight: 1, arbitrary: fc.constantFrom(...NON_ASCII_LETTERS, "µ", "Ω") },
-    ),
-    minLength: 1,
-    maxLength,
-  });
+  let arb = nonEmptyTextCache.get(maxLength);
+  if (arb === undefined) {
+    arb = fc.string({ unit: NON_EMPTY_TEXT_UNIT, minLength: 1, maxLength });
+    nonEmptyTextCache.set(maxLength, arb);
+  }
+  return arb;
 }
 
 /** Lower-case kebab-case identifier, as in common.schema.json#/$defs/id. */
