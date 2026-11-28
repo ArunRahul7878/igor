@@ -779,8 +779,16 @@ function wireId(x: string, y: string): string {
 
 /** Gates of the generic rules for a resolved plan. Sorted by the runner. */
 export function generateGates(resolved: ResolvedPlan, netlist: Netlist): GateRequirement[] {
-  return new GateGenerator(resolved, netlist).run();
+  // The gates rule and the coverage rule both ask for the gates of the same model in one
+  // check. The output depends only on these two objects, so it is worked out once per pair.
+  const cached = generated.get(resolved);
+  if (cached !== undefined && cached.netlist === netlist) return [...cached.gates];
+  const gates = new GateGenerator(resolved, netlist).run();
+  generated.set(resolved, { netlist, gates });
+  return [...gates];
 }
+
+const generated = new WeakMap<ResolvedPlan, { netlist: Netlist; gates: readonly GateRequirement[] }>();
 
 /** The registered rule: adds the gate requirements. */
 export const gatesRule: Rule = {

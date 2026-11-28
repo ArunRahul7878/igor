@@ -17,7 +17,7 @@ import type { ResolvedConnection, ResolvedEndpoint, ResolvedPart, ResolvedPlan }
 import { isResistorCard, resistorTolerance } from "../rules/levels";
 import type { FaultClass, GateRequirement, Problem } from "../types";
 import { resistorRange } from "../worst-case";
-import { evaluateGate, labelNode, Nets, readingDisjoint, readingMatches } from "./evaluate";
+import { evaluateGate, labelNode, Nets, probeNode, readingDisjoint, readingMatches, readProbes } from "./evaluate";
 import type { Circuit } from "./evaluate";
 import { generateGates, isPolarisedCard } from "./generate";
 import type { Model, Rule } from "../runner";
@@ -37,20 +37,14 @@ export interface FaultCase {
   /** Plain words for the message: what would be wrong. */
   what: string;
   circuit: Circuit;
+  /** Nets of `circuit`, kept when they were already worked out while building the fault. */
+  nets?: Nets;
 }
 
 function compareText(a: string, b: string): number {
   if (a < b) return -1;
   if (a > b) return 1;
   return 0;
-}
-
-function copyCircuit(c: Circuit): Circuit {
-  return {
-    edges: c.edges.map((e) => ({ ...e })),
-    resistors: c.resistors.map((r) => ({ ...r })),
-    diodes: c.diodes.map((d) => ({ ...d })),
-  };
 }
 
 function resistorOhms(part: ResolvedPart): number | null {
@@ -158,31 +152,35 @@ export function buildFaults(resolved: ResolvedPlan, base: Circuit): FaultCase[] 
   const baseNodes = nodesOf(base);
   const seen = new Set<string>();
 
+  // `faultNets`, when given, are the nets of `fault.circuit`. Faults that change only a
+  // resistor or a diode keep every wire, so they pass the base nets (path compression in
+  // `Nets.root` never changes which net a node is on, so sharing them is safe).
   const push = (fault: FaultCase, mustChangeNets: boolean, faultNets?: Nets): void => {
     if (seen.has(fault.id)) return;
-    if (
-      mustChangeNets &&
-      samePartition(base, baseNets, baseNodes, fault.circuit, faultNets ?? new Nets(fault.circuit))
-    ) {
-      return;
+    let nets = faultNets;
+    if (mustChangeNets) {
+      nets ??= new Nets(fault.circuit);
+      if (samePartition(base, baseNets, baseNodes, fault.circuit, nets)) return;
     }
     seen.add(fault.id);
-    faults.push(fault);
+    faults.push(nets === undefined ? fault : { ...fault, nets });
   };
 
   const boardRails = new Set(resolved.board.power.rails.map((r) => `rail:${r.provides}`));
 
-  const moveEnd = (index: number, side: "a" | "b", to: string): Circuit => {
-    const next = copyCircuit(base);
-    for (const e of next.edges) if (e.index === index) e[side] = to;
-    return next;
-  };
+  // Fault circuits are never changed after they are built, so each one copies only what its
+  // fault changes and shares the rest with `base`.
+  const moveEnd = (index: number, side: "a" | "b", to: string): Circuit => ({
+    ...base,
+    edges: base.edges.map((e) => (e.index === index ? { ...e, [side]: to } : e)),
+  });
 
   for (const c of resolved.connections) {
     if (c.from === null || c.to === null) continue;
     const refs = partRefs(c);
     const endpoints = endpointText(c);
-    const wire = `the wire ${c.from.text} to ${c.to.text}`;
+    // Canonical text and ids: the same wire must read the same whichever way round it is written (1.3).
+    const wire = `the wire ${[c.from.text, c.to.text].sort(compareText).join(' to ')}`;
     let reduced: Nets | null = null;
     const withoutWire = (): Nets =>
       (reduced ??= new Nets({ edges: base.edges.filter((e) => e.index !== c.index), resistors: [], diodes: [] }));
@@ -195,9 +193,12 @@ export function buildFaults(resolved: ResolvedPlan, base: Circuit): FaultCase[] 
       if (end.kind === "rail" && (SUPPLY_NODES as readonly string[]).includes(end.key) && other.kind === "part") {
         for (const rail of SUPPLY_NODES) {
           if (rail === end.key || !boardRails.has(rail)) continue;
+          const id = `wrong-rail:${end.key}|${other.key}:${rail}`;
+          // A repeated wire gives the same fault, and push keeps only the first.
+          if (seen.has(id)) continue;
           push(
             {
-              id: `wrong-rail:${c.index}:${side}:${rail}`,
+              id,
               klass: "wrong-rail",
               refs,
               endpoints,
@@ -212,14 +213,22 @@ export function buildFaults(resolved: ResolvedPlan, base: Circuit): FaultCase[] 
       const before = baseNets.supplyRailsAt(other.key);
       for (const n of neighbours(resolved, end)) {
         if (n === end.key) continue;
+        const id = `wrong-row:${end.key}|${other.key}:${n}`;
+        // A repeated wire gives the same fault, and push keeps only the first.
+        if (seen.has(id)) continue;
+        // Taking a wire out only splits nets, so the rails reachable from the other end or n in
+        // the whole circuit are a superset of `after` below. When that superset adds no rail,
+        // neither can `after`: skip without rebuilding the nets.
+        if (baseNets.supplyRailsAtAny([other.key, n]).every((r) => before.includes(r))) continue;
         // With the wire moved to n, the other end's net is its net without the wire joined with n's.
         const after = withoutWire().supplyRailsAtAny([other.key, n]);
         if (after.every((r) => before.includes(r))) continue;
         const circuit = moveEnd(c.index, side, n);
-        const movedNets = new Nets(circuit);
+        // The moved wire is the circuit without it plus a wire from the other end to n.
+        const movedNets = withoutWire().withEdge(other.key, n);
         push(
           {
-            id: `wrong-row:${c.index}:${side}:${n}`,
+            id,
             klass: "wrong-row",
             refs,
             endpoints,
@@ -240,12 +249,12 @@ export function buildFaults(resolved: ResolvedPlan, base: Circuit): FaultCase[] 
   }
   for (const rail of [...used].sort(compareText)) {
     if (!boardRails.has(GROUND_NODE)) continue;
-    const circuit = copyCircuit(base);
-    circuit.edges.push({ a: rail, b: GROUND_NODE, index: -1 });
+    const circuit: Circuit = { ...base, edges: [...base.edges, { a: rail, b: GROUND_NODE, index: -1 }] };
     const name = rail.slice("rail:".length);
     push(
       { id: `supply-short:${rail}`, klass: "supply-short", refs: [], endpoints: [], what: `${name} shorted to ground`, circuit },
       true,
+      baseNets.withEdge(rail, GROUND_NODE),
     );
   }
 
@@ -257,8 +266,7 @@ export function buildFaults(resolved: ResolvedPlan, base: Circuit): FaultCase[] 
       if (supply.role !== "power" || supply.direction === "out") continue;
       const s = `part:${part.ref}.${supply.id}`;
       const g = `part:${part.ref}.${ground.id}`;
-      const short = copyCircuit(base);
-      short.edges.push({ a: s, b: g, index: -1 });
+      const short: Circuit = { ...base, edges: [...base.edges, { a: s, b: g, index: -1 }] };
       push(
         {
           id: `supply-short:${s}`,
@@ -269,15 +277,16 @@ export function buildFaults(resolved: ResolvedPlan, base: Circuit): FaultCase[] 
           circuit: short,
         },
         true,
+        baseNets.withEdge(s, g),
       );
       // reversed-supply: the part's supply and ground pins exchange their wires.
-      const swapped = copyCircuit(base);
-      for (const e of swapped.edges) {
-        for (const side of ["a", "b"] as const) {
-          if (e[side] === s) e[side] = g;
-          else if (e[side] === g) e[side] = s;
-        }
-      }
+      const swap = (key: string): string => (key === s ? g : key === g ? s : key);
+      const swapped: Circuit = {
+        ...base,
+        edges: base.edges.map((e) =>
+          e.a === s || e.a === g || e.b === s || e.b === g ? { ...e, a: swap(e.a), b: swap(e.b) } : e,
+        ),
+      };
       push(
         {
           id: `reversed-supply:${s}`,
@@ -294,20 +303,19 @@ export function buildFaults(resolved: ResolvedPlan, base: Circuit): FaultCase[] 
 
   // Protective resistors: missing, or ten times too big or small.
   for (const r of base.resistors) {
-    const without = copyCircuit(base);
-    without.resistors = without.resistors.filter((x) => x.ref !== r.ref);
+    const without: Circuit = { ...base, resistors: base.resistors.filter((x) => x.ref !== r.ref) };
     push(
       { id: `missing-component:${r.ref}`, klass: "missing-component", refs: [r.ref], endpoints: [], what: `${r.ref} left out`, circuit: without },
       false,
+      baseNets,
     );
     for (const factor of [SCALE, 1 / SCALE]) {
-      const wrong = copyCircuit(base);
-      for (const x of wrong.resistors) {
-        if (x.ref === r.ref) {
-          x.min *= factor;
-          x.max *= factor;
-        }
-      }
+      const wrong: Circuit = {
+        ...base,
+        resistors: base.resistors.map((x) =>
+          x.ref === r.ref ? { ...x, min: x.min * factor, max: x.max * factor } : x,
+        ),
+      };
       push(
         {
           id: `wrong-value:${r.ref}:${factor}`,
@@ -318,22 +326,21 @@ export function buildFaults(resolved: ResolvedPlan, base: Circuit): FaultCase[] 
           circuit: wrong,
         },
         false,
+        baseNets,
       );
     }
   }
 
   // Polarised parts the wrong way round.
   for (const d of base.diodes) {
-    const flipped = copyCircuit(base);
-    for (const x of flipped.diodes) {
-      if (x.ref === d.ref) {
-        x.anode = d.cathode;
-        x.cathode = d.anode;
-      }
-    }
+    const flipped: Circuit = {
+      ...base,
+      diodes: base.diodes.map((x) => (x.ref === d.ref ? { ...x, anode: d.cathode, cathode: d.anode } : x)),
+    };
     push(
       { id: `reversed-polarity:${d.ref}`, klass: "reversed-polarity", refs: [d.ref], endpoints: [], what: `${d.ref} the wrong way round`, circuit: flipped },
       false,
+      baseNets,
     );
   }
 
@@ -382,21 +389,22 @@ export function checkCoverage(resolved: ResolvedPlan, gates: readonly GateRequir
   const baseNets = new Nets(base);
   // Same test as gateClaims, with the fault-independent half (phase, expect, unfaulted
   // reading inside the expected interval) worked out once per gate.
-  const candidates = gates.filter((g) => {
+  // The probe nodes do not depend on the circuit, so they are resolved once per gate.
+  const candidates = gates.flatMap((g) => {
     const { expect, protects_against: classes } = g.check;
-    if (!countsAsProtection(g) || expect === undefined || classes === undefined) return false;
-    return readingMatches(evaluateGate(g.check, g.ref, base, resolved.board, baseNets), expect);
+    if (!countsAsProtection(g) || expect === undefined || classes === undefined) return [];
+    const red = probeNode(g.check.red, g.ref, resolved.board);
+    const black = probeNode(g.check.black, g.ref, resolved.board);
+    if (!readingMatches(readProbes(g.check.mode, red, black, base, baseNets), expect)) return [];
+    return [{ mode: g.check.mode, red, black, expect, classes }];
   });
   const problems: Problem[] = [];
   for (const fault of buildFaults(resolved, base)) {
-    const relevant = candidates.filter((g) => (g.check.protects_against ?? []).includes(fault.klass));
+    const relevant = candidates.filter((g) => g.classes.includes(fault.klass));
     if (relevant.length > 0) {
-      const faultedNets = new Nets(fault.circuit);
+      const faultedNets = fault.nets ?? new Nets(fault.circuit);
       const claimed = relevant.some((g) =>
-        readingDisjoint(
-          evaluateGate(g.check, g.ref, fault.circuit, resolved.board, faultedNets),
-          g.check.expect as NonNullable<GateRequirement["check"]["expect"]>,
-        ),
+        readingDisjoint(readProbes(g.mode, g.red, g.black, fault.circuit, faultedNets), g.expect),
       );
       if (claimed) continue;
     }

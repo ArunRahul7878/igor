@@ -27,6 +27,10 @@ describe("counterexample: range must contain every corner value", () => {
       rule: "test",
       what: "the value under test",
     });
+    // The exact bad value: the raw corner at vf = 1.67 is one ulp above -6.7. The old range
+    // ended at -6.7, which is below it.
+    expect(f(1, 1.67, 100)).toBe(-6.699999999999999);
+    expect(out.range.max).toBeGreaterThanOrEqual(-6.699999999999999);
     for (const vf of [1.67, 1.73]) {
       const v = f(1, vf, 100);
       expect(v).toBeGreaterThanOrEqual(out.range.min);

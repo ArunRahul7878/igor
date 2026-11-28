@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0",
+  "id": "buzzer-module-low-trigger",
+  "title": "Low-trigger buzzer module: 3V3 supply and inverted drive",
+  "applies_to": { "parts": ["active-buzzer"], "variants": ["module-low-trigger"] },
+  "priority": 100,
+  "when": { "always": true },
+  "actions": [
+    {
+      "do": "require-supply",
+      "rail": "3V3",
+      "code": "BUZZER_MODULE_3V3",
+      "message": "Buzzer module moved to 3V3. Its transistor is PNP: powered from 5 V, a 3.3 V pin could never switch it fully off."
+    },
+    {
+      "do": "constrain-pin",
+      "pin": "NOPE",
+      "board_pin_class": ["safe"],
+      "not_strapping": true,
+      "code": "BUZZER_MODULE_PIN",
+      "message": "The buzzer's I/O pin needs an ordinary output pin. On a boot-sensitive pin it could beep at reset or stop the board booting."
+    },
+    { "do": "set-runtime", "key": "active_level", "value": "low" },
+    {
+      "do": "raise",
+      "severity": "info",
+      "code": "BUZZER_ACTIVE_LOW",
+      "message": "This buzzer module beeps when its I/O pin is LOW. IGOR handles that; an exported sketch writes LOW to beep."
+    }
+  ],
+  "explain": {
+    "why": "The module puts a PNP transistor between VCC and the buzzer. It turns on when I/O is pulled low and turns off only when I/O is close to VCC. That makes its supply choice and its logic sense depend on each other, which no generic rule covers.",
+    "source": "Reading of the common 3-pin 'low level trigger' buzzer module (S8550 transistor). To be confirmed on a real module."
+  },
+  "tests": [
+    {
+      "name": "Module powered from VIN",
+      "given": { "part.variant": "module-low-trigger", "part.supply_rail": "5V", "pin.IO.board_pin": "D25" },
+      "expect": { "fires": true, "problem_codes": ["BUZZER_MODULE_3V3", "BUZZER_ACTIVE_LOW"] }
+    },
+    {
+      "name": "Bare buzzer variant",
+      "given": { "part.variant": "bare-5v" },
+      "expect": { "fires": false }
+    }
+  ],
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude",
+    "builds_passed": 0,
+    "sources": [
+      { "title": "TMB12A05 buzzer specification (copy hosted by Electrokit)", "url": "https://www.electrokit.com/upload/quick/0a/0c/a15b_41037353-tds.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "The buzzer itself. No datasheet exists for the module; see the hand checks." }
+    ],
+    "hand_checks": [
+      { "id": "transistor-is-pnp", "what": "The module's transistor is PNP and the module is low-trigger.", "how": "Read the marking (S8550 or 2TY). Power from 3V3; tie I/O to GND, then to 3V3.", "expect": "Beeps at GND, silent at 3V3.", "affects": ["actions"], "safety": true, "done": false, "result": null },
+      { "id": "silent-at-reset", "what": "The buzzer stays silent while the board resets.", "how": "Wire as planned, press EN several times.", "expect": "No chirp. If it chirps, add a 10 kilohm pull-up from I/O to 3V3 to the recipe.", "affects": ["actions"], "done": false, "result": null }
+    ]
+  }
+}

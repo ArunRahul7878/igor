@@ -1,0 +1,386 @@
+{
+  "schema_version": "1.0",
+  "id": "active-buzzer",
+  "kind": "actuator",
+  "identity": {
+    "name": "Active buzzer",
+    "category": "indicator",
+    "summary": "Beeps at a fixed pitch whenever it has DC power. Sold bare (two legs) or on a small 3-pin module.",
+    "aliases": [
+      "active buzzer",
+      "buzzer",
+      "5V buzzer",
+      "piezo buzzer",
+      "TMB12A05",
+      "buzzer module",
+      "KY-012",
+      "beeper"
+    ],
+    "markings": [
+      {
+        "text": "+",
+        "where": "body",
+        "note": "On the top face or sticker, beside the longer leg."
+      },
+      {
+        "text": "TMB12A05",
+        "where": "body",
+        "note": "Side or underside."
+      },
+      {
+        "text": "VCC I/O GND",
+        "where": "silkscreen",
+        "note": "On the 3-pin module."
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Passive buzzer",
+        "how_to_tell": "Open underside showing a green circuit board. With DC it only clicks; it needs a tone signal. An active buzzer has a sealed black underside and beeps on DC."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "bare-5v",
+      "name": "Bare 5 V active buzzer (TMB12A05 type)",
+      "how_to_tell": "Black cylinder about 12 mm across with two legs, one longer, and a + mark.",
+      "default": true,
+      "pin_order": [
+        "POS",
+        "NEG"
+      ]
+    },
+    {
+      "id": "module-low-trigger",
+      "name": "3-pin module, low-level trigger",
+      "how_to_tell": "Small board with the buzzer, a transistor and three pins labelled VCC, I/O, GND. Often printed 'Low level trigger'.",
+      "pins": [
+        {
+          "id": "VCC",
+          "label": "VCC",
+          "role": "power",
+          "direction": "power"
+        },
+        {
+          "id": "IO",
+          "label": "I/O",
+          "label_variants": [
+            "IO",
+            "IN",
+            "SIG",
+            "S"
+          ],
+          "role": "digital-in",
+          "direction": "in",
+          "notes": "Low = beep, high = silent."
+        },
+        {
+          "id": "GND",
+          "label": "GND",
+          "role": "ground",
+          "direction": "power"
+        }
+      ],
+      "electrical": {
+        "logic": {
+          "family": "follows-supply",
+          "tolerant_5v": null
+        },
+        "supply": {
+          "abs_max_v": null,
+          "max_v": 5,
+          "min_v": 3.3,
+          "recommended_rail": "3V3",
+          "typ_v": 3.3
+        }
+      },
+      "interface": {
+        "active_level": "low",
+        "drive": "module-has-driver"
+      },
+      "recipes": [
+        "buzzer-module-low-trigger"
+      ],
+      "notes": "The on-board transistor is PNP. If the module is powered from 5 V, a 3.3 V high on I/O cannot switch it fully off, so it must be powered from 3V3."
+    }
+  ],
+  "pins": [
+    {
+      "id": "POS",
+      "label": "+ (long leg)",
+      "label_variants": [
+        "+",
+        "positive",
+        "anode",
+        "VCC"
+      ],
+      "role": "anode",
+      "direction": "passive",
+      "connects_to": "any"
+    },
+    {
+      "id": "NEG",
+      "label": "- (short leg)",
+      "label_variants": [
+        "-",
+        "negative",
+        "cathode",
+        "GND"
+      ],
+      "role": "cathode",
+      "direction": "passive",
+      "connects_to": "any"
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3,
+      "typ_v": 5,
+      "max_v": 7,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Rated 5 V; datasheets give an operating range from 3 or 4 V up to 7 or 8 V. On 3V3 it is quieter but draws less."
+    },
+    "logic": {
+      "family": "none",
+      "tolerant_5v": null
+    },
+    "current_ma": {
+      "idle": 0,
+      "typ": 25,
+      "max": 30,
+      "note": "At 5 V. Less at 3.3 V; to be measured."
+    }
+  },
+  "interface": {
+    "type": "load",
+    "load_kind": "buzzer",
+    "current_ma": 30,
+    "inductive": true,
+    "polarized": true,
+    "needs_series_resistor": false,
+    "forward_voltage_v": null,
+    "drive": "needs-driver",
+    "active_level": "high",
+    "note": "30 mA is above IGOR's per-pin design limit, and the buzzer is an electromagnetic (coil) type. The load rule adds a transistor driver and a diode for the bare variant."
+  },
+  "runtime": {
+    "driver": "digital-out",
+    "readings": [],
+    "actions": [
+      {
+        "id": "on",
+        "description": "Sound continuously."
+      },
+      {
+        "id": "off",
+        "description": "Silence."
+      },
+      {
+        "id": "beep",
+        "description": "Beep pattern.",
+        "params": {
+          "count": "number, 0 = until told off",
+          "off_ms": "number",
+          "on_ms": "number"
+        }
+      },
+      {
+        "id": "mute",
+        "description": "Stay silent for a while, whatever other rules say.",
+        "params": {
+          "for_s": "number"
+        }
+      }
+    ]
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "legs",
+    "pitch_mm": 7.6,
+    "body_mm": {
+      "l": 12,
+      "w": 12,
+      "h": 9.5
+    },
+    "note": "The legs are 7.6 mm apart: three breadboard holes."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "not-shorted",
+        "title": "Buzzer is not a dead short",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:POS",
+        "black": "pin:NEG",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted buzzer would overload its driver.",
+        "protects_against": [
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 20 ohm and steady",
+            "likely": "This may be a passive buzzer (a bare coil reads about 16 ohm).",
+            "fix": "Check the underside. If you can see a green board it is passive; choose the passive buzzer part."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "output-observe",
+      "command": "gpio_pulse",
+      "params": {
+        "count": 3,
+        "off_ms": 150,
+        "on_ms": 150
+      },
+      "pass": {
+        "user_confirms": true
+      },
+      "needs_user": true,
+      "prompt": "Did you hear three short beeps?",
+      "if_fail": [
+        {
+          "reading": "Silent",
+          "likely": "Buzzer the wrong way round, or the driver transistor legs are in the wrong order.",
+          "fix": "Unplug USB. Check the + mark is on the supply side, then the transistor against the step."
+        },
+        {
+          "reading": "Beeps all the time",
+          "likely": "On a low-trigger module: logic is inverted or the module is on VIN.",
+          "fix": "Confirm the module variant in IGOR and that VCC is on 3V3."
+        },
+        {
+          "reading": "Clicks only",
+          "likely": "This is a passive buzzer.",
+          "fix": "Choose the passive buzzer part."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.POS}};",
+      "setup": "pinMode({{ref}}_pin, OUTPUT);\ndigitalWrite({{ref}}_pin, LOW);",
+      "loop": "digitalWrite({{ref}}_pin, HIGH);\ndelay(150);\ndigitalWrite({{ref}}_pin, LOW);\ndelay(850);"
+    }
+  },
+  "off_at_power_up": true,
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "TMB12A05 buzzer specification (copy hosted by Electrokit)",
+        "url": "https://www.electrokit.com/upload/quick/0a/0c/a15b_41037353-tds.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-28",
+        "note": "Rated 5 V, operating 3 to 7 V, current 30 mA max, about 2400 Hz."
+      },
+      {
+        "title": "TMB12A05 specification (Jiangsu Huaneng, via LCSC)",
+        "url": "https://wmsc.lcsc.com/wmsc/upload/file/pdf/v2/lcsc/Jiangsu-Huaneng-Elec-TMB12A05_C96093.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-28",
+        "note": "Rated 5 V, operating 3 to 8 V, max 30 mA, 2700 Hz."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "active-not-passive",
+        "what": "It is an active buzzer.",
+        "how": "Touch + to 3V3 and - to GND for a moment.",
+        "expect": "A steady tone. A single click means passive.",
+        "affects": [
+          "identity.lookalikes"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current-3v3-5v",
+        "what": "Current at 3.3 V and at 5 V.",
+        "how": "Meter in series on the mA range.",
+        "expect": "Under 30 mA at 5 V. Record both.",
+        "affects": [
+          "electrical.current_ma",
+          "interface.current_ma",
+          "interface.drive"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "polarity-marks",
+        "what": "The + mark and the long leg agree.",
+        "how": "Look at the body and the legs.",
+        "expect": "+ is beside the longer leg.",
+        "affects": [
+          "pins"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "leg-pitch",
+        "what": "Leg spacing.",
+        "how": "Vernier across the legs.",
+        "expect": "7.6 mm.",
+        "affects": [
+          "physical.pitch_mm"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "module-transistor",
+        "what": "On the 3-pin module: transistor type and trigger level.",
+        "how": "Read the transistor marking (S8550 / 2TY = PNP = low trigger; S8050 / J3Y = NPN = high trigger). Then power from 3V3 and tie I/O to GND, then to 3V3.",
+        "expect": "Beeps with I/O at GND, silent with I/O at 3V3.",
+        "affects": [
+          "variants[module-low-trigger]"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "module-on-5v-leak",
+        "what": "On the 3-pin module: with VCC on VIN, a 3.3 V high on I/O does not silence it.",
+        "how": "Module on VIN, I/O tied to 3V3 through a 1 kilohm resistor.",
+        "expect": "Still buzzing or humming. This is why IGOR forces 3V3.",
+        "affects": [
+          "variants[module-low-trigger].notes"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "module-current",
+        "what": "On the 3-pin module: supply current on 3V3 and I/O pin current.",
+        "how": "Meter in series with VCC, then in series with I/O held low.",
+        "expect": "Supply under 30 mA, I/O under 5 mA.",
+        "affects": [
+          "variants[module-low-trigger].electrical"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

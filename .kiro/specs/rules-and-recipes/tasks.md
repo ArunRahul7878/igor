@@ -282,7 +282,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add gate requirements and coverage [spec rules-and-recipes task 9]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 15.1, 16.1_
 
-- [ ] 10. Fixes, convergence and revisions
+- [x] 10. Fixes, convergence and revisions
   - [x] 10.1 Implement patch application
     - Create `src/rules/fixes/patch.ts`: `applyFixes(plan, result)` resolves connection indexes against the original plan, drops identical operations, never mutates the input, never removes a part or changes `behavior`. Operations: move end, add part, add connection, remove connection, set variant, value, param.
     - _Requirements: 17.3, 17.5, 17.9, 17.13_
@@ -319,43 +319,43 @@ Rules that apply to every task:
     - **Property 22: Buildable exactly when no blocker, and well-formed problems**
     - **Validates: Requirements 17.1, 17.2, 17.12**
 
-  - [-] 10.9 Commit and push group 10
+  - [x] 10.9 Commit and push group 10
     - Run the full gate. Commit `feat(rules): add fixes, convergence and revisions [spec rules-and-recipes task 10]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 17.3, 17.7_
 
 - [ ] 11. Integration, example plans and data wiring
-  - [ ] 11.1 Write integration tests on the example plans
+  - [x] 11.1 Write integration tests on the example plans
     - File `tests/contract/rules-example-plans.test.ts`. Load `data/` and the three plans in `data/plans/examples/`. Assert: the ultrasonic plan reports the HC-SR04 echo divider findings (including `MARGIN_TIGHT`); the weather station reports no false finding; the plant alarm's findings are listed exactly as produced and reviewed. Each result is JSON-serializable.
     - _Requirements: 3.1, 7.4, 13.8, 19.5_
 
-  - [ ] 11.2 Write property test for determinism and JSON results
+  - [x] 11.2 Write property test for determinism and JSON results
     - File `tests/property/rules-determinism.property.test.ts`.
     - **Property 1: Determinism and plain-JSON results**
     - **Validates: Requirements 1.2, 19.5, 19.6**
 
-  - [ ] 11.3 Write property test for order and name independence
+  - [x] 11.3 Write property test for order and name independence
     - File `tests/property/rules-order-independence.property.test.ts`.
     - **Property 2: Order and name independence**
     - **Validates: Requirements 1.3, 1.5, 3.5**
 
-  - [ ] 11.4 Write property test for missing data
+  - [x] 11.4 Write property test for missing data
     - File `tests/property/rules-null-monotonic.property.test.ts`.
     - **Property 23: Missing data never removes a blocker**
     - **Validates: Requirements 18.1, 18.3, 18.4, 8.11**
 
-  - [ ] 11.5 Write the performance and rule-failure examples
+  - [x] 11.5 Write the performance and rule-failure examples
     - In `src/rules/index.test.ts`: a plan with 24 parts and 120 connections, median of five runs under 200 ms; a rule that throws gives `RULE_FAILED` and `buildable` false; `DATA_ASSUMED` and `DATA_MISSING` examples for Requirement 18.
     - _Requirements: 1.6, 1.7, 18.2, 18.3_
 
-  - [ ] 11.6 Wire recipe checks into `validate:data`
+  - [x] 11.6 Wire recipe checks into `validate:data`
     - Edit `scripts/validate-data.ts` to call `validateRecipes` and `runRecipeTests` on the loaded library and print each failure with the recipe name. Exit non-zero on any failure. Keep the existing output.
     - _Requirements: 14.1, 14.13_
 
-  - [ ] 11.7 Record counterexamples and the log
+  - [x] 11.7 Record counterexamples and the log
     - Add every shrunk counterexample found during the spec to `tests/fixtures/counterexamples/` with its seed. Append to `docs/kiro-log.md`: at least one real counterexample with its seed, the property, the fix and the commit hash. If no property failed, state that and do not invent one.
     - _Requirements: 13.1, 16.10_
 
-  - [ ] 11.8 Commit and push group 11
+  - [-] 11.8 Commit and push group 11
     - Run the full gate and `npm run build`. Commit `feat(rules): add integration tests and data wiring [spec rules-and-recipes task 11]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 19.1_
 

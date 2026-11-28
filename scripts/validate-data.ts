@@ -16,6 +16,8 @@ import {
   sortSchemaIssues,
   validateDocument,
 } from "../src/parts";
+import { runRecipeTests, validateRecipes } from "../src/rules";
+import type { RecipeIssue, RecipeTestFailure } from "../src/rules";
 import type {
   IntegrityIssue,
   NamedDocument,
@@ -42,6 +44,8 @@ export interface ValidateDataResult {
   warnings: number;
   schemaIssues: SchemaIssue[];
   integrityIssues: IntegrityIssue[];
+  recipeIssues: RecipeIssue[];
+  recipeTestFailures: RecipeTestFailure[];
 }
 
 function readJson(file: string): unknown {
@@ -138,8 +142,24 @@ export function validateData(options: ValidateDataOptions): ValidateDataResult {
     log(`${level} ${display(i.file)} ${i.path} [${i.check}] ${i.message}`);
   }
 
+  // Recipe checks (Requirements 14.1, 14.13) run on the loaded library.
+  // Recipes that failed the schema are not in the library, so they are not run.
+  const recipeIssues = validateRecipes(result.library);
+  const recipeTestFailures = runRecipeTests(result.library);
+  for (const i of recipeIssues) {
+    log(`ERROR recipe ${i.recipe} ${i.path} [recipe-reference] ${i.message}`);
+  }
+  for (const f of recipeTestFailures) {
+    log(`ERROR recipe ${f.recipe} test "${f.test}" [recipe-test] ${f.message}`);
+  }
+
   const warnings = integrityIssues.filter((i) => i.severity === "warning").length;
-  const errors = schemaIssues.length + integrityIssues.length - warnings;
+  const errors =
+    schemaIssues.length +
+    integrityIssues.length -
+    warnings +
+    recipeIssues.length +
+    recipeTestFailures.length;
   log(`\n${filesChecked} files checked, ${errors} errors, ${warnings} warnings`);
 
   return {
@@ -149,6 +169,8 @@ export function validateData(options: ValidateDataOptions): ValidateDataResult {
     warnings,
     schemaIssues,
     integrityIssues,
+    recipeIssues,
+    recipeTestFailures,
   };
 }
 

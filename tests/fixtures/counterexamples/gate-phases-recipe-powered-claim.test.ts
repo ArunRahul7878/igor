@@ -8,7 +8,9 @@
  * src/rules/recipes/actions.ts copies `protects_against` from the recipe without the phase filter
  * that `GateGenerator.add` applies.
  *
- * Open: this test fails until the code is fixed.
+ * Fixed: `withPhaseProtection` in src/rules/gates/generate.ts drops `protects_against` for any
+ * phase other than part-alone or unpowered; `applyAddGate` calls it. Before the fix this test
+ * listed `recipe:hx711:U2:hx711-bridge-midpoint` in `bad`.
  */
 import { describe, expect, it } from "vitest";
 import { loadRealLibrary } from "../../property/helpers/real-library";
@@ -47,5 +49,12 @@ describe("counterexample: recipe gate in a powered phase claims protection", () 
       .filter((g) => (g.phase === "powered" || g.phase === "self-test") && (g.check.protects_against?.length ?? 0) > 0)
       .map((g) => g.id);
     expect(bad).toEqual([]);
+  });
+
+  it("the HX711 recipe gate exists, is powered, and has no protection claim", () => {
+    const result = checkPlan(plan, { library: real.library, validator: real.validator });
+    const gate = result.gates.find((g) => g.id === "recipe:hx711:U2:hx711-bridge-midpoint");
+    expect(gate?.phase).toBe("powered");
+    expect(gate?.check.protects_against ?? []).toEqual([]);
   });
 });

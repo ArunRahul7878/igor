@@ -138,7 +138,10 @@ export function buildResult(parts: {
   runtime: { [ref: string]: { [key: string]: JsonValue } };
   netlist: Netlist | null;
 }): CheckResult {
-  const problems = [...parts.problems].sort(compareProblems);
+  // `dataFrom` is a set of ids: sorted, so the order of the plan's parts never shows (1.3).
+  const problems = parts.problems
+    .map((p) => (p.dataFrom === undefined ? p : { ...p, dataFrom: [...new Set(p.dataFrom)].sort(compareText) }))
+    .sort(compareProblems);
   const codes: string[] = [];
   for (const p of problems) if (!codes.includes(p.code)) codes.push(p.code);
   return {

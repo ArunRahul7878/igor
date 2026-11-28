@@ -45,10 +45,42 @@ const hx711PowerOnGround = {
   ],
 } as IGORPlan;
 
+const bme280RailShort = {
+  ...bme280OnVin,
+  connections: [...bme280OnVin.connections, { from: "U1.VCC", to: "board.3V3" }],
+} as IGORPlan;
+
+const oledNoPullups = {
+  igor_plan: "1.0",
+  title: "OLED without pull-ups",
+  board: "esp32-devkit-v1-30pin",
+  parts: [{ ref: "U1", part: "ssd1306-oled-i2c", variant: "gnd-vcc-scl-sda" }],
+  connections: [
+    { from: "U1.GND", to: "board.GND" },
+    { from: "U1.VCC", to: "board.3V3" },
+    { from: "U1.SCL", to: "board.D22" },
+    { from: "U1.SDA", to: "board.D21" },
+  ],
+} as IGORPlan;
+
+const ledNoResistor = {
+  igor_plan: "1.0",
+  title: "LED without resistor",
+  board: "esp32-devkit-v1-30pin",
+  parts: [{ ref: "LED1", part: "led-5mm", variant: "red" }],
+  connections: [
+    { from: "LED1.A", to: "board.D4" },
+    { from: "LED1.K", to: "board.GND" },
+  ],
+} as IGORPlan;
+
 describe("counterexample: problem messages are at most two sentences", () => {
   it.each([
     ["SUPPLY_OVERVOLTAGE", bme280OnVin],
     ["SUPPLY_ON_GROUND", hx711PowerOnGround],
+    ["SUPPLY_SHORT", bme280RailShort],
+    ["I2C_PULLUPS_MISSING", oledNoPullups],
+    ["SERIES_RESISTOR_MISSING", ledNoResistor],
   ])("%s", (code, plan) => {
     const found = checkPlan(plan, context).problems.filter((p) => p.code === code);
     expect(found.length).toBeGreaterThan(0);

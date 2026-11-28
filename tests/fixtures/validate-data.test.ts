@@ -47,6 +47,13 @@ describe("validate:data fixtures", () => {
     );
   });
 
+  it("fails for a recipe naming a pin the card does not have, with the recipe name", () => {
+    const { result, output } = run("broken-recipe");
+    expect(result.exitCode).not.toBe(0);
+    expect(result.recipeIssues.length).toBeGreaterThan(0);
+    expect(output).toMatch(/ERROR recipe buzzer-module-low-trigger .*\[recipe-reference\]/);
+  });
+
   it("fails for verified true without verified_by, with file, path and check name", () => {
     const { result, output } = run("verified-without-name");
     expect(result.exitCode).not.toBe(0);

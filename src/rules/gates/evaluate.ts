@@ -66,16 +66,28 @@ export class Nets {
     for (const e of circuit.edges) this.union(e.a, e.b);
   }
 
-  private add(node: string): void {
-    if (!this.parent.has(node)) this.parent.set(node, node);
+  /**
+   * The nets of this circuit with one more edge from `a` to `b`. Same grouping as building
+   * the nets of the circuit with that edge added, without walking every edge again.
+   */
+  withEdge(a: string, b: string): Nets {
+    const next = new Nets({ edges: [], resistors: [], diodes: [] });
+    for (const [node, up] of this.parent) next.parent.set(node, up);
+    next.union(a, b);
+    return next;
   }
 
   root(node: string): string {
-    this.add(node);
-    let r = node;
+    const first = this.parent.get(node);
+    if (first === undefined) {
+      this.parent.set(node, node);
+      return node;
+    }
+    if (first === node) return node;
+    let r = first;
     for (;;) {
-      const up = this.parent.get(r);
-      if (up === undefined || up === r) break;
+      const up = this.parent.get(r) as string;
+      if (up === r) break;
       r = up;
     }
     // Path compression: point every node on the way straight at the root.
@@ -209,10 +221,22 @@ export function evaluateGate(
   board: IGORBoardProfile,
   nets: Nets = new Nets(circuit),
 ): Reading {
-  const red = probeNode(check.red, ref, board);
-  const black = probeNode(check.black, ref, board);
+  return readProbes(check.mode, probeNode(check.red, ref, board), probeNode(check.black, ref, board), circuit, nets);
+}
+
+/**
+ * Same as `evaluateGate`, with the probe nodes already resolved by `probeNode`. Callers that
+ * read one gate on many circuits resolve the probes once (they do not depend on the circuit).
+ */
+export function readProbes(
+  mode: GateCheck["mode"],
+  red: string | null,
+  black: string | null,
+  circuit: Circuit,
+  nets: Nets = new Nets(circuit),
+): Reading {
   if (red === null || black === null) return { kind: "undecided" };
-  switch (check.mode) {
+  switch (mode) {
     case "continuity":
       return { kind: "continuity", value: nets.root(red) === nets.root(black) };
     case "resistance":
