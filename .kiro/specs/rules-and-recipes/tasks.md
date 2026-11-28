@@ -108,7 +108,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add worst-case analyzer and conservative card view [spec rules-and-recipes task 3]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 13.2, 15.2_
 
-- [ ] 4. Pin legality rules and the pin chooser
+- [x] 4. Pin legality rules and the pin chooser
   - [x] 4.1 Implement role mapping and the pin rules
     - Create `src/rules/roles.ts` (table from the design) and `src/rules/rules/pins.ts`: role not in `roles`, `PIN_RESERVED`, `PIN_NOT_ANALOG`, `PIN_INPUT_ONLY`, `PULLUP_MISSING`, `STRAPPING_PIN` (blocker when anything on the net can drive or pull at reset, warning for a high-impedance input), `ADC2_WITH_WIFI`, `ADC1_PREFERRED`, `PIN_SHARED`, `BOOT_PULSE_PIN` (uses `off_at_power_up`). Every fact comes from the board profile pin entry.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11_
@@ -131,34 +131,34 @@ Rules that apply to every task:
     - **Property 6: Pin chooser**
     - **Validates: Requirements 5.12, 5.13**
 
-  - [-] 4.6 Commit and push group 4
+  - [x] 4.6 Commit and push group 4
     - Run the full gate. Commit `feat(rules): add pin legality rules and pin chooser [spec rules-and-recipes task 4]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 5.1, 5.12_
 
 - [ ] 5. Supplies, shorts and signal levels
-  - [~] 5.1 Implement the supply rules
+  - [x] 5.1 Implement the supply rules
     - Create `src/rules/rules/supply.ts`: `SUPPLY_OVERVOLTAGE` (fix to `recommended_rail` only when in range, otherwise no fix), `SUPPLY_MARGINAL`, `POWER_FROM_GPIO`, `RAIL_BACKFEED`, `GROUND_MISSING`, `EXTERNAL_V_MISSING`, `EXTERNAL_V_OUT_OF_RANGE` (against the 5 V rail's `as_input`), `MOVE_TO_3V3`. Fill the `supply` assignment in the result.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8_
 
-  - [~] 5.2 Implement the signal level rules
+  - [x] 5.2 Implement the signal level rules
     - Create `src/rules/rules/levels.ts`: `LEVEL_5V_ON_3V3` (divider fix 2.2 kΩ over 3.3 kΩ for push-pull one-directional outputs, level-shifter fix otherwise, no second divider when one exists, blocker without fix when the existing divider fails at any corner), `OUTPUT_CONFLICT`, `LEVEL_TOO_LOW`, `PULLUP_TO_5V` (compares rail `max_v` with the board `abs_max_v`). Every inserted component is vetted by the analyzer before the fix is offered.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9, 17.14_
 
-  - [~] 5.3 Write example tests for supplies and levels
+  - [x] 5.3 Write example tests for supplies and levels
     - One passing and one failing case per criterion of Requirements 6 and 7. Include the ultrasonic plan fixed by the divider, the HX711 on VIN (`MOVE_TO_3V3`), the A3144-style in-memory card (supply minimum above the 3V3 rail maximum, open-collector output: 5 V supply, pull-up to 3V3) and the bidirectional output that gets a level shifter and no divider.
     - _Requirements: 6.1 to 6.8, 7.1 to 7.9, 14.16_
 
-  - [~] 5.4 Write property test for shorts
+  - [x] 5.4 Write property test for shorts
     - File `tests/property/p03a-shorts.property.test.ts`. Oracle: a naive net walk.
     - **Property 7: P3a, supplies and outputs never short**
     - **Validates: Requirements 6.1, 7.7**
 
-  - [~] 5.5 Write property test for over-voltage
+  - [x] 5.5 Write property test for over-voltage
     - File `tests/property/p03b-overvoltage.property.test.ts`. Oracle: enumerate every corner by hand without calling the analyzer.
     - **Property 8: P3b, no voltage above a limit goes unflagged**
     - **Validates: Requirements 6.2, 7.1, 7.9, 9.8, 10.2**
 
-  - [~] 5.6 Commit and push group 5
+  - [-] 5.6 Commit and push group 5
     - Run the full gate. Commit `feat(rules): add supply and signal level rules [spec rules-and-recipes task 5]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 6.1, 7.1_
 

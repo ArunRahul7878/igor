@@ -9,6 +9,8 @@ import { netlistRule } from "./netlist";
 import { dataMissingRule } from "./refuse";
 import { resolutionRule } from "./resolve";
 import { pinsRule } from "./rules/pins";
+import { levelsRule } from "./rules/levels";
+import { supplyRule } from "./rules/supply";
 import type { ResolutionResult } from "./resolve";
 import type {
   CheckResult,
@@ -51,6 +53,8 @@ export const RULES: readonly Rule[] = [
   netlistRule,
   dataMissingRule,
   pinsRule,
+  supplyRule,
+  levelsRule,
 ];
 
 const PHASE_SEQUENCE: readonly GatePhase[] = ["part-alone", "unpowered", "powered", "self-test"];

@@ -23,6 +23,14 @@
     "4.4 Write property test for pin legality": {
       "status": "passed",
       "lastRunTimestamp": 1795875338206
+    },
+    "5.5 Write property test for over-voltage": {
+      "status": "passed",
+      "lastRunTimestamp": 1795879105285
+    },
+    "5.4 Write property test for shorts": {
+      "status": "passed",
+      "lastRunTimestamp": 1795879157644
     }
   },
   "executionHistory": {
@@ -444,6 +452,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795875373068
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795877942971
       }
     ],
     "5.1 Implement the supply rules": [
@@ -451,6 +464,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858371266
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795877946755
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795878084814
       }
     ],
     "5.2 Implement the signal level rules": [
@@ -458,6 +481,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858371406
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795878088813
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795878681334
       }
     ],
     "5.3 Write example tests for supplies and levels": [
@@ -465,6 +498,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858371563
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795878685731
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795878963367
       }
     ],
     "5.4 Write property test for shorts": [
@@ -472,6 +515,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858371706
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795878967099
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795879169276
       }
     ],
     "5.5 Write property test for over-voltage": [
@@ -479,6 +532,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858371871
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795878967962
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795879170135
       }
     ],
     "5.6 Commit and push group 5": [
@@ -486,6 +549,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858372046
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795879174025
       }
     ],
     "6.1 Implement the load rules": [
@@ -822,6 +890,13 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795865076447
+      }
+    ],
+    "4. Pin legality rules and the pin chooser": [
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795877943221
       }
     ]
   }

@@ -50,6 +50,7 @@ export const PROBLEM_CODES = {
   EXTERNAL_V_MISSING: ["blocker"],
   EXTERNAL_V_OUT_OF_RANGE: ["blocker"],
   MOVE_TO_3V3: ["blocker"],
+  SUPPLY_ON_GROUND: ["blocker"],
   // Levels
   LEVEL_5V_ON_3V3: ["blocker"],
   OUTPUT_CONFLICT: ["blocker"],

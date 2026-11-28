@@ -135,6 +135,7 @@ It is the core of the product promise: *rules decide; the AI only reads and talk
 6. IF a Part_Instance with a ground pin has that pin in a Net other than ground, THEN THE Rule_Engine SHALL add a Blocker with code `GROUND_MISSING`, with a Fix.
 7. WHERE a Plan uses `external-vin` power, THE Rule_Engine SHALL add a Blocker with code `EXTERNAL_V_MISSING` when `power.external_v` is absent, and SHALL add a Blocker with code `EXTERNAL_V_OUT_OF_RANGE` when `power.external_v` lies outside the `as_input` range of the Board_Profile's 5 V Rail, or when that Rail has no `as_input` entry. [fails closed; the plan has no separate supply part, so ground is shared through the board]
 8. WHEN a Card's outputs follow its supply, or its on-board pull-ups go to its supply, and the Card is powered from the 5 V Rail although its supply range includes 3.3 V, THE Rule_Engine SHALL add a Blocker with code `MOVE_TO_3V3` with a Fix that moves its power pin to the 3.3 V Rail.
+9. IF a Part_Instance's power input pin is in the ground Net (a reversed supply), THEN THE Rule_Engine SHALL add a Blocker with code `SUPPLY_ON_GROUND`, with a Fix that moves the pin to the Card's `recommended_rail` when that Rail is within range. [P3, fails closed; a Damage_Fault of class `reversed-supply`]
 
 ### Requirement 7: Signal voltage levels [P3]
 
