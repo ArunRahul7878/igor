@@ -168,7 +168,7 @@ export function netlistProblems(
             )?.pin;
             return `board.${label ?? m.slice(RAIL_PREFIX.length)}`;
           }),
-        message: `These wires join ${rails.join(" and ")} together. That is a short circuit and can destroy the board. Remove the wire that joins them.`,
+        message: `These wires join ${rails.join(" and ")} together, which is a short circuit and can destroy the board. Remove the wire that joins them.`,
         reason: `One net holds the rails ${rails.join(", ")}.`,
       }),
     );

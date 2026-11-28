@@ -74,7 +74,7 @@ function walk(nodes: string[], edges: Array<[string, string]>): Map<string, numb
 }
 
 /** A valid plan plus a few random extra wires between its pins and any board pin. */
-const arbPlanWithWires = arbRulePlan(real.library).chain((plan) => {
+const arbPlanWithWires = arbRulePlan(real.library, 3).chain((plan) => {
   const pool = [...partPinNodes(plan), ...boardLabels.map((label) => `board.${label}`)];
   return fc
     .array(fc.tuple(fc.nat(pool.length - 1), fc.nat(pool.length - 1)), { maxLength: 4 })

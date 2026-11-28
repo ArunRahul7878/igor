@@ -5,6 +5,9 @@
 import { validateDocument } from "../parts";
 import type { IGORPlan } from "../parts";
 import { buildModel } from "./context";
+import { converge } from "./fixes/converge";
+import { finalizeFixes } from "./fixes/finalize";
+import { applyPatch } from "./fixes/patch";
 import { defaultSeverity } from "./problems";
 import { refusalProblems } from "./refuse";
 import { RULES, buildResult, runRules } from "./runner";
@@ -33,6 +36,11 @@ export type { Model, Rule, RuleOutput } from "./runner";
  * PLAN_INVALID blocker and run nothing else. Otherwise run the registered rules.
  */
 export function checkPlan(plan: unknown, context: RuleContext): CheckResult {
+  const raw = (p: unknown): CheckResult => rawCheck(p, context);
+  return finalizeFixes(plan as IGORPlan, raw(plan), (p) => raw(p));
+}
+
+function rawCheck(plan: unknown, context: RuleContext): CheckResult {
   const { issues } = validateDocument(
     context.validator,
     "igor-plan",
@@ -76,19 +84,23 @@ export function checkPlan(plan: unknown, context: RuleContext): CheckResult {
   return runRules(buildModel(plan as IGORPlan, context), RULES);
 }
 
-/** Skeleton: returns the plan unchanged. Group 10 applies patch operations. */
+/**
+ * Applies the fixes of a check result to a copy of the plan (Requirement 17.3,
+ * 17.9, 17.13). Never mutates the input, never removes a part.
+ */
 export function applyFixes(plan: IGORPlan, result: CheckResult): IGORPlan {
-  void result;
-  return plan;
+  return applyPatch(plan, result);
 }
 
-/** Skeleton: one check, no fixes applied. Group 10 adds convergence and revisions. */
+/**
+ * Accepts the offered fixes: up to three check-and-apply passes, then the revision
+ * letter and `changes` (Requirement 17.7, 17.8, 17.10, 17.11).
+ */
 export function acceptFixes(
   plan: IGORPlan,
   context: RuleContext,
 ): AcceptResult {
-  const result = checkPlan(plan, context);
-  return { plan, result, passes: 1, converged: result.buildable };
+  return converge(plan, (p) => checkPlan(p, context));
 }
 
 export { validateRecipes } from "./recipes/validate";

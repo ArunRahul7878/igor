@@ -444,7 +444,7 @@ class LoadChecker {
       this.add("SERIES_RESISTOR_MISSING", {
         refs: [part.ref, ...[...aSide.list, ...cSide.list].map((r) => r.part.ref)],
         endpoints,
-        message: `With its resistor at the lowest tolerance, ${part.ref} can draw ${num(high.report.worst)} mA, above the ${num(limit)} mA limit. That can damage the pin and the part.${fix === null ? " Use a larger resistor." : ` ${fix.summary}`}`,
+        message: `With its resistor at the lowest tolerance, ${part.ref} can draw ${num(high.report.worst)} mA, above the ${num(limit)} mA limit, which can damage the pin and the part.${fix === null ? " Use a larger resistor." : ` ${fix.summary}`}`,
         reason: `Worst corner ${JSON.stringify(high.report.corner)}: highest drive voltage, lowest forward voltage, lowest resistor.`,
         fix,
         dataFrom,

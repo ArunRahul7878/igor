@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { IGORPartCard, IGORPlan } from "../../src/parts";
-import { checkPlan } from "../../src/rules";
+import { applyFixes, checkPlan } from "../../src/rules";
 import type { CheckResult, Problem } from "../../src/rules/types";
 import { fcParams } from "./helpers/fc-config";
 import { loadRealLibrary } from "./helpers/real-library";
@@ -25,8 +25,7 @@ import { loadRealLibrary } from "./helpers/real-library";
  *
  * Driving voltage per source: a GPIO can output at most the 3V3 rail maximum (the pin is
  * supplied from it); 3V3 and VIN use their own rail maximum.
- * `applyOps` is a small applier for the four patch operations a fix uses; `applyFixes` in
- * `src/rules` is still a skeleton in this group.
+ * Fixes are applied with the real `applyFixes` from `src/rules`.
  */
 
 const real = loadRealLibrary();
@@ -183,22 +182,10 @@ function blockers(result: CheckResult): Problem[] {
   return result.problems.filter((p) => p.code === "SERIES_RESISTOR_MISSING" && p.severity === "blocker");
 }
 
-/** Apply the four operations an LED-resistor fix uses. Connection indexes refer to the original plan. */
+/** Apply only this problem's fix with the real `applyFixes`. */
 function applyOps(plan: IGORPlan, fix: NonNullable<Problem["fix"]>): IGORPlan {
-  const parts = structuredClone(plan.parts) as unknown as Part[];
-  const connections = structuredClone(plan.connections) as Array<{ from: string; to: string }>;
-  const added: Array<{ from: string; to: string }> = [];
-  for (const op of fix.ops as unknown as Array<Record<string, unknown>>) {
-    if (op.op === "add-part") parts.push(op.part as Part);
-    else if (op.op === "add-connection") added.push({ from: op.from as string, to: op.to as string });
-    else if (op.op === "move-end") connections[op.connection as number][op.end as "from" | "to"] = op.to as string;
-    else if (op.op === "set-value") {
-      const p = parts.find((x) => x.ref === op.ref);
-      if (p === undefined) throw new Error(`set-value on missing ${String(op.ref)}`);
-      p.value = op.value as string;
-    } else throw new Error(`unexpected op ${String(op.op)}`);
-  }
-  return { ...plan, parts, connections: [...connections, ...added] } as unknown as IGORPlan;
+  const only = { problems: [{ fix }] } as unknown as CheckResult;
+  return applyFixes(plan, only);
 }
 
 describe("Property 10: LED resistor sizing holds at every corner", () => {

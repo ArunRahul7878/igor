@@ -246,7 +246,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add recipe engine [spec rules-and-recipes task 8]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 14.1, 14.3_
 
-- [ ] 9. Gate requirements
+- [x] 9. Gate requirements
   - [x] 9.1 Implement gate generation
     - Create `src/rules/gates/generate.ts`: per-connection and per-part gates of Requirements 16.3 to 16.9 (rail continuity and no-continuity to other rails, ground continuity and no supply-ground continuity per part, rail-to-ground at the board repeated per stage, resistor value, divider tap-to-ground before the tap is wired, polarity, signal continuity and no continuity to a rail), the interface gates (`part-alone` pull-up for `varies`, I2C scan and ID self-test, analog `powered` and `self-test` gates, ADC clipping interval widening, hosted part `part-alone` checks), card meter checks, and recipe gates. Self-test gates carry the card's command, params, pass criteria and hints, attach to the host when `via_host` is true, and always keep phase `self-test`.
     - _Requirements: 9.7, 9.9, 10.4, 10.5, 11.2, 12.6, 16.1, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.12, 16.13_
@@ -278,88 +278,88 @@ Rules that apply to every task:
     - **Property 19: Gate claims are sound**
     - **Validates: Requirements 16.10, 16.11**
 
-  - [-] 9.8 Commit and push group 9
+  - [x] 9.8 Commit and push group 9
     - Run the full gate. Commit `feat(rules): add gate requirements and coverage [spec rules-and-recipes task 9]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 15.1, 16.1_
 
 - [ ] 10. Fixes, convergence and revisions
-  - [~] 10.1 Implement patch application
+  - [x] 10.1 Implement patch application
     - Create `src/rules/fixes/patch.ts`: `applyFixes(plan, result)` resolves connection indexes against the original plan, drops identical operations, never mutates the input, never removes a part or changes `behavior`. Operations: move end, add part, add connection, remove connection, set variant, value, param.
     - _Requirements: 17.3, 17.5, 17.9, 17.13_
 
-  - [~] 10.2 Implement fix finalization
+  - [x] 10.2 Implement fix finalization
     - Create `src/rules/fixes/finalize.ts`: drop a fix that would remove a part, change `behavior`, produce a blocker absent before, or insert a component that violates a safety constraint at any corner (re-check the fixed plan and re-run the analyzer on inserted components). Leave the blocker unfixed and try no other value.
     - _Requirements: 13.9, 17.5, 17.6, 17.14_
 
-  - [~] 10.3 Implement convergence and revisions
+  - [x] 10.3 Implement convergence and revisions
     - Create `src/rules/fixes/converge.ts` and `src/rules/fixes/revision.ts`: `acceptFixes(plan, context)` runs check and apply up to three passes, adds `FIX_DID_NOT_CONVERGE` when a blocker with a fix remains, sets `revision` to `A` with one `changes` entry per applied fix, or to the next letter with `based_on`.
     - _Requirements: 17.7, 17.8, 17.10, 17.11_
 
-  - [~] 10.4 Write example tests for fixes
+  - [x] 10.4 Write example tests for fixes
     - Examples: ultrasonic plan with the divider removed converges in one pass; revision `A` then `B`; a fix that would add a blocker is dropped; `FIX_DID_NOT_CONVERGE` with a contrived rule pair; message length of at most two sentences naming printed labels.
     - _Requirements: 17.1 to 17.14_
 
-  - [~] 10.5 Write property test for fix safety
+  - [x] 10.5 Write property test for fix safety
     - File `tests/property/p04-fix-safety.property.test.ts`.
     - **Property 12: P4, offered fixes never violate a safety limit**
     - **Validates: Requirements 13.9, 17.14**
 
-  - [~] 10.6 Write property test for fix soundness
+  - [x] 10.6 Write property test for fix soundness
     - File `tests/property/rules-fix-soundness.property.test.ts`. Validates fixed plans with the schema validator from `src/parts`.
     - **Property 20: Fix soundness**
     - **Validates: Requirements 17.3, 17.4, 17.5, 17.6**
 
-  - [~] 10.7 Write property test for idempotence and convergence
+  - [x] 10.7 Write property test for idempotence and convergence
     - File `tests/property/rules-fix-convergence.property.test.ts`.
     - **Property 21: Fix idempotence and convergence**
     - **Validates: Requirements 17.7, 17.8, 17.9, 17.13**
 
-  - [~] 10.8 Write property test for the buildable flag and problem shape
+  - [x] 10.8 Write property test for the buildable flag and problem shape
     - File `tests/property/rules-buildable.property.test.ts`.
     - **Property 22: Buildable exactly when no blocker, and well-formed problems**
     - **Validates: Requirements 17.1, 17.2, 17.12**
 
-  - [~] 10.9 Commit and push group 10
+  - [-] 10.9 Commit and push group 10
     - Run the full gate. Commit `feat(rules): add fixes, convergence and revisions [spec rules-and-recipes task 10]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 17.3, 17.7_
 
 - [ ] 11. Integration, example plans and data wiring
-  - [~] 11.1 Write integration tests on the example plans
+  - [ ] 11.1 Write integration tests on the example plans
     - File `tests/contract/rules-example-plans.test.ts`. Load `data/` and the three plans in `data/plans/examples/`. Assert: the ultrasonic plan reports the HC-SR04 echo divider findings (including `MARGIN_TIGHT`); the weather station reports no false finding; the plant alarm's findings are listed exactly as produced and reviewed. Each result is JSON-serializable.
     - _Requirements: 3.1, 7.4, 13.8, 19.5_
 
-  - [~] 11.2 Write property test for determinism and JSON results
+  - [ ] 11.2 Write property test for determinism and JSON results
     - File `tests/property/rules-determinism.property.test.ts`.
     - **Property 1: Determinism and plain-JSON results**
     - **Validates: Requirements 1.2, 19.5, 19.6**
 
-  - [~] 11.3 Write property test for order and name independence
+  - [ ] 11.3 Write property test for order and name independence
     - File `tests/property/rules-order-independence.property.test.ts`.
     - **Property 2: Order and name independence**
     - **Validates: Requirements 1.3, 1.5, 3.5**
 
-  - [~] 11.4 Write property test for missing data
+  - [ ] 11.4 Write property test for missing data
     - File `tests/property/rules-null-monotonic.property.test.ts`.
     - **Property 23: Missing data never removes a blocker**
     - **Validates: Requirements 18.1, 18.3, 18.4, 8.11**
 
-  - [~] 11.5 Write the performance and rule-failure examples
+  - [ ] 11.5 Write the performance and rule-failure examples
     - In `src/rules/index.test.ts`: a plan with 24 parts and 120 connections, median of five runs under 200 ms; a rule that throws gives `RULE_FAILED` and `buildable` false; `DATA_ASSUMED` and `DATA_MISSING` examples for Requirement 18.
     - _Requirements: 1.6, 1.7, 18.2, 18.3_
 
-  - [~] 11.6 Wire recipe checks into `validate:data`
+  - [ ] 11.6 Wire recipe checks into `validate:data`
     - Edit `scripts/validate-data.ts` to call `validateRecipes` and `runRecipeTests` on the loaded library and print each failure with the recipe name. Exit non-zero on any failure. Keep the existing output.
     - _Requirements: 14.1, 14.13_
 
-  - [~] 11.7 Record counterexamples and the log
+  - [ ] 11.7 Record counterexamples and the log
     - Add every shrunk counterexample found during the spec to `tests/fixtures/counterexamples/` with its seed. Append to `docs/kiro-log.md`: at least one real counterexample with its seed, the property, the fix and the commit hash. If no property failed, state that and do not invent one.
     - _Requirements: 13.1, 16.10_
 
-  - [~] 11.8 Commit and push group 11
+  - [ ] 11.8 Commit and push group 11
     - Run the full gate and `npm run build`. Commit `feat(rules): add integration tests and data wiring [spec rules-and-recipes task 11]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 19.1_
 
-- [~] 12. Final checkpoint
+- [ ] 12. Final checkpoint
   - Ensure all tests pass, ask the user if questions arise. A clean clone must pass `npm ci`, `validate:data`, `typecheck`, `lint`, `test` and `build`.
 
 ## Notes

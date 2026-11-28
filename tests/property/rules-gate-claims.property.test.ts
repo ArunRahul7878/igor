@@ -178,7 +178,7 @@ function oracleClaims(g: GateRequirement, base: Circuit, faulted: Circuit, klass
 // ------------------------------------------------------------------ generator
 
 /** Valid plans, half of them with one single-fault mutation so gates meet odd circuits. */
-const arbPlan: fc.Arbitrary<IGORPlan> = arbRulePlan(real.library).chain((plan) =>
+const arbPlan: fc.Arbitrary<IGORPlan> = arbRulePlan(real.library, 3).chain((plan) =>
   fc.oneof(
     fc.constant(plan),
     arbFault(plan, real.library).map((f) => f.plan),

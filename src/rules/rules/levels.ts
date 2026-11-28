@@ -461,7 +461,7 @@ class LevelChecker {
     this.add("LEVEL_5V_ON_3V3", {
       refs: [src.part.ref],
       endpoints: [endpointOf(src), ...this.boardEndpoints(boardPins)],
-      message: `${src.part.ref} pin ${src.pin.label} can send up to ${volts(ev.report.worst)} V to ${board.label}, which takes ${volts(abs)} V at most. 5 V on this pin can destroy the ESP32. ${fixText}`,
+      message: `${src.part.ref} pin ${src.pin.label} can send up to ${volts(ev.report.worst)} V to ${board.label}, which takes ${volts(abs)} V at most, and 5 V on this pin can destroy the ESP32. ${fixText}`,
       reason: `Highest output ${volts(ev.report.worst)} V (rail maximum when the card gives none) is above the pin's absolute maximum ${volts(abs)} V.`,
       fix,
       dataFrom: this.dataFrom(src),
@@ -642,7 +642,7 @@ class LevelChecker {
       this.add("PULLUP_TO_5V", {
         refs: [r.part.ref],
         endpoints: [`${r.part.ref}.${r.here.id}`, ...this.boardEndpoints(boardPins)],
-        message: `${r.part.ref} pulls ${boardPins[0].label} up to the ${r.otherNet.name} rail, which can reach ${volts(ev.report.worst)} V. 5 V on this pin can destroy the ESP32.${fix === null ? " Pull it up to 3.3 V instead." : ` Move it to ${this.railLabel("3V3") ?? "3.3 V"}.`}`,
+        message: `${r.part.ref} pulls ${boardPins[0].label} up to the ${r.otherNet.name} rail, which can reach ${volts(ev.report.worst)} V, and 5 V on this pin can destroy the ESP32.${fix === null ? " Pull it up to 3.3 V instead." : ` Move it to ${this.railLabel("3V3") ?? "3.3 V"}.`}`,
         reason: `A pull-up goes to the ${r.otherNet.name} rail, maximum ${volts(ev.report.worst)} V, above ${volts(abs)} V.`,
         fix,
       });

@@ -501,7 +501,7 @@ class I2cChecker {
         this.add("I2C_PULLUPS_STRONG", {
           refs: [...new Set([...refs, ...known.map((s) => s.from)])],
           endpoints: this.boardPinsOf(net).map((b) => `board.${b.label}`),
-          message: `The pull-ups on ${name} add up to as little as ${ohmText(ev.report.worst)}, below ${String(ANALYSIS_THRESHOLDS.i2c_pullup_strong_ohm)} ohm. The wire may be pulled too hard to work. Remove one pull-up resistor.`,
+          message: `The pull-ups on ${name} add up to as little as ${ohmText(ev.report.worst)}, below ${String(ANALYSIS_THRESHOLDS.i2c_pullup_strong_ohm)} ohm, so the wire may be pulled too hard to work. Remove one pull-up resistor.`,
           reason: `Parallel pull-up resistance minimum ${ohmText(ev.report.worst)} at corner ${JSON.stringify(ev.report.corner)} is below the limit.`,
         });
       }
@@ -523,12 +523,12 @@ class I2cChecker {
       fix === null
         ? " Add a pull-up resistor from each line to 3.3 V."
         : conditional
-          ? ` Measure the part on its own first. Only if it has no pull-up resistors, add ${value} from each line to 3.3 V.`
+          ? ` Measure the part on its own first, and only if it has no pull-up resistors, add ${value} from each line to 3.3 V.`
           : ` Add ${value} from each line to 3.3 V.`;
     this.add("I2C_PULLUPS_MISSING", {
       refs,
       endpoints,
-      message: `No pull-up resistor was found on ${names.join(" and ")}. I2C needs one on each line, and without it the parts will not be found.${tail}`,
+      message: `No pull-up resistor was found on ${names.join(" and ")}, and I2C needs one on each line or the parts will not be found.${tail}`,
       reason: conditional
         ? "No pull-up is certain: the parts' onboard pull-ups vary, and the plan has none."
         : "No part has an onboard pull-up on the line and the plan has no pull-up resistor.",

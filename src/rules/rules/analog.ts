@@ -213,7 +213,7 @@ class AnalogChecker {
       this.add("ANALOG_OVER_RANGE", {
         refs,
         endpoints,
-        message: `${part.ref} can send up to ${volts(ev.report.worst)} V to ${pins[0].label}, above the ${volts(limit)} V that this board's 3.3 V rail can reach. 5 V on this pin can destroy the ESP32.${how}`,
+        message: `${part.ref} can send up to ${volts(ev.report.worst)} V to ${pins[0].label}, above the ${volts(limit)} V that this board's 3.3 V rail can reach, and 5 V on this pin can destroy the ESP32.${how}`,
         reason: `Highest analog output ${volts(ev.report.worst)} V at corner ${JSON.stringify(ev.report.corner)} is above ${volts(limit)} V.`,
         fix,
         dataFrom: cardView(card).imported ? [card.id] : undefined,

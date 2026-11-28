@@ -289,7 +289,7 @@ It is the core of the product promise: *rules decide; the AI only reads and talk
 
 1. THE Rule_Engine SHALL give every Gate_Requirement exactly one phase, a measurement between two electrical nodes, an expected interval or state, the Fault_Classes it protects against, and failure hints.
 2. THE Rule_Engine SHALL NOT assign the phase `powered` or `self-test` to any Gate_Requirement that is counted as protection against a Damage_Fault. [supports P5]
-3. FOR every connection from a part pin to a supply Rail, THE Rule_Engine SHALL add an `unpowered` Gate_Requirement of continuity from that pin to the intended Rail and an `unpowered` Gate_Requirement of no continuity from that pin to every other supply Rail. [wrong-rail, missing-wire]
+3. FOR every connection from a part pin to a supply Rail, THE Rule_Engine SHALL add an `unpowered` Gate_Requirement of continuity from that pin to the intended Rail and an `unpowered` Gate_Requirement of no continuity from that pin to every other supply Rail. [wrong-rail, wrong-row, missing-wire]
 4. FOR every Part_Instance with supply and ground pins, THE Rule_Engine SHALL add an `unpowered` Gate_Requirement of continuity from its ground pin to board ground and of no continuity between its supply pin and its ground pin. [reversed-supply, supply-short]
 5. FOR every supply Rail used by a Plan, THE Rule_Engine SHALL add an `unpowered` Gate_Requirement of no continuity between that Rail and ground at the board, to be repeated at the end of every stage. [supply-short, wrong-row]
 6. FOR every resistor that a rule requires or evaluates as protection, THE Rule_Engine SHALL add an `unpowered` Gate_Requirement of resistance with an expected interval from its value and tolerance. [missing-component, wrong-value]

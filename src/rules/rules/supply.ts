@@ -185,7 +185,7 @@ function checkPowerPin(
       makeProblem("SUPPLY_ON_GROUND", {
         refs: [part.ref],
         endpoints: [endpoint, `board.${groundName}`],
-        message: `${part.ref} pin ${pinLabel} is the power pin, but it is wired to ${groundName}. Power and ground are swapped, which can destroy ${name}. ${fix === null ? "Wire it to a power pin." : `Move it to ${label ?? recommended}.`}`,
+        message: `${part.ref} pin ${pinLabel} is the power pin, but it is wired to ${groundName}, which swaps power and ground and can destroy ${name}. ${fix === null ? "Wire it to a power pin." : `Move it to ${label ?? recommended}.`}`,
         reason: `Power pin ${pinId} of ${card.id} is in the ground net.`,
         fix,
       }),
@@ -228,7 +228,7 @@ function checkPowerPin(
       makeProblem("SUPPLY_OVERVOLTAGE", {
         refs: [part.ref],
         endpoints: [endpoint, `board.${railName}`],
-        message: `${name} takes at most ${String(upperLimit(supply))} V, but ${railName} can reach ${String(range.max_v)} V. This can destroy it. ${fix === null ? "Use a supply it can live on." : `Move the power wire to ${recommendedLabel ?? recommended}.`}`,
+        message: `${name} takes at most ${String(upperLimit(supply))} V, but ${railName} can reach ${String(range.max_v)} V, which can destroy it. ${fix === null ? "Use a supply it can live on." : `Move the power wire to ${recommendedLabel ?? recommended}.`}`,
         reason: `Rail ${rail} maximum ${String(range.max_v)} V is above the card's upper supply limit ${String(upperLimit(supply))} V.`,
         fix,
       }),
@@ -293,7 +293,7 @@ function runSupply(model: Model): Problem[] {
           makeProblem("RAIL_BACKFEED", {
             refs: [part.ref],
             endpoints: [`${part.ref}.${pin.id}`],
-            message: `${part.ref} pin ${pin.label} is a power output and it is wired to the 3.3 V rail. Never feed the 3.3 V pin from outside. Remove that wire.`,
+            message: `${part.ref} pin ${pin.label} is a power output and it is wired to the 3.3 V rail, and the 3.3 V pin must never be fed from outside. Remove that wire.`,
             reason: `A power output pin of ${card.id} is in the 3V3 net.`,
           }),
         );

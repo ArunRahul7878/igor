@@ -276,7 +276,9 @@ class GateGenerator {
           expect: { state: "no-continuity" },
           user_action: "USB unplugged.",
           why: `Shows ${ref} ${pinText} is not also joined to the ${wrong} rail.`,
-          protects_against: ["wrong-rail"],
+          // Also catches a neighbouring supply wire one row off onto this pin (coverage
+          // still claims a fault only when the faulted reading differs from the expected one).
+          protects_against: ["wrong-rail", "wrong-row"],
           if_fail: [
             {
               reading: "Beep",

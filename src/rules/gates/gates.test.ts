@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Example tests for gate requirements: Requirement 16 and the gate criteria of
  * 9.7, 9.9, 10.4, 10.5, 11.2 and 12.6. One passing and one failing case each.
  * Requirement 15 gates are covered in `imported-gates.test.ts`.
@@ -22,6 +22,7 @@ import { resolvePlan } from "../resolve";
 import type { ResolvedPlan } from "../resolve";
 import type { GateRequirement, Problem } from "../types";
 import { buildCircuit, buildFaults, checkCoverage, gateClaims } from "./coverage";
+import { evaluateGate, readingDisjoint, readingMatches } from "./evaluate";
 import { generateGates } from "./generate";
 
 const real = loadRealLibrary();
@@ -449,3 +450,45 @@ function hxPlan(): IGORPlan {
     ],
   );
 }
+
+describe("16.10 wrong-row claim through a rail-none gate (neighbour on a rail, and not)", () => {
+  // R1 pins 1 and 2 are neighbours. R1.1 is wired to 3V3.
+  // (a) R1.2 is wired to VIN (5V): moving that wire one row off, onto R1.1, puts 5V on R1.1's net.
+  // (b) R1.2 is wired to D26: moving it onto R1.1 puts a signal pin, not a rail, on R1.1's net.
+  const partsList = [{ ref: "R1", part: "resistor", value: "220R" }];
+  const rowFault = (built: Built, a: string, b: string, target: string) => {
+    const base = buildCircuit(built.resolved);
+    const fault = buildFaults(built.resolved, base).find(
+      (f) => f.klass === "wrong-row" && f.endpoints.includes(a) && f.endpoints.includes(b) && f.id.endsWith(`:${target}`),
+    );
+    return { base, fault };
+  };
+
+  it("pass: the 5V wire one row off onto the 3V3 pin is claimed by rail-none:R1.1:5V", () => {
+    const built = build(plan(partsList, [["R1.1", "board.3V3"], ["R1.2", "board.VIN"]]));
+    const g = gate(built.gates, "rail-none:R1.1:5V");
+    const { base, fault } = rowFault(built, "R1.2", "board.VIN", "part:R1.1");
+    expect(fault).toBeDefined();
+    if (fault === undefined) return;
+    const normal = evaluateGate(g.check, g.ref, base, built.resolved.board);
+    const faulted = evaluateGate(g.check, g.ref, fault.circuit, built.resolved.board);
+    const want = g.check.expect as NonNullable<GateRequirement["check"]["expect"]>;
+    expect(readingMatches(normal, want)).toBe(true);
+    expect(readingDisjoint(faulted, want)).toBe(true);
+    expect(gateClaims(g, base, fault, built.resolved)).toBe(true);
+  });
+
+  it("fail: a signal wire one row off onto the 3V3 pin is not claimed by rail-none:R1.1:5V", () => {
+    const built = build(plan(partsList, [["R1.1", "board.3V3"], ["R1.2", "board.D26"]]));
+    const g = gate(built.gates, "rail-none:R1.1:5V");
+    const { base, fault } = rowFault(built, "R1.2", "board.D26", "part:R1.1");
+    expect(fault).toBeDefined();
+    if (fault === undefined) return;
+    const normal = evaluateGate(g.check, g.ref, base, built.resolved.board);
+    const faulted = evaluateGate(g.check, g.ref, fault.circuit, built.resolved.board);
+    const want = g.check.expect as NonNullable<GateRequirement["check"]["expect"]>;
+    expect(readingMatches(normal, want)).toBe(true);
+    expect(readingMatches(faulted, want)).toBe(true);
+    expect(gateClaims(g, base, fault, built.resolved)).toBe(false);
+  });
+});

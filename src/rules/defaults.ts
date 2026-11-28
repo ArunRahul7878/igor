@@ -43,3 +43,6 @@ export const ANALYSIS_THRESHOLDS = {
   /** I2C_PULLUPS_STRONG: effective pull-up below this at worst case. */
   i2c_pullup_strong_ohm: 1500,
 } as const;
+
+/** Most check-and-apply passes `acceptFixes` runs (Requirement 17.7). */
+export const MAX_FIX_PASSES = 3;

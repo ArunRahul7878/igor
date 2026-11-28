@@ -58,7 +58,7 @@ describe("Property 17: imported cards ignore claimed levels", () => {
 
   it("checkPlan returns identical problems whatever an imported card claims", () => {
     fc.assert(
-      fc.property(arbRulePlan(real.library), fc.nat(50), arbClaims, arbClaims, (plan: IGORPlan, pick, a, b) => {
+      fc.property(arbRulePlan(real.library, 3), fc.nat(50), arbClaims, arbClaims, (plan: IGORPlan, pick, a, b) => {
         const ids = [...new Set(plan.parts.map((p) => p.part))].filter((id) => real.library.partCards.has(id));
         fc.pre(ids.length > 0);
         const id = ids[pick % ids.length] as string;

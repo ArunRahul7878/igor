@@ -60,7 +60,7 @@ function splitEndpoint(endpoint: string): { owner: string; pin: string } {
 }
 
 /** Valid plans from real cards and the real board: at most 6 parts, legal pins, random passives. */
-export function arbRulePlan(library: Library): fc.Arbitrary<IGORPlan> {
+export function arbRulePlan(library: Library, maxExtraParts = 4): fc.Arbitrary<IGORPlan> {
   const board = firstBoard(library);
   const cards = [...library.partCards.values()].map((entry) => entry.card);
   const resistorCard = cards.find(isResistor);
@@ -87,7 +87,7 @@ export function arbRulePlan(library: Library): fc.Arbitrary<IGORPlan> {
   return fc
     .tuple(
       arbChoice(powered),
-      fc.array(arbChoice(mains), { maxLength: 4 }),
+      fc.array(arbChoice(mains), { maxLength: maxExtraParts }),
       fc.array(
         fc.record({ value: fc.constantFrom(...RESISTOR_VALUES), toRail: fc.constantFrom("3V3", "GND") }),
         { maxLength: 2 },

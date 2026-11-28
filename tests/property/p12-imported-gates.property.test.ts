@@ -32,7 +32,7 @@ function gateIds(plan: IGORPlan, library: Library): Set<string> {
 describe("Property 16: P12, unverified never gets fewer gates", () => {
   it("imported gate ids contain every verified gate id for the same plan", () => {
     fc.assert(
-      fc.property(arbRulePlan(real.library), fc.nat(50), (plan: IGORPlan, pick) => {
+      fc.property(arbRulePlan(real.library, 3), fc.nat(50), (plan: IGORPlan, pick) => {
         const ids = [...new Set(plan.parts.map((p) => p.part))].filter((id) => real.library.partCards.has(id));
         fc.pre(ids.length > 0);
         const id = ids[pick % ids.length] as string;
@@ -48,7 +48,7 @@ describe("Property 16: P12, unverified never gets fewer gates", () => {
 
   it("every gate involving the imported card requires a recorded reading", () => {
     fc.assert(
-      fc.property(arbRulePlan(real.library), fc.nat(50), (plan: IGORPlan, pick) => {
+      fc.property(arbRulePlan(real.library, 3), fc.nat(50), (plan: IGORPlan, pick) => {
         const ids = [...new Set(plan.parts.map((p) => p.part))].filter((id) => real.library.partCards.has(id));
         fc.pre(ids.length > 0);
         const id = ids[pick % ids.length] as string;

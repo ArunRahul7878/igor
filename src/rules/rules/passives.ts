@@ -206,7 +206,7 @@ class PassiveChecker {
       this.add("BRIDGE_SIGN_REVERSED", {
         refs: [bridge.ref],
         endpoints,
-        message: `The two signal wires of ${bridge.ref} (${a.label} and ${b.label}) are swapped. It still works, but the reading goes down when you press. IGOR can flip the sign for you.`,
+        message: `The two signal wires of ${bridge.ref} (${a.label} and ${b.label}) are swapped, so the reading goes down when you press. IGOR can flip the sign for you.`,
         reason: "The two signal pins are exchanged with each other.",
       });
       return;
