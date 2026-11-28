@@ -117,7 +117,7 @@ const arbBad = fc.constantFrom<Bad>("undefined", "function", "NaN", "Infinity", 
 /** Picks a value position (by index, wrapped) from the document. */
 const arbPick = fc.nat({ max: 1_000_000 });
 
-describe("Property 20: Serialization rejects non-JSON data by path, never returns text for it", { timeout: 120_000 }, () => {
+describe("Property 20: Serialization rejects non-JSON data by path, never returns text for it", () => {
   it("rejects undefined, functions, NaN and Infinity at the exact JSON Pointer path", () => {
     fc.assert(
       fc.property(arbDocCase, arbBad, arbPick, fc.boolean(), ({ kind, doc: original }, bad, pick, replace) => {

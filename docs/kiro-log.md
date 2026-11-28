@@ -50,3 +50,11 @@ No application, test or firmware code existed at this point.
 
 - `.kiro/settings/mcp.json` was added by hand by Arun, with the Context7 and Playwright MCP servers. Kiro did not edit it.
 - The tests-on-save hook was an `askAgent` hook, which spends credits on every save and can fire mid-edit. It is now a `runCommand` hook that runs `npm test` on save under `src/` or `tests/`.
+
+## Spec parts-and-schemas, task 4: validator reuse in `loadLibrary`
+
+**Change:** `loadLibrary` now caches the compiled schema validator in a `WeakMap` keyed by the identity of the `SchemaSources` object. Callers that pass the same schemas object (all tests do) compile the five schemas once instead of once per call. `src/parts` stays pure.
+
+**Why:** the loader property tests were taking minutes. Each `loadLibrary` call rebuilt an Ajv2020 instance and recompiled five schemas (about 0.4 s each time), and the 500-run floor meant hundreds of calls. That had been hidden by raising test timeouts to 120 s, 900 s and 1 800 s. Those timeouts are removed; `vitest.config.mts` sets `testTimeout: 60_000` and nothing in the repo exceeds it. Generated document counts in the loader tests were also reduced (fewer documents per group), and `numRuns` stays at the 500 floor.
+
+**Result:** `npm test` runs in about 77 s (was well over 5 minutes), with the slowest test at about 39 s.

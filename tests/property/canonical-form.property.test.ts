@@ -96,7 +96,7 @@ function checkCanonical(doc: unknown, kind: DocKind, seed: number): void {
 
 const arbSeed = fc.integer({ min: 0, max: 1_000_000 });
 
-describe("Canonical_Serializer canonical form", { timeout: 120_000 }, () => {
+describe("Canonical_Serializer canonical form", () => {
   // Feature: parts-and-schemas, Property 16: Canonical serialization is stable, ordered, and non-mutating
   // **Validates: Requirements 8.2, 8.3, 8.4, 8.5, 8.10**
   it("part cards", () => {

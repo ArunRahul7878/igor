@@ -49,8 +49,7 @@ function problems(validate: ValidateFunction, doc: unknown): string {
   return validate(doc) ? "" : ajv.errorsText(validate.errors, { separator: "; " });
 }
 
-// 500 runs of large documents, each validated by Ajv, take longer than the 5 s default.
-describe("shared arbitraries", { timeout: 120_000 }, () => {
+describe("shared arbitraries", () => {
   // Feature: parts-and-schemas, shared arbitraries smoke test
   // Validates: Requirements 9.3, 9.5
   it("arbCard documents pass the part card schema and are never verified", () => {

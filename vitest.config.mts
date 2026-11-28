@@ -8,6 +8,7 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.ts", "tests/property/**/*.test.ts", "tests/contract/**/*.test.ts"],
+    testTimeout: 60_000,
     passWithNoTests: true,
   },
 });
