@@ -1,0 +1,499 @@
+/**
+ * Pin legality rules (Requirement 5). Every fact about a board pin comes from
+ * its entry in the board profile: class, roles, adc, input_only, internal_pull,
+ * strapping, boot_behaviour, reserved_for. Nothing here names a board or a part.
+ *
+ * Rules work on nets: a board pin and every card pin that shares its net.
+ * Fixes (moving the wire) pick their pin with the chooser in ../fixes/chooser.
+ */
+import type { BoardPin, IGORPartCard, Pin } from "../../parts";
+import { buildMoveFix, chooseBoardPin } from "../fixes/chooser";
+import { netOf } from "../netlist";
+import { defaultSeverity } from "../problems";
+import type { ProblemCode } from "../problems";
+import type { NodeKey, ResolvedPart, ResolvedPlan } from "../resolve";
+import { boardNeeds, isAnalogNeed, isSharedBusRole } from "../roles";
+import type { RoleNeed } from "../roles";
+import type { Model, Rule } from "../runner";
+import type { Fix, Net, Netlist, Problem, Severity } from "../types";
+
+export const PINS_RULE_ID = "pins";
+
+const BOARD_PREFIX = "board:";
+const PART_PREFIX = "part:";
+const RAIL_PREFIX = "rail:";
+
+/** Schema enum values of `passive_kind` (a kind of part, not a card id) that can act as a pull-up. */
+const PULL_UP_KINDS: readonly string[] = ["resistor"];
+
+interface PartPinRef {
+  part: ResolvedPart;
+  pin: Pin;
+}
+
+function compareText(a: string, b: string): number {
+  if (a < b) return -1;
+  if (a > b) return 1;
+  return 0;
+}
+
+function partPinOf(
+  key: NodeKey,
+  byRef: ReadonlyMap<string, ResolvedPart>,
+): PartPinRef | null {
+  if (!key.startsWith(PART_PREFIX)) return null;
+  const text = key.slice(PART_PREFIX.length);
+  const dot = text.indexOf(".");
+  if (dot < 0) return null;
+  const part = byRef.get(text.slice(0, dot));
+  if (part === undefined) return null;
+  const pin = part.pins.find((p) => p.id === text.slice(dot + 1));
+  return pin === undefined ? null : { part, pin };
+}
+
+function endpointOf(pp: PartPinRef): string {
+  return `${pp.part.ref}.${pp.pin.id}`;
+}
+
+function describePart(pp: PartPinRef): string {
+  return `${pp.part.ref} pin ${pp.pin.label}`;
+}
+
+function isSatisfied(board: BoardPin, need: RoleNeed): boolean {
+  return need.anyOf.some((role) => board.roles.includes(role));
+}
+
+function interfaceOutputType(card: IGORPartCard): string | null {
+  const iface = card.interface;
+  if (iface.type === "digital" || iface.type === "pulse") return iface.output_type;
+  return null;
+}
+
+/** True when the pin is a signal the part itself drives low or lets float. */
+function needsPullUp(pp: PartPinRef): boolean {
+  if (pp.part.card === null) return false;
+  if (pp.pin.direction !== "out" && pp.pin.direction !== "bidir") return false;
+  const type = interfaceOutputType(pp.part.card);
+  return type === "open-collector" || type === "switch-to-gnd";
+}
+
+/** Problems whose fix is "move the wire to another board pin" (Requirement 5.12). */
+const MOVABLE_CODES: ReadonlySet<ProblemCode> = new Set<ProblemCode>([
+  "PIN_RESERVED",
+  "PIN_ROLE_UNSUPPORTED",
+  "PIN_NOT_ANALOG",
+  "PIN_INPUT_ONLY",
+  "PULLUP_MISSING",
+  "STRAPPING_PIN",
+  "ADC2_WITH_WIFI",
+  "ADC1_PREFERRED",
+  "PIN_SHARED",
+  "BOOT_PULSE_PIN",
+]);
+
+/** Another fix (add a resistor, Requirement 5.5) exists, so a full board is not a dead end. */
+const HAS_OTHER_FIX: ReadonlySet<ProblemCode> = new Set<ProblemCode>(["PULLUP_MISSING"]);
+
+type MoveDecision =
+  | { kind: "fix"; fix: Fix }
+  | { kind: "unavailable" }
+  | { kind: "none" };
+
+class PinChecker {
+  private problems: Problem[] = [];
+  private seen = new Set<string>();
+  private scratch = false;
+  private currentNet: Net | null = null;
+  private currentBoard: BoardPin | null = null;
+  /** Node key (`rail:<provides>`) when the pin being checked is a supply or ground header, else null. */
+  private currentRailKey: string | null = null;
+  private currentPartPins: PartPinRef[] = [];
+  private readonly decisions = new Map<string, MoveDecision>();
+  private readonly byRef = new Map<string, ResolvedPart>();
+  private readonly lookup: ReadonlyMap<NodeKey, Net>;
+  private readonly boardByLabel = new Map<string, BoardPin>();
+  private readonly usedBoardLabels = new Set<string>();
+
+  constructor(
+    private readonly resolved: ResolvedPlan,
+    private readonly netlist: Netlist,
+  ) {
+    for (const part of resolved.parts) this.byRef.set(part.ref, part);
+    for (const pin of resolved.board.pins) this.boardByLabel.set(pin.label, pin);
+    this.lookup = netOf(netlist);
+    for (const net of netlist.nets) {
+      for (const member of net.members) {
+        if (member.startsWith(BOARD_PREFIX)) {
+          this.usedBoardLabels.add(member.slice(BOARD_PREFIX.length));
+        }
+      }
+    }
+  }
+
+  run(): Problem[] {
+    for (const net of this.netlist.nets) this.checkNet(net);
+    return this.problems;
+  }
+
+  private add(
+    code: ProblemCode,
+    severity: Severity | null,
+    parts: {
+      refs?: string[];
+      endpoints: string[];
+      message: string;
+      reason: string;
+    },
+  ): void {
+    const endpoints = [...parts.endpoints].sort(compareText);
+    const key = `${code}|${endpoints.join(",")}`;
+    if (this.seen.has(key)) return;
+    this.seen.add(key);
+    const finalSeverity = severity ?? defaultSeverity(code);
+    const decision =
+      !this.scratch && MOVABLE_CODES.has(code) ? this.decideMove() : null;
+    this.problems.push({
+      code,
+      severity: finalSeverity,
+      refs: [...(parts.refs ?? [])].sort(compareText),
+      endpoints,
+      message: parts.message,
+      reason: parts.reason,
+      rule: PINS_RULE_ID,
+      fix: decision !== null && decision.kind === "fix" ? decision.fix : null,
+    });
+    if (
+      decision !== null &&
+      decision.kind === "unavailable" &&
+      finalSeverity === "blocker" &&
+      !HAS_OTHER_FIX.has(code) &&
+      this.currentBoard !== null
+    ) {
+      const label = this.currentBoard.label;
+      this.add("NO_PIN_AVAILABLE", null, {
+        refs: parts.refs,
+        endpoints: [`board.${label}`],
+        message: `${label} cannot be used here, and no other pin on the board is free and safe for this wire. Remove a part or free a pin, then check again.`,
+        reason: `No label in the board's planner list is unused and legal for the role of the wire on ${label}.`,
+      });
+    }
+  }
+
+  /** The part pins a "move the wire" fix relocates: all of them, or all but the first of an unshared set. */
+  private movingSet(partPins: PartPinRef[]): PartPinRef[] {
+    const signals = partPins.filter((pp) => boardNeeds(pp.pin).length > 0);
+    if (signals.length < 2) return partPins;
+    const first = signals[0].pin.role;
+    const sameBus = isSharedBusRole(first) && signals.every((pp) => pp.pin.role === first);
+    return sameBus ? partPins : signals.slice(1);
+  }
+
+  /** Chooses (once per board pin and moving set) the pin to move to and builds the fix. */
+  private decideMove(): MoveDecision | null {
+    const net = this.currentNet;
+    const board = this.currentBoard;
+    if (net === null || board === null) return null;
+    const moving = this.movingSet(this.currentPartPins);
+    const key = `${board.label}|${moving.map(endpointOf).join(",")}`;
+    const cached = this.decisions.get(key);
+    if (cached !== undefined) return cached;
+
+    // On a rail the net also holds the supply and ground pins; only the signal pins move.
+    const all = this.currentRailKey === null && moving.length === this.currentPartPins.length;
+    const keys = new Set(moving.map((pp) => `${PART_PREFIX}${endpointOf(pp)}`));
+    let decision: MoveDecision;
+    if (moving.length === 0) {
+      decision = { kind: "none" };
+    } else {
+      const chosen = chooseBoardPin({
+        board: this.resolved.board,
+        analog: moving.some((pp) => boardNeeds(pp.pin).some(isAnalogNeed)),
+        isFree: (pin) => this.isFree(pin, moving),
+        isLegal: (pin) => this.isLegalFor(pin, net, moving),
+      });
+      if (chosen === null) {
+        decision = { kind: "unavailable" };
+      } else {
+        const fix = buildMoveFix(
+          this.resolved,
+          board.label,
+          chosen.label,
+          all ? null : keys,
+          this.currentRailKey ?? undefined,
+        );
+        if (fix === null) {
+          decision = { kind: "none" };
+        } else {
+          this.usedBoardLabels.add(chosen.label);
+          decision = { kind: "fix", fix };
+        }
+      }
+    }
+    this.decisions.set(key, decision);
+    return decision;
+  }
+
+  /** Unused, or already carrying the same shared bus the moved pins belong to. */
+  private isFree(candidate: BoardPin, moving: PartPinRef[]): boolean {
+    if (!this.usedBoardLabels.has(candidate.label)) return true;
+    const role = moving[0].pin.role;
+    if (!isSharedBusRole(role) || !moving.every((pp) => pp.pin.role === role)) return false;
+    const net = this.lookup.get(`${BOARD_PREFIX}${candidate.label}`);
+    if (net === undefined) return false;
+    for (const member of net.members) {
+      const pp = partPinOf(member, this.byRef);
+      if (pp !== null && boardNeeds(pp.pin).length > 0 && pp.pin.role !== role) return false;
+    }
+    return true;
+  }
+
+  /** Runs the legality tests for a candidate pin without recording problems. */
+  private isLegalFor(candidate: BoardPin, net: Net, moving: PartPinRef[]): boolean {
+    if (candidate.class === "never") return false;
+    if (candidate.gpio !== null && this.resolved.board.mcu.flash_gpio.includes(candidate.gpio)) {
+      return false;
+    }
+    const savedProblems = this.problems;
+    const savedSeen = this.seen;
+    this.problems = [];
+    this.seen = new Set<string>();
+    this.scratch = true;
+    try {
+      this.checkRoles(candidate, moving);
+      this.checkPullUp(net, candidate, moving);
+      this.checkStrapping(candidate, moving);
+      this.checkBootPulse(candidate, moving);
+      return this.problems.length === 0;
+    } finally {
+      this.scratch = false;
+      this.problems = savedProblems;
+      this.seen = savedSeen;
+    }
+  }
+
+  private checkNet(net: Net): void {
+    const boardPins: BoardPin[] = [];
+    const partPins: PartPinRef[] = [];
+    for (const member of net.members) {
+      if (member.startsWith(BOARD_PREFIX)) {
+        const pin = this.boardByLabel.get(member.slice(BOARD_PREFIX.length));
+        if (pin !== undefined) boardPins.push(pin);
+      } else {
+        const pp = partPinOf(member, this.byRef);
+        if (pp !== null) partPins.push(pp);
+      }
+    }
+
+    // A signal pin wired straight to a supply or ground header (Requirement 5.1): the header's
+    // roles never include the signal role, so the wire is unsupported whatever else is on the net.
+    const signalPins = partPins.filter((pp) => boardNeeds(pp.pin).length > 0);
+    if (signalPins.length > 0) {
+      for (const member of net.members) {
+        if (!member.startsWith(RAIL_PREFIX)) continue;
+        const provides = member.slice(RAIL_PREFIX.length);
+        const header = this.resolved.board.power.rails.find((r) => r.provides === provides);
+        const railPin = header === undefined ? undefined : this.boardByLabel.get(header.pin);
+        if (railPin === undefined) continue;
+        this.currentNet = net;
+        this.currentPartPins = signalPins;
+        this.currentBoard = railPin;
+        this.currentRailKey = member;
+        this.checkRoles(railPin, signalPins);
+        this.currentRailKey = null;
+      }
+    }
+
+    this.currentNet = net;
+    this.currentPartPins = partPins;
+    for (const board of boardPins) {
+      this.currentBoard = board;
+      const endpoint = `board.${board.label}`;
+      if (board.class === "never") {
+        const why = (board.reserved_for ?? "The board keeps it for itself.").replace(/\.?$/, ".");
+        this.add("PIN_RESERVED", null, {
+          refs: partPins.map((p) => p.part.ref),
+          endpoints: [endpoint],
+          message: `${board.label} cannot take a wire. ${why} Move the wire to a free pin.`,
+          reason: `Board pin ${board.label} has class "never".`,
+        });
+        continue;
+      }
+      this.checkRoles(board, partPins);
+      this.checkPullUp(net, board, partPins);
+      this.checkStrapping(board, partPins);
+      this.checkShared(board, partPins);
+      this.checkBootPulse(board, partPins);
+    }
+  }
+
+  private checkRoles(board: BoardPin, partPins: PartPinRef[]): void {
+    const endpoint = `board.${board.label}`;
+    for (const pp of partPins) {
+      for (const need of boardNeeds(pp.pin)) {
+        const refs = [pp.part.ref];
+        const endpoints = [endpoint, endpointOf(pp)];
+        if (isAnalogNeed(need)) {
+          if (board.adc === null || board.adc === undefined) {
+            this.add("PIN_NOT_ANALOG", null, {
+              refs,
+              endpoints,
+              message: `${board.label} cannot read an analog signal, but ${describePart(pp)} gives one. Move the wire to an analog pin.`,
+              reason: `Board pin ${board.label} has no ADC.`,
+            });
+            continue;
+          }
+          if (board.adc.unit === 2) {
+            if (this.resolved.plan.wifi === true) {
+              this.add("ADC2_WITH_WIFI", null, {
+                refs,
+                endpoints,
+                message: `${board.label} cannot read analog values while Wi-Fi is on. Move ${describePart(pp)} to an analog pin of the first group.`,
+                reason: `Board pin ${board.label} is on ADC unit 2 and the plan has wifi true.`,
+              });
+            } else if (this.freeAdc1Exists()) {
+              this.add("ADC1_PREFERRED", null, {
+                refs,
+                endpoints,
+                message: `${board.label} reads analog, but a pin of the first analog group is free and works with Wi-Fi later. Moving ${describePart(pp)} there is safer.`,
+                reason: `Board pin ${board.label} is on ADC unit 2 and an ADC unit 1 pin is unused.`,
+              });
+            }
+          }
+        }
+        if (need.boardDrives && board.input_only === true) {
+          this.add("PIN_INPUT_ONLY", null, {
+            refs,
+            endpoints,
+            message: `${board.label} can only listen, but ${describePart(pp)} needs the board to send a signal. Move the wire to a pin that can output.`,
+            reason: `Board pin ${board.label} has input_only true and the card pin needs the board to drive it.`,
+          });
+          continue;
+        }
+        if (!isSatisfied(board, need)) {
+          if (isAnalogNeed(need) && (board.adc === null || board.adc === undefined)) {
+            continue;
+          }
+          this.add("PIN_ROLE_UNSUPPORTED", null, {
+            refs,
+            endpoints,
+            message: `${board.label} cannot do the job ${describePart(pp)} needs (${need.anyOf.join(" or ")}). Move the wire to a pin that can.`,
+            reason: `Board pin ${board.label} lists roles [${board.roles.join(", ")}], none of which is ${need.anyOf.join(" or ")}.`,
+          });
+        }
+      }
+    }
+  }
+
+  private freeAdc1Exists(): boolean {
+    return this.resolved.board.pins.some(
+      (p) =>
+        p.adc !== null &&
+        p.adc !== undefined &&
+        p.adc.unit === 1 &&
+        p.class !== "never" &&
+        p.roles.includes("analog-in") &&
+        !this.usedBoardLabels.has(p.label),
+    );
+  }
+
+  /** An external pull-up: a two-pin resistor from this net to a 3.3 V net. */
+  private hasExternalPullUp(net: Net): boolean {
+    for (const member of net.members) {
+      const pp = partPinOf(member, this.byRef);
+      if (pp === null || pp.part.card === null) continue;
+      const iface = pp.part.card.interface;
+      if (iface.type !== "passive" || !PULL_UP_KINDS.includes(iface.passive_kind)) continue;
+      if (pp.part.pins.length !== 2) continue;
+      const other = pp.part.pins.find((p) => p.id !== pp.pin.id);
+      if (other === undefined) continue;
+      const otherNet = this.lookup.get(`${PART_PREFIX}${pp.part.ref}.${other.id}`);
+      if (otherNet !== undefined && otherNet.klass === "supply-3v3") return true;
+    }
+    return false;
+  }
+
+  private checkPullUp(net: Net, board: BoardPin, partPins: PartPinRef[]): void {
+    if (board.internal_pull === true) return;
+    if (this.hasExternalPullUp(net)) return;
+    for (const pp of partPins) {
+      if (!needsPullUp(pp)) continue;
+      this.add("PULLUP_MISSING", null, {
+        refs: [pp.part.ref],
+        endpoints: [`board.${board.label}`, endpointOf(pp)],
+        message: `${board.label} has no built-in pull-up, and ${describePart(pp)} can only pull the signal low. Add a 10k resistor from ${board.label} to 3V3, or move the wire.`,
+        reason: `Board pin ${board.label} has no internal pull and the net has no resistor to the 3.3 V rail.`,
+      });
+    }
+  }
+
+  /** True when something on the net can drive or pull the pin during reset. */
+  private canDriveOrPull(partPins: PartPinRef[]): boolean {
+    for (const pp of partPins) {
+      if (pp.pin.role === "nc") continue;
+      if (pp.pin.direction === "out" || pp.pin.direction === "bidir") return true;
+      const card = pp.part.card;
+      if (card === null || pp.part.pins.length !== 2) continue;
+      const iface = card.interface;
+      if (iface.type === "passive" && iface.passive_kind === "capacitor") continue;
+      if (iface.type !== "passive" && iface.type !== "load") continue;
+      const other = pp.part.pins.find((p) => p.id !== pp.pin.id);
+      if (other === undefined) continue;
+      const otherNet = this.lookup.get(`${PART_PREFIX}${pp.part.ref}.${other.id}`);
+      if (otherNet !== undefined && otherNet.klass !== "signal") return true;
+    }
+    return false;
+  }
+
+  private checkStrapping(board: BoardPin, partPins: PartPinRef[]): void {
+    const strap = board.strapping;
+    if (strap === null || strap === undefined) return;
+    const drives = this.canDriveOrPull(partPins);
+    this.add("STRAPPING_PIN", drives ? "blocker" : "warning", {
+      refs: partPins.map((p) => p.part.ref),
+      endpoints: [`board.${board.label}`],
+      message: `${board.label} is read while the board starts up. ${strap.effect} ${drives ? "Move the wire so nothing pulls or drives it at reset." : "Nothing here drives it, but a different pin is safer."}`,
+      reason: `Board pin ${board.label} has a strapping entry (must be ${strap.must_be_at_boot} at boot); ${drives ? "something on the net can drive or pull it at reset" : "the net holds only high-impedance inputs"}.`,
+    });
+  }
+
+  private checkShared(board: BoardPin, partPins: PartPinRef[]): void {
+    const signals = partPins.filter((pp) => boardNeeds(pp.pin).length > 0);
+    if (signals.length < 2) return;
+    const first = signals[0].pin.role;
+    const sameBus =
+      isSharedBusRole(first) && signals.every((pp) => pp.pin.role === first);
+    if (sameBus) return;
+    this.add("PIN_SHARED", null, {
+      refs: signals.map((p) => p.part.ref),
+      endpoints: [`board.${board.label}`, ...signals.map(endpointOf)],
+      message: `${signals.map(describePart).join(" and ")} are both wired to ${board.label}, and they do not share a bus. Give each its own pin.`,
+      reason: `${signals.length} signal pins that are not on one shared bus join board pin ${board.label}.`,
+    });
+  }
+
+  private checkBootPulse(board: BoardPin, partPins: PartPinRef[]): void {
+    const hasBootBehaviour =
+      board.boot_behaviour !== null && board.boot_behaviour !== undefined;
+    const hasStrapping = board.strapping !== null && board.strapping !== undefined;
+    if (!hasBootBehaviour && !hasStrapping) return;
+    for (const pp of partPins) {
+      if (pp.part.card === null || pp.part.card.off_at_power_up !== true) continue;
+      if (!boardNeeds(pp.pin).some((n) => n.boardDrives)) continue;
+      this.add("BOOT_PULSE_PIN", null, {
+        refs: [pp.part.ref],
+        endpoints: [`board.${board.label}`, endpointOf(pp)],
+        message: `${board.label} can move while the board resets, and ${pp.part.ref} must stay off at power-up. Move the wire to a calmer pin.`,
+        reason: `Board pin ${board.label} has ${hasBootBehaviour ? "boot_behaviour" : "a strapping entry"} and the card has off_at_power_up true.`,
+      });
+    }
+  }
+}
+
+export const pinsRule: Rule = {
+  id: PINS_RULE_ID,
+  run(model: Model) {
+    const resolved = model.resolution?.resolved ?? null;
+    if (resolved === null || model.netlist === null) return {};
+    return { problems: new PinChecker(resolved, model.netlist).run() };
+  },
+};

@@ -107,7 +107,7 @@ It is the core of the product promise: *rules decide; the AI only reads and talk
 
 #### Acceptance Criteria
 
-1. THE Rule_Engine SHALL return at least one Blocker for every Plan in which a Board_Pin is used in a role that is not listed in that pin's `roles`, where the role asked of the Board_Pin is derived from the connected Card pin's `role` and `direction` by a mapping defined in the design. [P8]
+1. THE Rule_Engine SHALL return at least one Blocker for every Plan in which a Board_Pin is used in a role that is not listed in that pin's `roles` (code `PIN_ROLE_UNSUPPORTED`, unless `PIN_NOT_ANALOG` or `PIN_INPUT_ONLY` already names the cause, with a Fix that moves the wire), where the role asked of the Board_Pin is derived from the connected Card pin's `role` and `direction` by a mapping defined in the design. [P8]
 2. IF a connection uses a Board_Pin whose class is `never`, THEN THE Rule_Engine SHALL add a Blocker with code `PIN_RESERVED` stating what the pin is reserved for, with a Fix that moves the wire.
 3. IF a Plan refers to a GPIO in the Board_Profile's `flash_gpio`, or to a label the board does not have, THEN THE Rule_Engine SHALL add a Blocker with code `PIN_NOT_ON_BOARD`. [P8]
 4. IF a Card pin that the board must drive is connected to a Board_Pin with `input_only` true, THEN THE Rule_Engine SHALL add a Blocker with code `PIN_INPUT_ONLY`, with a Fix that moves the wire. [P8]

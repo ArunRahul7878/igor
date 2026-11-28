@@ -31,6 +31,7 @@ export const PROBLEM_CODES = {
   // Pins
   PIN_RESERVED: ["blocker"],
   PIN_NOT_ON_BOARD: ["blocker"],
+  PIN_ROLE_UNSUPPORTED: ["blocker"],
   PIN_INPUT_ONLY: ["blocker"],
   PULLUP_MISSING: ["blocker"],
   STRAPPING_PIN: ["blocker", "warning"],

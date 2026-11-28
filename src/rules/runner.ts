@@ -8,6 +8,7 @@ import { REFUSAL_CODES, SEVERITY_RANK, defaultSeverity } from "./problems";
 import { netlistRule } from "./netlist";
 import { dataMissingRule } from "./refuse";
 import { resolutionRule } from "./resolve";
+import { pinsRule } from "./rules/pins";
 import type { ResolutionResult } from "./resolve";
 import type {
   CheckResult,
@@ -45,7 +46,12 @@ export interface Rule {
 }
 
 /** The registered generic rules. Later groups add to this list. */
-export const RULES: readonly Rule[] = [resolutionRule, netlistRule, dataMissingRule];
+export const RULES: readonly Rule[] = [
+  resolutionRule,
+  netlistRule,
+  dataMissingRule,
+  pinsRule,
+];
 
 const PHASE_SEQUENCE: readonly GatePhase[] = ["part-alone", "unpowered", "powered", "self-test"];
 const PHASE_ORDER: Readonly<Record<GatePhase, number>> = Object.fromEntries(

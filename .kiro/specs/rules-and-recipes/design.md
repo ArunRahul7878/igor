@@ -143,6 +143,8 @@ Maps a card pin's `role` and `direction` to the board role the connected board p
 | `ground` | power | `ground` |
 | `config`, `terminal`, `anode`, `cathode`, `bridge-*`, `nc`, SPI roles | any | none: a board pin on this net is checked by the net rules, not by role |
 
+A wire whose needed role is not in the board pin's `roles` raises the blocker `PIN_ROLE_UNSUPPORTED` (Requirement 5.1), unless a more specific code already covers it (`PIN_NOT_ANALOG`, `PIN_INPUT_ONLY`). Its fix moves the wire with the pin chooser.
+
 ### Rule model
 
 ```ts
@@ -269,7 +271,7 @@ type PatchOp =
 
 - A connection is addressed by its index in the input plan. `applyFixes` resolves indexes against the original plan before applying anything, so op order does not matter.
 - `finalize.ts` drops a fix when it would remove a part, change `behavior`, or when re-checking the fixed plan shows a blocker that was absent before (Requirements 17.5, 17.6). It runs the analyzer on inserted components and drops the fix on any safety violation (13.9, 17.14).
-- **Pin chooser:** iterate `planner.assignment_order` (or `analog_pins` for analog) and take the first label that is unused and passes every pin legality test for the role (Requirement 5.12). None left gives `NO_PIN_AVAILABLE` with no fix.
+- **Pin chooser:** iterate `planner.assignment_order` (or `analog_pins` for analog) and take the first label that is unused and passes every pin legality test for the role (Requirement 5.12). None left gives `NO_PIN_AVAILABLE` with no fix. The chooser lives in `fixes/chooser.ts`; `rules/pins.ts` calls it for every pin problem (`PIN_RESERVED`, `PIN_ROLE_UNSUPPORTED`, `PIN_NOT_ANALOG`, `PIN_INPUT_ONLY`, `PULLUP_MISSING`, `STRAPPING_PIN`, `ADC2_WITH_WIFI`, `ADC1_PREFERRED`, `PIN_SHARED`, `BOOT_PULSE_PIN`). A candidate is tested by running the same role, pull-up, strapping and boot-pulse checks on it, so it cannot trade one problem for another. A used pin counts as free only when the moved pins and the pins already there share one bus role. `NO_PIN_AVAILABLE` is raised only for blockers, and not for `PULLUP_MISSING`, which has the add-a-resistor fix as well. One decision is made per board pin and moving set, so several problems on one pin share one fix. For `PIN_SHARED` the fix moves every signal except the first.
 - **Revision:** no `revision` gives `{ rev: "A", based_on: null, changes: [...] }`. Otherwise the next letter and `based_on` is the previous letter.
 - **Convergence:** up to three check and apply passes. If a blocker with a fix remains, `FIX_DID_NOT_CONVERGE`.
 

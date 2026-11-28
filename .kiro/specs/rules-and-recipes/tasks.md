@@ -80,7 +80,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add resolution, netlist and refusals [spec rules-and-recipes task 2]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 2.1, 3.1, 4.1_
 
-- [ ] 3. Worst-case analyzer and conservative card view
+- [x] 3. Worst-case analyzer and conservative card view
   - [x] 3.1 Implement the worst-case analyzer
     - Create `src/rules/worst-case.ts`: constraints as functions of a corner, evaluated at every corner, reporting worst value, limit, margin and corner for each (`ConstraintReport`). Rail ranges from the board profile, resistor tolerance from the card and chosen variant, forward voltage and output levels from cards. Missing tolerance: ±10 % and the full supply range with a `DATA_ASSUMED` info. Round toward safety.
     - Safety violations are blockers naming the corner and worst value; function violations are warnings with the margin; function margins below 100 mV or 10 % add `MARGIN_TIGHT` with the change that widens it.
@@ -104,34 +104,34 @@ Rules that apply to every task:
     - **Property 17: Imported cards ignore claimed levels**
     - **Validates: Requirements 15.2, 7.5, 7.6**
 
-  - [-] 3.6 Commit and push group 3
+  - [x] 3.6 Commit and push group 3
     - Run the full gate. Commit `feat(rules): add worst-case analyzer and conservative card view [spec rules-and-recipes task 3]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 13.2, 15.2_
 
 - [ ] 4. Pin legality rules and the pin chooser
-  - [~] 4.1 Implement role mapping and the pin rules
+  - [x] 4.1 Implement role mapping and the pin rules
     - Create `src/rules/roles.ts` (table from the design) and `src/rules/rules/pins.ts`: role not in `roles`, `PIN_RESERVED`, `PIN_NOT_ANALOG`, `PIN_INPUT_ONLY`, `PULLUP_MISSING`, `STRAPPING_PIN` (blocker when anything on the net can drive or pull at reset, warning for a high-impedance input), `ADC2_WITH_WIFI`, `ADC1_PREFERRED`, `PIN_SHARED`, `BOOT_PULSE_PIN` (uses `off_at_power_up`). Every fact comes from the board profile pin entry.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11_
 
-  - [~] 4.2 Implement the pin chooser
+  - [x] 4.2 Implement the pin chooser
     - Create `src/rules/fixes/chooser.ts`: first label in `assignment_order` (or `analog_pins`) that is unused and passes every pin legality test for the role; `NO_PIN_AVAILABLE` with no fix when none remains. Attach move fixes to the pin problems of 4.1.
     - _Requirements: 5.2, 5.4, 5.6, 5.7, 5.12, 5.13_
 
-  - [~] 4.3 Write example tests for the pin rules
+  - [x] 4.3 Write example tests for the pin rules
     - One passing and one failing case for each of 5.1 to 5.13, using the real board: D12 strapping with a load, D34 as an output, TX0, GPIO 6, D13 analog with Wi-Fi on, D14 buzzer with `off_at_power_up`.
     - _Requirements: 5.1 to 5.13_
 
-  - [~] 4.4 Write property test for pin legality
+  - [x] 4.4 Write property test for pin legality
     - File `tests/property/p08-pin-legality.property.test.ts`. Oracle: read class, flags and roles straight from the board profile.
     - **Property 5: P8, pin legality**
     - **Validates: Requirements 5.1, 5.2, 5.3, 5.4, 5.6, 5.7, 5.9**
 
-  - [~] 4.5 Write property test for the pin chooser
+  - [x] 4.5 Write property test for the pin chooser
     - File `tests/property/rules-pin-chooser.property.test.ts`.
     - **Property 6: Pin chooser**
     - **Validates: Requirements 5.12, 5.13**
 
-  - [~] 4.6 Commit and push group 4
+  - [-] 4.6 Commit and push group 4
     - Run the full gate. Commit `feat(rules): add pin legality rules and pin chooser [spec rules-and-recipes task 4]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 5.1, 5.12_
 
