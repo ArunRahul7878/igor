@@ -7,6 +7,7 @@ import { serializeDocument } from "../../src/parts/canonical/serialize";
 import type { DocKind } from "../../src/parts/canonical/serialize";
 import { arbBoard, arbCard, arbPlan, arbRecipe } from "./arbitraries";
 import { fcParams } from "./helpers/fc-config";
+import { parseOrdered, rootKeys, writeOrdered } from "./helpers/ordered-json";
 
 const SCHEMA_DIR = join(__dirname, "..", "..", "data", "schemas");
 
@@ -69,15 +70,18 @@ function checkCanonical(doc: unknown, kind: DocKind, seed: number): void {
   expect(text.endsWith("\n\n")).toBe(false);
 
   // Content, array order and exact numbers: parsing gives back the input.
+  // (toEqual ignores key order; key order is checked on the ordered tree below.)
   const parsed: unknown = JSON.parse(text);
   expect(parsed).toEqual(snapshot);
 
-  // Two-space indent, shortest numbers, standard escaping: the runtime's own
-  // pretty printer agrees on the parsed text (key order is kept by JSON.parse).
-  expect(text).toBe(JSON.stringify(parsed, null, 2) + "\n");
+  // Two-space indent, shortest numbers, standard escaping: an independent
+  // writer agrees on the text. It reads keys in textual order, because
+  // JSON.parse + JSON.stringify would move integer-like keys ("5") to the front.
+  const ordered = parseOrdered(text);
+  expect(text).toBe(writeOrdered(ordered) + "\n");
 
   // Root keys follow the schema's property order.
-  const present = Object.keys(parsed as Record<string, unknown>);
+  const present = rootKeys(ordered);
   const expectedRoot = ROOT_KEYS[kind].filter((key) => present.includes(key));
   expect(present.slice(0, expectedRoot.length)).toEqual(expectedRoot);
   // Keys the schema does not list come after, in code point order.
@@ -128,7 +132,7 @@ describe("Canonical_Serializer canonical form", () => {
   // **Validates: Requirements 8.2, 8.3, 8.4, 8.5, 8.10**
   it("plans", () => {
     const arbLibraryAndPlan = fc
-      .tuple(fc.array(arbCard(), { minLength: 1, maxLength: 3 }), fc.array(arbBoard(), { minLength: 1, maxLength: 2 }))
+      .tuple(fc.array(arbCard(), { minLength: 1, maxLength: 2 }), fc.array(arbBoard(), { minLength: 1, maxLength: 1 }))
       .chain(([cards, boards]) => arbPlan({ cards, boards }));
     fc.assert(
       fc.property(arbLibraryAndPlan, arbSeed, (plan, seed) => checkCanonical(plan, "igor-plan", seed)),

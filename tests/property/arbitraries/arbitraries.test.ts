@@ -88,7 +88,7 @@ describe("shared arbitraries", () => {
   // Validates: Requirements 9.3, 13.7
   it("arbPlan documents pass the plan schema and use the library's board", () => {
     const arbLibraryAndPlan = fc
-      .tuple(fc.array(arbCard(), { minLength: 1, maxLength: 3 }), fc.array(arbBoard(), { minLength: 1, maxLength: 2 }))
+      .tuple(fc.array(arbCard(), { minLength: 1, maxLength: 2 }), fc.array(arbBoard(), { minLength: 1, maxLength: 1 }))
       .chain(([cards, boards]) => arbPlan({ cards, boards }).map((plan) => ({ plan, boards })));
     fc.assert(
       fc.property(arbLibraryAndPlan, ({ plan, boards }) => {

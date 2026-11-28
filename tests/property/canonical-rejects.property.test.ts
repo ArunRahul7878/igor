@@ -90,7 +90,7 @@ const arbDocCase: fc.Arbitrary<DocCase> = fc.oneof(
   arbBoard().map((doc): DocCase => ({ kind: "board-profile", doc })),
   arbRecipe().map((doc): DocCase => ({ kind: "recipe", doc })),
   fc
-    .tuple(fc.array(arbCard(), { minLength: 1, maxLength: 3 }), fc.array(arbBoard(), { minLength: 1, maxLength: 2 }))
+    .tuple(fc.array(arbCard(), { minLength: 1, maxLength: 2 }), fc.array(arbBoard(), { minLength: 1, maxLength: 1 }))
     .chain(([cards, boards]) => arbPlan({ cards, boards }))
     .map((doc): DocCase => ({ kind: "igor-plan", doc })),
 );

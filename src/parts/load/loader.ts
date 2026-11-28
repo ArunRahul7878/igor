@@ -10,7 +10,7 @@ import { sortSchemaIssues } from "../schema/issues";
 import type { IntegrityIssue, SchemaIssue } from "../schema/issues";
 import { createSchemaValidator, validateDocument } from "../schema/validator";
 import type { DocKind, SchemaSources } from "../schema/validator";
-import type { Library } from "./library";
+import type { DuplicateId, Library, LibraryDocKind } from "./library";
 
 export interface NamedDocument {
   fileName: string;
@@ -55,10 +55,13 @@ function validateGroup(
 /**
  * Indexes documents by id. A schema-valid document always has a string id.
  * When two documents share an id, the one with the smaller file name is kept
- * so the result does not depend on input order.
+ * so the result does not depend on input order. The others are appended to
+ * `duplicates` so the `ids-unique` check can report them.
  */
 function indexById<T extends { id: string }, V>(
   docs: readonly NamedDocument[],
+  kind: LibraryDocKind,
+  duplicates: DuplicateId[],
   wrap: (fileName: string, doc: T) => V,
 ): Map<string, V> {
   const sorted = [...docs].sort((a, b) =>
@@ -68,8 +71,13 @@ function indexById<T extends { id: string }, V>(
   for (const { fileName, json } of sorted) {
     const doc = json as T;
     if (!map.has(doc.id)) map.set(doc.id, wrap(fileName, doc));
+    else duplicates.push({ file: fileName, id: doc.id, kind });
   }
   return map;
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 type Validator = ReturnType<typeof createSchemaValidator>;
@@ -94,18 +102,29 @@ export function loadLibrary(input: LoadInput): LoadResult {
   const boards = validateGroup(validator, "board-profile", input.boardProfiles, rawIssues);
   const recipes = validateGroup(validator, "recipe", input.recipes, rawIssues);
 
+  const duplicates: DuplicateId[] = [];
   const library: Library = {
     partCards: indexById<IGORPartCard, { fileName: string; card: IGORPartCard }>(
       cards,
+      "part-card",
+      duplicates,
       (fileName, card) => ({ fileName, card }),
     ),
     boardProfiles: indexById<IGORBoardProfile, { fileName: string; board: IGORBoardProfile }>(
       boards,
+      "board-profile",
+      duplicates,
       (fileName, board) => ({ fileName, board }),
     ),
     recipes: indexById<IGORRecipe, { fileName: string; recipe: IGORRecipe }>(
       recipes,
+      "recipe",
+      duplicates,
       (fileName, recipe) => ({ fileName, recipe }),
+    ),
+    duplicates: duplicates.sort(
+      (a, b) =>
+        compareText(a.kind, b.kind) || compareText(a.id, b.id) || compareText(a.file, b.file),
     ),
   };
 
