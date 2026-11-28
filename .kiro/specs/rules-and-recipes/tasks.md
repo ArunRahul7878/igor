@@ -323,7 +323,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add fixes, convergence and revisions [spec rules-and-recipes task 10]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 17.3, 17.7_
 
-- [ ] 11. Integration, example plans and data wiring
+- [x] 11. Integration, example plans and data wiring
   - [x] 11.1 Write integration tests on the example plans
     - File `tests/contract/rules-example-plans.test.ts`. Load `data/` and the three plans in `data/plans/examples/`. Assert: the ultrasonic plan reports the HC-SR04 echo divider findings (including `MARGIN_TIGHT`); the weather station reports no false finding; the plant alarm's findings are listed exactly as produced and reviewed. Each result is JSON-serializable.
     - _Requirements: 3.1, 7.4, 13.8, 19.5_
@@ -355,11 +355,11 @@ Rules that apply to every task:
     - Add every shrunk counterexample found during the spec to `tests/fixtures/counterexamples/` with its seed. Append to `docs/kiro-log.md`: at least one real counterexample with its seed, the property, the fix and the commit hash. If no property failed, state that and do not invent one.
     - _Requirements: 13.1, 16.10_
 
-  - [-] 11.8 Commit and push group 11
+  - [x] 11.8 Commit and push group 11
     - Run the full gate and `npm run build`. Commit `feat(rules): add integration tests and data wiring [spec rules-and-recipes task 11]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 19.1_
 
-- [ ] 12. Final checkpoint
+- [x] 12. Final checkpoint
   - Ensure all tests pass, ask the user if questions arise. A clean clone must pass `npm ci`, `validate:data`, `typecheck`, `lint`, `test` and `build`.
 
 ## Notes
