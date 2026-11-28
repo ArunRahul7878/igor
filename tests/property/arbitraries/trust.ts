@@ -74,6 +74,11 @@ export function asVerifiedInMemory(trust: Trust): Trust {
     verified: true,
     verified_by: "in-memory test fixture",
     verified_on: "2030-01-01",
-    hand_checks: trust.hand_checks.map((check) => ({ ...check, done: true, result: check.result ?? "measured" })),
+    hand_checks: trust.hand_checks.map((check) => ({
+      ...check,
+      done: true,
+      // A verified document's hand checks all carry a non-blank result (Requirement 10.4).
+      result: typeof check.result === "string" && check.result.trim() !== "" ? check.result : "measured",
+    })),
   };
 }
