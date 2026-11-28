@@ -82,3 +82,40 @@ No application, test or firmware code existed at this point.
 **Related fixes logged in their own entries above:** the `loadLibrary` validator cache (task 4) and the `pin-labels-unique` amendment for repeated ground labels (task 5.4).
 
 **Added in brief 002 part A:** `.gitattributes` (`* text=auto eol=lf`) so canonical JSON stays byte-identical on Windows, and the spec folder itself was committed.
+
+## Spec rules-and-recipes: requirements, analysis, design, tasks (brief 002 part B)
+
+**Kiro features used:** requirements-first feature spec (`.kiro/specs/rules-and-recipes/`), Analyze Requirements, prework for correctness properties, spec format validation. No task has been run yet. The draft `requirements.md` was written by Claude outside Kiro; Kiro read it against `src/parts`, corrected it and owns it from here.
+
+**Analyze Requirements: questions and answers** (rule: take the stricter, safer option):
+1. *Requirement 7.4.* If an existing two-resistor divider does not keep the pin under its absolute maximum, does the blocker still appear? **Yes.** `LEVEL_5V_ON_3V3` is raised with no fix and no second divider is added. Added to 7.4.
+2. *Requirement 6.2.* When `recommended_rail` is out of range, does `SUPPLY_OVERVOLTAGE` still carry a fix? **No fix.** Added to 6.2.
+3. *Requirement 16.12.* Must a self-test gate keep phase `self-test` even if its pass criteria would protect against a damage fault? **Yes, and it never counts as protection.** Added to 16.12.
+4. *Requirement 14.11.* Does `RECIPE_CONFLICT` replace the individual action blockers of the two recipes? The tool recorded the answer "replace". **Rejected by Kiro:** replacing removes blockers, which breaks "recipes only tighten" (14.4). `RECIPE_CONFLICT` is added and the individual blockers stay, with no fix for the conflicting wire. 14.11 says so.
+5. *Requirement 17.14.* When a default fix value fails a safety corner, is the fix omitted or is another value tried? **Omitted.** The blocker stays unfixed and no other value is tried. Added to 17.14.
+
+**Design decisions that differ from the draft:**
+- **Rails** are identified by the board profile's `provides` (`3V3`, `5V`, `GND`), not by header label. The 5 V rail is the `VIN` pin on the ESP32 board. The draft glossary said `3V3`, `VIN`.
+- **Plan validation** uses the `SchemaValidator` from `src/parts`, passed in a `RuleContext` (2.1, 1.1). The draft did not say where the validator comes from.
+- **Pin resolution** uses `resolvePin`. Its `ambiguous` and `unknown-variant` results get new codes `ENDPOINT_AMBIGUOUS` and `VARIANT_UNKNOWN` (2.7, 2.8). Draft had only `ENDPOINT_UNKNOWN`.
+- **Requirement 14.1** no longer rejects the library for bad recipe schemas or unknown targets. `loadLibrary` already reports those (`recipe-targets-exist`, `card-recipes-exist`). `validateRecipes` covers only references inside actions and conditions.
+- **Requirement 14.14** names `serializeDocument(recipe, "recipe")` as the round trip.
+- **Requirement 14.12 (unknown recipe facts)** is stricter than the draft. The draft treated an unknown fact as true, which `not` inverts. The recipe now applies when the condition is true with the fact taken either way.
+- **Requirement 14.16** no longer says "Hall switch Card in the Library", because `data/parts` has none. It is a generic rule tested with an in-memory card. New 14.17: HX711 raises both `MOVE_TO_3V3` and `HX711_SUPPLY_3V3` and their identical fix is applied once (also 17.13).
+- **Requirement 6.7** replaced. The plan has no separate supply part, so `GROUND_NOT_SHARED` could never fire. It now checks `power.external_v` against the 5 V rail's `as_input` range (`EXTERNAL_V_MISSING`, `EXTERNAL_V_OUT_OF_RANGE`), failing closed when absent.
+- **Requirements 7.9 and 9.8** compare the rail `max_v` with the board's `abs_max_v`, not the literal 3.6 V.
+- **Requirement 4** reads the `hazard` field that spec 1 added, and 5.11 reads `off_at_power_up`. The draft's "Notes for design" asked for them; those notes are replaced. Added 4.5 (several refusals) and 4.6 (`DATA_MISSING` when current is unknown for a non-passive card).
+- **Requirement 13.5** also adds `DATA_ASSUMED` when it uses the ±10 % and full-range substitutes (matches 18.2).
+- **Requirement 1.7** is measured as the median of five runs in Node instead of "in a desktop browser".
+- **New Requirement 19** (public API, import boundary, no id comparisons, no electrical literals outside the default fix table, plain-JSON result) and **17.13 and 17.14** (identical fix operations applied once; one table of default fix values, vetted by the analyzer).
+- **Gate requirement shape** follows the `meterCheck` definition in `common.schema.json` plus ref, source and `requires_reading` (glossary).
+- **Gate fault claims** are computed by evaluating each gate on a faulted copy of the netlist, not read from a table (16.10). A gate whose faulted reading cannot be decided claims nothing.
+
+**Properties:** 23 correctness properties in `design.md`, including P3 (split into shorts, over-voltage and current), P4 (two properties), P8 (legality), P12. P1, P2, P5, P6, P7, P9, P10, P11, P13 and P14 are listed as owned by other specs.
+
+**Tasks:** 12 groups, one commit per group, full gate once per group. No property-test counterexample yet; none is claimed.
+
+## Spec rules-and-recipes, task 1.2 (rule runner and `checkPlan` skeleton)
+
+- Added `src/rules/runner.ts` (rule registry, try/catch runner, total sort order) and filled `src/rules/index.ts` with `checkPlan` (schema check, `PLAN_INVALID`) and skeleton bodies for the other four exports.
+- Signature mismatch found in task 1.1: design.md said `acceptFixes(plan, context)`, requirement 19.1 said `acceptFixes(plan, result)`. Settled on `(plan, context)`: it must run `checkPlan` itself for up to three passes (Requirement 17.7), which a single result cannot support. Fixed requirement 19.1; design.md, `AcceptResult` in `types.ts` and the task list already used the design signature.
