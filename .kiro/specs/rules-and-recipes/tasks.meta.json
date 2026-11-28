@@ -1,5 +1,14 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "2.5 Write property test for the netlist": {
+      "status": "passed",
+      "lastRunTimestamp": 1795863289293
+    },
+    "2.6 Write property test for refusals": {
+      "status": "passed",
+      "lastRunTimestamp": 1795863327335
+    }
+  },
   "executionHistory": {
     "1.1 Create types, problem codes, defaults and interval helpers": [
       {
@@ -96,6 +105,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795862116934
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862259079
       }
     ],
     "2.1 Implement plan resolution": [
@@ -103,6 +117,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858368199
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862268944
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862644936
       }
     ],
     "2.2 Implement the netlist": [
@@ -110,6 +134,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858368356
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862652784
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862775894
       }
     ],
     "2.3 Implement the refusals": [
@@ -117,6 +151,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858368492
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862776532
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862894590
       }
     ],
     "2.4 Write example tests for resolution, netlist and refusals": [
@@ -124,6 +168,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858368615
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862909237
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863175373
       }
     ],
     "2.5 Write property test for the netlist": [
@@ -131,6 +185,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858368776
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863183104
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863346043
       }
     ],
     "2.6 Write property test for refusals": [
@@ -138,6 +202,16 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858369050
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863183721
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863346765
       }
     ],
     "2.7 Commit and push group 2": [
@@ -145,6 +219,11 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858369143
+      },
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795863354381
       }
     ],
     "3.1 Implement the worst-case analyzer": [
@@ -586,6 +665,13 @@
         "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
         "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
         "timestamp": 1795858380467
+      }
+    ],
+    "1. Foundations, public API skeleton and boundary tests": [
+      {
+        "executionId": "2353d7f4-ffaa-426b-99c2-e3804402ff45",
+        "chatSessionId": "sess_531dd896-3eba-499d-84b3-cc57c0f9e73c",
+        "timestamp": 1795862259567
       }
     ]
   }

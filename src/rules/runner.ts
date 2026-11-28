@@ -4,7 +4,11 @@
  * depend on the order of rules or of the plan's arrays.
  */
 import type { IGORPlan } from "../parts";
-import { SEVERITY_RANK, defaultSeverity } from "./problems";
+import { REFUSAL_CODES, SEVERITY_RANK, defaultSeverity } from "./problems";
+import { netlistRule } from "./netlist";
+import { dataMissingRule } from "./refuse";
+import { resolutionRule } from "./resolve";
+import type { ResolutionResult } from "./resolve";
 import type {
   CheckResult,
   ConstraintReport,
@@ -22,6 +26,8 @@ export interface Model {
   plan: IGORPlan;
   context: RuleContext;
   netlist: Netlist | null;
+  /** Set by `buildModel`. Later rules read the resolved plan from here. */
+  resolution?: ResolutionResult;
 }
 
 export interface RuleOutput {
@@ -39,7 +45,7 @@ export interface Rule {
 }
 
 /** The registered generic rules. Later groups add to this list. */
-export const RULES: readonly Rule[] = [];
+export const RULES: readonly Rule[] = [resolutionRule, netlistRule, dataMissingRule];
 
 const PHASE_SEQUENCE: readonly GatePhase[] = ["part-alone", "unpowered", "powered", "self-test"];
 const PHASE_ORDER: Readonly<Record<GatePhase, number>> = Object.fromEntries(
@@ -53,9 +59,16 @@ function compareText(a: string, b: string): number {
   return 0;
 }
 
+/** Refusals keep their documented order (Requirement 4.5); other codes tie at the end. */
+function refusalRank(code: string): number {
+  const index = (REFUSAL_CODES as readonly string[]).indexOf(code);
+  return index < 0 ? REFUSAL_CODES.length : index;
+}
+
 export function compareProblems(a: Problem, b: Problem): number {
   return (
     SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
+    refusalRank(a.code) - refusalRank(b.code) ||
     compareText(a.code, b.code) ||
     compareText(a.endpoints[0] ?? "", b.endpoints[0] ?? "") ||
     compareText(a.rule, b.rule) ||

@@ -4,7 +4,9 @@
  */
 import { validateDocument } from "../parts";
 import type { IGORPlan, Library } from "../parts";
+import { buildModel } from "./context";
 import { defaultSeverity } from "./problems";
+import { refusalProblems } from "./refuse";
 import { RULES, buildResult, runRules } from "./runner";
 import type {
   AcceptResult,
@@ -61,10 +63,19 @@ export function checkPlan(plan: unknown, context: RuleContext): CheckResult {
       netlist: null,
     });
   }
-  return runRules(
-    { plan: plan as IGORPlan, context, netlist: null },
-    RULES,
-  );
+  // Refusals decide first: when one applies, nothing else is reported.
+  const refusals = refusalProblems(plan as IGORPlan, context.library);
+  if (refusals.length > 0) {
+    return buildResult({
+      problems: refusals,
+      gates: [],
+      constraints: [],
+      supply: [],
+      runtime: {},
+      netlist: null,
+    });
+  }
+  return runRules(buildModel(plan as IGORPlan, context), RULES);
 }
 
 /** Skeleton: returns the plan unchanged. Group 10 applies patch operations. */

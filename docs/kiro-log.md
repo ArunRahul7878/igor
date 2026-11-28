@@ -119,3 +119,6 @@ No application, test or firmware code existed at this point.
 
 - Added `src/rules/runner.ts` (rule registry, try/catch runner, total sort order) and filled `src/rules/index.ts` with `checkPlan` (schema check, `PLAN_INVALID`) and skeleton bodies for the other four exports.
 - Signature mismatch found in task 1.1: design.md said `acceptFixes(plan, context)`, requirement 19.1 said `acceptFixes(plan, result)`. Settled on `(plan, context)`: it must run `checkPlan` itself for up to three passes (Requirement 17.7), which a single result cannot support. Fixed requirement 19.1; design.md, `AcceptResult` in `types.ts` and the task list already used the design signature.
+## Spec rules-and-recipes, task 2 (resolution, netlist, refusals)
+- Added `context.ts`, `resolve.ts`, `netlist.ts`, `refuse.ts`, example tests and properties 3 and 4. Full gate passed; `npm test` took 31.8 s (46 files, 313 tests). No counterexample found.
+- Note: requirement 4.1's `external_v > 12` branch cannot be reached through `checkPlan`, because the plan schema caps `external_v` at 12 and `PLAN_INVALID` stops first. The branch is covered only by calling the refusal function directly.

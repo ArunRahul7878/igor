@@ -17,7 +17,7 @@ Rules that apply to every task:
 
 ## Tasks
 
-- [ ] 1. Foundations, public API skeleton and boundary tests
+- [x] 1. Foundations, public API skeleton and boundary tests
   - [x] 1.1 Create types, problem codes, defaults and interval helpers
     - Create `src/rules/types.ts` (`Problem`, `Fix`, `PatchOp`, `GateRequirement`, `ConstraintReport`, `CheckResult`, `RuleContext`, `AcceptResult`), `src/rules/problems.ts` (stable code list and severities), `src/rules/defaults.ts` (the one table of default fix values from `electrical-safety.md`), `src/rules/interval.ts` (add, sub, mul, div, hull, contains, round toward safety) and `src/rules/corners.ts` (enumerate 2^n corners, error above 12 quantities).
     - Import `IGORPlan`, `IGORPartCard`, `IGORBoardProfile`, `IGORRecipe`, `Library`, `SchemaValidator` from `src/parts` only.
@@ -43,40 +43,40 @@ Rules that apply to every task:
     - Add a helper that loads the real `data/` into a `Library` once per test file.
     - _Requirements: 1.2, 5.1, 6.1, 7.1, 8.1, 13.1, 14.2_
 
-  - [-] 1.6 Commit and push group 1
+  - [x] 1.6 Commit and push group 1
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm test`. When all pass, commit `feat(rules): add foundations and boundary tests [spec rules-and-recipes task 1]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 19.1_
 
 - [ ] 2. Resolution, netlist and refusals
-  - [~] 2.1 Implement plan resolution
+  - [x] 2.1 Implement plan resolution
     - Create `src/rules/context.ts` and `src/rules/resolve.ts`: board lookup (`BOARD_UNKNOWN`), part lookup (`PART_NEEDS_IDENTIFY` for `unknown` or a missing card, no wording such as "not supported"), variant rules (`VARIANT_UNCONFIRMED`, `VARIANT_UNKNOWN`), pin resolution through `resolvePin` (`ENDPOINT_UNKNOWN`, `ENDPOINT_AMBIGUOUS`), board pin lookup by exact label ignoring case (`PIN_NOT_ON_BOARD` for a missing label or a flash GPIO), `PIN_UNCONNECTED`, `VALUE_MISSING` (uses `parseValue`), `REF_DUPLICATE`.
     - Produce `NodeKey` strings: `board:<label>`, `rail:<provides>` (every ground header pin is `rail:GND`), `part:<ref>.<pinId>`.
     - Register the resolution rule in the runner.
     - _Requirements: 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11, 3.2_
 
-  - [~] 2.2 Implement the netlist
+  - [x] 2.2 Implement the netlist
     - Create `src/rules/netlist.ts`: union-find over connections (symmetric), net classes (`ground`, `supply-3v3`, `supply-5v`, `signal`), names from members only, `SUPPLY_SHORT` when a net holds two rails or a rail and ground, `PART_BYPASSED` warning when both pins of a passive share a net. Convert maps to sorted arrays at the result boundary.
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 6.1_
 
-  - [~] 2.3 Implement the refusals
+  - [x] 2.3 Implement the refusals
     - Create `src/rules/refuse.ts`: `REFUSED_VOLTAGE`, `REFUSED_HIGH_POWER`, `REFUSED_HAZARD` in that order, one plain sentence each, no fix. When any refusal applies, `checkPlan` returns only the refusal blockers. `DATA_MISSING` for a non-passive card with no current at all.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6_
 
-  - [~] 2.4 Write example tests for resolution, netlist and refusals
+  - [x] 2.4 Write example tests for resolution, netlist and refusals
     - One passing and one failing case per criterion of Requirements 2, 3.6 and 4, using the real `data/` cards (`hc-sr04`, `resistor`, `hx711`) and small in-memory cards for `hazard` and the 12 V and 1000 mA cases.
     - _Requirements: 2.1 to 2.11, 3.6, 4.1 to 4.6_
 
-  - [~] 2.5 Write property test for the netlist
+  - [x] 2.5 Write property test for the netlist
     - File `tests/property/rules-netlist.property.test.ts`. Oracle: a depth-first walk over the connection graph written in the test.
     - **Property 3: Netlist equals a naive walk**
     - **Validates: Requirements 3.1, 3.2, 3.3, 3.4**
 
-  - [~] 2.6 Write property test for refusals
+  - [x] 2.6 Write property test for refusals
     - File `tests/property/rules-refusals.property.test.ts`.
     - **Property 4: Refusals decide first and leave no fix**
     - **Validates: Requirements 4.1, 4.2, 4.3, 4.4, 4.5**
 
-  - [~] 2.7 Commit and push group 2
+  - [-] 2.7 Commit and push group 2
     - Run the full gate. Commit `feat(rules): add resolution, netlist and refusals [spec rules-and-recipes task 2]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 2.1, 3.1, 4.1_
 
