@@ -61,3 +61,24 @@ No application, test or firmware code existed at this point.
 ## Spec parts-and-schemas, task 5.4: two fixes
 **Spec amendment (Requirement 4.3, `pin-labels-unique`):** the rule now allows a repeated label when every pin entry sharing it has `kind: "ground"`. All other duplicate labels still error. **Why:** the real board `esp32-devkit-v1-30pin.json` has one `GND` pin per header, which matches the physical board, so the data is right and the rule as first written was too strict. `data/` was not edited. `kind` is the schema's discriminator (`gpio`, `power`, `ground`, `control`); `class` is `rail` for power and ground alike, so it cannot tell them apart. Changed in `requirements.md` (4.3), `design.md` (check table), and `pinLabelsUnique` in `src/parts/integrity/board-checks.ts`, with examples in `board-checks.test.ts`.
 **Flaky property test (canonical form, "part cards"):** the oracle `JSON.stringify(JSON.parse(text), null, 2)` moves integer-like keys ("5", "10") to the front, while the serializer orders unlisted keys by code point (so "3a-a" and "5" came out in a different order than the oracle expected). The serializer was correct. **Fix:** the oracle now uses a small order-preserving reader and writer (`tests/property/helpers/ordered-json.ts`) and the root-key check reads keys from the ordered tree. Integer-like keys are still generated and nothing in the property was weakened. Regression test: `tests/contract/canonical-integer-keys.test.ts`. The other tests that call `JSON.parse` (`canonical-rejects`, loader and issue-order tests, migration examples) only clone or compare content, never key order, so they are not affected.
+
+## Spec parts-and-schemas: summary (tasks 1 to 8)
+
+**Kiro features used:** requirements-first feature spec (`.kiro/specs/parts-and-schemas/`), task-by-task execution, property tests with fast-check. This entry was added afterwards, in brief 002 part A, from the commit history and test files. It was not written during the sessions.
+
+**Commits (all on `main`, one per task):** `68a9056` task 1 (hazard fields and generated types), `a592ddd` task 2 (value codec), `3ad35d2` task 3 (canonical serializer and arbitraries), `2a5d48a` task 4 (schema validator and loader), `f23a869` task 5 (integrity checks and trust reset), `80b9cb1` task 6 (part finder and pin resolver), `3a81b5b` task 7 (round-trip and trust properties), `5b9194a` task 8 (public exports and validate-data wiring).
+
+**Property-test counterexample: integer-like keys in the canonical form (found in task 5, `f23a869`).**
+- Property: "Canonical_Serializer canonical form / part cards" (named in the header of `tests/contract/canonical-integer-keys.test.ts`).
+- Input that failed: generated object keys that look like integers, `"5"` next to `"3a-a"`. The shrunk input and the seed were not recorded in the repo, so none are given here.
+- Cause: the test oracle `JSON.stringify(JSON.parse(text))` moves integer-like keys to the front, because JavaScript objects order them numerically. The serializer orders keys that have no fixed position by code point. The two disagreed on order, so the oracle was wrong and the serializer was right.
+- Fix: the oracle reads and writes with an order-preserving parser (`tests/property/helpers/ordered-json.ts`, added in the same commit). The property was not weakened.
+- What the regression test guards (`tests/contract/canonical-integer-keys.test.ts`), for the document `{x_5, "5", "3a-a", "10", id}`:
+  1. The root keys come out as `id`, `10`, `3a-a`, `5`, `x_5`. That is code point order after `id`, not numeric order.
+  2. The text equals the ordered writer's output plus a newline.
+  3. `JSON.parse` on the same text lists `5`, `10`, `id` first, which shows why it cannot be the oracle for key order.
+  4. Inside a nested object (`x_map`), the order is `20`, `2a`, `7`, `b`.
+
+**Related fixes logged in their own entries above:** the `loadLibrary` validator cache (task 4) and the `pin-labels-unique` amendment for repeated ground labels (task 5.4).
+
+**Added in brief 002 part A:** `.gitattributes` (`* text=auto eol=lf`) so canonical JSON stays byte-identical on Windows, and the spec folder itself was committed.
