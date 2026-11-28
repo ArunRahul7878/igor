@@ -1,0 +1,275 @@
+{
+  "schema_version": "1.0",
+  "id": "push-button",
+  "kind": "component",
+  "identity": {
+    "name": "Push button (tactile switch, 6 mm)",
+    "category": "input",
+    "summary": "Momentary switch. Wired between a board pin and GND, using the board's internal pull-up: reads high normally, low while pressed.",
+    "aliases": [
+      "push button",
+      "pushbutton",
+      "button",
+      "tactile switch",
+      "tact switch",
+      "momentary switch",
+      "6x6 tactile button",
+      "B3F"
+    ],
+    "markings": [
+      {
+        "text": "no printing",
+        "where": "body",
+        "note": "6 x 6 mm square body, round plunger, four legs (or two)."
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Latching (push-on, push-off) switch",
+        "how_to_tell": "Stays down after one press. Usually taller, 7 or 8 mm square with six legs."
+      },
+      {
+        "name": "Button module (KY-004)",
+        "how_to_tell": "Button on a small board with three pins. It has its own pull-up resistor."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "four-leg",
+      "name": "4-leg, 6 x 6 mm",
+      "how_to_tell": "Four legs. The legs are joined in two pairs inside the switch.",
+      "default": true,
+      "pin_order": [
+        "A",
+        "B"
+      ],
+      "notes": "On a breadboard it straddles the centre gap. Wiring to two diagonally opposite legs always works, whichever way round the button sits."
+    },
+    {
+      "id": "two-leg",
+      "name": "2-leg",
+      "how_to_tell": "Two legs only.",
+      "pin_order": [
+        "A",
+        "B"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "A",
+      "label": "one side",
+      "label_variants": [
+        "1",
+        "leg 1",
+        "pin 1",
+        "IN",
+        "signal"
+      ],
+      "role": "terminal",
+      "direction": "passive",
+      "connects_to": "any",
+      "notes": "Goes to the board pin."
+    },
+    {
+      "id": "B",
+      "label": "other side",
+      "label_variants": [
+        "2",
+        "leg 2",
+        "pin 2",
+        "GND"
+      ],
+      "role": "terminal",
+      "direction": "passive",
+      "connects_to": "any",
+      "notes": "Goes to GND."
+    }
+  ],
+  "electrical": {
+    "supply": null,
+    "logic": {
+      "family": "none",
+      "tolerant_5v": null
+    },
+    "current_ma": {
+      "idle": 0,
+      "typ": 0.1,
+      "max": 50,
+      "note": "Contact rating about 50 mA. With the internal pull-up, under 0.1 mA flows while pressed."
+    }
+  },
+  "interface": {
+    "type": "digital",
+    "output_type": "switch-to-gnd",
+    "active_level": "low",
+    "needs_pullup": true,
+    "debounce_ms": 20,
+    "note": "The pull-up rule uses the board's internal pull-up. On an input-only pin (no internal pull-up) it adds a 10 kilohm resistor to 3V3."
+  },
+  "runtime": {
+    "driver": "digital-in",
+    "readings": [
+      {
+        "id": "pressed",
+        "unit": "bool",
+        "description": "1 while the button is held down, 0 otherwise. Debounced.",
+        "calibration": "none"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "legs",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 6,
+      "w": 6,
+      "h": 5
+    },
+    "note": "Press it firmly into the breadboard; the bent legs resist at first."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "open-when-released",
+        "title": "Open when not pressed",
+        "phase": "unpowered",
+        "mode": "continuity",
+        "red": "pin:NOPE",
+        "black": "pin:B",
+        "expect": {
+          "state": "no-continuity"
+        },
+        "why": "If it beeps without being pressed, the button is sitting the wrong way round and the board pin is shorted to GND all the time.",
+        "protects_against": [
+          "wrong-row",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Beeps without pressing",
+            "likely": "A 4-leg button turned a quarter turn: both wires are on the same internal pair.",
+            "fix": "Turn the button a quarter turn, or move one wire to the diagonally opposite leg."
+          }
+        ]
+      },
+      {
+        "id": "closed-when-pressed",
+        "title": "Closes when pressed",
+        "phase": "unpowered",
+        "mode": "continuity",
+        "red": "pin:A",
+        "black": "pin:B",
+        "expect": {
+          "state": "continuity"
+        },
+        "user_action": "Hold the button down.",
+        "why": "Proves the button works and both wires reach it.",
+        "protects_against": [
+          "missing-wire",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "No beep while pressed",
+            "likely": "A leg is not seated in the breadboard, or a wire is in the wrong row.",
+            "fix": "Push the button fully in. Check both wires against the step."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "digital-edge-prompt",
+      "command": "wait_edge",
+      "params": {
+        "edge": "falling",
+        "glitch_us": 2000,
+        "pull": "up",
+        "timeout_ms": 10000
+      },
+      "pass": {
+        "edge_seen": true,
+        "idle_level": 1
+      },
+      "needs_user": true,
+      "prompt": "Press and release the button once.",
+      "if_fail": [
+        {
+          "reading": "Pin already low before pressing",
+          "likely": "Button turned a quarter turn, or the signal wire is in a GND row.",
+          "fix": "Unplug USB and repeat the 'open when not pressed' check."
+        },
+        {
+          "reading": "Nothing happens when pressed",
+          "likely": "Signal wire on the wrong board pin, or the GND wire is missing.",
+          "fix": "Check both wires against the step."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.A}};",
+      "setup": "pinMode({{ref}}_pin, INPUT_PULLUP);",
+      "loop": "if (digitalRead({{ref}}_pin) == LOW) {\n  Serial.println(\"pressed\");\n  delay(200);\n}"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "Omron B3F tactile switch (product page and data sheet)",
+        "url": "https://components.omron.com/us-en/products/switches/b3f",
+        "kind": "datasheet",
+        "accessed": "2026-11-28",
+        "note": "Representative 6 x 6 mm tactile switch: 50 mA 24 VDC contacts, internal pairing of the four terminals."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "leg-pairs",
+        "what": "Which legs are joined inside your buttons.",
+        "how": "Continuity between every pair of legs, not pressed.",
+        "expect": "Two pairs beep. Record which sides they are on.",
+        "affects": [
+          "variants[four-leg].notes"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "breadboard-fit",
+        "what": "How the button sits across the breadboard gap.",
+        "how": "Fit one and check with the meter that the two wired rows are open until pressed.",
+        "expect": "Open, then beep when pressed.",
+        "affects": [
+          "physical.note"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "bounce",
+        "what": "20 ms debounce is enough.",
+        "how": "Run the self-test ten times and read edge_count from the result.",
+        "expect": "One press counted each time.",
+        "affects": [
+          "interface.debounce_ms"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

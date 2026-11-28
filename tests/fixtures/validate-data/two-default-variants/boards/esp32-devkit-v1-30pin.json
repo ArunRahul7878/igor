@@ -1,0 +1,214 @@
+{
+  "schema_version": "1.0",
+  "id": "esp32-devkit-v1-30pin",
+  "identity": {
+    "name": "ESP32 DevKit V1 (30-pin)",
+    "aliases": ["ESP32 DevKit V1", "DOIT ESP32 DEVKIT V1", "ESP32 dev board", "ESP32-WROOM-32 dev board", "ESP32 30 pin", "NodeMCU ESP32"],
+    "markings": ["ESP-WROOM-32", "ESP32 DEVKIT V1", "DOIT"],
+    "image": null,
+    "orientation": "Antenna at the top, USB socket at the bottom, components facing you. Headers are read top to bottom."
+  },
+  "mcu": {
+    "chip": "ESP32-D0WD family (dual core)",
+    "module": "ESP-WROOM-32",
+    "flash_gpio": [6, 7, 8, 9, 10, 11],
+    "strapping_gpio": [0, 2, 5, 12, 15],
+    "wifi": true,
+    "firmware_target": "esp32doit-devkit-v1"
+  },
+  "usb_serial": {
+    "chip": "CP2102",
+    "candidates": ["CP2102", "CH340C", "CH9102"],
+    "connector": "micro-USB",
+    "auto_reset": null,
+    "usb_ids": [
+      { "chip": "CP2102", "vid": "0x10C4", "pid": "0xEA60" },
+      { "chip": "CH340", "vid": "0x1A86", "pid": "0x7523" },
+      { "chip": "CH9102", "vid": "0x1A86", "pid": "0x55D4" }
+    ],
+    "driver_note": "Read the marking on the square chip beside the USB socket. CP2102 needs the Silicon Labs CP210x VCP driver on Windows; CH340 needs the WCH CH341SER driver. Windows 10/11 often installs either by itself."
+  },
+  "power": {
+    "usb": { "min_v": 4.75, "typ_v": 5.0, "max_v": 5.25, "port_limit_ma": 500 },
+    "regulator": {
+      "part": "AMS1117-3.3",
+      "out_v": 3.3,
+      "out_tolerance_pct": 2,
+      "max_ma": 800,
+      "dropout_v": 1.1,
+      "note": "Dropout is 1.1 V typical, 1.3 V maximum at full load, and falls at light load. From USB through the series diode there is little headroom, so 3V3 can sag under heavy load. Datasheets exist in 800 mA and 1 A versions; 800 mA is used here."
+    },
+    "board_draw_ma": {
+      "typ": 80,
+      "peak": 500,
+      "note": "Peak applies while Wi-Fi transmits. IGOR test firmware keeps Wi-Fi off, so typical draw applies during builds."
+    },
+    "rails": [
+      {
+        "pin": "3V3",
+        "provides": "3V3",
+        "min_v": 3.2,
+        "typ_v": 3.3,
+        "max_v": 3.4,
+        "external_budget_ma": 200,
+        "note": "IGOR design limit, not a datasheet figure. Chosen to leave the regulator room for the ESP32's own peaks."
+      },
+      {
+        "pin": "VIN",
+        "provides": "5V",
+        "min_v": 4.3,
+        "typ_v": 4.7,
+        "max_v": 5.25,
+        "external_budget_ma": 250,
+        "as_input": {
+          "min_v": 5.0,
+          "max_v": 12.0,
+          "note": "IGOR's cap is 12 V. The regulator runs hot above about 9 V. Never connect an external supply to VIN while USB is plugged in unless the board's diode has been confirmed."
+        },
+        "note": "On USB power this pin is USB 5 V minus one diode drop, so it reads about 4.5 to 4.8 V, not 5.0 V. Parts that need a true 5 V minimum must be checked against min_v."
+      },
+      { "pin": "GND", "provides": "GND", "min_v": 0, "typ_v": 0, "max_v": 0, "external_budget_ma": null }
+    ]
+  },
+  "gpio_electrical": {
+    "vdd_v": 3.3,
+    "abs_max_v": 3.6,
+    "abs_min_v": -0.3,
+    "vih_min_v": 2.475,
+    "vil_max_v": 0.825,
+    "voh_min_v": 2.64,
+    "vol_max_v": 0.33,
+    "source_datasheet_ma": 40,
+    "sink_datasheet_ma": 28,
+    "design_limit_ma": 12,
+    "total_design_limit_ma": 100,
+    "pullup_ohm_typ": 45000,
+    "pulldown_ohm_typ": 45000,
+    "adc": {
+      "bits": 12,
+      "attenuation_db": 11,
+      "usable_min_mv": 150,
+      "usable_max_mv": 2450,
+      "note": "Readings outside 150 to 2450 mV are not accurate at 11 dB attenuation. A signal may sit anywhere up to 3.3 V without harm, but gates on analog values must expect clipping above about 2.45 V."
+    }
+  },
+  "headers": [
+    {
+      "id": "left",
+      "reading_order": "top (antenna end) to bottom (USB end)",
+      "pins": ["EN", "VP", "VN", "D34", "D35", "D32", "D33", "D25", "D26", "D27", "D14", "D12", "D13", "GND", "VIN"]
+    },
+    {
+      "id": "right",
+      "reading_order": "top (antenna end) to bottom (USB end)",
+      "pins": ["D23", "D22", "TX0", "RX0", "D21", "D19", "D18", "D5", "TX2", "RX2", "D4", "D2", "D15", "GND", "3V3"]
+    }
+  ],
+  "pins": [
+    { "label": "EN", "gpio": null, "kind": "control", "header": "left", "position": 1, "class": "never", "roles": [], "reserved_for": "Reset. Pulling it low resets the chip.", "notes": "Wired to the EN button." },
+    { "label": "VP", "gpio": 36, "kind": "gpio", "header": "left", "position": 2, "class": "caution", "roles": ["analog-in", "digital-in", "pulse-in"], "adc": { "unit": 1, "channel": 0 }, "input_only": true, "internal_pull": false, "strapping": null, "notes": "Input only. A switch or open-collector output here needs an external pull-up resistor." },
+    { "label": "VN", "gpio": 39, "kind": "gpio", "header": "left", "position": 3, "class": "caution", "roles": ["analog-in", "digital-in", "pulse-in"], "adc": { "unit": 1, "channel": 3 }, "input_only": true, "internal_pull": false, "strapping": null, "notes": "Input only. No internal pull-up or pull-down." },
+    { "label": "D34", "gpio": 34, "kind": "gpio", "header": "left", "position": 4, "class": "caution", "roles": ["analog-in", "digital-in", "pulse-in"], "adc": { "unit": 1, "channel": 6 }, "input_only": true, "internal_pull": false, "strapping": null, "notes": "Input only. No internal pull-up or pull-down." },
+    { "label": "D35", "gpio": 35, "kind": "gpio", "header": "left", "position": 5, "class": "caution", "roles": ["analog-in", "digital-in", "pulse-in"], "adc": { "unit": 1, "channel": 7 }, "input_only": true, "internal_pull": false, "strapping": null, "notes": "Input only. No internal pull-up or pull-down." },
+    { "label": "D32", "gpio": 32, "kind": "gpio", "header": "left", "position": 6, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "analog-in", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": { "unit": 1, "channel": 4 }, "input_only": false, "internal_pull": true, "strapping": null },
+    { "label": "D33", "gpio": 33, "kind": "gpio", "header": "left", "position": 7, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "analog-in", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": { "unit": 1, "channel": 5 }, "input_only": false, "internal_pull": true, "strapping": null },
+    { "label": "D25", "gpio": 25, "kind": "gpio", "header": "left", "position": 8, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "analog-in", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": { "unit": 2, "channel": 8 }, "input_only": false, "internal_pull": true, "strapping": null, "other_functions": ["DAC1"], "notes": "ADC2: no analog reads while Wi-Fi is on." },
+    { "label": "D26", "gpio": 26, "kind": "gpio", "header": "left", "position": 9, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "analog-in", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": { "unit": 2, "channel": 9 }, "input_only": false, "internal_pull": true, "strapping": null, "other_functions": ["DAC2"], "notes": "ADC2: no analog reads while Wi-Fi is on." },
+    { "label": "D27", "gpio": 27, "kind": "gpio", "header": "left", "position": 10, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "analog-in", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": { "unit": 2, "channel": 7 }, "input_only": false, "internal_pull": true, "strapping": null, "notes": "ADC2: no analog reads while Wi-Fi is on." },
+    { "label": "D14", "gpio": 14, "kind": "gpio", "header": "left", "position": 11, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "analog-in", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": { "unit": 2, "channel": 6 }, "input_only": false, "internal_pull": true, "strapping": null, "boot_behaviour": "May emit a short pulse train during reset.", "notes": "Do not use for a load that must stay off at reset (buzzer, relay, motor). ADC2." },
+    { "label": "D12", "gpio": 12, "kind": "gpio", "header": "left", "position": 12, "class": "avoid", "roles": ["digital-out"], "adc": { "unit": 2, "channel": 5 }, "input_only": false, "internal_pull": true, "strapping": { "must_be_at_boot": "low", "default_pull": "down", "effect": "High at reset selects 1.8 V flash supply. The board then fails to boot." }, "notes": "Nothing that can pull this pin high at reset may be connected: no pull-ups, no sensor outputs, no I2C." },
+    { "label": "D13", "gpio": 13, "kind": "gpio", "header": "left", "position": 13, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "analog-in", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": { "unit": 2, "channel": 4 }, "input_only": false, "internal_pull": true, "strapping": null, "notes": "ADC2: no analog reads while Wi-Fi is on." },
+    { "label": "GND", "gpio": null, "kind": "ground", "header": "left", "position": 14, "class": "rail", "roles": ["ground"] },
+    { "label": "VIN", "gpio": null, "kind": "power", "header": "left", "position": 15, "class": "rail", "roles": ["supply-5v"], "notes": "About 4.7 V out when the board is on USB. Also the input for an external supply." },
+
+    { "label": "D23", "gpio": 23, "kind": "gpio", "header": "right", "position": 1, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "other_functions": ["VSPI MOSI"] },
+    { "label": "D22", "gpio": 22, "kind": "gpio", "header": "right", "position": 2, "class": "safe", "roles": ["i2c-scl", "digital-out", "digital-in", "digital-in-pullup", "pwm-out", "pulse-in", "clock-out"], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "notes": "Default I2C SCL. The planner keeps it for I2C unless no other pin is free." },
+    { "label": "TX0", "gpio": 1, "kind": "gpio", "header": "right", "position": 3, "class": "never", "roles": [], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "boot_behaviour": "Prints the boot log at reset.", "reserved_for": "USB serial link to the computer. IGOR talks to the board over this pin." },
+    { "label": "RX0", "gpio": 3, "kind": "gpio", "header": "right", "position": 4, "class": "never", "roles": [], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "reserved_for": "USB serial link to the computer. Anything wired here blocks flashing and the self-test." },
+    { "label": "D21", "gpio": 21, "kind": "gpio", "header": "right", "position": 5, "class": "safe", "roles": ["i2c-sda", "digital-out", "digital-in", "digital-in-pullup", "pwm-out", "pulse-in", "clock-out"], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "notes": "Default I2C SDA. The planner keeps it for I2C unless no other pin is free." },
+    { "label": "D19", "gpio": 19, "kind": "gpio", "header": "right", "position": 6, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "other_functions": ["VSPI MISO"] },
+    { "label": "D18", "gpio": 18, "kind": "gpio", "header": "right", "position": 7, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "other_functions": ["VSPI SCK"] },
+    { "label": "D5", "gpio": 5, "kind": "gpio", "header": "right", "position": 8, "class": "avoid", "roles": ["digital-out"], "adc": null, "input_only": false, "internal_pull": true, "strapping": { "must_be_at_boot": "high", "default_pull": "up", "effect": "Sets SDIO slave timing together with D15. Pulled low at reset it can change boot behaviour." }, "boot_behaviour": "May emit a short pulse train during reset.", "other_functions": ["VSPI SS"] },
+    { "label": "TX2", "gpio": 17, "kind": "gpio", "header": "right", "position": 9, "class": "safe", "roles": ["uart-tx", "digital-out", "digital-in", "digital-in-pullup", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "notes": "Printed TX2. This is GPIO17." },
+    { "label": "RX2", "gpio": 16, "kind": "gpio", "header": "right", "position": 10, "class": "safe", "roles": ["uart-rx", "digital-out", "digital-in", "digital-in-pullup", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": null, "input_only": false, "internal_pull": true, "strapping": null, "notes": "Printed RX2. This is GPIO16." },
+    { "label": "D4", "gpio": 4, "kind": "gpio", "header": "right", "position": 11, "class": "safe", "roles": ["digital-out", "digital-in", "digital-in-pullup", "analog-in", "pwm-out", "pulse-in", "onewire", "clock-out"], "adc": { "unit": 2, "channel": 0 }, "input_only": false, "internal_pull": true, "strapping": null, "notes": "ADC2: no analog reads while Wi-Fi is on." },
+    { "label": "D2", "gpio": 2, "kind": "gpio", "header": "right", "position": 12, "class": "avoid", "roles": ["digital-out"], "adc": { "unit": 2, "channel": 2 }, "input_only": false, "internal_pull": true, "strapping": { "must_be_at_boot": "low-or-floating", "default_pull": "down", "effect": "Held high at reset it blocks serial download mode, so flashing fails." }, "notes": "Drives the on-board LED on most DevKit V1 boards (to be confirmed on this board)." },
+    { "label": "D15", "gpio": 15, "kind": "gpio", "header": "right", "position": 13, "class": "avoid", "roles": ["digital-out"], "adc": { "unit": 2, "channel": 3 }, "input_only": false, "internal_pull": true, "strapping": { "must_be_at_boot": "high", "default_pull": "up", "effect": "Pulled low at reset it silences the boot log and changes SDIO timing." }, "boot_behaviour": "May emit a short pulse train during reset." },
+    { "label": "GND", "gpio": null, "kind": "ground", "header": "right", "position": 14, "class": "rail", "roles": ["ground"] },
+    { "label": "3V3", "gpio": null, "kind": "power", "header": "right", "position": 15, "class": "rail", "roles": ["supply-3v3"], "notes": "Regulator output. Never feed a voltage into this pin." }
+  ],
+  "buses": {
+    "i2c": { "sda": "D21", "scl": "D22", "khz": 100, "internal_pullups_sufficient": false },
+    "uart": [
+      { "id": "UART0", "tx": "TX0", "rx": "RX0", "reserved": true, "note": "USB serial. Never available." },
+      { "id": "UART2", "tx": "TX2", "rx": "RX2", "reserved": false }
+    ],
+    "spi": { "sck": "D18", "mosi": "D23", "miso": "D19", "cs": "D5", "note": "VSPI defaults. CS on D5 is a strapping pin; the planner picks another CS pin." }
+  },
+  "onboard": [
+    { "what": "Power LED (red)", "pin": null, "active": null, "note": "Lit whenever 3V3 is present." },
+    { "what": "User LED (blue)", "pin": "D2", "active": "high", "note": "To be confirmed on this board." },
+    { "what": "EN button", "pin": "EN", "active": "low", "note": "Reset." },
+    { "what": "BOOT button", "pin": null, "active": "low", "note": "GPIO0, not on the headers. Hold while flashing if auto-reset does not work." }
+  ],
+  "planner": {
+    "assignment_order": ["D23", "D19", "D18", "D4", "D13", "D27", "D26", "D25", "TX2", "RX2", "D14", "D33", "D32", "D21", "D22"],
+    "analog_pins": ["D34", "D35", "VP", "VN", "D32", "D33"],
+    "wifi_blocks_adc2": true,
+    "rules": [
+      { "id": "usb-serial-reserved", "severity": "never", "pins": ["TX0", "RX0"], "text": "TX0 and RX0 are the USB serial link. Never connect anything to them." },
+      { "id": "flash-pins", "severity": "never", "pins": [], "text": "GPIO6 to GPIO11 belong to the flash chip. They are not on the headers of this board and must never appear in a plan." },
+      { "id": "enable-pin", "severity": "never", "pins": ["EN"], "text": "EN is the reset line. Never use it as a signal pin." },
+      { "id": "input-only", "severity": "caution", "pins": ["VP", "VN", "D34", "D35"], "text": "Input only, with no internal pull-up or pull-down. Never an output. A switch or open-collector signal here needs an external pull-up." },
+      { "id": "strapping", "severity": "avoid", "pins": ["D2", "D5", "D12", "D15"], "text": "Boot-sensitive. Nothing connected here may pull the pin at reset. D12 must never be high at reset." },
+      { "id": "adc2-wifi", "severity": "caution", "pins": ["D2", "D4", "D12", "D13", "D14", "D15", "D25", "D26", "D27"], "text": "ADC2 pins cannot read analog values while Wi-Fi is on. Use D32, D33, D34, D35, VP or VN for analog." },
+      { "id": "boot-pulses", "severity": "caution", "pins": ["D14", "D5", "D15", "TX0"], "text": "These pins can move by themselves during reset. Do not use them for loads that must stay off at power-up." },
+      { "id": "i2c-default", "severity": "caution", "pins": ["D21", "D22"], "text": "Default I2C: D21 is SDA, D22 is SCL. Kept free for I2C parts." },
+      { "id": "rail-3v3-out-only", "severity": "never", "pins": ["3V3"], "text": "3V3 is an output. Never connect another supply to it." }
+    ]
+  },
+  "physical": {
+    "pin_count": 30,
+    "pitch_mm": 2.54,
+    "row_spacing_mm": 25.4,
+    "body_mm": { "l": 51.5, "w": 28.5 },
+    "breadboard": {
+      "fits_single": false,
+      "breadboards_needed": 2,
+      "note": "The two header rows are too far apart to leave free holes on both sides of one breadboard. Place the board across two breadboards side by side, one header row in each."
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from build plan v4 section 6 (pin order read from Arun's board photo, 28 Nov 2026) and the sources below",
+    "builds_passed": 0,
+    "sources": [
+      { "title": "ESP32 Series Datasheet (Espressif)", "url": "https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Strapping pins, input-only pins, DC characteristics, ADC channels." },
+      { "title": "ESP32-WROOM-32 Datasheet (Espressif)", "url": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Module pin definitions; flash pins; strapping table." },
+      { "title": "ESP-IDF ADC reference for ESP32 (attenuation and usable range)", "url": "https://docs.espressif.com/projects/esp-idf/en/v4.4.2/esp32/api-reference/peripherals/adc.html", "kind": "vendor-page", "accessed": "2026-11-28" },
+      { "title": "AMS1117 datasheet (Advanced Monolithic Systems)", "url": "https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf", "kind": "datasheet", "accessed": "2026-11-28" }
+    ],
+    "hand_checks": [
+      { "id": "header-labels", "what": "Every header label matches the board, in order.", "how": "Hold the board antenna up and read both headers top to bottom against headers[].pins.", "expect": "Exact match, including VP, VN, TX0, RX0, TX2, RX2, VIN and 3V3.", "affects": ["headers", "pins"], "safety": true, "done": false, "result": null },
+      { "id": "usb-chip-marking", "what": "Which USB-serial chip is fitted.", "how": "Read the marking on the square chip next to the USB socket with a phone macro photo.", "expect": "CP2102, CH340C or CH9102.", "affects": ["usb_serial.chip", "usb_serial.driver_note"], "done": true, "result": "CP2102. Read by Arun from the board photo, 28 Nov 2026." },
+      { "id": "auto-reset", "what": "Flashing works without holding BOOT.", "how": "Flash any sketch from PlatformIO or esptool without touching the buttons.", "expect": "Upload starts by itself. If it waits at 'Connecting....', set auto_reset to false.", "affects": ["usb_serial.auto_reset"], "done": false, "result": null },
+      { "id": "vin-on-usb", "what": "VIN voltage when powered from USB.", "how": "USB plugged in, nothing else connected. Meter on DC volts, red on VIN, black on GND. Repeat on the laptop port and on a charger.", "expect": "4.5 to 4.9 V. Record the lowest value seen.", "affects": ["power.rails[VIN].min_v", "power.rails[VIN].typ_v"], "safety": true, "done": false, "result": null },
+      { "id": "rail-3v3", "what": "3V3 rail voltage.", "how": "USB plugged in. Red on 3V3, black on GND.", "expect": "3.25 to 3.35 V.", "affects": ["power.rails[3V3]", "gpio_electrical.vdd_v"], "safety": true, "done": false, "result": null },
+      { "id": "regulator-marking", "what": "The regulator is an AMS1117-3.3.", "how": "Read the marking on the three-legged SOT-223 part near the USB socket.", "expect": "AMS1117 3.3", "affects": ["power.regulator"], "done": false, "result": null },
+      { "id": "led-on-d2", "what": "The blue LED is on D2 and lights when D2 is high.", "how": "Run a blink sketch on GPIO2.", "expect": "Blue LED blinks.", "affects": ["onboard", "pins[D2].notes"], "done": false, "result": null },
+      { "id": "row-spacing", "what": "Distance between the two header rows.", "how": "Vernier across the pin centres of the two rows.", "expect": "About 25.4 mm (10 breadboard holes). If it is 22.9 mm the breadboard note changes.", "affects": ["physical.row_spacing_mm", "physical.breadboard"], "done": false, "result": null },
+      { "id": "body-size", "what": "Board outline.", "how": "Vernier, length and width of the PCB.", "expect": "About 51.5 x 28.5 mm.", "affects": ["physical.body_mm"], "done": false, "result": null },
+      { "id": "d14-boot-pulses", "what": "Whether D14, D5 and D15 really move at reset on this board.", "how": "LED plus 220 ohm from each pin to GND, press EN, watch for a flicker.", "expect": "A brief flicker on some or all. Record which.", "affects": ["pins[D14].boot_behaviour", "planner.rules[boot-pulses]"], "done": false, "result": null },
+      { "id": "budget-3v3", "what": "The 200 mA external budget on 3V3 is safe.", "how": "Load 3V3 with a 16.5 ohm, 1 W resistor (about 200 mA) for one minute on USB and measure the rail. Touch-test the regulator.", "expect": "Rail stays above 3.2 V and the regulator is warm, not too hot to touch.", "affects": ["power.rails[3V3].external_budget_ma"], "safety": true, "done": false, "result": null },
+      { "id": "vin-diode", "what": "There is a diode between USB 5 V and VIN.", "how": "Unpowered, meter on diode mode: red on the USB socket 5 V pad, black on VIN.", "expect": "0.2 to 0.4 V one way, open the other way.", "affects": ["power.rails[VIN].as_input.note"], "safety": true, "done": false, "result": null }
+    ]
+  },
+  "notes": [
+    "The pin order comes from the owner's photo of the actual board. All electrical values come from datasheets and are not yet measured on this board.",
+    "design_limit_ma, total_design_limit_ma and the two external_budget_ma values are IGOR's own conservative limits. They are deliberately far below the datasheet maximums."
+  ]
+}

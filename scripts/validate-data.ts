@@ -1,35 +1,48 @@
 /**
  * Validates every JSON file under data/boards, data/parts, data/recipes and
- * data/plans against its schema in data/schemas. One line per file.
- * Exits non-zero if any file fails.
+ * data/plans. Boards, parts and recipes go through loadLibrary (schema check
+ * plus integrity checks). Plans are schema-checked only.
+ *
+ * Prints every issue with file name, JSON path and check name. Exits non-zero
+ * when any error issue exists. Warnings are printed and do not fail the run.
  *
  * Build tooling only. Not part of the app and not imported from src/.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, resolve, sep } from "node:path";
-import Ajv2020 from "ajv/dist/2020";
-import addFormats from "ajv-formats";
-import type { ErrorObject, ValidateFunction } from "ajv/dist/2020";
+import { basename, join, relative, resolve, sep } from "node:path";
+import {
+  createSchemaValidator,
+  loadLibrary,
+  sortSchemaIssues,
+  validateDocument,
+} from "../src/parts";
+import type {
+  IntegrityIssue,
+  NamedDocument,
+  SchemaIssue,
+  SchemaSources,
+} from "../src/parts";
 
-const root = resolve(__dirname, "..");
-const dataDir = join(root, "data");
-const schemaDir = join(dataDir, "schemas");
+export interface ValidateDataOptions {
+  /** Directory holding boards/, parts/, recipes/ and optionally plans/. */
+  dataDir: string;
+  /** Directory holding the five schema files. Default: <dataDir>/schemas. */
+  schemaDir?: string;
+  /** Base for the file names in the report. Default: the parent of dataDir. */
+  baseDir?: string;
+  /** Output sink. Default: console.log. */
+  log?: (line: string) => void;
+}
 
-const SCHEMA_FILES = [
-  "common",
-  "part-card",
-  "board-profile",
-  "recipe",
-  "igor-plan",
-] as const;
-
-/** Folder under data/ -> schema id used to validate its files. */
-const TARGETS: ReadonlyArray<{ dir: string; schema: string }> = [
-  { dir: "boards", schema: "board-profile" },
-  { dir: "parts", schema: "part-card" },
-  { dir: "recipes", schema: "recipe" },
-  { dir: "plans", schema: "igor-plan" },
-];
+export interface ValidateDataResult {
+  /** 0 when there is no error issue, otherwise 1. */
+  exitCode: number;
+  filesChecked: number;
+  errors: number;
+  warnings: number;
+  schemaIssues: SchemaIssue[];
+  integrityIssues: IntegrityIssue[];
+}
 
 function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
@@ -51,65 +64,95 @@ function listJson(dir: string): string[] {
   return out;
 }
 
-function formatError(e: ErrorObject): string {
-  const path = e.instancePath === "" ? "(root)" : e.instancePath;
-  const extra =
-    e.params && Object.keys(e.params).length > 0
-      ? ` ${JSON.stringify(e.params)}`
-      : "";
-  return `${path}: ${e.message ?? "invalid"}${extra}`;
+function loadSchemas(schemaDir: string): SchemaSources {
+  const get = (name: string): object =>
+    readJson(join(schemaDir, `${name}.schema.json`)) as object;
+  return {
+    common: get("common"),
+    partCard: get("part-card"),
+    boardProfile: get("board-profile"),
+    recipe: get("recipe"),
+    igorPlan: get("igor-plan"),
+  };
 }
 
-function main(): number {
-  const ajv = new Ajv2020({ allErrors: true, strict: false });
-  addFormats(ajv);
+export function validateData(options: ValidateDataOptions): ValidateDataResult {
+  const log = options.log ?? ((line: string) => console.log(line));
+  const dataDir = resolve(options.dataDir);
+  const baseDir = resolve(options.baseDir ?? join(dataDir, ".."));
+  const schemaDir = options.schemaDir ?? join(dataDir, "schemas");
+  const schemas = loadSchemas(schemaDir);
 
-  const validators = new Map<string, ValidateFunction>();
-  for (const name of SCHEMA_FILES) {
-    const schema = readJson(join(schemaDir, `${name}.schema.json`)) as {
-      $id: string;
-    };
-    ajv.addSchema(schema);
-  }
-  for (const name of SCHEMA_FILES) {
-    const schema = readJson(join(schemaDir, `${name}.schema.json`)) as {
-      $id: string;
-    };
-    const v = ajv.getSchema(schema.$id);
-    if (!v) throw new Error(`Schema ${name} did not compile`);
-    validators.set(name, v);
-  }
+  const nameOf = (file: string): string => relative(baseDir, file).split(sep).join("/");
+  const readIssues: SchemaIssue[] = [];
+  let filesChecked = 0;
 
-  let failed = 0;
-  let checked = 0;
+  // The integrity checks compare a card id with its bare file name, so the
+  // loader gets the base name. The report maps it back to the relative path.
+  const pathsByName = new Map<string, string[]>();
+  const display = (file: string): string => pathsByName.get(file)?.join("|") ?? file;
 
-  for (const target of TARGETS) {
-    const validate = validators.get(target.schema);
-    if (!validate) throw new Error(`No validator for ${target.schema}`);
-    for (const file of listJson(join(dataDir, target.dir))) {
-      const rel = relative(root, file).split(sep).join("/");
-      checked += 1;
-      let json: unknown;
+  const readGroup = (dir: string): NamedDocument[] => {
+    const docs: NamedDocument[] = [];
+    for (const file of listJson(join(dataDir, dir))) {
+      filesChecked += 1;
+      const fileName = basename(file);
+      const paths = pathsByName.get(fileName) ?? [];
+      paths.push(nameOf(file));
+      pathsByName.set(fileName, paths);
       try {
-        json = readJson(file);
+        docs.push({ fileName, json: readJson(file) });
       } catch (err) {
-        failed += 1;
-        console.log(`FAIL ${rel}`);
-        console.log(`     (root): not valid JSON: ${(err as Error).message}`);
-        continue;
-      }
-      if (validate(json)) {
-        console.log(`ok   ${rel}`);
-      } else {
-        failed += 1;
-        console.log(`FAIL ${rel}`);
-        for (const e of validate.errors ?? []) console.log(`     ${formatError(e)}`);
+        readIssues.push({
+          file: fileName,
+          path: "/",
+          keyword: "json-parse",
+          message: `not valid JSON: ${(err as Error).message}`,
+        });
       }
     }
+    return docs;
+  };
+
+  const boardProfiles = readGroup("boards");
+  const partCards = readGroup("parts");
+  const recipes = readGroup("recipes");
+  const planDocs = readGroup("plans");
+
+  const result = loadLibrary({ schemas, boardProfiles, partCards, recipes });
+
+  const validator = createSchemaValidator(schemas);
+  const planIssues: SchemaIssue[] = [];
+  for (const doc of planDocs) {
+    planIssues.push(...validateDocument(validator, "igor-plan", doc.fileName, doc.json).issues);
   }
 
-  console.log(`\n${checked} files checked, ${failed} failed`);
-  return failed === 0 && checked > 0 ? 0 : 1;
+  const schemaIssues = sortSchemaIssues([...readIssues, ...result.schemaIssues, ...planIssues]);
+  const integrityIssues = result.integrityIssues;
+
+  for (const i of schemaIssues) {
+    log(`ERROR ${display(i.file)} ${i.path} [schema:${i.keyword}] ${i.message}`);
+  }
+  for (const i of integrityIssues) {
+    const level = i.severity === "error" ? "ERROR" : "WARN ";
+    log(`${level} ${display(i.file)} ${i.path} [${i.check}] ${i.message}`);
+  }
+
+  const warnings = integrityIssues.filter((i) => i.severity === "warning").length;
+  const errors = schemaIssues.length + integrityIssues.length - warnings;
+  log(`\n${filesChecked} files checked, ${errors} errors, ${warnings} warnings`);
+
+  return {
+    exitCode: errors === 0 && filesChecked > 0 ? 0 : 1,
+    filesChecked,
+    errors,
+    warnings,
+    schemaIssues,
+    integrityIssues,
+  };
 }
 
-process.exit(main());
+// Run only when started as a script, not when imported by a test.
+if (process.argv[1] && /validate-data\.[cm]?[tj]s$/.test(process.argv[1])) {
+  process.exit(validateData({ dataDir: resolve(__dirname, "..", "data") }).exitCode);
+}
