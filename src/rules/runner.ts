@@ -12,6 +12,10 @@ import { pinsRule } from "./rules/pins";
 import { levelsRule } from "./rules/levels";
 import { loadsRule } from "./rules/loads";
 import { budgetRule } from "./rules/budget";
+import { i2cRule } from "./rules/i2c";
+import { analogRule } from "./rules/analog";
+import { digitalRule } from "./rules/digital";
+import { passivesRule } from "./rules/passives";
 import { supplyRule } from "./rules/supply";
 import type { ResolutionResult } from "./resolve";
 import type {
@@ -59,6 +63,10 @@ export const RULES: readonly Rule[] = [
   levelsRule,
   loadsRule,
   budgetRule,
+  i2cRule,
+  analogRule,
+  digitalRule,
+  passivesRule,
 ];
 
 const PHASE_SEQUENCE: readonly GatePhase[] = ["part-alone", "unpowered", "powered", "self-test"];

@@ -72,8 +72,10 @@ function interfaceOutputType(card: IGORPartCard): string | null {
 /** True when the pin is a signal the part itself drives low or lets float. */
 function needsPullUp(pp: PartPinRef): boolean {
   if (pp.part.card === null) return false;
-  if (pp.pin.direction !== "out" && pp.pin.direction !== "bidir") return false;
   const type = interfaceOutputType(pp.part.card);
+  // A switch contact is a passive terminal, not a driven output, but it only pulls the line low.
+  if (pp.pin.role === "terminal" && pp.pin.direction === "passive") return type === "switch-to-gnd";
+  if (pp.pin.direction !== "out" && pp.pin.direction !== "bidir") return false;
   return type === "open-collector" || type === "switch-to-gnd";
 }
 
@@ -413,6 +415,7 @@ class PinChecker {
   }
 
   private checkPullUp(net: Net, board: BoardPin, partPins: PartPinRef[]): void {
+    if (board.kind !== "gpio") return;
     if (board.internal_pull === true) return;
     if (this.hasExternalPullUp(net)) return;
     for (const pp of partPins) {

@@ -162,7 +162,7 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(rules): add supply and signal level rules [spec rules-and-recipes task 5]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 6.1, 7.1_
 
-- [ ] 6. Loads, currents and the power budget
+- [x] 6. Loads, currents and the power budget
   - [x] 6.1 Implement the load rules
     - Create `src/rules/rules/loads.ts`: `SERIES_RESISTOR_MISSING` (LED resistor sized from the highest driving voltage, lowest forward voltage and lowest resistor value, default 220 Ω only if every corner stays within `design_limit_ma`), `LED_TOO_DIM`, `LOAD_NEEDS_DRIVER` (transistor and base resistor fix), `FLYBACK_MISSING`, `BULK_CAP_MISSING`, `SURGE_ABOVE_BUDGET`.
     - _Requirements: 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 17.14_
@@ -185,28 +185,28 @@ Rules that apply to every task:
     - **Property 10: LED resistor sizing holds at every corner**
     - **Validates: Requirements 8.3**
 
-  - [-] 6.6 Commit and push group 6
+  - [x] 6.6 Commit and push group 6
     - Run the full gate. Commit `feat(rules): add load, current and budget rules [spec rules-and-recipes task 6]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 8.1, 8.3_
 
 - [ ] 7. Interface rules (I2C, analog, digital, pulse, UART, 1-Wire, hosted passives)
-  - [~] 7.1 Implement the I2C and analog rules
+  - [x] 7.1 Implement the I2C and analog rules
     - Create `src/rules/rules/i2c.ts`: `I2C_PINS`, `I2C_ADDRESS_CLASH` (fix with `address_select` when another address exists), effective pull-up from `pullups_onboard` and plan resistors, `I2C_PULLUPS_MISSING` (4.7 kΩ fix, conditional on a reading when `present` is `varies`), `I2C_PULLUPS_STRONG`. Create `src/rules/rules/analog.ts`: `ANALOG_OVER_RANGE` (move to 3V3 or checked divider), null `out_max_v_at_5v` uses the rail maximum, `ADC_CLIPPING` info.
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 10.1, 10.2, 10.3, 10.4_
 
-  - [~] 7.2 Implement the digital, pulse, UART, 1-Wire and PWM rules
+  - [x] 7.2 Implement the digital, pulse, UART, 1-Wire and PWM rules
     - Create `src/rules/rules/digital.ts`: exactly one pull-up to 3V3 for open-collector and switch-to-ground outputs, `UART_NOT_CROSSED` (and reserved UART via `PIN_RESERVED`), `ONEWIRE_PULLUP_MISSING`, `pwm-in` pin on a `pwm-out` board pin, pulse outputs through the level rules.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
 
-  - [~] 7.3 Implement the hosted passive rules
+  - [x] 7.3 Implement the hosted passive rules
     - Create `src/rules/rules/passives.ts`: bridge pins in the nets of the host's `hosts.pin_map`, `BRIDGE_NEEDS_AMPLIFIER` (bridge on a board pin or rail, or no host in the plan, naming the amplifier cards in the library), `BRIDGE_SIGN_REVERSED` info, `BRIDGE_MISWIRED` with fix.
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5_
 
-  - [~] 7.4 Write example tests for the interface rules
+  - [x] 7.4 Write example tests for the interface rules
     - One passing and one failing case per criterion of Requirements 9 to 12, including two SSD1306 displays (address clash with and without an alternative address), the BME280 plus SSD1306 weather station with no false finding, the load cell on the HX711 with signal wires swapped (info) and excitation swapped (blocker).
     - _Requirements: 9.1 to 9.8, 10.1 to 10.4, 11.1 to 11.6, 12.1 to 12.5_
 
-  - [~] 7.5 Commit and push group 7
+  - [-] 7.5 Commit and push group 7
     - Run the full gate. Commit `feat(rules): add interface rules [spec rules-and-recipes task 7]` with the `npm test` time in the body, then `git push origin main`.
     - _Requirements: 9.1, 12.1_
 
