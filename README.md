@@ -44,7 +44,7 @@ Not yet, stated plainly:
 - **Planner:** task groups 1 to 5 of 7 are ticked in `.kiro/specs/planner/tasks.md` (pins, layout, stages, gate placement, fault coverage); groups 6 and 7 are not. `planBuild`, which turns any checked plan into a guide, is group 6 and does not exist, so there are no `/build/<plan>` pages: `/build/preview` (the hand-written Blink + button fixture) is the only build page.[^planner]
 - **Virtual Lab spec:** circuit model, DC solver and meter are in (`src/lab`); fault injection from planner guides, simulated devices and the `/lab` route are not.[^lab]
 - **Drawing and print spec** (`render-guide-print`): written by Kiro, no task started. There is no printable wiring pack yet.
-- **Not started:** the AI routes, IGOR's own MCP server, the Kiro Power and identification trees (specs 7 to 9 in `.kiro/steering/structure.md`).
+- **Specified by Kiro, not yet built:** IGOR's own MCP server and the Kiro Power (spec `connect`, `.kiro/specs/connect/`; no task ticked). **Not started:** the AI routes and identification trees (specs 7 and 9 in `.kiro/steering/structure.md`).
 
 [^cards]: Counted from `trust.hand_checks` in `data/parts/*.json` on 2026-11-29: 14 cards, 95 checks, none done.
 [^fw]: `docs/kiro-log.md`, entries "IGOR firmware for the ESP32 DevKit V1" and "board link, phase 2".
@@ -82,7 +82,7 @@ All files above are in `tests/property/` unless a path is given. Ten shrunk coun
 - **A Claude Fable director session** wrote the briefs in `docs/briefs/`, assigned the agents and reviewed each result on a clean clone. The agents that wrote code were Claude Sonnet and Claude Opus. Nine early commits carry a `Co-Authored-By: Claude Fable 5.2` trailer that names the director session, not the model that wrote the code; the log's "Correction: commit attribution" lists them. While Arun was away, Claude sessions also operated Kiro's window (pasting briefs, answering Analyze Requirements with the stricter option, approving commands).
 - **Arun** decides, approves spending, and does every hardware and hand check.
 - **Kiro has not yet reviewed any Claude-built code.** Two bugs that a Claude-built solver's property test found in Kiro's naive meter are pinned in `tests/fixtures/counterexamples/` and are planned for a Kiro bug-fix spec once more credits arrive.
-- **Hooks and MCP.** Kiro created two hooks (validate data on save, run tests on save) in the bootstrap. They fired only during the bootstrap and the start of spec 1, then were moved aside (`.kiro/hooks-paused/` on Arun's laptop); none was active for spec 2 or later. The `connect` spec, being specified, restores them in Kiro's current format. Context7 and Playwright are configured in `.kiro/settings/mcp.json` and showed as connected; use not confirmed.
+- **Hooks and MCP.** Kiro created two hooks (validate data on save, run tests on save) in the bootstrap. They fired only during the bootstrap and the start of spec 1, then were moved aside (`.kiro/hooks-paused/` on Arun's laptop); none was active for spec 2 or later. The `connect` spec (specified by Kiro, not yet built) restores them in Kiro's current format. Context7 and Playwright are configured in `.kiro/settings/mcp.json` and showed as connected; use not confirmed (Kiro's own log entry for the `connect` design says it used Context7).
 
 The full record, including what went wrong, is [`docs/kiro-log.md`](docs/kiro-log.md). The Kiro write-up is [`docs/submission/kiro-usage.md`](docs/submission/kiro-usage.md).
 
@@ -112,7 +112,7 @@ Also: `npm run test:property` (property suite only), `npm run firmware:test` (fi
 | Path | What |
 |---|---|
 | `.kiro/steering/` | Product, tech, structure, electrical safety, parts library, firmware protocol, testing, workflow |
-| `.kiro/specs/` | Five Kiro specs: `parts-and-schemas`, `rules-and-recipes`, `planner`, `render-guide-print`, `virtual-lab` |
+| `.kiro/specs/` | Six Kiro specs: `parts-and-schemas`, `rules-and-recipes`, `planner`, `render-guide-print`, `virtual-lab`, `connect` |
 | `.kiro/hooks/`, `.kiro/settings/mcp.json` | The two bootstrap hooks (old format, not active since early 28 Nov); Context7 and Playwright MCP servers (configured and connected; use not confirmed) |
 | `app/` | Pages only: `/`, `/check`, `/build/preview`, `/connect` |
 | `src/parts` | Load and validate cards and board profiles; find parts and pins |

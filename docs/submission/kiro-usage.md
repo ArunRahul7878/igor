@@ -2,7 +2,7 @@
 
 This is the "how we used Kiro" write-up for the Kiroween 2026 submission. It is organised by Kiro feature. Every claim points to a file in this repo; the day-by-day source is `docs/kiro-log.md`. Where Kiro did not do something, this file says so, in the last section.
 
-Short version: Kiro wrote all five specs in `.kiro/specs/` and implemented the first two end to end (parts and schemas, then the rules engine), including their property tests, which found eight real counterexamples. When Kiro credits ran low, Claude agents implemented later task groups from Kiro's own `tasks.md` files and built the pages, firmware and board link from written briefs. Arun decided and does all hardware work; a Claude Fable director session wrote the briefs, and, while Arun was away, Claude sessions also operated Kiro's window (pasting briefs, answering Analyze Requirements with the stricter option, approving commands). No Kiro review of Claude-built code has happened yet.
+Short version: Kiro wrote all six specs in `.kiro/specs/` and implemented the first two end to end (parts and schemas, then the rules engine), including their property tests, which found eight real counterexamples. When Kiro credits ran low, Claude agents implemented later task groups from Kiro's own `tasks.md` files and built the pages, firmware and board link from written briefs. Arun decided and does all hardware work; a Claude Fable director session wrote the briefs, and, while Arun was away, Claude sessions also operated Kiro's window (pasting briefs, answering Analyze Requirements with the stricter option, approving commands). No Kiro review of Claude-built code has happened yet.
 
 ## 1. Steering files
 
@@ -32,7 +32,8 @@ Every spec is a requirements-first feature spec: `requirements.md` (EARS form), 
 | 3 `planner` | 17 | 116 | 8 | 7 | 31 of 42 | Claude agents, from Kiro's tasks (groups 1 to 5) |
 | 4 `render-guide-print` | 13 | 110 | 9 | 8 | 0 of 36 | Not started |
 | 5 `virtual-lab` | 20 | 126 | 13 | 8 | 14 of 45 | Claude agents, from Kiro's tasks (group 2, most of 3, part of 4) |
-| **Total** | **82** | **650** | **77** | | | |
+| 8 `connect` | 19 | 159 | 5 | 8 | 0 of 38 | Specified by Kiro, not yet built |
+| **Total** | **101** | **809** | **82** | | | |
 
 Counted from the spec files on 2026-11-29: requirements are `### Requirement` headings; criteria are numbered lines under them; properties are `### Property` headings in `design.md`; sub-tasks are `- [x]` and `- [ ]` lines in `tasks.md`.
 
@@ -82,19 +83,20 @@ Two hooks were created by Kiro in the bootstrap on 28 Nov (log, "Brief 001 part 
 
 The tests-on-save hook was first an `askAgent` hook; after review it became a `runCommand` hook, because an agent call on every save spends credits and can fire mid-edit.
 
-**They were active only briefly.** They fired during the bootstrap and the start of spec 1. Each save opened a new Kiro session asking for approval, so early on 28 Nov the director moved both to `.kiro/hooks-paused/` on Arun's laptop (not committed). **No hook was active during spec 2 or any later work.** Git still has the two files under `.kiro/hooks/`, in the old format. (The spec 2 closing entry in the log lists "hooks (validate on save, tests on save)" among the features used; that line is wrong for spec 2 and is corrected in the log's "Correction" entry.) The planned `connect` spec is to restore them in Kiro's current hook format; that has not been done. The richer hook set planned in `.kiro/steering/testing.md` (full property suite on rules changes, contract tests on protocol changes, judge path before deploy, pin sync in a user's repo) does not exist.
+**They were active only briefly.** They fired during the bootstrap and the start of spec 1. Each save opened a new Kiro session asking for approval, so early on 28 Nov the director moved both to `.kiro/hooks-paused/` on Arun's laptop (not committed). **No hook was active during spec 2 or any later work.** Git still has the two files under `.kiro/hooks/`, in the old format. (The spec 2 closing entry in the log lists "hooks (validate on save, tests on save)" among the features used; that line is wrong for spec 2 and is corrected in the log's "Correction" entry.) The `connect` spec, specified by Kiro and not yet built, restores them in Kiro's current hook format; that has not been done. The richer hook set planned in `.kiro/steering/testing.md` (full property suite on rules changes, contract tests on protocol changes, judge path before deploy, pin sync in a user's repo) does not exist.
 
 ## 5. MCP
 
-`.kiro/settings/mcp.json` configures two MCP servers for Kiro: **Context7** (current library docs) and **Playwright** (browser). Kiro could not write this file itself (a permission rule blocks `.kiro/settings/`), so Arun added it by hand (log, "Brief 001 part A"). In the bootstrap session Context7 was not available, so the Next.js setup was checked against the official installation page instead (same entry). Status: configured and connected (both showed as connected in Kiro from 28 Nov); use not confirmed. The log does not record Kiro calling either server in any session.
+`.kiro/settings/mcp.json` configures two MCP servers for Kiro: **Context7** (current library docs) and **Playwright** (browser). Kiro could not write this file itself (a permission rule blocks `.kiro/settings/`), so Arun added it by hand (log, "Brief 001 part A"). In the bootstrap session Context7 was not available, so the Next.js setup was checked against the official installation page instead (same entry). Status: configured and connected (both showed as connected in Kiro from 28 Nov); use not confirmed. The one exception is Kiro's own log entry for the `connect` design ("spec connect, design written"), which says it used Context7; that is Kiro's self-report, not independently checked.
 
-IGOR's own MCP server (`/api/mcp`, tools such as `check_plan` and `create_build`) and the Kiro Power (`power/breadboard-verified/`) are planned in `.kiro/steering/structure.md` and `tech.md` as spec 8, `connect`. **That spec (`connect`) is being specified; it is not yet in the repo, and neither the MCP server nor the Power is built**: there is no `.kiro/specs/connect/` folder on `main`, no `app/api/mcp/`, no `power/`, and `src/connect/index.ts` is empty. (The `/connect` page on the site is the board link over Web Serial, not the MCP server.)
+IGOR's own MCP server (`/api/mcp`, tools such as `check_plan` and `create_build`) and the Kiro Power (`power/breadboard-verified/`) are the subject of spec 8, `connect`. **The `connect` spec is specified by Kiro (`.kiro/specs/connect/`: requirements, design, tasks; brief 008), not yet built; neither the MCP server nor the Power exists**: no task is ticked, there is no `app/api/mcp/`, no `power/`, and `src/connect/index.ts` is empty. (The `/connect` page on the site is the board link over Web Serial, not the MCP server.)
 
 ## 6. Vibe sessions and spec sessions
 
 - **Vibe:** the bootstrap (brief 001 part A) was a Kiro chat in Vibe mode: Next.js, tooling, the data validator, empty modules and the two hooks (commits `e915792`, `d27d066`).
 - **Spec, fully run by Kiro:** spec 1 (commits `68a9056` to `5b9194a`, one per task group) and spec 2 (`313d617` to `ee7e738`).
 - **Spec, written by Kiro and stopped:** specs 3, 4 and 5 (commits `2a7a75f`, `7a172ef`, `08d32b1`). Briefs 004 and 005 asked Kiro to write the spec and stop, so that Claude agents could implement from `tasks.md` with less Kiro credit.
+- **Spec, written by Kiro, not built:** spec 8 `connect` (brief 008; `.kiro/specs/connect/`, no task ticked).
 - Brief 002b planned a small Vibe session for the `/check` page; it was built by a Claude agent instead (log, "brief 002b").
 
 Kiro's commits are made from Arun's laptop, so they carry his Git identity (`ArunRahul7878`). Commits by Claude agents carry the author name `Claude`. Nine early commits (`5a96c88`, `67de335`, `3a8da5a`, `b2cd0a9`, `e3e63c8`, `eb50e5e`, `e7dbdf7`, `809bd99`, `ac5f85a`) carry the trailer `Co-Authored-By: Claude Fable 5.2`, which names the director session, not the model that wrote the code: the builders were Claude Sonnet or Claude Opus agents (see "Correction: commit attribution" in `docs/kiro-log.md`).
