@@ -102,7 +102,9 @@ class LoadChecker {
   }
 
   run(): void {
-    for (const part of this.resolved.parts) {
+    // Sorted by ref so fresh refs in fixes (C1, C2) do not depend on the order of the plan.
+    const parts = [...this.resolved.parts].sort((a, b) => compareText(a.ref, b.ref));
+    for (const part of parts) {
       if (!this.usable(part) || part.card === null) continue;
       const load = this.loadOf(part);
       if (load !== null) {

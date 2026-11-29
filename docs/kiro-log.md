@@ -278,3 +278,12 @@ Gaps found, no change made to `src/rules`:
 - A potentiometer across VIN into an ADC pin raises no `ANALOG_OVER_RANGE`: the pot is a passive card and `analog.ts` only reads analog-interface cards.
 - A reversed electrolytic capacitor raises nothing at plan level; only the polarity gate covers it (`src/rules/rules/loads.ts`).
 - A plan that says `470uF` still raises `BULK_CAP_MISSING`, because the card's 20 % tolerance counts it as 376 uF against the servo's 470 uF minimum. The fix offers 590uF.
+
+## 2026-11-29 - real property-test counterexample: bulk-capacitor fix refs depended on part order
+
+Fixed by a Claude Sonnet agent (not Kiro), in code built by Kiro (`src/rules/rules/loads.ts`).
+
+- Property: Property 2, order and name independence (`tests/property/rules-order-independence.property.test.ts`).
+- Seed: 975757180, shrunk 43 times to two SG90 servos on VIN with no capacitor.
+- Cause: `LoadChecker.run()` walked the parts in plan order and `capFix` took the next free ref (C1, C2) while doing so, so reordering the parts swapped the refs in the offered fixes. It only showed once a capacitor card existed (`capacitor-electrolytic`), because before that `capFix` returned no fix.
+- Fix: walk the parts sorted by ref. Regression test: `tests/fixtures/counterexamples/bulk-cap-fresh-ref-order.test.ts`.
