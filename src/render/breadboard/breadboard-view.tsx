@@ -25,6 +25,7 @@ import {
   columnX,
   holeShortLabel,
   holeXY,
+  nearestHole,
   parseHole,
   railX,
   rowY,
@@ -32,7 +33,7 @@ import {
 } from "./geometry";
 import type { BoardId, Box, Point } from "./geometry";
 import { BAND_HEX, resistorBands } from "./resistor-bands";
-import { suspectPoints, wirePath } from "./scene";
+import { suspectPointsIn, wirePath } from "./scene";
 import type { SceneState } from "./scene";
 
 export const INK = {
@@ -99,6 +100,8 @@ export interface BreadboardViewProps {
   /** Small whole-board view: no labels, camera shown as a rectangle. */
   overview?: { camera: Box };
   title?: string;
+  /** Virtual Bench: called with the hole nearest a tap on the drawing. */
+  onHoleTap?: (hole: string) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -487,7 +490,7 @@ function Wire({ wire, current, dim }: { wire: WirePlacement; current: boolean; d
 // ---------------------------------------------------------------------------
 
 function Callout({ hole, away, camera, tone = "accent", text, prefer }: {
-  hole: string; away: Point; camera: Box; tone?: "accent" | "red" | "black" | "ghost"; text?: string; prefer?: "up" | "down";
+  hole: string; away: Point; camera: Box; tone?: "accent" | "red" | "black" | "ghost"; text?: string; prefer?: "up" | "down" | "side";
 }) {
   const p = holeXY(hole);
   let dx = p.x - away.x;
@@ -495,20 +498,26 @@ function Callout({ hole, away, camera, tone = "accent", text, prefer }: {
   const len = Math.hypot(dx, dy);
   if (len < 1) { dx = 0; dy = -1; } else { dx /= len; dy /= len; }
   // Labels sit above or below the hole, never on top of the row it names.
-  if (prefer !== undefined) { dy = prefer === "up" ? -1 : 1; dx *= 0.35; }
+  if (prefer === "up" || prefer === "down") { dy = prefer === "up" ? -1 : 1; dx *= 0.35; }
   else if (Math.abs(dy) < 0.5) { dy = -1; dx *= 0.35; }
   const label = text ?? holeShortLabel(hole);
   const w = 4 + label.length * 3.65;
   let lx = p.x + dx * 9;
   let ly = p.y + Math.sign(dy) * 11;
+  if (prefer === "side") {
+    // Beside the hole, level with its row: to the right unless that leaves the view.
+    const right = p.x + w + 10 < camera.x + camera.w;
+    lx = p.x + (right ? 1 : -1) * (w / 2 + 8);
+    ly = p.y;
+  }
   // Keep the label inside the view.
   lx = Math.min(Math.max(lx, camera.x + w / 2 + 1.5), camera.x + camera.w - w / 2 - 1.5);
   ly = Math.min(Math.max(ly, camera.y + 16), camera.y + camera.h - 6);
   const fill = tone === "red" ? "#d8392b" : tone === "black" ? "#1b1b1b" : tone === "ghost" ? "#151a18" : INK.accent;
   const ink = tone === "accent" ? INK.accentInk : "#ffffff";
   const ring = tone === "ghost" ? INK.accent : fill;
-  const ex = lx;
-  const ey = ly + (ly > p.y ? -4.6 : 4.6);
+  const ex = prefer === "side" ? lx + (lx > p.x ? -w / 2 : w / 2) : lx;
+  const ey = prefer === "side" ? ly : ly + (ly > p.y ? -4.6 : 4.6);
   const ll = Math.hypot(ex - p.x, ey - p.y) || 1;
   return (
     <g className="bb-callout">
@@ -533,7 +542,7 @@ function Probe({ hole, colour }: { hole: string; colour: "red" | "black" }) {
   );
 }
 
-function SuspectMark({ suspect, guide, pins }: { suspect: Suspect; guide: BuildGuide; pins: PlacedPin[] }) {
+function SuspectMark({ suspect, guide, pins, scene }: { suspect: Suspect; guide: BuildGuide; pins: PlacedPin[]; scene: SceneState }) {
   if (suspect.kind === "rail") {
     const h = parseHole(suspect.hole);
     if (h === null || h.kind !== "rail") return null;
@@ -546,7 +555,7 @@ function SuspectMark({ suspect, guide, pins }: { suspect: Suspect; guide: BuildG
       </g>
     );
   }
-  const pts = suspectPoints(suspect, guide, pins);
+  const pts = suspectPointsIn(suspect, scene, guide, pins);
   if (pts.length === 0) return null;
   if (suspect.kind === "wire") {
     return <path d={roundedPath(pts, 7)} stroke={INK.accent} strokeWidth={10} fill="none" strokeLinecap="round"
@@ -608,7 +617,7 @@ const STYLE = `
 `;
 
 export function BreadboardView(props: BreadboardViewProps) {
-  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title } = props;
+  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title, onHoleTap } = props;
   const detail = overview === undefined;
   const uid = useId().replace(/:/g, "");
   const clipId = `bb-frame-${uid}`;
@@ -668,14 +677,14 @@ export function BreadboardView(props: BreadboardViewProps) {
         <Wire key={w.id} wire={w} current={cur?.kind === "wire" && cur.id === w.id}
           dim={overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)} />
       ))}
-      {detail && overlay?.suspect !== undefined && <SuspectMark suspect={overlay.suspect} guide={guide} pins={pins} />}
+      {detail && overlay?.suspect !== undefined && <SuspectMark suspect={overlay.suspect} guide={guide} pins={pins} scene={scene} />}
       {detail && overlay?.probes?.red != null && <Probe hole={overlay.probes.red} colour="red" />}
       {detail && overlay?.probes?.black != null && <Probe hole={overlay.probes.black} colour="black" />}
       {detail && callouts.map((h) => <Callout key={`c-${h}`} hole={h} away={away} camera={camera} />)}
       {detail && overlay?.suspect === undefined && overlay?.probes?.red != null && <Callout hole={overlay.probes.red} away={away} camera={camera} prefer="up" tone="red" text={`red ${probeLabel(overlay.probes.red, pins)}`} />}
       {detail && overlay?.suspect === undefined && overlay?.probes?.black != null && <Callout hole={overlay.probes.black} away={away} camera={camera} prefer="down" tone="black" text={`black ${probeLabel(overlay.probes.black, pins)}`} />}
       {detail && overlay?.shouldBe !== undefined && (
-        <Callout hole={overlay.shouldBe} away={holeXY(overlay.shouldBe)} camera={camera} prefer={overlay.shouldBe === overlay.probes?.black ? "up" : "down"} tone="ghost"
+        <Callout hole={overlay.shouldBe} away={holeXY(overlay.shouldBe)} camera={camera} prefer="side" tone="ghost"
           text={`should be ${holeShortLabel(overlay.shouldBe)}`} />
       )}
       {detail && cur?.kind === "devkit" && devkitB !== null && (
@@ -700,7 +709,19 @@ export function BreadboardView(props: BreadboardViewProps) {
       preserveAspectRatio="xMidYMid meet"
       role="img"
       aria-label={title ?? `Breadboard drawing for ${guide.title}`}
-      style={{ display: "block" }}
+      style={{ display: "block", cursor: onHoleTap !== undefined ? "crosshair" : undefined }}
+      onClick={
+        onHoleTap === undefined
+          ? undefined
+          : (e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const s = Math.min(r.width / frame.w, r.height / frame.h);
+              const fx = (e.clientX - r.left - (r.width - frame.w * s) / 2) / s;
+              const fy = (e.clientY - r.top - (r.height - frame.h * s) / 2) / s;
+              const hole = nearestHole({ x: camera.x + fx / scale, y: camera.y + fy / scale });
+              if (hole !== null) onHoleTap(hole);
+            }
+      }
     >
       <style>{STYLE}</style>
       <defs>

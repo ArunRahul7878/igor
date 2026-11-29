@@ -195,3 +195,53 @@ export function fixWithCause(drawn: SceneState, cause: FaultSignature, correct: 
   }
   return drawn;
 }
+
+/** What the virtual meter's display shows. */
+export function meterDisplay(reading: MeterReading): { text: string; beep: boolean; words: string } {
+  switch (reading.kind) {
+    case "short":
+      return { text: "0.0 Ω", beep: true, words: "Beeps" };
+    case "open":
+      return { text: "OL", beep: false, words: "No beep (open)" };
+    case "unknown":
+      return { text: "?", beep: false, words: reading.reason };
+    case "ohms": {
+      const v = reading.nominal;
+      const text = v >= 1000 ? `${Number((v / 1000).toFixed(2))} kΩ` : `${Number(v.toFixed(1))} Ω`;
+      return { text, beep: false, words: text };
+    }
+  }
+}
+
+/** What the gate wants, in words for the meter face. */
+export function expectWords(expect: MeterExpect | null): string {
+  if (expect === null) return "No reading from the rule check";
+  if ("state" in expect) return expect.state === "continuity" ? "a beep" : "no beep";
+  const f = (v: number) => (v >= 1000 ? `${Number((v / 1000).toFixed(2))} kΩ` : `${Number(v.toFixed(1))} Ω`);
+  return `${f(expect.min)} to ${f(expect.max)}`;
+}
+
+export type CoachState =
+  | { screen: "step"; nextIsGate: boolean; nextIsAlive: boolean; isPlug: boolean }
+  | { screen: "gate"; mode: "ask" | "diagnose" | "fixed" | "stuck"; pass: boolean; trueCause: boolean; expect: string }
+  | { screen: "alive" };
+
+/** One line telling a first-time visitor on the judge path what to tap. */
+export function judgeCoach(s: CoachState): string {
+  if (s.screen === "alive") return "It's alive! Hold the button on the drawing and the LED stays lit.";
+  if (s.screen === "step") {
+    if (s.isPlug) return "Every meter check passed, so power is safe now. Tap “Run it”.";
+    if (s.nextIsGate) return "The last wire is in. Before power, IGOR tests it with a meter. Tap “Next: meter check”.";
+    return "Tap “Next”.";
+  }
+  if (s.mode === "fixed") return "IGOR moved it back. Tap “Re-test”.";
+  if (s.mode === "diagnose") {
+    return s.trueCause
+      ? "Found it: the marked wire is in the wrong hole. Tap “Fix it”."
+      : "IGOR walks through the likely causes. Tap “Next cause”.";
+  }
+  if (s.mode === "stuck") return "Tap “Re-test”.";
+  return s.pass
+    ? "The meter reads what IGOR expects. Tap “Next”."
+    : `Caught before power: IGOR expected ${s.expect}. Tap “Not what I expected”.`;
+}

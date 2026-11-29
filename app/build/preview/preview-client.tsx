@@ -7,22 +7,48 @@ import type { ReactNode } from "react";
 import { checkPlan } from "../../../src/rules";
 import { BreadboardView, devkitBounds } from "../../../src/render/breadboard/breadboard-view";
 import { placeDevkit } from "../../../src/render/breadboard/devkit";
-import { boundsOf, cameraFrame, holeWords, holeXY, PITCH, sceneBox } from "../../../src/render/breadboard/geometry";
-import { flattenGuide, focusBox, probeHole, sceneAt } from "../../../src/render/breadboard/scene";
+import { boundsOf, cameraFrame, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../../src/render/breadboard/geometry";
+import type { Point } from "../../../src/render/breadboard/geometry";
+import { flattenGuide, focusBox, probeHole, sceneAt, suspectPointsIn } from "../../../src/render/breadboard/scene";
 import { BLINK_BUTTON_GUIDE } from "../../../src/render/fixtures/blink-button-guide";
 import { faultText, gateExpectation } from "../../../src/render/guide-view";
-import type { Gate, Step } from "../../../src/render/guide";
+import type { FaultSignature, Gate, Step } from "../../../src/render/guide";
+import {
+  applyFaultToScene,
+  expectWords,
+  faultCoverage,
+  gateProbeHoles,
+  injectableFaults,
+  judgeCoach,
+  meterDisplay,
+  readGate,
+  trueCauseIndex,
+} from "../../../src/render/virtual-bench";
+import type { BenchContext, CoachState, GateRead } from "../../../src/render/virtual-bench";
 import { context } from "../../check/library";
 
 const guide = BLINK_BUTTON_GUIDE;
 const screens = flattenGuide(guide);
 const profileEntry = context.library.boardProfiles.get(guide.plan.board);
 const ruleGates = checkPlan(guide.plan, context).gates;
+const benchCtx: BenchContext | null =
+  profileEntry === undefined ? null : { guide, profile: profileEntry.board, library: context.library, ruleGates };
+const coverage = benchCtx === null ? [] : faultCoverage(benchCtx);
+const faultsById = new Map(coverage.map((c) => [c.fault.id, c.fault]));
+const firstGate = screens.findIndex((s) => s.item.type === "gate");
+const usbIndex = screens.findIndex((s) => s.item.type === "step" && s.item.action.kind === "plug-usb");
+const judgeStart = Math.max(0, screens.findIndex((s) => s.item.id === guide.judgeDemo?.startAt));
 
 const FRAME = { w: 400, h: 500 };
 const ASPECT = FRAME.w / FRAME.h;
 
-type GateMode = { kind: "ask" } | { kind: "diagnose"; fault: number } | { kind: "stuck" };
+type GateMode =
+  | { kind: "ask" }
+  | { kind: "diagnose"; fault: number }
+  | { kind: "stuck" }
+  | { kind: "fixed"; cause: FaultSignature };
+type BenchMode = "parts" | "virtual";
+type Probes = { red: string; black: string };
 
 function clampIndex(n: number): number {
   if (!Number.isFinite(n)) return 0;
@@ -31,18 +57,31 @@ function clampIndex(n: number): number {
 
 export default function PreviewClient() {
   const params = useSearchParams();
-  const startStep = clampIndex(Number(params.get("step") ?? "1") - 1);
+  // A new query (for example the 30-second demo link) starts a fresh run.
+  return <Preview key={params.toString()} params={params} />;
+}
+
+function Preview({ params }: { params: URLSearchParams }) {
+  const judge = params.get("demo") === "judge" && guide.judgeDemo !== undefined;
+  const startStep = judge ? judgeStart : clampIndex(Number(params.get("step") ?? "1") - 1);
   const startFault = params.get("fault");
   const [index, setIndex] = useState(startStep);
+  const [bench, setBench] = useState<BenchMode>(judge || params.get("bench") === "virtual" ? "virtual" : "parts");
+  const [faultId, setFaultId] = useState<string | null>(judge ? (guide.judgeDemo?.faultId ?? null) : null);
   const [gateMode, setGateMode] = useState<GateMode>(
     startFault === null ? { kind: "ask" } : { kind: "diagnose", fault: Math.max(0, Number(startFault) - 1) },
   );
+  const [probes, setProbes] = useState<Probes | null>(null);
+  const [nextProbe, setNextProbe] = useState<"red" | "black">("red");
+  const [notice, setNotice] = useState<string | null>(null);
   const [pressed, setPressed] = useState(false);
   const [blinkOn, setBlinkOn] = useState(true);
 
   const screen = screens[index];
   const item = screen.item;
   const isAlive = item.type === "step" && item.action.kind === "alive";
+  const virtual = bench === "virtual";
+  const fault = virtual && faultId !== null ? (faultsById.get(faultId) ?? null) : null;
 
   useEffect(() => {
     if (!isAlive) return;
@@ -50,20 +89,49 @@ export default function PreviewClient() {
     return () => clearInterval(t);
   }, [isAlive]);
 
+  const resetProbes = () => {
+    setProbes(null);
+    setNextProbe("red");
+  };
   const go = (to: number) => {
     setIndex(clampIndex(to));
     setGateMode({ kind: "ask" });
     setPressed(false);
+    setNotice(null);
+    resetProbes();
+  };
+  const switchBench = (b: BenchMode) => {
+    setBench(b);
+    setFaultId(null);
+    setGateMode({ kind: "ask" });
+    setNotice(null);
+    resetProbes();
   };
 
-  if (profileEntry === undefined) {
+  if (profileEntry === undefined || benchCtx === null) {
     return <p className="p-6 text-lg">The board profile {guide.plan.board} is missing from the library.</p>;
   }
   const profile = profileEntry.board;
-  const sceneState = sceneAt(screens, index);
+  const correctScene = sceneAt(screens, index);
+  const sceneState = virtual ? applyFaultToScene(correctScene, fault, benchCtx) : correctScene;
   const pins = sceneState.devkit === null ? placeDevkit(profile, guideDevkitOrThrow()) : placeDevkit(profile, sceneState.devkit);
   const faultIndex = item.type === "gate" && gateMode.kind === "diagnose" ? gateMode.fault : null;
-  const fault = item.type === "gate" && faultIndex !== null ? item.faults[faultIndex] : undefined;
+  const cause = item.type === "gate" && faultIndex !== null ? item.faults[faultIndex] : undefined;
+
+  // Virtual meter on a gate screen.
+  let vread: GateRead | null = null;
+  let suggested: Probes | null = null;
+  let gatePass = false;
+  let trueIdx = -1;
+  if (virtual && item.type === "gate") {
+    const s = gateProbeHoles(item, sceneState, pins);
+    suggested = s.red !== null && s.black !== null ? { red: s.red, black: s.black } : null;
+    const at = probes ?? suggested;
+    vread = at === null ? null : readGate(item, sceneState, benchCtx, at);
+    gatePass = suggested !== null && readGate(item, sceneState, benchCtx, suggested)?.pass === true;
+    trueIdx = trueCauseIndex(item, fault);
+  }
+  const probesMoved = probes !== null && suggested !== null && (probes.red !== suggested.red || probes.black !== suggested.black);
 
   let focus = focusBox(guide, screen, pins, faultIndex);
   if (isAlive) {
@@ -72,22 +140,118 @@ export default function PreviewClient() {
   } else if (item.type === "step" && item.action.kind === "devkit") {
     const b = devkitBounds(guide, profile, sceneState);
     focus = b === null ? focus : { x: b.x - 3 * PITCH, y: b.y - 2.5 * PITCH, w: b.w + 6 * PITCH, h: b.h + 6 * PITCH };
+  } else if (virtual && item.type === "gate") {
+    const pts: Point[] = [];
+    const at = probes ?? suggested;
+    if (at !== null) pts.push(holeXY(at.red), holeXY(at.black));
+    if (item.hold !== undefined) {
+      const held = sceneState.parts.find((p) => p.ref === item.hold);
+      if (held !== undefined) pts.push(...held.legs.map((l) => holeXY(l.hole)));
+    }
+    const shown = gateMode.kind === "fixed" ? gateMode.cause : cause;
+    if (shown !== undefined) {
+      pts.push(...suspectPointsIn(shown.suspect, sceneState, guide, pins));
+      if (shown.shouldBe !== undefined) pts.push(holeXY(shown.shouldBe));
+    }
+    focus = boundsOf(pts, 2.5 * PITCH);
   }
   const camera = cameraFrame(focus, ASPECT, 16 * PITCH, 14 * PITCH);
 
-  const probes =
+  const overlayProbes =
     item.type === "gate"
-      ? { red: probeHole(item.red, pins), black: probeHole(item.black, pins) }
+      ? virtual
+        ? (probes ?? suggested ?? { red: null, black: null })
+        : { red: probeHole(item.red, pins, sceneState.parts), black: probeHole(item.black, pins, sceneState.parts) }
       : undefined;
 
   const alive = isAlive
     ? { ledOn: pressed || blinkOn, pressed, onPress: setPressed }
-    : undefined;
+    : virtual && item.type === "gate" && item.hold !== undefined
+      ? { ledOn: false, pressed: true }
+      : undefined;
+
+  const onHoleTap =
+    virtual && item.type === "gate" && suggested !== null
+      ? (hole: string) => {
+          const cur = probes ?? suggested;
+          setProbes(nextProbe === "red" ? { ...cur, red: hole } : { ...cur, black: hole });
+          setNextProbe(nextProbe === "red" ? "black" : "red");
+        }
+      : undefined;
+
+  const injectable = virtual && fault === null && index >= firstGate && index < usbIndex
+    ? injectableFaults(benchCtx, index, coverage)
+    : [];
+  const inject = () => {
+    if (injectable.length === 0) return;
+    const pick = injectable[Math.floor(Math.random() * injectable.length)];
+    setFaultId(pick.fault.id);
+    setGateMode({ kind: "ask" });
+    resetProbes();
+    setNotice("A fault is now hidden in your build, drawn exactly where it is. The meter checks ahead will find it.");
+  };
+
+  // Primary action in the bottom bar on a virtual gate.
+  let virtualAction: { label: string; onClick: () => void; tone: "go" | "warn" } | null = null;
+  if (virtual && item.type === "gate") {
+    if (gateMode.kind === "ask") {
+      if (probesMoved) virtualAction = { label: "Put the probes back", onClick: resetProbes, tone: "warn" };
+      else if (gatePass) virtualAction = { label: nextLabel(index), onClick: () => go(index + 1), tone: "go" };
+      else virtualAction = { label: "Not what I expected", onClick: () => { resetProbes(); setGateMode({ kind: "diagnose", fault: 0 }); }, tone: "warn" };
+    } else if (gateMode.kind === "diagnose") {
+      const c = item.faults[gateMode.fault];
+      if (gateMode.fault === trueIdx) {
+        virtualAction = {
+          label: "Fix it",
+          onClick: () => {
+            setFaultId(null);
+            setNotice(null);
+            setGateMode({ kind: "fixed", cause: c });
+          },
+          tone: "go",
+        };
+      } else {
+        const more = gateMode.fault + 1 < item.faults.length;
+        virtualAction = {
+          label: more ? "Next cause" : "None of these",
+          onClick: () => setGateMode(more ? { kind: "diagnose", fault: gateMode.fault + 1 } : { kind: "stuck" }),
+          tone: "warn",
+        };
+      }
+    } else {
+      virtualAction = { label: "Re-test", onClick: () => { resetProbes(); setGateMode({ kind: "ask" }); }, tone: "go" };
+    }
+  }
+
+  let coach: string | null = null;
+  if (judge) {
+    let cs: CoachState;
+    if (isAlive) cs = { screen: "alive" };
+    else if (item.type === "step") {
+      const next = screens[index + 1]?.item;
+      cs = {
+        screen: "step",
+        nextIsGate: next?.type === "gate",
+        nextIsAlive: next?.type === "step" && next.action.kind === "alive",
+        isPlug: item.action.kind === "plug-usb",
+      };
+    } else {
+      cs = {
+        screen: "gate",
+        mode: gateMode.kind,
+        pass: gatePass && !probesMoved,
+        trueCause: gateMode.kind === "diagnose" && gateMode.fault === trueIdx,
+        expect: expectWords(vread?.expect ?? null),
+      };
+    }
+    coach = judgeCoach(cs);
+  }
 
   const progress = (index + 1) / screens.length;
+  const shownCause = gateMode.kind === "fixed" ? undefined : cause;
 
   return (
-    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pb-28 pt-3 sm:px-5 lg:pb-8">
+    <main className={`mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pt-3 sm:px-5 lg:pb-8 ${coach !== null ? "pb-52" : "pb-36"}`}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Link href="/" className="text-lg font-bold tracking-tight text-[#ebe7db]">IGOR</Link>
         <span className="text-[#5c665f]" aria-hidden>/</span>
@@ -95,8 +259,16 @@ export default function PreviewClient() {
         <span className="rounded-full border border-[#f2b33d] px-2.5 py-0.5 text-sm font-semibold text-[#f2b33d]">
           Preview
         </span>
+        {!judge && (
+          <Link href="/build/preview?demo=judge"
+            className="ml-auto rounded-full bg-[#f2b33d] px-3 py-1 text-sm font-bold text-[#1a1405]">
+            30-second demo
+          </Link>
+        )}
       </header>
-      <p className="mt-1 text-sm leading-snug text-[#9ba39c]">{guide.trustNote}</p>
+      {!judge && <p className="mt-1 text-sm leading-snug text-[#9ba39c]">{guide.trustNote}</p>}
+
+      <BenchToggle bench={bench} onChange={switchBench} />
 
       <section aria-label="Progress" className="mt-3">
         <p className="flex items-baseline justify-between gap-3 text-[15px]">
@@ -122,9 +294,14 @@ export default function PreviewClient() {
         <progress className="sr-only" value={progress} max={1}>{Math.round(progress * 100)}%</progress>
       </section>
 
-      <p className="mt-3 text-[19px] font-semibold leading-snug text-[#ebe7db] lg:hidden" aria-hidden>
-        {item.type === "gate" ? `Meter check: ${item.title}` : isAlive ? "It's alive!" : item.text}
-      </p>
+      <div className="mt-3 flex items-center gap-3 lg:hidden">
+        <p className="flex-1 text-[19px] font-semibold leading-snug text-[#ebe7db]" aria-hidden>
+          {item.type === "gate" ? `Meter check: ${item.title}` : isAlive ? "It's alive!" : item.text}
+        </p>
+        {vread !== null && item.type === "gate" && (
+          <MeterBadge read={vread} pass={gatePass && !probesMoved} explore={probesMoved} />
+        )}
+      </div>
 
       <div className="mt-3 grid flex-1 content-start gap-4 lg:grid-cols-[auto_minmax(360px,1fr)] lg:items-start">
         <div className="relative overflow-hidden rounded-xl border border-[#2a322e] bg-[#151a18] lg:sticky lg:top-3 lg:w-[min(56vw,calc((100svh-190px)*0.8))]">
@@ -137,12 +314,17 @@ export default function PreviewClient() {
               callouts={item.type === "step" ? item.callouts : []}
               overlay={
                 item.type === "gate"
-                  ? { probes, suspect: fault?.suspect, shouldBe: fault?.shouldBe }
+                  ? {
+                      probes: overlayProbes,
+                      suspect: shownCause?.suspect,
+                      shouldBe: shownCause?.shouldBe,
+                    }
                   : undefined
               }
               alive={alive}
               camera={camera}
               frame={FRAME}
+              onHoleTap={onHoleTap}
             />
           </div>
           <div className="pointer-events-none absolute bottom-2 right-2 w-[22%] min-w-16 max-w-28 overflow-hidden rounded-md border border-[#3a443f] shadow-lg shadow-black/40">
@@ -163,8 +345,25 @@ export default function PreviewClient() {
         </div>
 
         <div className="flex flex-col gap-4">
+          {coach !== null && (
+            <p role="status"
+              className="fixed inset-x-0 bottom-[84px] z-10 mx-3 rounded-lg border border-[#f2b33d] bg-[#2b2412] px-3 py-2.5 text-[15px] font-semibold leading-snug text-[#f6d48a] shadow-lg shadow-black/50 lg:static lg:mx-0 lg:text-base">
+              {coach}
+            </p>
+          )}
           {item.type === "step" ? (
-            <StepPanel step={item} alive={alive} />
+            <StepPanel step={item} alive={isAlive ? { ledOn: pressed || blinkOn, pressed, onPress: setPressed } : undefined} />
+          ) : virtual ? (
+            <VirtualGatePanel
+              gate={item}
+              read={vread}
+              pass={gatePass}
+              probesMoved={probesMoved}
+              nextProbe={nextProbe}
+              mode={gateMode}
+              trueIdx={trueIdx}
+              onResetProbes={resetProbes}
+            />
           ) : (
             <GatePanel
               gate={item}
@@ -180,6 +379,9 @@ export default function PreviewClient() {
               }
               onRetest={() => setGateMode({ kind: "ask" })}
             />
+          )}
+          {virtual && !judge && index >= firstGate && index < usbIndex && (
+            <InjectPanel canInject={injectable.length > 0} faultActive={fault !== null} notice={notice} onInject={inject} />
           )}
           {screen.usbUnplugged && !(item.type === "step" && item.action.kind === "plug-usb") && <UsbMarker />}
           <nav
@@ -203,7 +405,16 @@ export default function PreviewClient() {
                 {nextLabel(index)}
               </button>
             )}
-            {item.type === "gate" && (
+            {item.type === "gate" && virtualAction !== null && (
+              <button
+                type="button"
+                onClick={virtualAction.onClick}
+                className={`min-h-14 flex-[2] rounded-lg text-lg font-bold lg:flex-1 ${virtualAction.tone === "go" ? "bg-[#f2b33d] text-[#1a1405]" : "border-2 border-[#e5604d] bg-[#2a1714] text-[#ffd9d2]"}`}
+              >
+                {virtualAction.label}
+              </button>
+            )}
+            {item.type === "gate" && !virtual && (
               <p className="flex min-h-14 flex-[2] items-center justify-center rounded-lg border border-dashed border-[#3a443f] px-3 text-center text-[15px] text-[#9ba39c] lg:flex-1">
                 Answer the check to go on
               </p>
@@ -220,6 +431,139 @@ export default function PreviewClient() {
         </div>
       </div>
     </main>
+  );
+}
+
+function BenchToggle({ bench, onChange }: { bench: BenchMode; onChange: (b: BenchMode) => void }) {
+  const opt = (b: BenchMode, label: string) => (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={bench === b}
+      onClick={() => onChange(b)}
+      className={`min-h-10 flex-1 rounded-md px-2 text-[14px] font-semibold leading-tight sm:text-[15px] transition-colors ${bench === b ? "bg-[#ebe7db] text-[#151a18]" : "text-[#c9c5b9]"}`}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div role="radiogroup" aria-label="How you are building" className="mt-3 flex gap-1 rounded-lg border border-[#3a443f] bg-[#1b211e] p-1">
+      {opt("parts", "I have the parts")}
+      {opt("virtual", "No hardware: virtual bench")}
+    </div>
+  );
+}
+
+function MeterBadge({ read, pass, explore }: { read: GateRead; pass: boolean; explore: boolean }) {
+  const d = meterDisplay(read.reading);
+  const tone = explore ? "#9ba39c" : pass ? "#7fcf6a" : "#e5604d";
+  return (
+    <div className="flex shrink-0 flex-col items-center gap-0.5" aria-hidden>
+      <div className="rounded-md border-2 bg-[#a9c79a] px-2 py-0.5 text-right text-2xl font-bold tabular-nums text-[#1d2a18]"
+        style={{ fontFamily: "var(--font-plex-mono), ui-monospace, monospace", minWidth: "4.4rem", borderColor: tone }}>
+        {d.text}
+      </div>
+      <span className="text-xs font-bold uppercase tracking-wide" style={{ color: tone }}>
+        {explore ? "exploring" : pass ? "pass" : "wrong"}
+      </span>
+    </div>
+  );
+}
+
+function VirtualGatePanel({ gate, read, pass, probesMoved, nextProbe, mode, trueIdx, onResetProbes }: {
+  gate: Gate; read: GateRead | null; pass: boolean; probesMoved: boolean; nextProbe: "red" | "black";
+  mode: GateMode; trueIdx: number; onResetProbes: () => void;
+}) {
+  const d = read === null ? null : meterDisplay(read.reading);
+  const want = expectWords(read?.expect ?? null);
+  const verdictOk = pass && !probesMoved;
+  let body: ReactNode = null;
+  if (mode.kind === "diagnose") {
+    const f = gate.faults[mode.fault];
+    const found = mode.fault === trueIdx;
+    body = (
+      <div className={`mt-4 rounded-lg border-2 p-4 ${found ? "border-[#7fcf6a] bg-[#16221a]" : "border-[#f2b33d] bg-[#221f14]"}`}>
+        <p className={`text-sm font-semibold ${found ? "text-[#9fe08c]" : "text-[#f2b33d]"}`}>
+          Likely cause {mode.fault + 1} of {gate.faults.length}, marked on the drawing{found ? ": this is it" : ""}
+        </p>
+        <p className="mt-2 text-lg leading-snug text-[#ebe7db]">{faultText(f, context.library)}</p>
+        {!found && <p className="mt-2 text-[15px] text-[#a9b1aa]">On this virtual bench, that one checks out.</p>}
+        {found && f.shouldBe !== undefined && (
+          <p className="mt-2 text-[15px] text-[#c9e8bf]">Fix it moves it to {holeShortLabel(f.shouldBe)}, the hole marked “should be”.</p>
+        )}
+      </div>
+    );
+  } else if (mode.kind === "fixed") {
+    body = (
+      <div className="mt-4 rounded-lg border-2 border-[#7fcf6a] bg-[#16221a] p-4">
+        <p className="text-lg leading-snug text-[#ebe7db]">
+          Fixed{mode.cause.shouldBe !== undefined ? `: it is back in ${holeShortLabel(mode.cause.shouldBe)}` : ""}. USB was never plugged in, so nothing was harmed. Re-test to confirm.
+        </p>
+      </div>
+    );
+  } else if (mode.kind === "stuck") {
+    body = (
+      <div className="mt-4 rounded-lg border border-[#3a443f] p-4">
+        <p className="text-lg leading-snug text-[#ebe7db]">
+          IGOR has no more likely causes for this check. Compare every wire and leg with the drawing, one step at a time, using Back.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <section className="rounded-xl border border-[#2a322e] bg-[#1b211e] p-4 sm:p-5" aria-live="polite">
+      <p className="text-sm font-semibold text-[#f2b33d]">Virtual bench. USB unplugged.</p>
+      <h2 className="mt-1 hidden text-[22px] font-semibold leading-snug text-[#ebe7db] lg:block">{gate.title}</h2>
+      <div className="mt-3 flex items-stretch gap-3 rounded-xl border border-[#3a443f] bg-[#262d29] p-3">
+        <MeterIcon mode={gate.mode} />
+        <div className="flex-1">
+          <div className="flex items-center justify-between rounded-md bg-[#a9c79a] px-3 py-1.5 text-[#1d2a18]"
+            style={{ fontFamily: "var(--font-plex-mono), ui-monospace, monospace" }}>
+            <span className="text-sm font-bold">{gate.mode === "continuity" ? "·)))" : "Ω"}</span>
+            <span className="text-4xl font-bold tabular-nums" data-testid="meter-reading">{d?.text ?? "--"}</span>
+          </div>
+          <p className="mt-1.5 text-sm text-[#c9c5b9]">
+            {d?.beep === true ? "Beep! " : ""}IGOR expects {want}
+            {gate.hold !== undefined ? ", button held down" : ""}.
+          </p>
+        </div>
+      </div>
+      {probesMoved ? (
+        <p className="mt-3 rounded-lg bg-[#151a18] px-3 py-2 text-[15px] font-semibold text-[#c9c5b9]">
+          Exploring: probes moved off the check.{" "}
+          <button type="button" onClick={onResetProbes} className="underline underline-offset-2">Put them back</button>
+        </p>
+      ) : (
+        <p className={`mt-3 rounded-lg px-3 py-2 text-[17px] font-bold ${verdictOk ? "bg-[#16221a] text-[#9fe08c]" : "bg-[#2a1714] text-[#ffb4a6]"}`}>
+          {verdictOk ? "Pass: the reading matches." : "Wrong reading. Something is wired differently."}
+        </p>
+      )}
+      <ul className="mt-3 space-y-2 text-base leading-snug text-[#d9d5c9]">
+        <li className="flex gap-3"><span className="mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-white bg-[#e0372a]" aria-hidden />{gate.redText}</li>
+        <li className="flex gap-3"><span className="mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-white bg-[#151515]" aria-hidden />{gate.blackText}</li>
+      </ul>
+      <p className="mt-2 text-sm text-[#9ba39c]">Tap any hole on the drawing to move the {nextProbe} probe there.</p>
+      {body}
+      <p className="mt-3 text-[15px] leading-relaxed text-[#a9b1aa]">{gate.why}</p>
+    </section>
+  );
+}
+
+function InjectPanel({ canInject, faultActive, notice, onInject }: { canInject: boolean; faultActive: boolean; notice: string | null; onInject: () => void }) {
+  return (
+    <section className="rounded-xl border border-dashed border-[#3a443f] p-4">
+      {faultActive ? (
+        <p className="text-[15px] leading-snug text-[#d9d5c9]">{notice ?? "A fault is hidden in your build. The meter checks ahead will find it."}</p>
+      ) : (
+        <>
+          <button type="button" onClick={onInject} disabled={!canInject}
+            className="min-h-12 w-full rounded-lg border-2 border-[#e5604d] text-base font-bold text-[#ffd9d2] disabled:opacity-40">
+            Inject a fault
+          </button>
+          <p className="mt-2 text-sm text-[#9ba39c]">Make one realistic wiring mistake, then let the meter checks find it.</p>
+        </>
+      )}
+    </section>
   );
 }
 

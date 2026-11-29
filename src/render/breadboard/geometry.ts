@@ -170,3 +170,18 @@ export function cameraFrame(focus: Box, aspect: number, minW: number, minH: numb
   else y = scene.y + (scene.h - h) / 2;
   return { x, y, w, h };
 }
+
+/** The hole nearest a drawing point, or null when none is within `reach` units. */
+export function nearestHole(p: Point, reach = 0.6 * PITCH): string | null {
+  let best: string | null = null;
+  let bestD = reach;
+  for (const h of allHoles()) {
+    const q = holeXY(h.id);
+    const d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (d <= bestD) {
+      best = h.id;
+      bestD = d;
+    }
+  }
+  return best;
+}

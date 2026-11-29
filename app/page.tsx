@@ -9,8 +9,17 @@ export default function Home() {
         you what will fail before you touch a wire. Rules decide; the AI only reads and talks.
       </p>
       <Link
-        href="/build/preview"
+        href="/build/preview?demo=judge"
         className="mt-8 flex min-h-16 items-center justify-center rounded-md bg-[#e8b44a] px-6 text-xl font-bold text-[#14110a]"
+      >
+        30-second demo
+      </Link>
+      <p className="mt-2 text-sm text-[#a9aca4]">
+        No hardware needed: a meter check catches a wiring mistake before power, you fix it, it comes alive.
+      </p>
+      <Link
+        href="/build/preview"
+        className="mt-4 flex min-h-14 items-center justify-center rounded-md border border-[#e8b44a] px-6 text-lg font-semibold text-[#e8b44a]"
       >
         See a guided build
       </Link>

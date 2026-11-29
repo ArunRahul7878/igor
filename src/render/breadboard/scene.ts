@@ -188,6 +188,28 @@ export function suspectPoints(
   }
 }
 
+/**
+ * Points of a suspect as actually drawn in `scene` (a wire or leg may be in the
+ * wrong hole on the Virtual Bench); falls back to the guide's placement, which
+ * shows where a missing wire should go.
+ */
+export function suspectPointsIn(
+  suspect: Suspect,
+  scene: SceneState,
+  guide: BuildGuide,
+  pins: readonly PlacedPin[],
+): Point[] {
+  if (suspect.kind === "wire") {
+    const w = scene.wires.find((x) => x.id === suspect.id);
+    if (w !== undefined) return wirePath(w);
+  }
+  if (suspect.kind === "part") {
+    const p = scene.parts.find((x) => x.ref === suspect.ref);
+    if (p !== undefined) return p.legs.map((l) => holeXY(l.hole));
+  }
+  return suspectPoints(suspect, guide, pins);
+}
+
 /** Box the camera should frame for a screen (and an optional fault being shown). */
 export function focusBox(
   guide: BuildGuide,
