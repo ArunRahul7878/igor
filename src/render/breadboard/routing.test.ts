@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crosses, labelSpot, routeWire } from "./routing";
+import { crosses, exitPoint, labelSpot, routeWire } from "./routing";
 
 const body = { x: 40, y: 40, w: 20, h: 20 };
 
@@ -36,5 +36,14 @@ describe("wire routing", () => {
     expect(spot.x < 35 || spot.x > 65).toBe(true);
     const second = labelSpot(path, 5, [], [spot], []);
     expect(Math.abs(second.x - spot.x)).toBeGreaterThan(10);
+  });
+
+  it("names where a path leaves a crop", () => {
+    const path = [{ x: 0, y: 0 }, { x: 100, y: 0 }];
+    const e = exitPoint(path, { x: -10, y: -10, w: 60, h: 20 }, 2);
+    expect(e?.outsideEnd).toBe(1);
+    expect(e?.at.x).toBeGreaterThan(40);
+    expect(e?.at.x).toBeLessThanOrEqual(48);
+    expect(exitPoint(path, { x: -10, y: -10, w: 200, h: 20 }, 2)).toBeNull();
   });
 });

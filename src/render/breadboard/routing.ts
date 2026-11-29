@@ -130,6 +130,45 @@ export function pointAlong(path: readonly Point[], t: number): Point {
   return path[0];
 }
 
+/** The point of a path nearest to `p`. */
+export function nearestOnPath(path: readonly Point[], p: Point): Point {
+  let best = path[0];
+  let bd = Infinity;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const a = path[i];
+    const b = path[i + 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2));
+    const q = { x: a.x + t * dx, y: a.y + t * dy };
+    const d = Math.hypot(p.x - q.x, p.y - q.y);
+    if (d < bd) {
+      bd = d;
+      best = q;
+    }
+  }
+  return best;
+}
+
+/** Where a path leaves a box: the last point (from the end inside the box) still inside it, or null when neither or both ends are inside. */
+export function exitPoint(path: readonly Point[], box: Box, inset: number): { at: Point; outsideEnd: 0 | 1 } | null {
+  const within = (p: Point) => p.x >= box.x + inset && p.x <= box.x + box.w - inset && p.y >= box.y + inset && p.y <= box.y + box.h - inset;
+  const a = within(path[0]);
+  const b = within(path[path.length - 1]);
+  if (a === b) return null;
+  const from = a ? 0 : 1;
+  const n = 80;
+  let last = from === 0 ? path[0] : path[path.length - 1];
+  for (let i = 1; i <= n; i++) {
+    const t = from === 0 ? i / n : 1 - i / n;
+    const p = pointAlong(path, t);
+    if (!within(p)) break;
+    last = p;
+  }
+  return { at: last, outsideEnd: from === 0 ? 1 : 0 };
+}
+
 function distToSegment(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -155,17 +194,19 @@ export function labelSpot(
   const ts = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74, 0.2, 0.8, 0.14, 0.86, 0.09, 0.91];
   let best: { p: Point; score: number } | null = null;
   const ends = [path[0], path[path.length - 1]];
-  const candidates: { p: Point; base: number }[] = ts.map((t) => ({ p: pointAlong(path, t), base: 0 }));
-  // A wire too short to carry its number gets it just beside it, off its two holes.
-  if (length(path) < 6 * r) {
+  const short = length(path) < 6 * r;
+  // A wire too short to carry its number gets it just beside it (the caller draws a short leader).
+  const candidates: { p: Point; base: number }[] = ts.map((t) => ({ p: pointAlong(path, t), base: short ? 2 : 0 }));
+  if (short) {
     const a = path[0];
     const b = path[path.length - 1];
     const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     const n = { x: -(b.y - a.y) / d, y: (b.x - a.x) / d };
-    for (const t of [0.5, 0.3, 0.7]) {
-      const m = pointAlong(path, t);
-      for (const side of [1, -1]) candidates.push({ p: { x: m.x + n.x * side * 1.9 * r, y: m.y + n.y * side * 1.9 * r }, base: 1 });
-    }
+    for (const k of [2.1, 1.6])
+      for (const t of [0.5, 0.3, 0.7]) {
+        const m = pointAlong(path, t);
+        for (const side of [1, -1]) candidates.push({ p: { x: m.x + n.x * side * k * r, y: m.y + n.y * side * k * r }, base: 0 });
+      }
   }
   for (const { p, base } of candidates) {
     let score = base;

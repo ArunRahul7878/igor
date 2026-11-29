@@ -55,4 +55,17 @@ describe("stage pages: the default view of a build", () => {
     // The first suggestion is the planner's first troubleshooting gate for the button's self-test.
     expect(screen.getByText(/the button's other side to the board's GND pin/)).toBeTruthy();
   });
+
+  it("the virtual bench reads through the lab: nothing wrong on the correct build, an undecidable check never shown as passed", async () => {
+    const user = userEvent.setup();
+    render(<GuidedBuild build={plantAlarm()} params={new URLSearchParams("page=3")} />);
+    expect(screen.getByText(/then 1 label check, 3 meter checks and 1 check with USB in/)).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: /No hardware: virtual bench/ }));
+    const before = screen.getByRole("region", { name: "Checks before power" });
+    expect(before.textContent).not.toMatch(/wrong/i);
+    // Each required meter check either passes (perhaps on an assumed-healthy part) or says it cannot be simulated.
+    const rows = before.querySelectorAll("li");
+    for (const r of rows) expect(r.textContent).toMatch(/pass|cannot simulate/i);
+    for (const r of rows) if (/cannot simulate/i.test(r.textContent ?? "")) expect(r.textContent).not.toMatch(/\bpass\b/i);
+  });
 });

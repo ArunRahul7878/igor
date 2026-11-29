@@ -32,7 +32,7 @@ import {
 import type { BreadboardId, Box, Point } from "./geometry";
 import { BAND_HEX, resistorBands } from "./resistor-bands";
 import { FamilyBody, PinTags, bodyCorners, familyOf, frameOnBoard, variantOf } from "./part-drawings";
-import { labelSpot, routeWire } from "./routing";
+import { exitPoint, labelSpot, nearestOnPath, routeWire } from "./routing";
 import { suspectPointsIn, wirePath } from "./scene";
 import type { SceneState } from "./scene";
 
@@ -665,9 +665,14 @@ function Button({ part, current, alive }: { part: PartPlacement; current: boolea
 // ---------------------------------------------------------------------------
 
 /** A wire's number on a stage page, on a disc on its own run where the background is clear. */
-function WireNumber({ wire, n, at: m }: { wire: WirePlacement; n: number; at: Point }) {
+function WireNumber({ wire, n, at: m, path }: { wire: WirePlacement; n: number; at: Point; path: Point[] }) {
+  // Beside a short wire, a leader from the number to the wire.
+  const on = nearestOnPath(path, m);
+  const off = Math.hypot(on.x - m.x, on.y - m.y) > 3;
   return (
     <g>
+      {off && <line x1={m.x} y1={m.y} x2={on.x} y2={on.y} stroke="#141917" strokeWidth={2.4} strokeLinecap="round" />}
+      {off && <line x1={m.x} y1={m.y} x2={on.x} y2={on.y} stroke={wireHex(wire)} strokeWidth={1.2} strokeLinecap="round" />}
       <circle cx={m.x} cy={m.y} r={7.6} fill={INK.bench} opacity={0.85} />
       <circle cx={m.x} cy={m.y} r={5.4} fill={wireHex(wire)} stroke="#ffffff" strokeWidth={1.3} />
       <text x={m.x} y={m.y + 2.6} textAnchor="middle" style={{ font: "800 7.4px var(--font-plex-sans), system-ui, sans-serif", fill: wire.colour === "black" || wire.named === "purple" || wire.named === "brown" || wire.named === "green" || wire.named === "blue" ? "#ffffff" : "#141917" }}>{n}</text>
@@ -685,6 +690,8 @@ function Wire({ wire, current, dim, path }: { wire: WirePlacement; current: bool
     <g opacity={dim ? 0.5 : 1}>
       {current && <path d={d} stroke={INK.accent} strokeWidth={9} fill="none" strokeLinecap="round" opacity={0.55} className="bb-glow" />}
       <path d={d} stroke="#00000040" strokeWidth={5.6} fill="none" strokeLinecap="round" transform="translate(0.8,1.2)" />
+      {/* A thin dark outline, so a white or yellow wire reads on the cream board and a black one on the bench. */}
+      <path d={d} stroke="#1b1916" strokeOpacity={0.9} strokeWidth={(current ? 4.6 : 3.8) + 1.5} fill="none" strokeLinecap="round" />
       <path d={d} stroke={hex} strokeWidth={current ? 4.6 : 3.8} fill="none" strokeLinecap="round" />
       <path d={d} stroke="#ffffff" strokeOpacity={wire.colour === "black" ? 0.22 : 0.28} strokeWidth={0.9} fill="none" strokeLinecap="round" />
       {[a, b].map((p, i) => (
@@ -693,6 +700,55 @@ function Wire({ wire, current, dim, path }: { wire: WirePlacement; current: bool
           <circle cx={p.x} cy={p.y} r={0.9} fill="#d9dde0" />
         </g>
       ))}
+    </g>
+  );
+}
+
+/** The board header pin whose strip holds `hole` (a wire end in the same five holes as the pin), or null. */
+export function boardPinAt(hole: string, pins: readonly PlacedPin[]): PlacedPin | null {
+  const h = parseHoleId(hole);
+  if (h === null || isRailHole(h)) return null;
+  for (const p of pins) {
+    const q = parseHoleId(p.hole);
+    if (q !== null && !isRailHole(q) && q.breadboard === h.breadboard && q.column === h.column && q.half === h.half) return p;
+  }
+  return null;
+}
+
+/**
+ * A stage-page wire's ends in words where the drawing alone does not say:
+ * an end in a board pin's strip is tagged with the pin ("D26"), and an end
+ * outside this crop gets a tag at the crop's edge saying where the wire goes.
+ */
+function WireEnds({ wire, path, pins, camera }: { wire: WirePlacement; path: Point[]; pins: PlacedPin[]; camera: Box }) {
+  const tags: { p: Point; text: string; edge: boolean }[] = [];
+  const ends = [wire.from, wire.to];
+  const exit = exitPoint(path, camera, 2);
+  ends.forEach((hole, i) => {
+    const pin = boardPinAt(hole, pins);
+    const where = pin !== null ? `${pin.label} pin` : holeShortLabel(hole);
+    if (exit !== null && exit.outsideEnd === i) tags.push({ p: exit.at, text: `to ${where}`, edge: true });
+    else if (pin !== null) tags.push({ p: path[i === 0 ? 0 : path.length - 1], text: where, edge: false });
+  });
+  return (
+    <g>
+      {tags.map((t, k) => {
+        const size = 5.2;
+        const w = t.text.length * size * 0.6 + 5;
+        const h = size + 3.4;
+        // Keep the tag inside the crop, beside the end it names.
+        const x = Math.min(Math.max(t.p.x - w / 2, camera.x + 1), camera.x + camera.w - w - 1);
+        // Above the end, or below it near the crop's top (the row letters sit there).
+        const above = t.p.y - h - 3.5 >= camera.y + 11;
+        const y = Math.min(Math.max(t.p.y + (t.edge || !above ? 3.5 : -h - 3.5), camera.y + 11), camera.y + camera.h - h - 1);
+        return (
+          <g key={k}>
+            <rect x={x} y={y} width={w} height={h} rx={2} fill={t.edge ? wireHex(wire) : "#13263b"} stroke="#ffffff" strokeWidth={0.6} />
+            <text x={x + w / 2} y={y + h / 2 + size * 0.36} textAnchor="middle"
+              style={{ font: `700 ${size}px var(--font-plex-sans), system-ui, sans-serif`, fill: t.edge && !["black", "purple", "brown", "green", "blue", "red"].includes(wire.named ?? wire.colour) ? "#141917" : "#ffffff" }}>{t.text}</text>
+          </g>
+        );
+      })}
     </g>
   );
 }
@@ -918,7 +974,10 @@ export function BreadboardView(props: BreadboardViewProps) {
         <Wire key={w.id} wire={w} path={paths.get(w.id)} current={cur?.kind === "wire" && cur.id === w.id}
           dim={(overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)) || (emphasis !== undefined && !wireNo.has(w.id))} />
       ))}
-      {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => <WireNumber key={`n-${w.id}`} wire={w} n={wireNo.get(w.id) ?? 0} at={numberAt.get(w.id) ?? wirePath(w)[0]} />)}
+      {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => <WireNumber key={`n-${w.id}`} wire={w} n={wireNo.get(w.id) ?? 0} at={numberAt.get(w.id) ?? wirePath(w)[0]} path={paths.get(w.id) ?? wirePath(w)} />)}
+      {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => (
+        <WireEnds key={`e-${w.id}`} wire={w} path={paths.get(w.id) ?? wirePath(w)} pins={pins} camera={camera} />
+      ))}
       {detail && scene.parts.filter((p) => familyOf(library.partCards.get(p.part)?.card) !== null).map((p) => (
         <FamilyPart key={`${p.ref}-labels`} part={p} guide={guide} library={library} current={false} detail={detail} layer="labels" />
       ))}

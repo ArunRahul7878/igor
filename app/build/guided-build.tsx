@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { gridOf } from "../../src/planner";
-import { BreadboardView, bodyBox, devkitBounds } from "../../src/render/breadboard/breadboard-view";
+import { BreadboardView, boardPinAt, bodyBox, devkitBounds } from "../../src/render/breadboard/breadboard-view";
 import { placeDevkit } from "../../src/render/breadboard/devkit";
-import { boardOriginX, boundsOf, cameraFrame, drawingMatchesGrid, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
+import { boundsOf, cameraFrame, drawingMatchesGrid, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
 import type { Box, Point } from "../../src/render/breadboard/geometry";
 import { flattenGuide, focusBox, probeHole, sceneAt, suspectPointsIn } from "../../src/render/breadboard/scene";
 import type { SceneState, Screen } from "../../src/render/breadboard/scene";
@@ -23,6 +23,8 @@ import type { PlannedBuild } from "../../src/render/planner-guide";
 import { gateProbeHoles, judgeCoach, meterDisplay, readGate } from "../../src/render/virtual-bench";
 import type { BenchContext, CoachState } from "../../src/render/virtual-bench";
 import { context } from "../check/library";
+import { readGateAt } from "../../src/lab";
+import type { LabContext } from "../../src/lab";
 
 const FRAME = { w: 400, h: 500 };
 const ASPECT = FRAME.w / FRAME.h;
@@ -1071,7 +1073,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   onPage: (page: number) => void;
   onDrill: (screen: number, fault: number | null, member: number | null) => void;
 }) {
-  const { guide, screens, scenes, profileEntry, signatures, forward } = useBuild(build);
+  const { guide, screens, scenes, profileEntry } = useBuild(build);
   const pages = useMemo(() => stagePages(guide), [guide]);
   const page = pages[Math.min(Math.max(0, pageIndex), pages.length - 1)];
   const [answers, setAnswers] = useState<Readonly<Record<string, Answer>>>({});
@@ -1079,6 +1081,32 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   const [bench, setBench] = useState<BenchMode>("parts");
   const [pressed, setPressed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // The virtual bench reads checks through the lab's reading API: healthy parts assumed where a card
+  // says how a healthy part reads, and checks the lab cannot decide reported, never passed.
+  const labCtx = useMemo<LabContext | null>(
+    () => (profileEntry === undefined ? null : { guide: build.planner, plan: guide.plan, library: context.library, profile: profileEntry.board, assume: "healthy", unknown: "report" }),
+    [build.planner, guide.plan, profileEntry],
+  );
+  const labReads = useMemo(() => {
+    const m = new Map<string, ReturnType<typeof readGateAt>>();
+    if (bench !== "virtual" || labCtx === null || page === undefined) return m;
+    for (const c of [...page.before, ...page.powered]) {
+      if (c.kind === "labels") continue;
+      const id = c.kind === "meter" ? (c.gate.plannerGate ?? c.gate.id) : c.line.gate;
+      m.set(id, readGateAt(labCtx, id));
+    }
+    return m;
+  }, [bench, labCtx, page]);
+  // Once the full drawing has scrolled up past 40% of the screen, a compact copy sticks to the top.
+  const drawRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = drawRef.current;
+    if (el === null || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setCompact(!e.isIntersecting && e.boundingClientRect.top < 0), { rootMargin: "-40% 0px 0px 0px", threshold: 0 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [pageIndex]);
   if (profileEntry === undefined || page === undefined) return <p className="p-6 text-lg">This build has no pages.</p>;
   const profile = profileEntry.board;
   const grid = gridOf(profile);
@@ -1091,18 +1119,26 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   const isAlive = page.alive !== null && page.wires.length === 0 && page.parts.length === 0;
 
   const all = [...page.before, ...page.powered];
-  const virtualPass = (c: PageCheck): boolean | null => {
-    if (!virtual || c.kind !== "meter") return null;
-    const g = c.gate;
-    const sig = signatures.get(g.plannerGate ?? g.id) ?? [];
-    const fwd = g.red !== undefined && "leg" in g.red ? (forward.get(g.red.leg.ref) ?? null) : null;
-    return plannerRead(g, null, scene, sig, fwd)?.pass ?? null;
+  /** The virtual bench's reading of a check (lab reading API), or null on real parts. A label check has nothing to read. */
+  const vread = (c: PageCheck): { verdict: "pass" | "fail" | "unknown"; assumed: boolean } | null => {
+    if (!virtual || labCtx === null) return null;
+    if (c.kind === "labels") return { verdict: "unknown", assumed: false };
+    const id = c.kind === "meter" ? (c.gate.plannerGate ?? c.gate.id) : c.line.gate;
+    const r = labReads.get(id);
+    if (r === undefined) return { verdict: "unknown", assumed: false };
+    return { verdict: r.verdict, assumed: r.basis === "assumed-healthy" };
   };
-  const answerOf = (c: PageCheck): Answer | undefined => (virtualPass(c) === true ? "pass" : answers[checkKey(c)]);
+  const answerOf = (c: PageCheck): Answer | undefined => {
+    const v = vread(c);
+    if (v !== null && v.verdict !== "unknown") return v.verdict;
+    return answers[checkKey(c)];
+  };
+  // Done: passed, or on the virtual bench a check the lab cannot simulate (it does not block and is never shown as passed).
+  const settled = (c: PageCheck): boolean => answerOf(c) === "pass" || vread(c)?.verdict === "unknown";
   // The planner's essential-checks rule: only the required checks are asked for; the rest wait in a fold.
   const required = all.filter(isRequired);
-  const beforeDone = page.before.filter(isRequired).every((c) => answerOf(c) === "pass");
-  const allDone = required.every((c) => answerOf(c) === "pass");
+  const beforeDone = page.before.filter(isRequired).every(settled);
+  const allDone = required.every(settled);
   const failedPowered = page.powered.filter((c) => isRequired(c) && answerOf(c) === "fail");
   const activeCheck = all.find((c) => checkKey(c) === active) ?? null;
 
@@ -1128,22 +1164,41 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   }
   if (probes !== undefined) for (const h of [probes.red, probes.black]) if (h !== null) pts.push(holeXY(h));
   if (pts.length === 0) pts.push(...scene.parts.flatMap((p) => p.legs.map((l) => holeXY(l.hole))));
-  // One crop per breadboard the stage uses when it uses both (each readable on a phone), and a
-  // tall crop split in two, one above the other: never a view to pan.
-  const splitX = boardOriginX("B");
-  const byBoard = [pts.filter((p) => p.x < splitX), pts.filter((p) => p.x >= splitX)].filter((g) => g.length > 0);
+  // Crops are cut only between whole things: each part's body (and the board, on its page), each
+  // wire end and probe point is a unit no crop edge may slice. Side by side when the stage spans both
+  // breadboards (each crop readable on a phone), one above the other when tall: never a view to pan.
+  const units: Box[] = [];
+  const unitOf = (ps: Point[]) => boundsOf(ps, 0, sceneBox(grid));
+  for (const { part } of page.parts) units.push(unitOf(partPoints(part, guide, scene)));
+  // A wire of up to a breadboard's width stays whole in one crop; a longer one may be cut, its far end named at the edge.
+  for (const { wire } of page.wires) {
+    const ends = [holeXY(wire.from), holeXY(wire.to)];
+    if (Math.hypot(ends[0].x - ends[1].x, ends[0].y - ends[1].y) <= 21 * PITCH) units.push(unitOf(ends));
+    else for (const e of ends) units.push(unitOf([e]));
+  }
+  if (page.boardStep !== null) {
+    const b = devkitBounds(guide, profile, scene);
+    if (b !== null) units.push({ x: b.x - PITCH, y: b.y - PITCH, w: b.w + 2 * PITCH, h: b.h + 4 * PITCH });
+  }
+  if (probes !== undefined) for (const h of [probes.red, probes.black]) if (h !== null) units.push(unitOf([holeXY(h)]));
+  if (units.length === 0) units.push(unitOf(pts));
+  const regionOf = (us: Box[]) =>
+    fitRegion(boundsOf(us.flatMap((u) => [{ x: u.x, y: u.y }, { x: u.x + u.w, y: u.y + u.h }]), 1.2 * PITCH, sceneBox(grid)), 10.5 * PITCH, 8 * PITCH);
   // A tight crop (the stage's own parts and wire ends, little else) so its parts are drawn large.
-  const whole = fitRegion(boundsOf(pts, 1.2 * PITCH, sceneBox(grid)), 10.5 * PITCH, 8 * PITCH);
-  const regions = whole.w > 24 * PITCH && byBoard.length > 1 ? byBoard.map((g) => fitRegion(boundsOf(g, 1.2 * PITCH, sceneBox(grid)), 10.5 * PITCH, 8 * PITCH)) : [whole];
-  const crops: Box[] = regions.flatMap((region) =>
-    region.h > 2.3 * region.w
-      ? [
-          { x: region.x, y: region.y, w: region.w, h: region.h / 2 + PITCH },
-          { x: region.x, y: region.y + region.h / 2 - PITCH, w: region.w, h: region.h / 2 + PITCH },
-        ]
-      : [region],
-  );
+  const whole = regionOf(units);
+  const across = whole.w > 24 * PITCH ? cutBetween(units, "x", 2 * PITCH) : [units];
+  const crops: Box[] = across.flatMap((us) => {
+    const region = regionOf(us);
+    if (region.h <= 2.3 * region.w) return [region];
+    const down = cutBetween(us, "y", 0.5 * PITCH, true);
+    return down.length > 1 ? down.map((g) => ({ ...regionOf(g), x: region.x, w: region.w })) : [region];
+  });
 
+  // A wire end in a board pin's strip: the pin's name beside the hole in the table.
+  const pinNote = (hole: string) => {
+    const pin = boardPinAt(hole, pins);
+    return pin === null ? null : <span className="ml-1 font-sans text-[13px] font-semibold text-[#9fc7ff]">({pin.label})</span>;
+  };
   const emphasis = { wires: page.wires.map((w) => w.wire.id), parts: page.parts.map((p) => p.part.ref) };
   const drawing = (box: Box, i: number) => (
     <div key={i} className="relative w-full overflow-hidden rounded-xl border border-[#2a322e] bg-[#151a18]" style={{ aspectRatio: `${box.w} / ${box.h}` }}>
@@ -1153,7 +1208,6 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
         alive={isAlive ? { ledOn: pressed, pressed, onPress: setPressed } : undefined}
         camera={box} frame={{ w: box.w, h: box.h }} emphasis={isAlive ? undefined : emphasis} numberZones={crops}
         title={`Stage ${page.index + 1}: ${page.name}, everything this stage adds`} />
-      {i === 0 && page.unplugFirst && <UsbBanner banner={{ usb: "unplugged", text: "Unplug USB first." }} />}
       {i === 0 && aloneRef !== null && (
         <div className="absolute left-2 top-2 w-[56%] overflow-hidden rounded-lg border-2 border-[#f2b33d] shadow-lg shadow-black/50">
           <div className="aspect-[24/17]">
@@ -1184,17 +1238,23 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   const suspects = failedPowered.flatMap((c) => troubleshootFor(pages, c));
   const nParts = page.parts.length;
   const nWires = page.wires.length;
-  const nChecks = required.length;
+  // The headline names the kinds of check, so it adds up with the sections below.
+  const nLabels = required.filter((c) => c.kind === "labels").length;
+  const nMeter = required.filter((c) => c.kind !== "labels" && !page.powered.includes(c)).length;
+  const nPowered = poweredReq.length;
+  const count = (n: number, one: string, many: string) => (n === 0 ? [] : [n === 1 ? `1 ${one}` : `${n} ${many}`]);
+  const kinds = [...count(nLabels, "label check", "label checks"), ...count(nMeter, "meter check", "meter checks"), ...count(nPowered, "check with USB in", "checks with USB in")];
+  const checksWords = kinds.length <= 1 ? kinds.join("") : `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}`;
   const sentence = isAlive
     ? "It's alive!"
     : page.boardStep !== null && nWires === 0
       ? page.boardStep.text
-      : `${page.boardStep !== null ? "Put the board in, then " : nParts > 0 ? `Push in the ${listOf(page.parts.map((p) => p.part.name ?? p.part.ref))}, then ` : ""}${nWires > 0 ? `${nWires === 1 ? "one wire" : `${nWires} wires`} as numbered` : ""}${nChecks > 0 ? `, then ${nChecks === 1 ? "one check" : `${nChecks} checks`}` : ""}.`.replace(/^P/, "P").replace(/^(.)/, (m) => m.toUpperCase());
+      : `${page.boardStep !== null ? "Put the board in, then " : nParts > 0 ? `Push in the ${listOf(page.parts.map((p) => p.part.name ?? p.part.ref))}, then ` : ""}${nWires > 0 ? `${nWires === 1 ? "one wire" : `${nWires} wires`} as numbered` : ""}${kinds.length > 0 ? `, then ${checksWords}` : ""}.`.replace(/^P/, "P").replace(/^(.)/, (m) => m.toUpperCase());
 
   const row = (c: PageCheck, locked: boolean) => {
     const key = checkKey(c);
     const ans = answerOf(c);
-    const vp = virtualPass(c);
+    const v = vread(c);
     const title =
       c.kind === "meter" ? c.gate.title : c.kind === "check" ? c.line.title : `labels on the ${listOf(c.names)} match the drawing`;
     const expect =
@@ -1216,8 +1276,17 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
           </span>
           <span className="block text-[13px] leading-snug text-[#a9b1aa]">{expect}</span>
         </button>
-        {vp !== null ? (
-          <span className={`shrink-0 text-[13px] font-bold uppercase ${vp ? "text-[#9fe08c]" : "text-[#ffb4a6]"}`}>{vp ? "pass" : "wrong"}</span>
+        {v !== null && (v.verdict !== "unknown" || c.kind !== "labels") ? (
+          v.verdict === "unknown" ? (
+            <span className="w-24 shrink-0 text-right text-[12px] font-semibold leading-tight text-[#9ba39c]">IGOR cannot simulate this check yet</span>
+          ) : (
+            <span className="flex w-24 shrink-0 flex-col items-end text-right">
+              <span className={`text-[13px] font-bold uppercase ${v.verdict === "pass" ? "text-[#9fe08c]" : "text-[#ffb4a6]"}`}>{v.verdict === "pass" ? "pass" : "wrong"}</span>
+              {v.verdict === "pass" && v.assumed && <span className="text-[11px] leading-tight text-[#a9b1aa]">assumed: part not measured yet</span>}
+            </span>
+          )
+        ) : v !== null ? (
+          <span className="w-24 shrink-0 text-right text-[12px] font-semibold leading-tight text-[#9ba39c]">Nothing to read on the virtual bench</span>
         ) : (
           <div className="flex shrink-0 gap-1.5">
             <button type="button" disabled={locked} onClick={() => setAnswers({ ...answers, [key]: "pass" })} aria-pressed={ans === "pass"}
@@ -1267,7 +1336,10 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
       <section aria-label="Progress" className="mt-2">
         <p className="flex items-baseline justify-between gap-3 text-[15px]">
           <span className="font-semibold text-[#ebe7db]">Stage {page.index + 1} of {pages.length}: {page.name}</span>
-          <span className="shrink-0 tabular-nums text-[#9ba39c]">page {page.index + 1} / {pages.length}</span>
+          <span className="flex shrink-0 items-baseline gap-2">
+            {page.unplugFirst && !isAlive && <span className="rounded-full bg-[#f2b33d] px-2 py-0.5 text-[12px] font-bold text-[#1a1405]">Unplug USB first</span>}
+            <span className="tabular-nums text-[#9ba39c]">page {page.index + 1} / {pages.length}</span>
+          </span>
         </p>
         <div className="mt-1.5 flex gap-1" aria-hidden>
           {pages.map((p) => <div key={p.stageId} className={`h-1.5 flex-1 rounded-full ${p.index <= page.index ? "bg-[#f2b33d]" : "bg-[#2a322e]"}`} />)}
@@ -1275,7 +1347,20 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
       </section>
 
       <div className="mt-2 grid flex-1 content-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(360px,1fr)] lg:items-start lg:gap-5">
-        <div className="flex flex-col gap-2 lg:sticky lg:top-3">{crops.map(drawing)}</div>
+        <div ref={drawRef} className="flex flex-col gap-2 lg:sticky lg:top-3">{crops.map(drawing)}</div>
+        {compact && !isAlive && (
+          <div aria-hidden className="fixed inset-x-0 top-0 z-20 flex h-[40vh] justify-center gap-1.5 border-b border-[#2a322e] bg-[#151a18] px-2 py-1.5 shadow-lg shadow-black/60 lg:hidden">
+            {crops.map((box, i) => (
+              <div key={i} className="relative h-full overflow-hidden rounded-lg border border-[#2a322e]" style={{ aspectRatio: `${box.w} / ${box.h}`, maxWidth: `${100 / crops.length}%` }}>
+                <BreadboardView guide={guide} profile={profile} library={context.library}
+                  scene={{ ...scene, current: null, alive: false }} callouts={[]}
+                  overlay={probes !== undefined ? { probes } : undefined}
+                  camera={box} frame={{ w: box.w, h: box.h }} emphasis={emphasis} numberZones={crops}
+                  title={`Stage ${page.index + 1}: ${page.name}, kept in view`} />
+              </div>
+            ))}
+          </div>
+        )}
         <div className="flex flex-col gap-3">
           <p className="text-[19px] font-semibold leading-snug text-[#ebe7db] lg:text-[22px]">{sentence}</p>
           {page.alive !== null && (isAlive || allDone) && (
@@ -1308,8 +1393,8 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
                   <tr key={wire.id} className="bg-[#1b211e]">
                     <td className="rounded-l-md py-1.5 pl-1.5"><span className="grid h-6 w-6 place-items-center rounded-full text-[13px] font-extrabold" style={{ background: wireSwatch(wire), color: darkInk(wire) ? "#ffffff" : "#141917" }}>{i + 1}</span></td>
                     <td>{wire.named ?? wire.colour}</td>
-                    <td className="font-mono font-semibold text-[#ebe7db]">{holeCell(wire.from)}</td>
-                    <td className="rounded-r-md font-mono font-semibold text-[#ebe7db]">{holeCell(wire.to)}</td>
+                    <td className="font-mono font-semibold text-[#ebe7db]">{holeCell(wire.from)}{pinNote(wire.from)}</td>
+                    <td className="rounded-r-md font-mono font-semibold text-[#ebe7db]">{holeCell(wire.to)}{pinNote(wire.to)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1356,7 +1441,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
             {page.index < pages.length - 1 ? (
               <button type="button" onClick={() => onPage(page.index + 1)} disabled={!allDone}
                 className="min-h-14 flex-[2] rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] disabled:opacity-40 lg:flex-1">
-                {allDone ? "Next stage" : (() => { const n = required.filter((c) => answerOf(c) !== "pass").length; return n === 1 ? "1 check to go" : `${n} checks to go`; })()}
+                {allDone ? "Next stage" : (() => { const n = required.filter((c) => !settled(c)).length; return n === 1 ? "1 check to go" : `${n} checks to go`; })()}
               </button>
             ) : (
               <Link href="/" className="flex min-h-14 flex-[2] items-center justify-center rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] lg:flex-1">Finish</Link>
@@ -1366,6 +1451,36 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
       </div>
     </main>
   );
+}
+
+/**
+ * Units grouped where a gap of at least `gap` separates them along `axis` (no unit is split). With
+ * `middle`, only the gap nearest the middle is used, giving at most two groups.
+ */
+function cutBetween(units: readonly Box[], axis: "x" | "y", gap: number, middle = false): Box[][] {
+  const lo = (u: Box) => (axis === "x" ? u.x : u.y);
+  const hi = (u: Box) => (axis === "x" ? u.x + u.w : u.y + u.h);
+  const sorted = [...units].sort((a, b) => lo(a) - lo(b));
+  const cuts: { at: number; i: number }[] = [];
+  let reach = -Infinity;
+  sorted.forEach((u, i) => {
+    if (i > 0 && lo(u) - reach >= gap) cuts.push({ at: (lo(u) + reach) / 2, i });
+    reach = Math.max(reach, hi(u));
+  });
+  if (cuts.length === 0) return [sorted];
+  if (middle) {
+    const mid = (lo(sorted[0]) + reach) / 2;
+    const c = [...cuts].sort((a, b) => Math.abs(a.at - mid) - Math.abs(b.at - mid))[0];
+    return [sorted.slice(0, c.i), sorted.slice(c.i)];
+  }
+  const out: Box[][] = [];
+  let start = 0;
+  for (const c of cuts) {
+    out.push(sorted.slice(start, c.i));
+    start = c.i;
+  }
+  out.push(sorted.slice(start));
+  return out;
 }
 
 /** At least a breadboard's width of columns of rows across, so hole letters and numbers stay readable. */
