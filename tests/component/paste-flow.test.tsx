@@ -31,11 +31,11 @@ describe("paste door", () => {
     paste(`Here you go:\n\`\`\`json\n${JSON.stringify(planOf("ultrasonic-no-divider"), null, 2)}\n\`\`\``);
     await user.click(screen.getByRole("button", { name: "Check it" }));
 
-    expect(screen.getByTestId("verdict-line").textContent).toMatch(/^The AI's plan had a mistake: a 5 V signal goes to a 3\.3 V pin\. IGOR fixed 1 thing\.$/);
+    expect(screen.getByTestId("verdict-line").textContent).toMatch(/^The AI's plan had a mistake: a 5 V signal goes to a 3\.3 V pin\. IGOR fixed it\.$/);
     expect(screen.getByRole("img", { name: /fixed build/ })).toBeTruthy();
     const chips = within(screen.getByRole("list", { name: "What IGOR added or changed" })).getAllByRole("button");
     expect(chips.length).toBeGreaterThan(0);
-    expect(screen.getByTestId("mark-reason").textContent).toMatch(/^IGOR added two resistors \(2\.2 kΩ and 3\.3 kΩ\) between the HC-SR04's Echo pin and pin D19\./);
+    expect(screen.getByTestId("mark-reason").textContent).toMatch(/^IGOR added two resistors \(2\.2 kΩ and 3\.3 kΩ\) between the HC-SR04's Echo pin and the D19 pin\./);
     expect(screen.getAllByRole("button", { name: /Added/ }).length).toBeGreaterThan(1); // the chip and the outlines on the drawing
 
     const build = screen.getByRole("link", { name: "Build it" });
@@ -64,12 +64,31 @@ describe("paste door", () => {
     expect(screen.getByRole("link", { name: "Build it" }).getAttribute("href")).toBe("/bench/plan");
   });
 
-  it("a plan the bench cannot set out says why before any Build it", async () => {
+  it("offers only examples the bench can set out, so no chip leads to a dead end", () => {
+    render(<PasteFlow prompt={prompt} />);
+    const chips = within(screen.getByRole("heading", { name: /Try an example answer/ }).parentElement!).getAllByRole("button").map((b) => b.textContent);
+    expect(chips).toContain("Ultrasonic, no divider");
+    expect(chips).not.toContain("Kitchen scale");
+    expect(chips).not.toContain("Servo on a knob");
+  });
+
+  it("a pasted plan the bench cannot set out says which part and offers the next step", async () => {
     const user = userEvent.setup();
     render(<PasteFlow prompt={prompt} />);
-    await user.click(screen.getByRole("button", { name: "Kitchen scale" }));
+    paste(JSON.stringify(planOf("loadcell-scale")));
+    await user.click(screen.getByRole("button", { name: "Check it" }));
     expect(screen.getByText(/someone needs to measure the real part first/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Build it" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Build the rest from parts" }).getAttribute("href")).toBe("/make");
+  });
+
+  it("a headline never calls a plan fine while a part is over its supply's budget", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={prompt} />);
+    paste(JSON.stringify(planOf("servo-pot")));
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(screen.getByTestId("verdict-line").textContent).toMatch(/One thing is still open\./);
+    expect(screen.getAllByTestId("still-open").length).toBeGreaterThan(0);
   });
 
   it("a part with versions asks which one, in one row, before anything else", async () => {
@@ -115,11 +134,20 @@ describe("paste door", () => {
   it("text with no plan in it: one sentence, the text kept, still on the paste screen", async () => {
     const user = userEvent.setup();
     render(<PasteFlow prompt={prompt} />);
-    paste("Sure! Here is how I would wire it: connect the LED to pin 5.");
+    paste("Sure! Here is how I would wire it: connect the LED to pin 5 with a resistor.");
     await user.click(screen.getByRole("button", { name: "Check it" }));
-    expect(screen.getByRole("alert").textContent).toMatch(/could not find a plan in that text: paste the AI's whole answer/);
+    expect(within(screen.getByRole("alert")).getByText("This looks like a normal chat answer. Ask the AI again with the IGOR prompt so IGOR can read it.")).toBeTruthy();
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Copy the IGOR prompt" })).toBeTruthy();
     expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toMatch(/Sure! Here is how/);
     expect(screen.queryByTestId("verdict-line")).toBeNull();
+  });
+
+  it("text that is not about wiring gets the plain could-not-find sentence", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={prompt} />);
+    paste("hello there");
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/could not find a plan in that text/);
   });
 
   it("garbage: a friendly message, no crash", async () => {

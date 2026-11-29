@@ -17,7 +17,7 @@ import { wordsFor } from "../planner";
 import type { BuildGuide } from "./guide";
 import { doneSentence } from "./fix-words";
 import { plannedBuild } from "./planner-guide";
-import { problemText } from "./problem-text";
+import { canDamage, problemText } from "./problem-text";
 import type { PlanVerdict } from "./plan-verdict";
 import { benchSpec } from "./workbench";
 
@@ -55,6 +55,21 @@ export interface CheckPicture {
   build: PictureBuild;
   /** Warnings left in the plan IGOR would build. */
   warnings: number;
+  /** Findings still open that the headline must not hide: a part over its supply's budget. Each is one sentence. */
+  stillOpen: string[];
+}
+
+/** Codes that say a part draws more than its supply gives: a result with one open is never called buildable or safe. */
+const BUDGET_CODES = new Set(["RAIL_OVER_BUDGET", "SURGE_ABOVE_BUDGET"]);
+
+const SEVERITY_ORDER: Record<string, number> = { blocker: 0, warning: 1, info: 2 };
+
+/** Worst first: by severity, then "can damage" before "will not work", then the order the rules gave. */
+function worstFirst(problems: readonly Problem[]): Problem[] {
+  return problems
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => (SEVERITY_ORDER[a.p.severity] ?? 3) - (SEVERITY_ORDER[b.p.severity] ?? 3) || Number(canDamage(b.p.code)) - Number(canDamage(a.p.code)) || a.i - b.i)
+    .map((x) => x.p);
 }
 
 const things = (n: number): string => (n === 1 ? "1 thing" : `${n} things`);
@@ -111,8 +126,12 @@ function nameOf(plan: IGORPlan, ref: string, library: Library, byCard: boolean):
   const part = plan.parts.find((p) => p.ref === ref);
   if (part === undefined) return "part";
   const card = library.partCards.get(part.part)?.card.identity.name;
-  return byCard ? (card?.split(",")[0] ?? part.name ?? "part") : (part.name ?? card ?? "part");
+  const named = byCard ? (card?.split(",")[0] ?? part.name ?? "part") : (part.name ?? card ?? "part");
+  return byCard && !/^[A-Z0-9]{2,}/.test(named) ? named.charAt(0).toLowerCase() + named.slice(1) : named;
 }
+
+/** `resistor` as `resistors`; a name ending in a capital (LED) takes a plain s. */
+const plural = (name: string): string => (/(s|x|ch|sh)$/i.test(name) ? `${name}es` : `${name}s`);
 
 function chipOf(kind: "added" | "changed", verb: string, refs: string[], plan: IGORPlan, library: Library): string {
   const counts = new Map<string, number>();
@@ -120,7 +139,7 @@ function chipOf(kind: "added" | "changed", verb: string, refs: string[], plan: I
     const n = nameOf(plan, ref, library, kind === "added");
     counts.set(n, (counts.get(n) ?? 0) + 1);
   }
-  const list = [...counts].map(([n, c]) => (c > 1 ? `${c} x ${n}` : n)).join(", ");
+  const list = [...counts].map(([n, c]) => (c > 1 ? `${c} ${plural(n)}` : kind === "changed" ? n : /^[aeiou]/i.test(n) ? `an ${n}` : `a ${n}`)).join(", ");
   return `${kind === "added" ? "Added" : verb}: ${list}`;
 }
 
@@ -199,7 +218,9 @@ function marksOf(original: IGORPlan, fixed: IGORPlan, text: { part(ref: string):
 /** The headline and the picture's marks for a plan the person pasted, from the verdict's own check and fixes. */
 export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: RuleContext): CheckPicture {
   const blockers = verdict.check.problems.filter((p) => p.severity === "blocker");
-  const base = { tone: verdict.tone, warnings: verdict.warnings, marks: [] as PictureMark[], open: [] as string[], openMore: 0 };
+  const finalProblems = (verdict.accepted?.result ?? verdict.check).problems;
+  const stillOpen = [...new Set(finalProblems.filter((p) => BUDGET_CODES.has(p.code) && p.severity !== "info").map((p) => `${sentence(titleOf(p))} ${problemText(p.code)?.why ?? ""}`.trim()))];
+  const base = { tone: verdict.tone, warnings: verdict.warnings, marks: [] as PictureMark[], open: [] as string[], openMore: 0, stillOpen };
 
   if (verdict.tone === "refused") {
     const why = verdict.check.problems.find((p) => p.code.startsWith("REFUSED_"));
@@ -244,14 +265,16 @@ export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: 
     }
   }
 
+  const openTail = stillOpen.length > 0 ? " One thing is still open." : "";
   if (verdict.tone === "safe") {
-    return { ...base, headline: "This plan is safe as written.", build, marks };
+    return { ...base, headline: stillOpen.length > 0 ? "IGOR found nothing it can fix, but one thing is still open." : "This plan is safe as written.", build, marks };
   }
-  const titles = [...new Set(blockers.filter((p) => p.fix !== null).map(titleOf))];
-  const n = verdict.accepted?.plan.revision?.changes?.length ?? verdict.fixed;
+  const fixedBlockers = worstFirst(blockers.filter((p) => p.fix !== null));
+  const titles = [...new Set(fixedBlockers.map(titleOf))];
+  const k = Math.max(1, titles.length);
   const mistake =
-    titles.length <= 1
-      ? `The AI's plan had a mistake: ${lead(stripStop(titles[0] ?? "something in it was wrong"))}.`
-      : `The AI's plan had ${titles.length} mistakes, such as: ${lead(stripStop(titles[0]))}.`;
-  return { ...base, headline: `${mistake} IGOR fixed ${things(Math.max(1, n))}.`, build, marks };
+    k === 1
+      ? `The AI's plan had a mistake: ${lead(stripStop(titles[0] ?? "something in it was wrong"))}. IGOR fixed it.`
+      : `The AI's plan had ${k} mistakes. The worst: ${lead(stripStop(titles[0]))}. IGOR fixed all ${k}.`;
+  return { ...base, headline: `${mistake}${openTail}`, build, marks };
 }

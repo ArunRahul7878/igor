@@ -1,0 +1,10 @@
+Here's how to wire a button and LED to your ESP32:
+
+1. Connect the long leg (anode) of the LED to GPIO 2 through a 220 ohm resistor.
+2. Connect the short leg (cathode) to GND.
+3. Connect one side of the push button to GPIO 4 and the other side to GND. Use INPUT_PULLUP in your code.
+4. Power the ESP32 from USB.
+
+Code:
+void setup(){ pinMode(2, OUTPUT); pinMode(4, INPUT_PULLUP); }
+void loop(){ digitalWrite(2, !digitalRead(4)); }

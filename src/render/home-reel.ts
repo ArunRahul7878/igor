@@ -1,6 +1,6 @@
 /**
  * The moving miniature on the home page: a few real screens of a guided build,
- * a meter check read by the Virtual Bench, then the LED blinking. Pure: picks
+ * a meter check read by the Virtual Bench, then the LED lit by the button. Pure: picks
  * screens from the guide and reads the meter with `readGate`; the drawing is
  * the real `BreadboardView`. No electrical numbers here: the meter text comes
  * from the virtual meter on the guide's own layout, the pass from the rule
@@ -105,7 +105,7 @@ export function buildReel(
     }
     const a = item.action;
     if (a.kind === "alive") {
-      frames.push({ kind: "alive", phase: "power", id, scene, caption: "Power on. It blinks.", tag: "It's alive", callouts: [], ms: 3200 });
+      frames.push({ kind: "alive", phase: "power", id, scene, caption: "Power on. Hold the button and the LED lights.", tag: "It's alive", callouts: [], ms: 3200 });
       continue;
     }
     let caption = item.text;

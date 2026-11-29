@@ -44,6 +44,9 @@ function nameOfKind(plan: IGORPlan, library: Library, ref: string): string {
   return /^[A-Z0-9]{2,}/.test(base) ? base : base.charAt(0).toLowerCase() + base.slice(1);
 }
 
+/** `a, b and c`. */
+const joinWords = (xs: string[]): string => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
 const article = (word: string): string => (/^[aeiou]/i.test(word) ? "an" : "a");
 
 /** The fix as a sentence about what IGOR did. `before` is the plan the fix was computed for, `fixed` the plan after all fixes. */
@@ -51,11 +54,17 @@ export function doneSentence(fix: Fix, before: IGORPlan, fixed: IGORPlan, librar
   const ops = fix.ops as PatchOp[];
   const added = ops.flatMap((o) => (o.op === "add-part" ? [o.part] : []));
   const addedRefs = new Set(added.map((p) => p.ref));
+  /** The pin as printed on the part: the card's label (`long leg (+)`, `Echo`); a leg or side needs no "pin" after it. */
+  const pinWords = (ref: string, pin: string): string => {
+    const entry = fixed.parts.find((p) => p.ref === ref) ?? before.parts.find((p) => p.ref === ref);
+    const label = (entry === undefined ? undefined : library.partCards.get(entry.part)?.card.pins.find((x) => x.id === pin)?.label) ?? pin;
+    return /\b(leg|side|wire|lead|terminal)\b/i.test(label) ? `the ${label}` : `the ${label} pin`;
+  };
   const end = (e: string): string => {
     const [ref, ...rest] = e.split(".");
     const pin = rest.join(".");
-    if (ref === "board") return `pin ${pin}`;
-    return pin === "" ? words.part(ref) : `${words.part(ref)}'s ${pin} pin`;
+    if (ref === "board") return `the ${pin} pin`;
+    return pin === "" ? words.part(ref) : `${words.part(ref)}'s ${pinWords(ref, pin).replace(/^the /, "")}`;
   };
   const onAdded = (e: string): boolean => addedRefs.has(e.split(".")[0]);
   const original = (i: number): Ends | undefined => before.connections[i] as Ends | undefined;
@@ -83,7 +92,7 @@ export function doneSentence(fix: Fix, before: IGORPlan, fixed: IGORPlan, librar
     });
     let where = "";
     if (cut !== undefined) where = ` between ${end(cut.from)} and ${end(cut.to)}`;
-    else if (outside.length > 0) where = `, connected to ${outside.slice(0, 4).map(end).join(", ")}`;
+    else if (outside.length > 0) where = `, connected to ${joinWords(outside.slice(0, 4).map(end))}`;
     clauses.push(`added ${phrases.join(" and ")}${where}`);
   } else {
     for (const o of ops) {

@@ -120,3 +120,12 @@ export const PROBLEM_TEXT: Record<ProblemCode | RecipeCode, ProblemText> = {
 export function problemText(code: string): ProblemText | null {
   return (PROBLEM_TEXT as Record<string, ProblemText | undefined>)[code] ?? null;
 }
+
+/** Words in a `why` that mean the finding can break something, as opposed to making it not work. */
+const DAMAGE_WORDS = /\b(damage[sd]?|destroy(ed)?|burn(s|ed)?( out)?|overheat(s|ed)?|smoke|fire|melt|hurt|spike|short circuit|kick)\b/i;
+
+/** True when the table says this finding can damage a part or the board, not only stop the build working. */
+export function canDamage(code: string): boolean {
+  const why = problemText(code)?.why;
+  return why !== undefined && DAMAGE_WORDS.test(why);
+}

@@ -1,0 +1,28 @@
+Great idea! Here's how to build a parking sensor: the HC-SR04 measures distance, the servo raises a flag, and an LED lights up when something is close.
+
+```json
+{
+  "igor_plan": "1.0",
+  "title": "Parking sensor",
+  "description": "Servo flag and LED when a car is close.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    { "ref": "U1", "part": "hc-sr04", "name": "Distance sensor" },
+    { "ref": "M1", "part": "sg90", "name": "Flag servo" },
+    { "ref": "LED1", "part": "led-5mm", "variant": "red", "name": "Warning LED" }
+  ],
+  "connections": [
+    { "from": "U1.VCC", "to": "board.VIN" },
+    { "from": "U1.GND", "to": "board.GND" },
+    { "from": "U1.Trig", "to": "board.D5" },
+    { "from": "U1.Echo", "to": "board.D18" },
+    { "from": "M1.VCC", "to": "board.3V3" },
+    { "from": "M1.GND", "to": "board.GND" },
+    { "from": "M1.SIG", "to": "board.D13" },
+    { "from": "board.D2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" }
+  ]
+}
+```

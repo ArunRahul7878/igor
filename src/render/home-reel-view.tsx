@@ -1,7 +1,7 @@
 "use client";
 /**
  * The home page miniature: the real breadboard drawing playing a few screens
- * of the Blink + button build on a loop. Frames come from `buildReel`. With
+ * of the Blink + button build on a loop (the LED lights while the button is held). Frames come from `buildReel`. With
  * `prefers-reduced-motion` it does not play by itself: it rests on the meter
  * check and the dots step through by hand.
  */
@@ -43,7 +43,6 @@ export function HomeReel({ guide, profile, library, reel, frame, dots = true }: 
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
-  const [blinkOn, setBlinkOn] = useState(true);
   const frames = reel.frames;
   const restAt = Math.max(0, frames.findIndex((f) => f.kind === "gate"));
   const playing = !reduced && !paused && frames.length > 1;
@@ -57,11 +56,6 @@ export function HomeReel({ guide, profile, library, reel, frame, dots = true }: 
   }, [playing, f, frames.length]);
 
   const alive = f?.kind === "alive";
-  useEffect(() => {
-    if (!alive || reduced) return;
-    const t = setInterval(() => setBlinkOn((v) => !v), reel.blinkMs);
-    return () => clearInterval(t);
-  }, [alive, reduced, reel.blinkMs]);
 
   if (f === undefined) return null;
   const tagTone =
@@ -95,7 +89,7 @@ export function HomeReel({ guide, profile, library, reel, frame, dots = true }: 
             scene={f.scene}
             callouts={[]}
             overlay={f.kind === "gate" ? { probes: f.probes } : undefined}
-            alive={alive ? { ledOn: reduced || blinkOn, pressed: false } : undefined}
+            alive={alive ? { ledOn: true, pressed: true } : undefined}
             camera={reel.camera}
             frame={frame}
             title={`Breadboard drawing: ${f.caption}`}

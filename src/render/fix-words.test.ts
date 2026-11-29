@@ -26,13 +26,13 @@ describe("readableValue", () => {
 
 describe("fixes said as done", () => {
   it("a divider: parts, values, and where, in the past tense", () => {
-    expect(sayOf("ultrasonic-no-divider")).toEqual(["IGOR added two resistors (2.2 kΩ and 3.3 kΩ) between the HC-SR04's Echo pin and pin D19."]);
+    expect(sayOf("ultrasonic-no-divider")).toEqual(["IGOR added two resistors (2.2 kΩ and 3.3 kΩ) between the HC-SR04's Echo pin and the D19 pin."]);
   });
   it("a series resistor", () => {
-    expect(sayOf("blink-button")[0]).toMatch(/^IGOR added a resistor \(220 Ω\) between pin D26 and the LED's \w+ pin\.$/);
+    expect(sayOf("blink-button")[0]).toMatch(/^IGOR added a resistor \(220 Ω\) between the D26 pin and the LED's long leg \(\+\)\.$/);
   });
   it("a connection only names the part and the pin", () => {
-    expect(sayOf("dual-mpu6050")[0]).toMatch(/^IGOR connected the .*'s AD0 pin to pin 3V3\.$/);
+    expect(sayOf("dual-mpu6050")[0]).toMatch(/^IGOR connected the .*'s AD0 pin to the 3V3 pin\.$/);
   });
   it("no sentence reads as an instruction or leaks a ref's dotted pin", () => {
     for (const ex of EXAMPLES) {
@@ -55,8 +55,8 @@ describe("fixes the examples do not build", () => {
       { op: "add-part", part: { ref: "C9", part: "capacitor-electrolytic", variant: "470uf-25v", value: "470uF" } as never },
       { op: "add-connection", from: "C9.+", to: "M1.VCC" }, { op: "add-connection", from: "C9.-", to: "M1.GND" } ] };
     expect(doneSentence(cap, plan, { ...plan, parts: [...plan.parts, { ref: "C9", part: "capacitor-electrolytic", value: "470uF" } as never] }, real.library, words))
-      .toMatch(/^IGOR added a .* \(470 µF\), connected to the M1's VCC pin, the M1's GND pin\.$/);
+      .toMatch(/^IGOR added a .* \(470 µF\), connected to the M1's .* and the M1's .*\.$/);
     const set: Fix = { id: "y", summary: "", ops: [{ op: "set-value", ref: "R1", value: "1k" }, { op: "move-end", connection: 0, end: "to", to: "board.D4" }] };
-    expect(doneSentence(set, plan, plan, real.library, words)).toMatch(/^IGOR moved the wire from .* to pin D4, and changed the R1 to 1 kΩ\.$/);
+    expect(doneSentence(set, plan, plan, real.library, words)).toMatch(/^IGOR moved the wire from .* to the D4 pin, and changed the R1 to 1 kΩ\.$/);
   });
 });

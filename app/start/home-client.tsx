@@ -29,29 +29,32 @@ const reel =
 
 /** The three ways in, one line each. Each ends on the workbench. */
 const DOORS: { href: string; title: string; line: string; icon: ReactNode; primary?: boolean }[] = [
-  { href: "/check", title: "Paste an AI plan", line: "IGOR checks it and fixes it.", icon: <PasteIcon />, primary: true },
+  { href: "/check", title: "Paste an AI plan", line: "Give your AI the IGOR prompt, paste its answer.", icon: <PasteIcon />, primary: true },
   { href: "/make", title: "Start from my parts", line: "Tap what you have. IGOR plans it.", icon: <PartsIcon /> },
-  { href: "/bench/blink-button", title: "Try an example", line: "Wire a blinking LED on screen.", icon: <BenchIcon /> },
+  { href: "/bench/blink-button", title: "Try an example", line: "Wire an LED and a button on screen.", icon: <BenchIcon /> },
 ];
 
 export default function HomeClient() {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 px-4 pt-3 pb-4">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-3 px-4 pt-3 pb-4 lg:max-w-6xl lg:px-8 lg:pt-8">
       <header className="flex items-baseline gap-2">
         <span className="text-2xl font-bold tracking-tight text-[#ebe7db]">IGOR</span>
         <span className="text-sm text-[#9ba39c]">for ESP32</span>
       </header>
 
-      <h1 className="text-[21px] leading-[1.25] font-semibold tracking-tight text-[#ebe7db]">
+      <div className="grid gap-3 lg:grid-cols-2 lg:items-center lg:gap-x-14 lg:gap-y-5">
+      <h1 className="text-[21px] leading-[1.25] font-semibold tracking-tight text-[#ebe7db] lg:col-start-1 lg:row-start-1 lg:self-end lg:text-[2.6rem] lg:leading-[1.15]">
         AI wiring advice can damage your board.{" "}
         <span className="text-[#f2b33d]">IGOR checks it, fixes it, then lets you build it on screen before you touch a wire.</span>
       </h1>
 
       {reel !== null && profileEntry !== undefined && (
+        <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
         <HomeReel guide={guide} profile={profileEntry.board} library={context.library} reel={reel} frame={REEL_FRAME} dots={false} />
+        </div>
       )}
 
-      <nav aria-label="Ways in" className="grid gap-2">
+      <nav aria-label="Ways in" className="grid gap-2 lg:col-start-1 lg:row-start-2">
         {DOORS.map((d) => (
           <Link
             key={d.href}
@@ -67,11 +70,12 @@ export default function HomeClient() {
         ))}
       </nav>
 
-      <p className="flex flex-wrap items-center gap-x-5 text-[14px] text-[#9ba39c]">
+      <p className="flex flex-wrap items-center gap-x-5 text-[14px] text-[#9ba39c] lg:col-start-1 lg:row-start-3 lg:self-start">
         <Link href="/build/preview?demo=judge" className="min-h-9 py-1.5 underline underline-offset-4">Watch the 30-second demo</Link>
         <Link href="/connect" className="min-h-9 py-1.5 underline underline-offset-4">Connect a board</Link>
         <a href={REPO_URL} className="min-h-9 py-1.5 underline underline-offset-4">GitHub</a>
       </p>
+      </div>
     </main>
   );
 }

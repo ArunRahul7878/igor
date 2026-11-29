@@ -843,3 +843,12 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - The power sheet lists each distinct check once and says "Built as planned. N checks need real parts to confirm." instead of "Safe to power" over a list.
 - Meter: beep mode across a resistor shows its resistance and "no beep" ("220 Ω, no beep"); a "?" gives a few words on the missing fact.
 - "Let me try": the place card says what connects to what for the selected item, in the plan's words and with no hole names ("The LED's long leg (+) -> the other leg of the resistor"). A first probe tap picks the hole when it is already 32 px or more in the current view.
+
+## 2026-11-29 - front door round 3: worst mistake first, no dead-end examples, honest paste door, laptop layout
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- Headline leads with the worst fixed mistake (severity, then "can damage" before "will not work" from `problem-text.ts`, new `canDamage`) and counts mistakes and fixes the same way; a result with an open supply-budget finding says "One thing is still open" and lists it, never "safe". The rules' harm-ordering field had not landed on main when this was written.
+- `/check`: step 1 copy the IGOR prompt, step 2 paste its answer; prose answers get "This looks like a normal chat answer. Ask the AI again with the IGOR prompt so IGOR can read it." with the copy button in the message; example chips are only those the planner can set out; a pasted plan the bench cannot set out says which part and offers "Build the rest from parts".
+- Wording: pins use the card's labels ("the LED's long leg (+)", "the D19 pin"), chips read "Added: 2 resistors". Home, reel and the example door no longer say the LED blinks (it lights while the button is held; the example rename by the rules agent had not landed).
+- Laptop: home and the result use two columns at 1024 px and wider (drawing beside the headline and Build it).

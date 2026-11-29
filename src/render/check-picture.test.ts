@@ -19,7 +19,7 @@ describe("checkPicture on every example", () => {
       expect(pic.headline).not.toMatch(BANNED);
       expect(pic.headline.length).toBeLessThan(200);
       if (v.tone === "safe") expect(pic.headline).toBe("This plan is safe as written.");
-      if (v.tone === "fixed") expect(pic.headline).toMatch(/IGOR fixed \d+ things?\.$/);
+      if (v.tone === "fixed") expect(pic.headline).toMatch(/IGOR fixed (it|all \d+)\.( One thing is still open\.)?$/);
       if (v.tone === "decide" || v.tone === "refused") expect(pic.build.state).toBe("none");
       const refs = new Set(v.plan.parts.map((p) => p.ref));
       for (const m of pic.marks) {
@@ -31,4 +31,22 @@ describe("checkPicture on every example", () => {
       if (v.tone === "fixed" && pic.build.state === "ready") expect(pic.marks.length).toBeGreaterThan(0);
     });
   }
+});
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { readPastedPlan } from "./plan-verdict";
+
+describe("a plan with several mistakes leads with the worst", () => {
+  const text = readFileSync(join(__dirname, "..", "..", "tests", "fixtures", "paste-parking-sensor.txt"), "utf8");
+  it("names a mistake that can damage the board, not the least important one", () => {
+    const read = readPastedPlan(text, context.validator);
+    expect(read.ok).toBe(true);
+    if (!read.ok) return;
+    const v = planVerdict(read.plan, context);
+    const pic = checkPicture(read.plan, v, context);
+    expect(pic.headline).toMatch(/mistakes\. The worst: /);
+    expect(pic.headline).not.toMatch(/capacitor/);
+    expect(pic.headline).toMatch(/5 V signal goes to a 3\.3 V pin|LED has no resistor/);
+  });
 });
