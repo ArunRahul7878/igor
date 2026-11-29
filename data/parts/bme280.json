@@ -188,6 +188,11 @@
     ],
     "default_address": "0x76",
     "address_select": "SDO pin: low or unconnected = 0x76, high = 0x77.",
+    "address_pin": {
+      "pin": "SDO",
+      "low": "0x76",
+      "high": "0x77"
+    },
     "id_register": {
       "reg": "0xD0",
       "expect": [

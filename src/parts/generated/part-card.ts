@@ -19,6 +19,23 @@ addresses: [string, ...(string)[]]
  */
 default_address: string
 address_select?: string
+/**
+ * Present when a pin of this part selects the address. Tied to a logic-high rail it gives `high`, tied to ground it gives `low`; left unconnected the part answers at default_address. Lets a fix be a wire.
+ */
+address_pin?: {
+/**
+ * Pin id on this card.
+ */
+pin: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+low: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+high: string
+}
 id_register: (null | {
 /**
  * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.

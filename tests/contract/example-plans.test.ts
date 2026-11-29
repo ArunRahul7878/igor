@@ -113,9 +113,8 @@ describe("starter plans: real checkPlan findings", () => {
       "warning:SUPPLY_MARGINAL:U2",
     ]);
     const clash = r.problems.find((p) => p.code === "I2C_ADDRESS_CLASH");
-    // GAP: the fix is a set-param (address 0x69), not a wire from U2.AD0 to 3V3.
-    // Owner: src/rules/rules/i2c.ts, checkAddresses (fix ops).
-    expect(clash?.fix?.ops).toEqual([{ op: "set-param", ref: "U2", key: "address", value: "0x69" }]);
+    // The card names AD0 as the select pin, so the fix is a wire, not a parameter.
+    expect(clash?.fix?.ops).toEqual([{ op: "add-connection", from: "U2.AD0", to: "board.3V3" }]);
     expect(r.buildable).toBe(false);
   });
 });

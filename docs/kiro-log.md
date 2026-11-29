@@ -287,3 +287,10 @@ Fixed by a Claude Sonnet agent (not Kiro), in code built by Kiro (`src/rules/rul
 - Seed: 975757180, shrunk 43 times to two SG90 servos on VIN with no capacitor.
 - Cause: `LoadChecker.run()` walked the parts in plan order and `capFix` took the next free ref (C1, C2) while doing so, so reordering the parts swapped the refs in the offered fixes. It only showed once a capacitor card existed (`capacitor-electrolytic`), because before that `capFix` returned no fix.
 - Fix: walk the parts sorted by ref. Regression test: `tests/fixtures/counterexamples/bulk-cap-fresh-ref-order.test.ts`.
+
+## 2026-11-29 - post-spec fix by a Claude Sonnet agent, to be reviewed by Kiro: I2C address clash fix is a wire
+
+- Gap: `I2C_ADDRESS_CLASH` offered `set-param address`, which changes nothing on the bench.
+- Change: new optional, additive card field `interface.address_pin` (`pin`, `low`, `high`) in `part-card.schema.json`, `key-order.ts` and the generated types. Filled for `mpu6050-gy521` (AD0: 0x68 / 0x69) and `bme280` (SDO: 0x76 / 0x77), values from the datasheets already listed on the cards. In `rules/i2c.ts` the effective address of such a part follows the net on its select pin (3V3 gives `high`, ground gives `low`, open gives `default_address`), and the fix is `add-connection` from the select pin to the rail, offered only while the pin is open.
+- Parts with no select pin (the SSD1306's resistor position) keep the `set-param` fix; the director's text said "offer no fix" there, which would break the existing 9.3 tests, so this is left for review.
+- Tests: `src/rules/i2c-address-pin.test.ts`, contract test for `dual-mpu6050`.

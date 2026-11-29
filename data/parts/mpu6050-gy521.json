@@ -179,6 +179,11 @@
     ],
     "default_address": "0x68",
     "address_select": "AD0 pin: low or unconnected = 0x68, tied to 3V3 = 0x69.",
+    "address_pin": {
+      "pin": "AD0",
+      "low": "0x68",
+      "high": "0x69"
+    },
     "id_register": {
       "reg": "0x75",
       "expect": [

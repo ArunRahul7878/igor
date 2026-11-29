@@ -131,9 +131,10 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
     union: [
       {
         object: {
-          keys: ["type", "addresses", "default_address", "address_select", "id_register", "pullups_onboard", "max_khz", "note"],
+          keys: ["type", "addresses", "default_address", "address_select", "address_pin", "id_register", "pullups_onboard", "max_khz", "note"],
           tags: { type: "i2c" },
           props: {
+            address_pin: { object: { keys: ["pin", "low", "high"] } },
             id_register: { object: { keys: ["reg", "expect", "other_values"] } },
             pullups_onboard: { object: { keys: ["present", "ohms", "to"] } },
           },

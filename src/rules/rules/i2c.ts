@@ -301,7 +301,28 @@ class I2cChecker {
   // 9.2, 9.3 addresses
   // -------------------------------------------------------------------------
 
+  /** The select pin of a part, its net, and the level that net holds. Null when the card has no select pin. */
+  private selectState(p: I2cPart): { pin: Pin; net: Net | undefined; level: "high" | "low" | "open" | "other" } | null {
+    const sel = p.iface.address_pin;
+    if (sel === undefined) return null;
+    const pin = p.part.pins.find((q) => q.id === sel.pin);
+    if (pin === undefined) return null;
+    const net = this.netOfPin(p.part.ref, pin);
+    if (net === undefined || net.members.length <= 1) return { pin, net, level: "open" };
+    if (net.klass === "supply-3v3") return { pin, net, level: "high" };
+    if (net.klass === "ground") return { pin, net, level: "low" };
+    return { pin, net, level: "other" };
+  }
+
   private addressOf(p: I2cPart): string {
+    const state = this.selectState(p);
+    const sel = p.iface.address_pin;
+    if (state !== null && sel !== undefined) {
+      // The wire on the select pin decides the address, not a plan parameter.
+      if (state.level === "high") return sel.high;
+      if (state.level === "low") return sel.low;
+      return p.iface.default_address;
+    }
     const params = p.part.entry.params as { [k: string]: unknown } | undefined;
     const set = params?.address;
     if (typeof set === "string" && p.iface.addresses.some((a) => a.toLowerCase() === set.toLowerCase())) {
@@ -342,7 +363,23 @@ class I2cChecker {
           q.sda.map((pin) => `${q.part.ref}.${pin.id}`),
         );
         let fix: Fix | null = null;
-        if (alt !== undefined) {
+        let wireText = "";
+        const sel = p.iface.address_pin;
+        if (sel !== undefined) {
+          // A select pin: the fix is a wire from that pin to the rail that gives a free address.
+          const state = this.selectState(p);
+          const level = alt === undefined ? null : alt.toUpperCase() === sel.high.toUpperCase() ? "high" : alt.toUpperCase() === sel.low.toUpperCase() ? "low" : null;
+          const rail = level === "high" ? this.railLabel("3V3") : level === "low" ? this.railLabel("GND") : null;
+          if (alt !== undefined && state !== null && state.level === "open" && rail !== null) {
+            fix = {
+              id: `i2c-address:${p.part.ref}:${alt}`,
+              summary: `Connect ${p.part.ref}.${state.pin.id} to ${rail} so ${p.part.ref} answers at ${alt}.`,
+              ops: [{ op: "add-connection", from: `${p.part.ref}.${state.pin.id}`, to: `board.${rail}` }],
+            };
+            taken.add(alt.toUpperCase());
+            wireText = `Wire ${p.part.ref}.${state.pin.id} to ${rail}`;
+          }
+        } else if (alt !== undefined) {
           fix = {
             id: `i2c-address:${p.part.ref}:${alt}`,
             summary: `Give ${p.part.ref} the address ${alt}.`,
@@ -357,7 +394,7 @@ class I2cChecker {
           message:
             fix === null
               ? `${refs.join(" and ")} both answer at ${address} on the same I2C wires, so neither can be told apart. Leave one of them off this bus.`
-              : `${refs.join(" and ")} both answer at ${address} on the same I2C wires. Set ${p.part.ref} to ${alt ?? ""}: ${select ?? "see the part's address setting"}.`,
+              : `${refs.join(" and ")} both answer at ${address} on the same I2C wires. ${wireText === "" ? `Set ${p.part.ref} to ${alt ?? ""}` : `${wireText} to make it answer at ${alt ?? ""}`}: ${select ?? "see the part's address setting"}.`,
           reason: `Two parts on one SDA net have the effective address ${address}.`,
           fix,
         });
