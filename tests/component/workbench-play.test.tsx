@@ -76,7 +76,7 @@ describe("A powered bench responds to its inputs", () => {
     expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(0);
     slide("U1.moisture_pct", 10);
     // The plan waits 10 s before it acts: the wait runs on screen and "Skip" ends it.
-    expect(screen.getByTestId("waiting-0").textContent).toMatch(/Waiting 10 s of 10 s/);
+    expect(screen.getByTestId("waiting-0").textContent).toMatch(/10 s left of 10 s/);
     expect(half(0)).toBe("otherwise");
     expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(0);
     fireEvent.click(screen.getByTestId("skip-wait"));

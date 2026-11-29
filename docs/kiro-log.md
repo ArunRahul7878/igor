@@ -886,3 +886,12 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - The interim `trueHarms()` filter is gone. `damageOf` returns the planner's structured `Harm` from `harmsOf`, and `damageWords` words it by `kind` (a rail short names the two rails; the others replace node keys and refs with the plan's words). A wrong placement that harms nothing shows "Harmless." plus the planner's `consequenceOf` ("The LED would not light."), else "The build would not work like this."
 - Real parts: the rules' blanket "A part in backwards can be damaged." is replaced per part by what the planner says for that part reversed (`reversedOutcome`): "can be damaged" for a harm, "will not work; it is not harmed" otherwise.
 - Tests use the real exports on the example builds: LED at e17, resistor at e20, LED turned round (each harmless with its consequence line), GND wire onto the 3V3 strip and the resistor bypassed (both harm).
+
+## 2026-11-29 - workbench 7: powered panel, the plan's wait, harm sentences
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- Powered panel: controls first (directly under the board), the Hold/Sound buttons, the outputs on one line, then the rule sentences compact. Actions are said in plain words with units read from the card's parameter keys (`off_ms`, `for_s`, `count`): "buzzer beeps every 2 s", "buzzer quiet for 10 minutes". The buzzer's `for_s` is seconds.
+- A rule's `for_ms` wait runs on screen: "The plan waits: N s left of 10 s" with Skip. The lab takes the elapsed time as the reading `@waited_ms` (`WAITED_MS` in `src/lab/rules-run.ts`; a rule still waiting has not acted, `RuleFire.waiting`); with no such reading it shows the steady state as before.
+- Harm sentences read as clauses ("it shorts the 3V3 supply straight to GND", "the LED would sit straight between pin D26 and GND with no resistor in the loop"). Summary says "Built as planned. Safe to power. N checks assume healthy parts." when every check passes and some are assumed.
+- Component test: a hole already drawn at 32 px is picked by the first probe tap (`tests/component/workbench-firsttap.test.tsx`).

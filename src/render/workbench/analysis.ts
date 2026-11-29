@@ -160,14 +160,21 @@ export function reversedOutcome(spec: BenchSpec, ref: string): "harm" | "will-no
 /** A planner harm in plain words ("it shorts the 3V3 supply straight to GND"), from its structured kind and the nodes in its text. */
 export function damageWords(spec: BenchSpec, harm: Harm): string {
   if (harm.kind === "rail-short") {
-    const m = /^(\S+) joined to (\S+?):/.exec(harm.text);
+    const m = /^(rail:[^\s:]+) joined to (rail:[^\s:]+)/.exec(harm.text);
     if (m !== null) return `it shorts ${railName(spec, m[1])} straight to ${railName(spec, m[2])}`;
   }
   const refs = new Set(spec.plan.parts.map((p) => p.ref));
   const said = harm.text
     .replace(/\b(?:part:[A-Za-z0-9_]+\.[A-Za-z0-9_]+|board:[A-Za-z0-9_]+|rail:[A-Za-z0-9_.]+)/g, (k) => railName(spec, k))
     .replace(/\b([A-Z]+\d+)(?:'s)?\b/g, (m, r: string) => (refs.has(r) ? (m.endsWith("'s") ? `${spec.words.part(r)}'s` : spec.words.part(r)) : m));
-  return said;
+  // Each kind's text reads as a clause after "Once powered, ".
+  switch (harm.kind) {
+    case "pin-short":
+    case "level": return said.replace(" tied straight", " is tied straight");
+    case "no-series-limit": return said.replace(" straight between", " would sit straight between");
+    case "capacitor-reversed": return said.replace(" reversed across", " is reversed across");
+    default: return said;
+  }
 }
 
 function railName(spec: BenchSpec, key: string): string {

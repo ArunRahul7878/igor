@@ -1210,6 +1210,12 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
         </div>
       )}
       <ul className="mt-1.5 flex flex-wrap gap-x-4 text-[14px] font-semibold text-[#9fe08c]" data-testid="run-state">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      {views.filter((v) => v.waiting).slice(0, 1).map((v) => (
+        <p key={v.index} className="mt-1 flex items-center justify-between gap-2 rounded-lg bg-[#0f1311] px-2.5 py-1 text-[14px] font-semibold text-[#f6d48a]" data-testid={`waiting-${v.index}`}>
+          <span>The plan waits: {Math.max(1, Math.ceil((v.holdMs - waitedMs) / 1000))} s left of {Math.round(v.holdMs / 1000)} s</span>
+          <button type="button" className="min-h-9 rounded-md border border-[#f2b33d] px-3 text-[13px] font-bold text-[#f2b33d]" onClick={onSkip} data-testid="skip-wait">Skip</button>
+        </p>
+      ))}
       {views.length === 0 ? <p className="mt-1 text-[14px] leading-snug text-[#ebe7db]">{summary}</p> : (
         <ul className="mt-1 space-y-1 border-t border-[#2a322e] pt-1" data-testid="rules">
           {views.map((v) => (
@@ -1223,12 +1229,6 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
                   <span data-half="otherwise" className={v.active === "otherwise" ? "rounded bg-[#2d4a26] px-1 font-bold text-[#c8f2b8]" : "text-[#9ba39c]"}>otherwise {v.otherwise}</span>
                 </>}
               </span>
-              {v.waiting && (
-                <span className="mt-0.5 flex items-center gap-2 pl-2 text-[13px] font-semibold text-[#f6d48a]" data-testid={`waiting-${v.index}`}>
-                  Waiting {Math.max(1, Math.ceil((v.holdMs - waitedMs) / 1000))} s of {Math.round(v.holdMs / 1000)} s
-                  <button type="button" className="min-h-9 rounded-md border border-[#f2b33d] px-3 text-[13px] font-bold text-[#f2b33d]" onClick={onSkip} data-testid="skip-wait">Skip</button>
-                </span>
-              )}
             </li>
           ))}
         </ul>

@@ -154,7 +154,7 @@ describe("Workbench: only a real harm is called a harm", () => {
     const at = pall[wire.id] as { from: string; to: string };
     const r = reactionOf(plant, wire.id, { from: at.from, to: at.to.replace("L-", "L+") });
     expect(r.tone).toBe("damaging");
-    expect(r.consequence).toMatch(/shorts/);
+    expect(r.consequence).toMatch(/it shorts the 3V3 supply straight to GND\. Move it/);
   });
 
   it("the resistor bypassed so the LED has no limit in its loop is a harm", () => {
@@ -164,7 +164,7 @@ describe("Workbench: only a real harm is called a harm", () => {
     const at = all[wire.id] as { from: string; to: string };
     const r = reactionOf(spec, wire.id, { from: at.from, to: led.legs[0].hole });
     expect(r.tone).toBe("damaging");
-    expect(r.consequence).toMatch(/no resistor/);
+    expect(r.consequence).toMatch(/the LED would sit straight between .* with no resistor in the loop\. Move it/);
   });
 });
 
