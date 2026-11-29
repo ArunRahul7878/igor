@@ -552,6 +552,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
             onClose={() => { setSheet(false); setPointRow(null); }}
             onPower={() => { setPowered(true); setTool("build"); setSelected(null); setReaction(null); setFocus(null); setPointRow(null); setSheet(false); }}
             onShow={(id) => { setSheet(false); setPointRow(null); setFocus({ kind: "item", id }); }}
+            onMove={(r) => { setSheet(false); setPointRow(null); moveIt(r); }}
             spec={spec}
           />
         ) : panel}</div>
@@ -924,9 +925,9 @@ function stepHint(spec: BenchSpec, id: string): ReactNode {
   return t === null ? null : <p className="mt-1 text-[13.5px] leading-snug text-[#a9b1aa]">{t}</p>;
 }
 
-function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, onClose, onPower, onShow, spec }: {
+function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, onClose, onPower, onShow, onMove, spec }: {
   check: ReturnType<typeof powerCheck>; real: boolean; pointRow: string | null; setPointRow: (id: string | null) => void;
-  answers: Record<string, boolean>; setAnswer: (id: string, v: boolean) => void; onClose: () => void; onPower: () => void; onShow: (id: string) => void; spec: BenchSpec;
+  answers: Record<string, boolean>; setAnswer: (id: string, v: boolean) => void; onClose: () => void; onPower: () => void; onShow: (id: string) => void; onMove: (r: Reaction) => void; spec: BenchSpec;
 }) {
   const passes = check.passing.length;
   const fails = check.wrongReads;
@@ -943,12 +944,14 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
       <p className="text-[12px] font-bold uppercase tracking-wide text-[#9ba39c]">Ready to power? · {passes}/{check.rows.length} checks pass{!real && check.cannotSimulate.length > 0 ? `, ${check.cannotSimulate.length} cannot be simulated yet` : ""}</p>
       <p className="mt-0.5 text-[16px] font-semibold leading-snug text-[#ebe7db]" data-testid="power-summary">{check.summary}</p>
       {check.wrong.length > 0 && (
-        <ul className="mt-1.5 space-y-1">
+        <ul className="mt-1.5 space-y-1" data-testid="power-wrong">
           {check.wrong.map((w) => (
-            <li key={w.id}>
-              <button type="button" onClick={() => onShow(w.id)} className={`w-full rounded-lg border px-2.5 py-1.5 text-left text-[13.5px] leading-snug ${w.tone === "damaging" ? "border-[#e5604d] text-[#ffd9d2]" : "border-[#f6d48a] text-[#f6d48a]"}`}>
-                {w.sentence}
-              </button>
+            <li key={w.id} className={`rounded-lg border px-2.5 py-1.5 text-[13.5px] leading-snug ${w.tone === "damaging" ? "border-[#e5604d] text-[#ffd9d2]" : "border-[#f6d48a] text-[#f6d48a]"}`}>
+              <p>{w.sentence} {w.consequence ?? ""}</p>
+              <div className="mt-1 flex gap-2">
+                <Btn primary onClick={() => onMove(w)}>Move it</Btn>
+                <Btn onClick={() => onShow(w.id)}>Show me</Btn>
+              </div>
             </li>
           ))}
         </ul>

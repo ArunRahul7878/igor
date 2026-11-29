@@ -30,9 +30,8 @@ describe("Workbench: ready to power", () => {
     }
   });
 
-  it.each(specs.map((s) => [s.id, s] as const))("%s: a wire end left in an empty strip blocks power when the lab decides the reading, and is never passed when it cannot", (_id, spec) => {
+  it.each(specs.map((s) => [s.id, s] as const))("%s: a wire end on an empty strip is blocked and the wire is named, whatever the lab can read", (_id, spec) => {
     const all = plannedAll(spec);
-    // Wires whose end can go to an empty strip of the other breadboard half: a missing join, never a short.
     const moves = spec.items.flatMap((w) => {
       if (w.kind !== "wire") return [];
       const at = all[w.id];
@@ -41,22 +40,46 @@ describe("Workbench: ready to power", () => {
       return empty === undefined ? [] : [{ id: w.id, placed: { ...all, [w.id]: { from: at.from, to: empty } } }];
     });
     expect(moves.length).toBeGreaterThan(0);
-    const results = moves.map((m) => ({ m, pc: powerCheck(spec, stateOf(m.placed)) }));
-    for (const { pc } of results) {
-      // Whatever the lab cannot decide is listed apart and is never counted as passed.
-      for (const r of pc.cannotSimulate) expect(r.pass).toBeNull();
-      expect(pc.passing.every((r) => r.pass === true)).toBe(true);
-      if (pc.rows.some((r) => r.pass === false)) {
-        expect(pc.canPower).toBe(false);
-        expect(pc.summary).toMatch(/^Not yet/);
-      }
+    for (const m of moves) {
+      const pc = powerCheck(spec, stateOf(m.placed));
+      expect(pc.canPower, m.id).toBe(false);
+      expect(pc.summary).toMatch(/^Not yet/);
+      expect(pc.summary).not.toMatch(/Safe to power/);
+      expect(pc.wrong.some((w) => w.id === m.id), `${m.id} is named`).toBe(true);
     }
-    const blocked = results.filter((x) => x.pc.rows.some((r) => r.pass === false));
-    // Some builds' wires only reach parts the lab has no model of, so a wire moved there reads unknown; at least the planner's own reaction names it.
-    if (blocked.length === 0) {
-      const named = results.some((x) => x.pc.wrong.some((w) => w.id === x.m.id));
-      expect(named).toBe(true);
+  });
+
+  it.each(specs.map((s) => [s.id, s] as const))("%s: a part moved one column over, onto a different strip, is blocked", (_id, spec) => {
+    const all = plannedAll(spec);
+    let tried = 0;
+    for (const item of spec.items) {
+      if (item.kind !== "part") continue;
+      const at = all[item.id];
+      if (isWirePlaced(at)) continue;
+      const leg = at.legs[0];
+      const m = /^([AB])\.([a-j])(\d+)$/.exec(leg.hole);
+      if (m === null) continue;
+      const moved = `${m[1]}.${m[2]}${Number(m[3]) + 1}`;
+      if (stripHoles(spec, moved).every((h) => h !== leg.hole) === false) continue;
+      if (occupant(spec, all, moved) !== null) continue;
+      const placed = { ...all, [item.id]: { legs: at.legs.map((l, i) => (i === 0 ? { pin: l.pin, hole: moved } : l)) } };
+      const pc = powerCheck(spec, stateOf(placed));
+      if (pc.wrong.length === 0 && pc.canPower) continue; // the move happened to keep the plan's join
+      tried++;
+      expect(pc.canPower, item.id).toBe(false);
     }
+    if (spec.id === "blink-button" || spec.id === "plant-alarm") expect(tried).toBeGreaterThan(0);
+  });
+
+  it.each(specs.map((s) => [s.id, s] as const))("%s: a wire end in another hole of its own strip is fine", (_id, spec) => {
+    const all = plannedAll(spec);
+    const w = spec.items.find((i) => i.kind === "wire" && !/[LR][+-]/.test(i.from) && !/[LR][+-]/.test(i.to) && stripHoles(spec, i.from).some((h) => h !== i.from && occupant(spec, all, h) === null));
+    if (w === undefined || w.kind !== "wire") return;
+    const free = stripHoles(spec, w.from).find((h) => h !== w.from && occupant(spec, all, h) === null) as string;
+    const pc = powerCheck(spec, stateOf({ ...all, [w.id]: { from: free, to: w.to } }));
+    expect(pc.wrong).toEqual([]);
+    expect(pc.canPower).toBe(true);
+    expect(pc.summary).toMatch(/^Built as planned\./);
   });
 });
 

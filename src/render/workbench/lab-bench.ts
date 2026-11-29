@@ -12,7 +12,7 @@ import { flatSteps, modeOf, readGateAt, readProbes, runState } from "../../lab";
 import type { LabContext, MeterMode, Reading, RunState } from "../../lab";
 import { expectWords } from "../../planner";
 import { deRef } from "../planner-guide";
-import { asBuiltGuide, damageOf, damageWords, nodeName, remaining, wrongItems } from "./analysis";
+import { asBuiltGuide, damageOf, damageWords, isComplete, nodeName, remaining, wrongItems } from "./analysis";
 import type { Reaction } from "./analysis";
 import type { BenchSpec } from "./spec";
 import type { BenchState, Placed } from "./state";
@@ -190,14 +190,24 @@ function gateTitle(spec: BenchSpec, g: GuideGate): string {
 }
 
 /**
- * Why power must stay off, in words, or null: the planner's Damaging_Fault test on
- * the bench as built (against the same items where the plan puts them), then
- * anything not on the bench yet. Real mode has no as-built circuit to test.
+ * Why power must stay off, in words, or null. Three sources, in this order:
+ *   1. the planner's Damaging_Fault test on the bench as built (against the same items where the plan puts them);
+ *   2. the planner's replay: every placed item whose connection is not where the plan joins it, and a bench whose
+ *      nets differ from the planned nets (the lab never decides this: its "unknown" only changes how a reading is shown);
+ *   3. anything not on the bench yet.
+ * Real mode has no as-built circuit to test.
  */
 export function powerBlock(spec: BenchSpec, state: BenchState): string | null {
   if (state.mode !== "real") {
     const why = damageOf(spec, state.placed);
     if (why !== null) return `Not yet: ${damageWords(spec, why)}.`;
+    const wrong = wrongItems(spec, state);
+    if (wrong.length > 0) {
+      const first = wrong[0];
+      const more = wrong.length > 1 ? ` ${wrong.length - 1} more ${wrong.length === 2 ? "placement is" : "placements are"} also wrong.` : "";
+      return `Not yet: ${first.sentence} The build would not work like this.${more}`;
+    }
+    if (remaining(spec, state).length === 0 && !isComplete(spec, state)) return "Not yet: what is on the bench does not join what the plan joins, so it would not work.";
   }
   const missing = remaining(spec, state).length;
   if (missing > 0) return `Not yet: ${missing} ${missing === 1 ? "thing is" : "things are"} still to ${state.mode === "real" ? "mark done" : "place"}.`;
@@ -246,8 +256,8 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
   if (block !== null) summary = block;
   else if (wrongReads > 0) summary = `Not yet: ${wrongReads} ${wrongReads === 1 ? "check reads" : "checks read"} wrong on the bench as built.`;
   else if (real && open > 0) summary = `Do the ${open} meter ${open === 1 ? "check" : "checks"} below first.`;
-  else if (open > 0) summary = `Safe to power. ${open} ${open === 1 ? "check" : "checks"} IGOR cannot simulate yet; the rest pass.`;
-  else summary = "Every check passes. Safe to power.";
+  else if (open > 0) summary = `Built as planned. Safe to power. ${open} ${open === 1 ? "check" : "checks"} IGOR cannot simulate yet.`;
+  else summary = "Built as planned. Every check passes. Safe to power.";
   return {
     rows,
     passing: rows.filter((r) => r.pass === true),

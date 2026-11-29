@@ -9,7 +9,9 @@
  *    the reaction is not "ok", and the reaction names nets the as-built circuit
  *    really joins (or, when nothing new is joined, nets it really cuts apart).
  * W4 power: whenever the planner's Damaging_Fault test finds harm in the as-built
- *    bench, power is refused.
+ *    bench, power is refused; with no harm it is refused exactly when the bench is not the planned one.
+ * W5 never fine: any single placement that changes the nets is never "safe to power",
+ *    whatever the lab can or cannot read (the planner's replay is the exact source for structure).
  */
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -27,6 +29,7 @@ import {
   placementProblem,
   plannedAll,
   powerBlock,
+  powerCheck,
   reactionOf,
   reduce,
   stripHoles,
@@ -160,7 +163,25 @@ describe("Workbench properties", () => {
         const harm = damage(meteredOf(spec, plannedAll(spec)), meteredOf(spec, placed), { resolved: spec.resolved, elements: spec.elements });
         const block = powerBlock(spec, stateOf(placed));
         if (harm !== null) expect(block).not.toBeNull();
-        else expect(block).toBeNull();
+        else expect(block === null).toBe(isComplete(spec, stateOf(placed)));
+      }),
+      fcParams(),
+    );
+  });
+
+  it("W5: a single placement that changes the nets is never safe to power", () => {
+    fc.assert(
+      fc.property(pickSpec, fc.nat(), fc.nat(), fc.constantFrom<0 | 1>(0, 1), (k, which, holeIndex, end) => {
+        const spec = SPECS[k];
+        const item = spec.items[which % spec.items.length];
+        const at = moved(spec, item.id, HOLES[k][holeIndex % HOLES[k].length], end);
+        fc.pre(at !== null);
+        const placed = { ...plannedAll(spec), [item.id]: at as Placed };
+        fc.pre(!isComplete(spec, stateOf(placed)));
+        expect(powerBlock(spec, stateOf(placed))).not.toBeNull();
+        const pc = powerCheck(spec, stateOf(placed));
+        expect(pc.canPower).toBe(false);
+        expect(pc.summary).toMatch(/^Not yet/);
       }),
       fcParams(),
     );
