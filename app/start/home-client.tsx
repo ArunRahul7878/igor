@@ -205,6 +205,9 @@ function HeroButtons() {
       <Link href="/build/preview" className={btnSecondary}>
         See a full guided build
       </Link>
+      <Link href="/make" className="flex min-h-12 w-full items-center justify-center rounded-lg border-2 border-[#f2b33d] px-5 text-base font-bold text-[#f2b33d]">
+        Start from the parts you have
+      </Link>
     </>
   );
 }

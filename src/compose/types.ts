@@ -69,6 +69,8 @@ export interface Unwired {
   ref: string;
   pin: string;
   why: string;
+  /** The part cannot work without this wire. False for a helper part IGOR adds itself. */
+  blocking: boolean;
 }
 
 export interface Draft {

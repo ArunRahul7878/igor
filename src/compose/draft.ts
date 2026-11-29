@@ -84,8 +84,8 @@ class Drafter {
     return this.resolvedParts?.parts.find((p) => p.ref === ref)?.card ?? null;
   }
 
-  private skip(ref: string, pin: string, why: string): void {
-    this.unwired.push({ ref, pin, why });
+  private skip(ref: string, pin: string, why: string, blocking = true): void {
+    this.unwired.push({ ref, pin, why, blocking });
   }
 
   private wire(ref: string, pin: string, boardLabel: string): void {
@@ -156,11 +156,11 @@ class Drafter {
           break;
         case "anode":
           if (iface.type === "load") this.signal(ref, pin, "drive");
-          else this.skip(ref, pin.id, `${this.names.get(ref) ?? ref} is a helper part: IGOR adds it where it is needed.`);
+          else this.skip(ref, pin.id, `${this.names.get(ref) ?? ref} is a helper part: IGOR adds it where it is needed.`, false);
           break;
         case "cathode":
           if (iface.type === "load" && gnd !== null) this.wire(ref, pin.id, gnd);
-          else this.skip(ref, pin.id, `${this.names.get(ref) ?? ref} is a helper part: IGOR adds it where it is needed.`);
+          else this.skip(ref, pin.id, `${this.names.get(ref) ?? ref} is a helper part: IGOR adds it where it is needed.`, false);
           break;
         case "terminal":
           if (switchToGnd) {
@@ -171,7 +171,7 @@ class Drafter {
             if (pin === terminals[0] && gnd !== null) this.wire(ref, pin.id, gnd);
             else this.rail(ref, pin, "3V3", "supply");
           } else {
-            this.skip(ref, pin.id, `${this.names.get(ref) ?? ref} is a helper part: IGOR adds it where it is needed.`);
+            this.skip(ref, pin.id, `${this.names.get(ref) ?? ref} is a helper part: IGOR adds it where it is needed.`, false);
           }
           break;
         case "bridge-exc+":
