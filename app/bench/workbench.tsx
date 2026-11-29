@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import type { MeterMode } from "../../src/lab";
 import type { BuildGuide, PartPlacement, WirePlacement } from "../../src/render/guide";
 import { BreadboardView } from "../../src/render/breadboard/breadboard-view";
+import { tapFrame } from "../../src/render/workbench/frame";
 import { boundsOf, cameraFrame, holeShortLabel, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
 import type { Box, Point } from "../../src/render/breadboard/geometry";
 import type { SceneState } from "../../src/render/breadboard/scene";
@@ -211,6 +212,9 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     const buildBox = () =>
       boundsOf(pts([...spec.boardPins.map((p) => p.hole), ...spec.items.flatMap((i) => holesOf(plannedAll(spec)[i.id])), ...Object.values(state.placed).flatMap(holesOf)]), 2 * PITCH, sceneBox(grid));
     let focusBox: Box;
+    // Phone framing: where the next tap is wanted, and whether this view is for tapping at all.
+    let prefer: { x: number; y: number } | null = null;
+    let tapping = false;
     const stageBox = (stageIndex: number, extra: string[] = []) => {
       const items = spec.items.filter((i) => i.stageIndex === stageIndex);
       const holes = [...items.flatMap((i) => holesOf(plannedAll(spec)[i.id])), ...items.flatMap((i) => (state.placed[i.id] ? holesOf(state.placed[i.id]) : [])), ...extra];
@@ -220,21 +224,38 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     else if (sheet && pointRow !== null && check !== null) {
       const row = check.rows.find((r) => r.gateId === pointRow);
       focusBox = row === undefined || row.holes.length === 0 ? buildBox() : boundsOf(pts(row.holes), 4 * PITCH, sceneBox(grid));
+    } else if (tool === "meter") {
+      tapping = true;
+      focusBox = buildBox();
+      if (meter.red !== null && meter.black === null) prefer = holeXY(meter.red);
+      else {
+        const all = Object.values(state.placed).flatMap(holesOf);
+        if (all.length > 0) {
+          const b = boundsOf(pts(all), 0, sceneBox(grid));
+          prefer = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        }
+      }
     } else if (powered) focusBox = buildBox();
     else if (selItem !== undefined) {
+      tapping = !real;
       const own = state.placed[selItem.id] ? holesOf(state.placed[selItem.id]) : [];
       const extra = [...own, ...(pendingEnd ? [pendingEnd] : [])];
       focusBox = state.hints || fixFor !== null
         ? boundsOf(pts([...holesOf(plannedAll(spec)[selItem.id]), ...extra]), 5 * PITCH, sceneBox(grid))
         : stageBox(selItem.stageIndex, extra);
+      // The window is centred where the next tap goes (a wire's first end, then its second), with or without ghosts:
+      // "Let me try" hides the holes, not the neighbourhood, because a hand-sized hole needs a close view.
+      if (selItem.kind === "wire") prefer = holeXY(pendingEnd === null ? selItem.from : selItem.to);
+      else focusBox = boundsOf(pts(holesOf(plannedAll(spec)[selItem.id])), 1.5 * PITCH, sceneBox(grid));
     } else if (reaction !== null && reaction.tone !== "ok") {
       const at = state.placed[reaction.id];
       focusBox = boundsOf(pts([...(at ? holesOf(at) : []), ...reaction.fixHoles]), 4 * PITCH, sceneBox(grid));
     } else focusBox = buildBox();
-    return cameraFrame(grid, focusBox, aspect, 18 * PITCH, 16 * PITCH);
+    const natural = cameraFrame(grid, focusBox, aspect, 18 * PITCH, 16 * PITCH);
+    return tapping && !whole && !sheet ? tapFrame(grid, natural, focusBox, prefer, size) : natural;
     // The camera follows what the person is doing, not every reading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [whole, sheet, pointRow, powered, selected, hasPending, fixFor, reactionId, workStage, aspect, state.hints, spec]);
+  }, [whole, sheet, pointRow, powered, selected, hasPending, pendingEnd, fixFor, reactionId, workStage, aspect, state.hints, spec, tool, meter.red, meter.black, size.w, real]);
 
   // ---- actions -------------------------------------------------------------
   const clearTransient = () => {

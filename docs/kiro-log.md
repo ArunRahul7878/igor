@@ -711,3 +711,11 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - "Ready to power?" lists three groups: checks that pass (assumed ones tagged "assumed: part not measured yet"), checks IGOR cannot simulate yet (count plus an expandable list; never counted as passed, never blocking), and wrong or missing (blocks). Real parts mode keeps the flat list the person answers.
 - plant-alarm built correctly: power allowed, `runState.alive` true, 17 checks listed as not simulable. A damaging mistake (a two-legged part turned round) still refuses.
 - Consequence: the old fallback decided some checks the lab cannot (e.g. I2C wires into the MPU6050). A wire left in an empty strip there is now `unknown`, so it does not block; the planner's reaction still names the wire. Blink + button now says "Safe to power" with 1 check IGOR cannot simulate (board pin), not "Every check passes".
+
+## 2026-11-29 - workbench 3, task 3: phone tap targets
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- New `src/render/workbench/frame.ts` (`MIN_HOLE_PX = 32`, `tapFrame`, `pitchPx`). When a tray item is selected (virtual mode) or the meter is on, the view frames itself so one hole pitch is at least 32 CSS px, centred on where the next tap goes: a part's footprint, a wire's first end and, after the first tap, its second end. With nothing selected the whole-build view returns. No pan or zoom gesture was added; the existing "Whole board" button is unchanged. A view already at 32 px or more (a wide screen) is left as it was. A tap resolves to the nearest hole within 0.95 hole pitch (30 px at the framed zoom).
+- "Let me try" still hides the ghost holes but frames the same neighbourhood, because a hand-sized hole needs a close view.
+- `tests/component/workbench-phone.test.tsx`: at 390 px wide every item of blink-button is placed by taps alone (ghosts on, then ghosts off), each tap asserted at 32 px or more a hole and the hole inside the view; the meter frames itself; nothing selected returns to the whole view.
