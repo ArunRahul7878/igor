@@ -3,7 +3,7 @@
  * trusted only when its trust level is "verified" and its `verified` flag is true.
  * Nothing here writes a trust field. Pure.
  */
-import type { IGORPartCard, IGORPlan, Library } from "../parts";
+import type { IGORBoardProfile, IGORPartCard, IGORPlan, Library } from "../parts";
 import { sortUnverified } from "./envelope";
 import type { UnverifiedEntry } from "./envelope";
 
@@ -49,6 +49,17 @@ function factForCard(card: IGORPartCard): string {
     return `Card "${card.id}" was tested by builders but no person has verified it against the datasheet. Its pin and voltage facts may be wrong.`;
   }
   return `Card "${card.id}" is imported data (${level}). No person has verified its pin and voltage facts against the datasheet.`;
+}
+
+/** Entry for a board profile, which carries the same trust block as a card. Empty when it is verified. */
+export function unverifiedForBoard(board: IGORBoardProfile): UnverifiedEntry[] {
+  if (isVerifiedCard(board)) return [];
+  return [
+    {
+      id: board.id,
+      fact: `Board profile "${board.id}" (${levelOf(board)}) has not been verified by a person against the board and its datasheet.`,
+    },
+  ];
 }
 
 /** One entry per distinct card id in `ids` that is in the library and not verified. Unknown ids are skipped. */

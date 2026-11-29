@@ -111,27 +111,27 @@ Conventions that apply to every task:
     - _Requirements: 8.1, 8.2_
 
 - [ ] 4. Lookup tools, `validate_part_card`, and no trust gained
-  - [ ] 4.1 Implement `find_part`, `get_part`, `get_board`
+  - [x] 4.1 Implement `find_part`, `get_part`, `get_board`
     - Files: `src/connect/tools/find-part.ts`, `get-part.ts`, `get-board.ts`, and a test file next to each.
     - Exports: `findPartTool(input, lib, ctx)`, `getPartTool(input, lib, ctx)`, `getBoardTool(input, lib, ctx)`.
     - `find_part` uses `findByText` and returns id, match reason and `trust_level` for each match, in the order `findByText` gives. `get_part` uses `findById` and returns the card unchanged; a missing id returns `{ found: false, id }`. `get_board` returns the profile by id or the default; a missing id returns `{ found: false, id }`. Unverified cards add `unverified` entries. Add no field beyond the schema.
     - Tests: each tool's found, not found, and garbage-input cases; returned card deep-equals the one in the library; unverified card listed.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 2.4_
 
-  - [ ] 4.2 Implement `validate_part_card`
+  - [x] 4.2 Implement `validate_part_card`
     - Files: `src/connect/tools/validate-part-card.ts`, `src/connect/tools/validate-part-card.test.ts`.
     - Export: `validatePartCardTool(input, lib, ctx)`.
     - Call `validateDocument` and `runIntegrityChecks`; return `{ passed, schema_issues, integrity_issues }` with path, code, message, never a card. Always list the draft in `unverified` with the fact that it is an unverified draft. A draft that carries a verified flag gets an issue with the stable code `DRAFT_CLAIMS_VERIFIED` and the flag is never repeated as `true`. Do not store the draft. Take a structural snapshot of `lib` before and after (deep-compare); if it changed, return an `errorResult` with no validation fields and leave nothing changed. Do not call `resetToUnverified` on the shared library.
     - Tests: valid draft; invalid draft; verified-claiming draft; library snapshot unchanged; the abort path via an injected library whose accessor mutates (test-local), asserting an error result and an unchanged library; output contains no `verified: true` key anywhere.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
 
-  - [ ] 4.3 Write property test for no trust gained (Property 4, C3)
+  - [x] 4.3 Write property test for no trust gained (Property 4, C3)
     - File: `tests/property/c3-no-trust-gained.property.test.ts`.
     - **Property 4: No trust is gained in transit**
     - Generate with `arbCard` (including `imported` trust and drafts claiming verified) and `arbPlan`. For each tool call with valid input, collect every `verified: true` and verified `trust.level` in the result. Each must exist for the same card id in a reference fixture library or in the call's own input. Every unverified card or plan ref reachable from the call must appear in `unverified`. The oracle is a separate walk over the output JSON, not the handler's own helper. At least 100 cases.
     - **Validates: Requirements 2.6, 2.7, 2.8, 2.9, 7.3, 7.4, 7.6**
 
-  - [ ] 4.4 Append the `docs/kiro-log.md` entry for group 4
+  - [x] 4.4 Append the `docs/kiro-log.md` entry for group 4
     - File: `docs/kiro-log.md`.
     - _Requirements: 2.8_
 
