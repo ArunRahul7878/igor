@@ -17,7 +17,9 @@
 import type { GuideGate } from "../parts";
 import { gridOf } from "../planner";
 import { stripOfHole } from "./breadboard";
-import { circuitAt, flatSteps, stepOfGate } from "./build";
+import { circuitAt, flatSteps, poweredAt, stepOfGate } from "./build";
+import { circuitFromBench } from "./circuit";
+import type { Bench } from "./connectivity";
 import type { AssumedFact, MeterMode } from "./circuit";
 import { simulateRun } from "./devices";
 import type { RunState } from "./devices";
@@ -37,6 +39,12 @@ export interface BenchState {
   readonly fault?: PlannerFault | null;
   /** Force USB in or out; default follows the guide's plug-in and unplug steps up to `step`. */
   readonly powered?: boolean;
+  /**
+   * The bench as the person built it (what sits in which hole), in place of the guide's own build. A gate is then read on this
+   * circuit; with `ctx.assume = "healthy"` it takes the planner's expected reading only where this circuit is the plan on
+   * every net the probes reach (by the plan's own netlist).
+   */
+  readonly bench?: Bench;
   /** Values of sensor readings (`REF.reading`) for `runState`: what the plan's rules see. */
   readonly readings?: ReadonlyMap<string, number>;
 }
@@ -82,12 +90,12 @@ function verdictOf(pass: boolean | null, reading: Reading | null): Verdict {
  * One planner gate read where the guide puts it (as built up to its own step), with `fault` injected
  * (default none). Which part is held follows the gate's own user action. A gate the guide does not have is `unknown`.
  */
-export function readGateAt(ctx: LabContext, gateId: string, state: Pick<BenchState, "fault"> = {}): GateReading {
+export function readGateAt(ctx: LabContext, gateId: string, state: Pick<BenchState, "fault" | "bench"> = {}): GateReading {
   const gate: GuideGate | undefined = ctx.guide.gates.find((g) => g.id === gateId);
   if (gate === undefined) {
     return { simulated: true, gateId, mode: null, reading: null, verdict: "unknown", basis: "solved", missing: `The guide has no gate ${gateId}.`, fact: null, words: null, assumed: [], note: `The guide has no gate ${gateId}.` };
   }
-  const r = readGate(ctx, gate, state.fault ?? null);
+  const r = readGate(ctx, gate, state.fault ?? null, state.bench);
   return { simulated: true, gateId, mode: r.mode, reading: r.reading, verdict: verdictOf(r.pass, r.reading), basis: r.basis, missing: r.missing, fact: r.fact, words: r.words, assumed: r.assumed, note: r.note };
 }
 
@@ -101,9 +109,14 @@ export function readProbes(ctx: LabContext, red: string, black: string, mode: Me
   const steps = flatSteps(ctx.guide);
   const step = state.step ?? steps.length - 1;
   const opts = { ...(state.held !== undefined ? { held: state.held } : {}), ...(state.powered !== undefined ? { powered: state.powered } : {}) };
-  const plain = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, step, state.fault ?? null, opts);
+  const powered = state.powered ?? poweredAt(steps, step);
+  const build = (assume?: "healthy") =>
+    state.bench !== undefined
+      ? circuitFromBench(state.bench, ctx.library, ctx.profile, { ...(state.held !== undefined ? { held: state.held } : {}), powered, ...(assume !== undefined ? { assume } : {}) })
+      : circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, step, state.fault ?? null, { ...opts, ...(assume !== undefined ? { assume } : {}) });
+  const plain = build();
   if (!plain.ok) return bad(plain.reasons.join(" "));
-  const assumed = ctx.assume === "healthy" ? circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, step, state.fault ?? null, { ...opts, assume: "healthy" }) : null;
+  const assumed = ctx.assume === "healthy" ? build("healthy") : null;
   const grid = gridOf(ctx.profile);
   const node = (key: string): string | null => {
     if (/^(part|board|rail):/.test(key)) return nodeOfKey(plain.circuit, ctx.profile, key);

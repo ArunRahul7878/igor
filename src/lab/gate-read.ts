@@ -11,13 +11,15 @@
  */
 import type { GuideGate, IGORBoardProfile, IGORBuildGuide, IGORPlan, Library } from "../parts";
 import { stripOf } from "../planner";
-import { circuitAt, flatSteps, stepOfGate } from "./build";
-import { partAloneCircuit, statedPairCircuit } from "./circuit";
+import { circuitAt, flatSteps, poweredAt, stepOfGate } from "./build";
+import { circuitFromBench, partAloneCircuit, statedPairCircuit } from "./circuit";
 import type { AssumedFact, Circuit, CircuitResult, MeterMode, NodeId } from "./circuit";
 import { heldJoins } from "./connectivity";
+import type { Bench } from "./connectivity";
 import type { PlannerFault } from "./fault-apply";
 import { measure, meetsReading, missingWords } from "./meter";
 import type { GateExpect, MissingFact, Reading } from "./meter";
+import { healthyReading, internalsInReach, matchesPlan } from "./structure";
 
 export interface LabContext {
   readonly guide: IGORBuildGuide;
@@ -175,7 +177,7 @@ function none(gate: GuideGate, stepIndex: number, mode: MeterMode | null, note: 
  * The lab's reading of one gate on the circuit as of its step, with `fault`
  * injected (or none). Part-alone gates read the part by itself.
  */
-export function readGate(ctx: LabContext, gate: GuideGate, fault: PlannerFault | null): GateRead {
+export function readGate(ctx: LabContext, gate: GuideGate, fault: PlannerFault | null, asBuilt?: Bench): GateRead {
   const stepIndex = stepOfGate(ctx.guide, gate.id);
   const mode = modeOf(gate);
   if (mode === null || gate.expect === null) return none(gate, stepIndex, null, "This check is not a meter reading.");
@@ -191,15 +193,21 @@ export function readGate(ctx: LabContext, gate: GuideGate, fault: PlannerFault |
         assume,
       );
     }
+    if (asBuilt !== undefined) {
+      return circuitFromBench(asBuilt, ctx.library, ctx.profile, { held: heldOf(gate, ctx), powered: poweredAt(flatSteps(ctx.guide), stepIndex), ...(assume !== undefined ? { assume } : {}) });
+    }
     return circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, stepIndex, fault, { held: heldOf(gate, ctx), ...(assume !== undefined ? { assume } : {}) });
   };
   const built = build(undefined);
   if (!built.ok) return none(gate, stepIndex, mode, built.reasons.join(" "));
   const red = probeNode(built.circuit, ctx.profile, gate, "red");
   const black = probeNode(built.circuit, ctx.profile, gate, "black");
-  let assumedBuilt: CircuitResult | null = null;
-  if (ctx.assume === "healthy") {
-    assumedBuilt = build("healthy");
+  // The circuit with a card's own stated healthy readings in place of a missing model: built only when it is needed.
+  let assumedMemo: CircuitResult | null | undefined;
+  const assumedCircuit = (): CircuitResult | null => {
+    if (ctx.assume !== "healthy") return null;
+    if (assumedMemo !== undefined) return assumedMemo;
+    let out: CircuitResult = build("healthy");
     // A part-alone gate on a pair the card itself states a healthy reading for: that statement is end-to-end, so it is the reading.
     const entry = gate.phase === "part-alone" ? ctx.plan.parts.find((p) => p.ref === gate.ref) : undefined;
     if (entry !== undefined && red?.startsWith("part:") === true && black?.startsWith("part:") === true) {
@@ -210,12 +218,15 @@ export function readGate(ctx: LabContext, gate: GuideGate, fault: PlannerFault |
         pin(red),
         pin(black),
       );
-      if (pair !== null) assumedBuilt = pair;
+      if (pair !== null) out = pair;
     }
-  }
+    assumedMemo = out;
+    return out;
+  };
   // A strip no element touches is a real, isolated node; a part pin the part does not have is not.
-  const absentPin = [red, black].find((n) => n !== null && n.startsWith("part:") && !built.circuit.nodes.includes(n) && !(assumedBuilt?.ok === true && assumedBuilt.circuit.nodes.includes(n)));
-  const based: BasedReading =
+  const missingPin = [red, black].find((n): n is string => n !== null && n.startsWith("part:") && !built.circuit.nodes.includes(n));
+  const absentPin = missingPin === undefined ? undefined : (() => { const a = assumedCircuit(); return a?.ok === true && a.circuit.nodes.includes(missingPin) ? undefined : missingPin; })();
+  let based: BasedReading =
     red === null || black === null
       ? {
           reading: { kind: "unknown", reason: "A probe is not on anything in this build yet.", missing: { code: "probe-off-circuit" }, simulated: true },
@@ -234,11 +245,61 @@ export function readGate(ctx: LabContext, gate: GuideGate, fault: PlannerFault |
             words: missingWords({ code: "probe-off-circuit" }),
             assumed: [],
           }
-        : measureBased(built.circuit, assumedBuilt?.ok === true ? assumedBuilt.circuit : null, red, black, mode);
+        : measureBased(built.circuit, null, red, black, mode);
+  if (ctx.assume === "healthy" && based.reading.kind === "unknown" && red !== null && black !== null && absentPin === undefined) {
+    // First by structure (the build is the plan on every net reached), then by a card's own stated healthy reading.
+    const s = structural(ctx, gate, mode, built.circuit, red, black, based, stepIndex, asBuilt !== undefined);
+    if (s !== null) based = s;
+    else {
+      const a = assumedCircuit();
+      if (a?.ok === true) based = measureBased(built.circuit, a.circuit, red, black, mode);
+    }
+  }
   const reading = based.reading;
   const pass = meetsReading(reading, gate.expect as GateExpect);
   const note = pass ? "" : reading.kind === "unknown" ? reading.reason : "The reading is outside what the check expects.";
   return { gateId: gate.id, stepIndex, mode, reading, pass, simulated: true, note, basis: based.basis, missing: based.missing, fact: based.fact, words: based.words, assumed: based.assumed };
+}
+
+/** The codes of a missing fact that are only "what is inside": the one kind of gap the structural assumption may fill. */
+const INTERNALS = new Set<string>(["no-part-model", "no-board-path", "no-board-internals"]);
+
+/**
+ * The assumed-healthy reading by structure, or null. Only when the model-only reading is unknown for want of
+ * what is inside a part or the board, and the as-built circuit equals the planned one on every net the probes reach.
+ */
+function structural(ctx: LabContext, gate: GuideGate, mode: MeterMode, asBuilt: Circuit, red: NodeId, black: NodeId, solved: BasedReading, stepIndex: number, wholeBench: boolean): BasedReading | null {
+  const plain = solved.reading;
+  if (plain.kind !== "unknown" || plain.missing === undefined || !INTERNALS.has(plain.missing.code)) return null;
+  const expected = gate.expect === null ? null : healthyReading(gate.expect as GateExpect, mode);
+  if (expected === null) return null;
+  if (gate.phase !== "part-alone") {
+    // The build must be the plan on every net the probes reach, judged against the plan's own netlist. A build made from the
+    // guide with no fault is the plan by construction, but the comparison is made all the same: a guide that is not the plan's is caught.
+    // Part way through a guided build the plan is what the guide has built by now; once the guide has placed everything it is the whole plan.
+    const steps = flatSteps(ctx.guide);
+    const finished = wholeBench || !steps.some((f) => f.index > stepIndex && (f.step.kind === "place-part" || f.step.kind === "place-wire"));
+    let partial: Circuit | null = null;
+    if (!finished) {
+      const p = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, stepIndex, null, {});
+      if (!p.ok) return null;
+      partial = p.circuit;
+    }
+    if (!matchesPlan(asBuilt, ctx.plan, ctx.library, ctx.profile, [red, black], partial)) return null;
+  }
+  const inside = internalsInReach(asBuilt, [red, black]);
+  const named = inside.length === 0 ? [{ pins: [red, black] as const }] : inside;
+  const facts: AssumedFact[] = named.map((i) => {
+    const who = i.ref !== undefined ? `${i.ref}${i.card === undefined ? "" : ` (${i.card})`}` : i.board !== undefined ? `the board ${i.board}` : "the build";
+    return {
+      kind: "structure",
+      ref: i.ref ?? i.board ?? "",
+      pins: i.pins,
+      source: "structure:matches-plan",
+      says: `${who} is assumed healthy: the build is the planned build on every net this check reaches, so the check reads what a healthy build gives.`,
+    };
+  });
+  return { reading: expected, basis: "assumed-healthy", missing: plain.reason, fact: plain.missing, words: missingWords(plain.missing), assumed: facts };
 }
 
 /** Every gate of the guide read in step order. */

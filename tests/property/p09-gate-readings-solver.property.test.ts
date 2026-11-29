@@ -29,7 +29,7 @@ const context = realContext();
 /** Example builds (all that plan), default basis. Updated only with a reviewed reason. */
 const PINNED_DEFAULT = { decided: 90, unknown: 71 };
 /** The same builds with `assume: "healthy"`: `assumed` decided readings moved out of unknown. */
-const PINNED_ASSUMED = { decided: 101, unknown: 60, assumed: 11 };
+const PINNED_ASSUMED = { decided: 161, unknown: 0, assumed: 71 };
 
 interface Tally {
   decided: number;

@@ -429,5 +429,12 @@ export function simulateRun(ctx: LabContext, held: ReadonlySet<string> = new Set
   const run = runOf(ctx, held, fault, undefined, undefined, readings);
   const gates = readAllGates(ctx, fault);
   const unknownGates = ctx.unknown === "report" ? gates.filter(isUnknown).map((g) => ({ gateId: g.gateId, missing: g.missing ?? g.note })) : [];
-  return { ...run, unknownGates, alive: aliveCheck(ctx, fault, gates) === null };
+  // The run rests on every assumption its gates rest on, as well as those in its own powered circuit.
+  const fromGates = gates.flatMap((g) => g.assumed);
+  const seen = new Set<string>();
+  const assumed = [...run.assumed, ...fromGates].filter((a) => {
+    const k = `${a.kind ?? "card-statement"}|${a.ref}|${a.source}|${a.pins.join(",")}`;
+    return seen.has(k) ? false : (seen.add(k), true);
+  });
+  return { ...run, unknownGates, assumed, basis: assumed.length > 0 ? "assumed-healthy" : "solved", alive: aliveCheck(ctx, fault, gates) === null };
 }

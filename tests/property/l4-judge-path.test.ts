@@ -103,10 +103,10 @@ for (const [stem, blocked] of [
   });
 }
 
-// The same walk with the opt-in assumed-healthy basis: what it moves, and what still blocks "alive".
-for (const [stem, blocked, assumedIds] of [
-  ["blink-button", BLOCKED_BLINK, []],
-  ["plant-alarm", BLOCKED_PLANT.filter((id) => id !== "card:BZ1:not-shorted-module"), ["card:BZ1:not-shorted-module"]],
+// The same walk with the opt-in assumed-healthy basis: the correct build is alive, every assumed reading flagged, and a fault is still caught.
+for (const [stem, assumedCount] of [
+  ["blink-button", 1],
+  ["plant-alarm", 18],
 ] as const) {
   describe(`L4 (model, assume healthy): judge path of ${stem}`, () => {
     const base = rigNamed(stem).ctx;
@@ -123,20 +123,22 @@ for (const [stem, blocked, assumedIds] of [
       expect(simulateRun(ctx, new Set(), j.fault.fault).alive).toBe(false);
     });
 
-    it("after the fix only the gates with no stated healthy reading still block, and every assumed reading is flagged", () => {
+    it("after the fix no gate is blocked, every assumed reading is flagged, and the build is alive", () => {
       const fixed = readAllGates(ctx, null);
-      expect(fixed.filter((g) => g.pass === false && g.reading?.kind !== "unknown")).toEqual([]);
-      expect(fixed.filter((g) => g.pass === false).map((g) => g.gateId)).toEqual(blocked);
+      expect(fixed.filter((g) => g.pass === false)).toEqual([]);
       const flagged = fixed.filter((g) => g.basis === "assumed-healthy");
-      expect(flagged.map((g) => g.gateId)).toEqual(assumedIds);
+      expect(flagged.length).toBe(assumedCount);
       for (const g of flagged) {
         expect(g.pass).toBe(true);
         expect(g.missing).toMatch(/\S/);
+        expect(g.fact).not.toBeNull();
         expect(g.assumed.length).toBeGreaterThan(0);
+        for (const a of g.assumed) expect(a.says).toMatch(/assumed healthy|stated|expects|joins|open/);
       }
-      // Never alive while a gate is blocked; and said so, naming the first.
-      expect(simulateRun(ctx, new Set()).alive).toBe(blocked.length === 0);
-      if (blocked.length > 0) expect(notAlive(ctx, null)).toContain(`Check ${blocked[0]} did not pass`);
+      expect(notAlive(ctx, null)).toBeNull();
+      const run = simulateRun(ctx, new Set());
+      expect(run.alive).toBe(true);
+      expect(run.basis).toBe("assumed-healthy");
     });
   });
 }

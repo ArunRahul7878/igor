@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rigNamed } from "../../tests/helpers/lab-rig";
-import { flatSteps, judgeFault, readGate, readGateAt, readProbes, runState, simulateRun } from "./index";
+import { benchAt, flatSteps, judgeFault, plannerFaults, readGate, readGateAt, readProbes, runState, simulateRun } from "./index";
 
 /** The reading API (task: documented API) and the opt-in assumed-healthy basis. */
 
@@ -108,32 +108,56 @@ describe("assumed-healthy basis (opt-in)", () => {
         expect(r.reading?.kind).not.toBe("unknown");
         expect(r.missing).toMatch(/\S/);
         expect(r.assumed.length).toBeGreaterThan(0);
-        for (const a of r.assumed) expect(a.source).toMatch(/^card:[a-z0-9-]+\.checks\.meter\./);
+        for (const a of r.assumed) expect(a.source).toMatch(/^(card:[a-z0-9-]+\.checks\.meter\.|structure:matches-plan$)/);
       }
     });
   });
 
-  it("on: the buzzer module's own part-alone check reads its stated healthy value, flagged with the missing fact", () => {
+  it("on: the buzzer module's own part-alone check reads what a healthy module gives, flagged with the missing fact", () => {
     const r = readGateAt(assumed, "card:BZ1:not-shorted-module");
     expect(r.basis).toBe("assumed-healthy");
     expect(r.verdict).toBe("pass");
     expect(r.missing).toMatch(/no electrical model of BZ1/);
-    expect(r.assumed[0]).toMatchObject({ ref: "BZ1", source: "card:active-buzzer.checks.meter.not-shorted-module" });
+    expect(r.assumed[0]).toMatchObject({ kind: "structure", ref: "BZ1", source: "structure:matches-plan" });
     expect(readGateAt(plant.ctx, "card:BZ1:not-shorted-module").verdict).toBe("unknown");
   });
 
-  it("on: with no stated healthy reading the reading stays unknown (the board, the soil sensor)", () => {
-    for (const id of ["board-short:3V3", "supply-ground:U1.VCC", "rail-none:U1.VCC:5V"]) {
-      const r = readGateAt(assumed, id);
-      expect(r.verdict, id).toBe("unknown");
-      expect(r.basis, id).toBe("solved");
+  it("on: a gate stopped only by what is inside the board or a part takes the expected reading, flagged, naming who was assumed healthy", () => {
+    const r = readGateAt(assumed, "board-short:3V3");
+    expect(r.verdict).toBe("pass");
+    expect(r.basis).toBe("assumed-healthy");
+    expect(r.fact).toMatchObject({ code: "no-board-path" });
+    expect(r.assumed.map((a) => [a.kind, a.source])).toEqual([["structure", "structure:matches-plan"]]);
+    expect(r.assumed[0]?.says).toMatch(/esp32-devkit-v1-30pin/);
+    const soil = readGateAt(assumed, "supply-ground:U1.VCC");
+    expect(soil.basis).toBe("assumed-healthy");
+    expect(soil.assumed.some((a) => a.ref === "U1")).toBe(true);
+  });
+
+  it("on: nothing is taken when the build differs from the plan on a net the probes reach", () => {
+    const fault = plannerFaults(plant.ctx.guide, plant.ctx.plan, plant.ctx.library)!.find((f) => f.change.type === "remove-wire" || f.change.type === "move-end") ?? null;
+    expect(fault).not.toBeNull();
+    if (fault === null) return;
+    for (const g of plant.ctx.guide.gates) {
+      const on = readGateAt(assumed, g.id, { fault });
+      const off = readGateAt(plant.ctx, g.id, { fault });
+      if (on.basis === "assumed-healthy" && on.assumed.every((a) => a.kind === "structure")) {
+        // It may be taken only when the fault does not touch what this gate reaches: the plain reading is then the fault-free one.
+        expect(readGateAt(assumed, g.id).verdict, g.id).toBe("pass");
+        expect(off.verdict, g.id).toBe("unknown");
+      }
     }
   });
 
-  it("on: the plant alarm is still not alive, and says why with the board and the soil sensor as the missing facts", () => {
+  it("on: the correct plant alarm is alive, with every assumed reading flagged", () => {
     const run = runState(assumed);
-    expect(run.alive).toBe(false);
-    expect(run.simulated).toBe(true);
+    expect(run.alive).toBe(true);
+    expect(run.basis).toBe("assumed-healthy");
+    for (const id of plant.ctx.guide.gates.map((g) => g.id)) {
+      const r = readGateAt(assumed, id);
+      if (r.reading !== null) expect(r.verdict, id).toBe("pass");
+      if (r.basis === "assumed-healthy") expect(r.assumed.length, id).toBeGreaterThan(0);
+    }
   });
 
   it("on: an injected fault is still caught by the same gate, decided", () => {
@@ -152,12 +176,11 @@ describe("assumed-healthy basis (opt-in)", () => {
 });
 
 describe("unknown: report (opt-in)", () => {
-  const report = { ...plant.ctx, assume: "healthy" as const, unknown: "report" as const };
+  const report = { ...plant.ctx, unknown: "report" as const };
   const blinkReport = { ...blink.ctx, unknown: "report" as const };
 
   it("default unchanged: unknown gates keep the plant alarm not alive and nothing is listed", () => {
     expect(runState(plant.ctx).alive).toBe(false);
-    expect(runState({ ...plant.ctx, assume: "healthy" }).alive).toBe(false);
     expect(runState(plant.ctx).unknownGates).toEqual([]);
   });
 
@@ -221,5 +244,54 @@ describe("missing facts as data", () => {
     const r = readGateAt(blink.ctx, "resistor:R1");
     expect(r.fact).toBeNull();
     expect(r.words).toBeNull();
+  });
+});
+
+describe("a bench the person built", () => {
+  const assumedBlink = { ...blink.ctx, assume: "healthy" as const };
+  const last = flatSteps(blink.ctx.guide).length - 1;
+  const built = benchAt(blink.ctx.guide, blink.ctx.plan, blink.ctx.profile, last);
+
+  it("the bench of the finished guide reads as the plan does, with the assumption flagged", () => {
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    for (const g of blink.ctx.guide.gates) {
+      const a = readGateAt(assumedBlink, g.id);
+      const b = readGateAt(assumedBlink, g.id, { bench: built.bench});
+      if (a.reading === null) continue;
+      expect(b.verdict, g.id).toBe(a.verdict);
+    }
+  });
+
+  it("with a wire missing, no gate on that wire's nets takes the expected reading", () => {
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const wire = built.bench.wires.find((w) => w.id === "W01") ?? built.bench.wires[0]!;
+    const broken = { ...built.bench, wires: built.bench.wires.filter((w) => w.id !== wire.id) };
+    const results = blink.ctx.guide.gates.map((g) => readGateAt(assumedBlink, g.id, { bench: broken}));
+    expect(results.some((r) => r.verdict === "fail" || (r.verdict === "unknown" && r.reading !== null))).toBe(true);
+    for (const r of results) if (r.basis === "assumed-healthy") expect(r.assumed.some((a) => a.kind === "structure")).toBe(true);
+  });
+
+  it("the bench's own pattern: an as-built guide that never placed a wire still cannot take the expected reading on that wire's nets", () => {
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const wire = built.bench.wires[0]!;
+    // The as-built guide lists only what was placed, so the missing wire is in neither its steps nor its wires.
+    const asBuilt = {
+      ...blink.ctx.guide,
+      wires: blink.ctx.guide.wires.filter((w) => w.id !== wire.id),
+      stages: blink.ctx.guide.stages.map((st) => ({ ...st, steps: st.steps.filter((x) => !(x.kind === "place-wire" && x.wire_id === wire.id)) })),
+    };
+    const ctx = { ...blink.ctx, guide: asBuilt, assume: "healthy" as const };
+    const whole = benchAt(asBuilt, blink.ctx.plan, blink.ctx.profile, flatSteps(asBuilt).length - 1);
+    expect(whole.ok).toBe(true);
+    if (!whole.ok) return;
+    const reads = asBuilt.gates.map((g) => readGate(ctx, g, null, whole.bench));
+    expect(reads.some((r) => r.reading !== null && r.reading.kind !== "unknown" && !r.pass)).toBe(true);
+    // Where the wire's nets are reached the check is not decided by structure: it never passes on the plan's word.
+    const byStructure = (rs: typeof reads) => rs.filter((r) => r.assumed.some((a) => a.kind === "structure")).length;
+    const full = blink.ctx.guide.gates.map((g) => readGate({ ...blink.ctx, assume: "healthy" as const }, g, null, built.bench));
+    expect(byStructure(reads)).toBeLessThan(byStructure(full));
   });
 });

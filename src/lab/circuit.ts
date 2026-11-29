@@ -90,7 +90,9 @@ export type Element =
  * and never ticks a hand check.
  */
 export interface AssumedFact {
-  /** The ref of the part the assumption stands in for. */
+  /** `card-statement` (a card's own stated healthy reading stood in for a model) or `structure` (the build matches the plan and the planner's expected reading was taken). Default `card-statement`. */
+  readonly kind?: "card-statement" | "structure";
+  /** The ref of the part (or the board id) the assumption stands in for. */
   readonly ref: string;
   /** The two pins whose path was taken from the card. */
   readonly pins: readonly [string, string];
@@ -321,8 +323,24 @@ function partElements(
 
 type InternalPaths = NonNullable<IGORBoardProfile["power"]["internal_paths"]>;
 
-/** Board-internal elements: same-net joins as wires, every other pin pair an unknown path. */
-function boardInternalElements(pins: readonly string[], paths: InternalPaths, boardId: string): Element[] {
+const boardElementsMemo = new WeakMap<object, Map<string, readonly Element[]>>();
+
+/**
+ * Board-internal elements: same-net joins as wires, every other pin pair an unknown path. The elements are
+ * plain read-only data that depend only on the pin list, the profile's paths and the board id, so one list is
+ * shared by every circuit of the same board (a guide asks for it once per gate).
+ */
+function boardInternalElements(pins: readonly string[], paths: InternalPaths, boardId: string): readonly Element[] {
+  const byPins = boardElementsMemo.get(paths) ?? boardElementsMemo.set(paths, new Map()).get(paths)!;
+  const key = `${boardId}|${pins.join(",")}`;
+  const hit = byPins.get(key);
+  if (hit !== undefined) return hit;
+  const built = buildBoardInternalElements(pins, paths, boardId);
+  byPins.set(key, built);
+  return built;
+}
+
+function buildBoardInternalElements(pins: readonly string[], paths: InternalPaths, boardId: string): Element[] {
   const present = new Set(pins);
   // Same-net groups (only pins on the bench); each group has a representative, its first pin in header order.
   const rep = new Map<string, string>(pins.map((p) => [p, p]));

@@ -90,12 +90,14 @@ describe("Workbench: plant alarm on the lab's reading API", () => {
     const placed = plannedAll(spec);
     const pc = powerCheck(spec, stateOf(placed));
     expect(pc.canPower).toBe(true);
-    expect(pc.cannotSimulate.length).toBeGreaterThan(0);
-    expect(pc.cannotSimulate.every((r) => r.pass === null && r.basis === "unknown")).toBe(true);
+    // The build is the planned build on every net each check reaches, so what is inside the board and the parts is taken as
+    // healthy (each such check says so): nothing is left undecided.
+    expect(pc.cannotSimulate).toEqual([]);
     expect(pc.passing.every((r) => r.basis === "solved" || r.basis === "assumed-healthy")).toBe(true);
+    expect(pc.passing.some((r) => r.basis === "assumed-healthy")).toBe(true);
     const run = runBench(spec, placed, new Set());
     expect(run.alive).toBe(true);
-    expect(run.unknownGates.length).toBeGreaterThan(0);
+    expect(run.unknownGates).toEqual([]);
   });
 
   it("built with a GND wire moved onto the + rail it refuses and says the rails would be shorted", () => {

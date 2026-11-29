@@ -187,7 +187,7 @@ Rules that apply to every task:
     - Files: `package.json` (add `@playwright/test` as a devDependency with an exact pinned version; check the current docs with Context7), `playwright.config.ts`, script `test:e2e` if missing.
     - Config: Chromium, 390 px wide mobile viewport, `webServer` running the built app. In the task report, state the reason `@playwright/test` is added: the brief requires `tests/e2e/judge-path.spec.ts`.
     - _Requirements: 18.3, 18.4_
-  - [ ] 7.2 Write the L4 model test
+  - [x] 7.2 Write the L4 model test
     - File: `tests/property/l4-judge-path.test.ts` (example test over two fixed builds; Playwright-free).
     - **L4 (example, not a property).** For `blink-button` and `plant-alarm`, walk in the model with no UI: (1) `judgeFault` returns a fault; (2) a gate reads outside its expectation on the faulted circuit; (3) the suspect is in that gate's `fault_signature`; (4) after the fix every gate passes; (5) `simulateSelfTest` passes; (6) `simulateRun().alive` is true; (7) "alive" is false at every point before the fix. Check each step of requirement 9.2 in order.
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 18.1, 18.2**
