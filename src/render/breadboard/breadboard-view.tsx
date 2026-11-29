@@ -6,7 +6,7 @@
  */
 import { useId } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import type { IGORBoardProfile, Library } from "../../parts";
+import type { IGORBoardProfile, IGORPartCard, Library } from "../../parts";
 import { parseValue } from "../../parts";
 import type { BuildGuide, PartPlacement, Suspect, WirePlacement } from "../guide";
 import { resistorSpec } from "../guide-view";
@@ -31,7 +31,8 @@ import {
 } from "./geometry";
 import type { BreadboardId, Box, Point } from "./geometry";
 import { BAND_HEX, resistorBands } from "./resistor-bands";
-import { FamilyBody, PinTags, familyOf, frameOnBoard, variantOf } from "./part-drawings";
+import { FamilyBody, PinTags, bodyCorners, familyOf, frameOnBoard, variantOf } from "./part-drawings";
+import { labelSpot, routeWire } from "./routing";
 import { suspectPointsIn, wirePath } from "./scene";
 import type { SceneState } from "./scene";
 
@@ -106,6 +107,8 @@ export interface BreadboardViewProps {
    * (its position in `wires`, from 1); everything placed earlier is drawn faint.
    */
   emphasis?: { wires: string[]; parts: string[] };
+  /** Regions of the scene the page shows (its crops): wire numbers go inside one of them. */
+  numberZones?: Box[];
   /** Workbench: extra marks drawn on top, in drawing units (ghosts, highlights). */
   extra?: ReactNode;
 }
@@ -490,10 +493,9 @@ function GenericPart({ part, library, name, current, layer }: { part: PartPlacem
   const label = (pin: string) => card?.pins.find((p) => p.id === pin)?.label ?? pin;
   const pts = part.legs.map((l) => holeXY(l.hole));
   if (pts.length === 0) return null;
-  const mm = PITCH / 2.54;
   const xs = pts.map((p) => p.x);
   const ys = pts.map((p) => p.y);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys);
   const seen = new Set<string>();
   const tags = part.legs.flatMap((l, i) => {
     if (seen.has(l.pin)) return [];
@@ -521,23 +523,7 @@ function GenericPart({ part, library, name, current, layer }: { part: PartPlacem
       </g>
     );
   }
-  // Along the pin line (columns run down the screen) the body is its length; across, its width.
-  const body = card?.physical.body_mm ?? null;
-  const vertical = y1 - y0 >= x1 - x0;
-  const spanAlong = (vertical ? y1 - y0 : x1 - x0) + PITCH;
-  const along = Math.max(spanAlong, (body?.l ?? 0) * mm);
-  const across = Math.max((vertical ? x1 - x0 : y1 - y0) + PITCH, (body?.w ?? 0) * mm, PITCH * 1.6);
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
-  // The body hangs away from the centre gap: toward row a on the top half, toward row j on the bottom half.
-  const first = parseHoleId(part.legs[0].hole);
-  const half = first !== null && !isRailHole(first) ? first.half : "t";
-  const outward = half === "b" ? 1 : -1;
-  const crossPins = vertical ? x1 - x0 : y1 - y0;
-  const shift = crossPins > 0 ? 0 : outward * (across / 2 - PITCH * 0.7);
-  const box = vertical
-    ? { x: cx + shift - across / 2, y: cy - along / 2, w: across, h: along }
-    : { x: cx - along / 2, y: cy + shift - across / 2, w: along, h: across };
+  const { box, vertical, outward } = genericBox(part, card, pts);
   if (layer === "body") {
     return (
       <g>
@@ -567,6 +553,69 @@ function GenericPart({ part, library, name, current, layer }: { part: PartPlacem
       </g>
     </g>
   );
+}
+
+/** The body rectangle of a part drawn from its card alone (`GenericPart`). */
+function genericBox(part: PartPlacement, card: IGORPartCard | undefined, pts: Point[]): { box: Box; vertical: boolean; outward: number } {
+  const mm = PITCH / 2.54;
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  // Along the pin line (columns run down the screen) the body is its length; across, its width.
+  const body = card?.physical.body_mm ?? null;
+  const vertical = y1 - y0 >= x1 - x0;
+  const spanAlong = (vertical ? y1 - y0 : x1 - x0) + PITCH;
+  const along = Math.max(spanAlong, (body?.l ?? 0) * mm);
+  const across = Math.max((vertical ? x1 - x0 : y1 - y0) + PITCH, (body?.w ?? 0) * mm, PITCH * 1.6);
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  // The body hangs away from the centre gap: toward row a on the top half, toward row j on the bottom half.
+  const first = parseHoleId(part.legs[0].hole);
+  const half = first !== null && !isRailHole(first) ? first.half : "t";
+  const outward = half === "b" ? 1 : -1;
+  const crossPins = vertical ? x1 - x0 : y1 - y0;
+  const shift = crossPins > 0 ? 0 : outward * (across / 2 - PITCH * 0.7);
+  const box = vertical
+    ? { x: cx + shift - across / 2, y: cy - along / 2, w: across, h: along }
+    : { x: cx - along / 2, y: cy + shift - across / 2, w: along, h: across };
+  return { box, vertical, outward };
+}
+
+/**
+ * The rectangle a part's body fills on the drawing, for routing wires round it
+ * (null for flying leads, which have no body on the board).
+ */
+export function bodyBox(part: PartPlacement, guide: BuildGuide, library: Library): Box | null {
+  const pts = part.legs.map((l) => holeXY(l.hole));
+  if (pts.length === 0 || part.kind === "lead-terminal") return null;
+  const card = library.partCards.get(part.part)?.card;
+  const k = card?.interface as { passive_kind?: string; load_kind?: string } | undefined;
+  const around = (ps: Point[], pad: number): Box => {
+    const xs = ps.map((p) => p.x);
+    const ys = ps.map((p) => p.y);
+    return { x: Math.min(...xs) - pad, y: Math.min(...ys) - pad, w: Math.max(...xs) - Math.min(...xs) + 2 * pad, h: Math.max(...ys) - Math.min(...ys) + 2 * pad };
+  };
+  if (k?.passive_kind === "resistor" || k?.load_kind === "led") {
+    const [a, b] = pts;
+    if (b === undefined) return around([a], 3);
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (k.load_kind === "led") return around([mid], 8.4);
+    const mm = PITCH / 2.54;
+    const half = Math.min(((card?.physical.body_mm?.l ?? 6.3) * mm) / 2, Math.hypot(b.x - a.x, b.y - a.y) / 2 - 2);
+    const wid = ((card?.physical.body_mm?.w ?? 2.4) * mm) / 2 + 0.6;
+    const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const u = { x: (b.x - a.x) / d, y: (b.y - a.y) / d };
+    const e1 = { x: mid.x - u.x * half, y: mid.y - u.y * half };
+    const e2 = { x: mid.x + u.x * half, y: mid.y + u.y * half };
+    return around([e1, e2], wid);
+  }
+  const family = familyOf(card);
+  if (card !== undefined && family !== null) {
+    const entry = guide.plan.parts.find((p) => p.ref === part.ref);
+    return around(bodyCorners(family, frameOnBoard(part, card, family, variantOf(card, entry?.variant), false, true), card), 0);
+  }
+  if (card !== undefined && heldJoins(card).length > 0 && pts.length === 4) return around([centroid(pts)], 3 * (PITCH / 2.54));
+  return genericBox(part, card, pts).box;
 }
 
 function shade(hex: string): string {
@@ -615,22 +664,19 @@ function Button({ part, current, alive }: { part: PartPlacement; current: boolea
 // Wires
 // ---------------------------------------------------------------------------
 
-/** A wire's number on a stage page, on a disc at the middle of its run. */
-function WireNumber({ wire, n }: { wire: WirePlacement; n: number }) {
-  const pts = wirePath(wire);
-  const a = pts[0];
-  const b = pts[pts.length - 1];
-  const m = { x: a.x + (b.x - a.x) * 0.5, y: a.y + (b.y - a.y) * 0.5 };
+/** A wire's number on a stage page, on a disc on its own run where the background is clear. */
+function WireNumber({ wire, n, at: m }: { wire: WirePlacement; n: number; at: Point }) {
   return (
     <g>
+      <circle cx={m.x} cy={m.y} r={7.6} fill={INK.bench} opacity={0.85} />
       <circle cx={m.x} cy={m.y} r={5.4} fill={wireHex(wire)} stroke="#ffffff" strokeWidth={1.3} />
       <text x={m.x} y={m.y + 2.6} textAnchor="middle" style={{ font: "800 7.4px var(--font-plex-sans), system-ui, sans-serif", fill: wire.colour === "black" || wire.named === "purple" || wire.named === "brown" || wire.named === "green" || wire.named === "blue" ? "#ffffff" : "#141917" }}>{n}</text>
     </g>
   );
 }
 
-function Wire({ wire, current, dim }: { wire: WirePlacement; current: boolean; dim?: boolean }) {
-  const pts = wirePath(wire);
+function Wire({ wire, current, dim, path }: { wire: WirePlacement; current: boolean; dim?: boolean; path?: Point[] }) {
+  const pts = path ?? wirePath(wire);
   const d = roundedPath(pts, 7);
   const hex = wireHex(wire);
   const a = pts[0];
@@ -784,7 +830,7 @@ const STYLE = `
 `;
 
 export function BreadboardView(props: BreadboardViewProps) {
-  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title, onHoleTap, emphasis, extra } = props;
+  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title, onHoleTap, emphasis, extra, numberZones } = props;
   const faintPart = (ref: string) => emphasis !== undefined && !emphasis.parts.includes(ref);
   const detail = overview === undefined;
   const uid = useId().replace(/:/g, "");
@@ -832,6 +878,22 @@ export function BreadboardView(props: BreadboardViewProps) {
     return <GenericPart part={p} library={library} current={isCur} name={p.name ?? card?.identity.name.split(/,| \(/)[0] ?? p.ref} layer="body" />;
   };
   const wireNo = new Map((emphasis?.wires ?? []).map((id, i) => [id, i + 1]));
+  // Wires go round the bodies they would cross; numbers sit where the background is clear.
+  const bodies = scene.parts.map((p) => bodyBox(p, guide, library)).filter((b): b is Box => b !== null);
+  const paths = new Map<string, Point[]>();
+  for (const w of scene.wires) {
+    const base = wirePath(w);
+    paths.set(w.id, base.length === 2 ? routeWire(base[0], base[1], bodies, 0.55 * PITCH, [...paths.values()]) : base);
+  }
+  const numberAt = new Map<string, Point>();
+  if (detail) {
+    for (const w of scene.wires.filter((x) => wireNo.has(x.id))) {
+      const others = scene.wires.filter((x) => x.id !== w.id).map((x) => paths.get(x.id) ?? []);
+      // Pin tags sit beside a body: keep numbers a hole's width further off.
+      const roomy = bodies.map((b) => ({ x: b.x - PITCH, y: b.y - 0.4 * PITCH, w: b.w + 2 * PITCH, h: b.h + 0.8 * PITCH }));
+      numberAt.set(w.id, labelSpot(paths.get(w.id) ?? wirePath(w), 7, roomy, [...numberAt.values()], others, numberZones ?? [camera]));
+    }
+  }
 
   const content = (
     <>
@@ -853,10 +915,10 @@ export function BreadboardView(props: BreadboardViewProps) {
       )}
       {scene.usbPlugged && pins.length > 0 && <UsbCable pins={pins} profile={profile} current={cur?.kind === "usb"} />}
       {scene.wires.map((w) => (
-        <Wire key={w.id} wire={w} current={cur?.kind === "wire" && cur.id === w.id}
+        <Wire key={w.id} wire={w} path={paths.get(w.id)} current={cur?.kind === "wire" && cur.id === w.id}
           dim={(overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)) || (emphasis !== undefined && !wireNo.has(w.id))} />
       ))}
-      {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => <WireNumber key={`n-${w.id}`} wire={w} n={wireNo.get(w.id) ?? 0} />)}
+      {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => <WireNumber key={`n-${w.id}`} wire={w} n={wireNo.get(w.id) ?? 0} at={numberAt.get(w.id) ?? wirePath(w)[0]} />)}
       {detail && scene.parts.filter((p) => familyOf(library.partCards.get(p.part)?.card) !== null).map((p) => (
         <FamilyPart key={`${p.ref}-labels`} part={p} guide={guide} library={library} current={false} detail={detail} layer="labels" />
       ))}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IGORPlan } from "../parts";
 import { buildablePlan, examplePlan, realContext } from "../../tests/property/helpers/example-plans";
 import { plannedBuild } from "./planner-guide";
-import { checkKey, pageGates, stagePages } from "./stage-pages";
+import { checkKey, isRequired, pageGates, stagePages, troubleshootFor } from "./stage-pages";
 
 const context = realContext();
 
@@ -38,6 +38,15 @@ describe("stage pages", () => {
         expect(new Set(keys).size).toBe(keys.length);
       }
       expect(pages[pages.length - 1].alive).not.toBeNull();
+      // Essential checks: at most one label line per page; every page asks for at most ten checks (ultrasonic S2, seven wires, needs ten: the label line, seven meter checks, both checks with power).
+      for (const p of pages) {
+        const all = [...p.before, ...p.powered];
+        expect(all.filter((c) => c.kind === "labels").length).toBeLessThanOrEqual(1);
+        expect(all.filter(isRequired).length, `${stem} ${p.stageId}`).toBeLessThanOrEqual(10);
+        // A troubleshooting suggestion is never a required check.
+        for (const c of p.powered) for (const t of troubleshootFor(pages, c)) expect(isRequired(t.check)).toBe(false);
+      }
+      expect(pages.flatMap((p) => [...p.before, ...p.powered]).filter((c) => !isRequired(c)).length).toBeGreaterThan(0);
     });
   }
 });

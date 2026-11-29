@@ -28,7 +28,8 @@ describe("stage pages: the default view of a build", () => {
     render(<GuidedBuild build={plantAlarm()} params={new URLSearchParams("")} />);
     expect(screen.getByText("page 1 / 6")).toBeTruthy();
     expect(screen.getByText(/Stage 1 of 6: Power rails/)).toBeTruthy();
-    const next = screen.getByRole("button", { name: /checks to go/ });
+    // Only the required checks count: one on the power rails page.
+    const next = screen.getByRole("button", { name: "1 check to go" });
     expect((next as HTMLButtonElement).disabled).toBe(true);
     for (const b of screen.getAllByRole("button", { name: "Reading OK" })) await user.click(b);
     await user.click(screen.getByRole("button", { name: "Next stage" }));
@@ -37,5 +38,21 @@ describe("stage pages: the default view of a build", () => {
     expect(screen.getByRole("table", { name: /Wires of this stage/ })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Guide me wire by wire" }));
     expect(screen.getByRole("button", { name: "Whole stage" })).toBeTruthy();
+  });
+
+  it("asks for the required checks only; the rest wait in a fold; a failed self-test opens the likely checks", async () => {
+    const user = userEvent.setup();
+    render(<GuidedBuild build={plantAlarm()} params={new URLSearchParams("page=4")} />);
+    expect(screen.getByText(/Stage 4 of 6: Button/)).toBeTruthy();
+    // The label line and the self-test: two checks, not nine.
+    expect(screen.getByRole("button", { name: "2 checks to go" })).toBeTruthy();
+    expect(screen.getByText(/More checks if something is not working \(\d+\)/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "They match" }));
+    const power = screen.getByRole("region", { name: "Checks with power" });
+    const failBtn = power.querySelector('button[aria-label="Not what I see"]') as HTMLButtonElement;
+    await user.click(failBtn);
+    expect(screen.getByText(/most likely first/)).toBeTruthy();
+    // The first suggestion is the planner's first troubleshooting gate for the button's self-test.
+    expect(screen.getByText(/the button's other side to the board's GND pin/)).toBeTruthy();
   });
 });

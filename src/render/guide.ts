@@ -100,6 +100,10 @@ export interface CheckLine {
   expect: string;
   redLeg?: { ref: string; pin: string };
   blackLeg?: { ref: string; pin: string };
+  /** False for a check offered only when something is not working (the planner's essential-checks rule); absent means required. */
+  required?: boolean;
+  /** On a check with power or a self-test: planner gate ids to offer if it fails, most likely first. */
+  troubleshoot?: string[];
 }
 
 /**
@@ -199,6 +203,8 @@ export interface Gate {
   /** Part ref the person holds down while reading (a push button). */
   hold?: string;
   faults: FaultSignature[];
+  /** False for a check offered only when something is not working (the planner's essential-checks rule); absent means required. */
+  required?: boolean;
   /**
    * Gates of one kind that share this screen (screens.ts, rule 3), this one first; each keeps
    * its own probes, reading and pass or fail. Absent for a screen with one gate.

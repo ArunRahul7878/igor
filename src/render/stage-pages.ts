@@ -20,7 +20,7 @@ import { gateMembers } from "./guide";
 export type PageCheck =
   | { kind: "meter"; gate: Gate; beforeWire: number | null; screen: string }
   | { kind: "check"; line: CheckLine; phase: "part-alone" | "powered" | "self-test"; ref: string | null; beforeWire: number | null; screen: string }
-  | { kind: "labels"; ref: string; name: string; gates: string[]; screen: string };
+  | { kind: "labels"; refs: string[]; names: string[]; gates: string[]; screen: string };
 
 export interface StagePage {
   stageId: string;
@@ -84,7 +84,16 @@ export function stagePages(guide: BuildGuide): StagePage[] {
           page.boardStep = item;
           break;
         case "part":
-          if (item.labels !== undefined) page.before.push({ kind: "labels", ref: a.part.ref, name: a.part.name ?? a.part.ref, gates: item.labels.gates, screen: item.id });
+          if (item.labels !== undefined) {
+            // One label line per stage, naming every part to read (essential checks rule).
+            const known = page.before.find((c): c is Extract<PageCheck, { kind: "labels" }> => c.kind === "labels");
+            if (known === undefined) page.before.unshift({ kind: "labels", refs: [a.part.ref], names: [a.part.name ?? a.part.ref], gates: [...item.labels.gates], screen: item.id });
+            else {
+              known.refs.push(a.part.ref);
+              known.names.push(a.part.name ?? a.part.ref);
+              known.gates.push(...item.labels.gates);
+            }
+          }
           page.parts.push({ part: a.part, screen: item.id });
           break;
         case "wire":
@@ -126,5 +135,41 @@ export function pageGates(page: StagePage): string[] {
 
 /** A stable key for one check line on a page (its answer is kept under it). */
 export function checkKey(c: PageCheck): string {
-  return c.kind === "meter" ? (c.gate.plannerGate ?? c.gate.id) : c.kind === "check" ? c.line.gate : `labels:${c.ref}`;
+  return c.kind === "meter" ? (c.gate.plannerGate ?? c.gate.id) : c.kind === "check" ? c.line.gate : `labels:${c.refs.join("+")}`;
+}
+
+/**
+ * True for a check the stage page asks for by default: the planner's required
+ * checks (essential meter checks, the label line, the checks with power). A
+ * guide without the planner's marks (a hand-authored one) asks for every check.
+ */
+export function isRequired(c: PageCheck): boolean {
+  if (c.kind === "meter") return c.gate.required !== false;
+  if (c.kind === "check") return c.line.required !== false;
+  return true;
+}
+
+/** The planner gate ids a check stands for. */
+function gatesOf(c: PageCheck): string[] {
+  return c.kind === "meter" ? [c.gate.plannerGate ?? c.gate.id] : c.kind === "check" ? [c.line.gate] : c.gates;
+}
+
+/**
+ * The checks to offer when a check with power fails: the planner's
+ * `troubleshoot` list for it, most likely first, found on whichever page holds
+ * each (a held-back wire's page can point back at its module's page).
+ */
+export function troubleshootFor(pages: readonly StagePage[], c: PageCheck): { check: PageCheck; page: number }[] {
+  if (c.kind !== "check") return [];
+  const out: { check: PageCheck; page: number }[] = [];
+  for (const id of c.line.troubleshoot ?? []) {
+    for (const p of pages) {
+      const found = [...p.before, ...p.powered].find((x) => gatesOf(x).includes(id));
+      if (found !== undefined) {
+        out.push({ check: found, page: p.index });
+        break;
+      }
+    }
+  }
+  return out;
 }

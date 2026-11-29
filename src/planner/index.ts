@@ -98,6 +98,8 @@ export { FaultBench, buildSignatures, catches, signatureOf } from "./faults/sign
 export { changesNets, checkGuideCoverage, damage, protects } from "./faults/coverage";
 export type { CoverageContext } from "./faults/coverage";
 export { draftsOfGuide, faultsOfGuide } from "./faults/guide-faults";
+export { chooseEssential, damagePairs, effort, markEssential } from "./faults/essential";
+export type { DamagePair, EssentialContext } from "./faults/essential";
 export type { GuideFault } from "./faults/guide-faults";
 export { planGuideParts } from "./guide-parts";
 export type { GuideParts } from "./guide-parts";

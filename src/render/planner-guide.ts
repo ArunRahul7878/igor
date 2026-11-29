@@ -211,6 +211,8 @@ function checkLine(g: GuideGate, words: Words, de: (t: string) => string): Check
     expect: meter ? cap(expectWords(g).replace(/^it should /, "")) : selfTestSentence(g, words),
     ...(redLeg !== undefined ? { redLeg } : {}),
     ...(blackLeg !== undefined ? { blackLeg } : {}),
+    ...(g.required !== undefined ? { required: g.required } : {}),
+    ...(g.troubleshoot !== undefined ? { troubleshoot: g.troubleshoot.map((t) => t.gate) } : {}),
   };
 }
 
@@ -434,6 +436,7 @@ function benchGate(id: string, g: GuideGate, words: Words, de: (t: string) => st
     ...(held && g.ref !== null ? { hold: g.ref } : {}),
     faults: g.fault_signature.map(faultOf),
     plannerGate: g.id,
+    ...(g.required !== undefined ? { required: g.required } : {}),
   };
 }
 

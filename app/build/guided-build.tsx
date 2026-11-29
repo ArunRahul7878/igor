@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { gridOf } from "../../src/planner";
-import { BreadboardView, devkitBounds } from "../../src/render/breadboard/breadboard-view";
+import { BreadboardView, bodyBox, devkitBounds } from "../../src/render/breadboard/breadboard-view";
 import { placeDevkit } from "../../src/render/breadboard/devkit";
 import { boardOriginX, boundsOf, cameraFrame, drawingMatchesGrid, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
 import type { Box, Point } from "../../src/render/breadboard/geometry";
@@ -15,7 +15,7 @@ import { bodyCorners, familyOf, frameOnBoard, variantOf } from "../../src/render
 import { faultText, gateExpectation } from "../../src/render/guide-view";
 import { gateMembers } from "../../src/render/guide";
 import type { BuildGuide, FaultSignature, Gate, PartPlacement, Step, WirePlacement } from "../../src/render/guide";
-import { checkKey, stagePages } from "../../src/render/stage-pages";
+import { checkKey, isRequired, stagePages, troubleshootFor } from "../../src/render/stage-pages";
 import type { PageCheck } from "../../src/render/stage-pages";
 import { applyPlannerFault, injectablePlannerFaults, plannerCauseIndex, plannerRead } from "../../src/render/planner-bench";
 import type { MeterFace } from "../../src/render/planner-bench";
@@ -626,6 +626,9 @@ function partPoints(part: PartPlacement, guide: BuildGuide, scene: SceneState): 
     const entry = guide.plan.parts.find((p) => p.ref === part.ref);
     pts.push(...bodyCorners(family, frameOnBoard(part, card, family, variantOf(card, entry?.variant), false, false), card));
   }
+  // The body as drawn (the same box wires are routed round).
+  const b = bodyBox(part, guide, context.library);
+  if (b !== null) pts.push({ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y + b.h });
   return pts;
 }
 
@@ -1075,6 +1078,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   const [active, setActive] = useState<string | null>(null);
   const [bench, setBench] = useState<BenchMode>("parts");
   const [pressed, setPressed] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   if (profileEntry === undefined || page === undefined) return <p className="p-6 text-lg">This build has no pages.</p>;
   const profile = profileEntry.board;
   const grid = gridOf(profile);
@@ -1095,8 +1099,11 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
     return plannerRead(g, null, scene, sig, fwd)?.pass ?? null;
   };
   const answerOf = (c: PageCheck): Answer | undefined => (virtualPass(c) === true ? "pass" : answers[checkKey(c)]);
-  const beforeDone = page.before.every((c) => answerOf(c) === "pass");
-  const allDone = all.every((c) => answerOf(c) === "pass");
+  // The planner's essential-checks rule: only the required checks are asked for; the rest wait in a fold.
+  const required = all.filter(isRequired);
+  const beforeDone = page.before.filter(isRequired).every((c) => answerOf(c) === "pass");
+  const allDone = required.every((c) => answerOf(c) === "pass");
+  const failedPowered = page.powered.filter((c) => isRequired(c) && answerOf(c) === "fail");
   const activeCheck = all.find((c) => checkKey(c) === active) ?? null;
 
   // What the drawing must show: this stage's parts and wires (or the board), and the probes of the check in hand.
@@ -1117,7 +1124,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
       if (activeCheck.phase === "part-alone") aloneRef = activeCheck.ref;
       const leg = (l: { ref: string; pin: string } | undefined) => (l === undefined ? null : probeHole({ leg: l }, pins, scene.parts));
       probes = { red: leg(activeCheck.line.redLeg), black: leg(activeCheck.line.blackLeg) };
-    } else labelRef = activeCheck.ref;
+    } else labelRef = activeCheck.refs[0];
   }
   if (probes !== undefined) for (const h of [probes.red, probes.black]) if (h !== null) pts.push(holeXY(h));
   if (pts.length === 0) pts.push(...scene.parts.flatMap((p) => p.legs.map((l) => holeXY(l.hole))));
@@ -1125,10 +1132,11 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   // tall crop split in two, one above the other: never a view to pan.
   const splitX = boardOriginX("B");
   const byBoard = [pts.filter((p) => p.x < splitX), pts.filter((p) => p.x >= splitX)].filter((g) => g.length > 0);
-  const whole = fitRegion(boundsOf(pts, 1.6 * PITCH, sceneBox(grid)));
-  const regions = whole.w > 24 * PITCH && byBoard.length > 1 ? byBoard.map((g) => fitRegion(boundsOf(g, 1.6 * PITCH, sceneBox(grid)))) : [whole];
+  // A tight crop (the stage's own parts and wire ends, little else) so its parts are drawn large.
+  const whole = fitRegion(boundsOf(pts, 1.2 * PITCH, sceneBox(grid)), 10.5 * PITCH, 8 * PITCH);
+  const regions = whole.w > 24 * PITCH && byBoard.length > 1 ? byBoard.map((g) => fitRegion(boundsOf(g, 1.2 * PITCH, sceneBox(grid)), 10.5 * PITCH, 8 * PITCH)) : [whole];
   const crops: Box[] = regions.flatMap((region) =>
-    region.h > 1.7 * region.w
+    region.h > 2.3 * region.w
       ? [
           { x: region.x, y: region.y, w: region.w, h: region.h / 2 + PITCH },
           { x: region.x, y: region.y + region.h / 2 - PITCH, w: region.w, h: region.h / 2 + PITCH },
@@ -1143,26 +1151,40 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
         scene={{ ...scene, current: null, alive: isAlive }} callouts={[]}
         overlay={probes !== undefined ? { probes } : undefined}
         alive={isAlive ? { ledOn: pressed, pressed, onPress: setPressed } : undefined}
-        camera={box} frame={{ w: box.w, h: box.h }} emphasis={isAlive ? undefined : emphasis}
+        camera={box} frame={{ w: box.w, h: box.h }} emphasis={isAlive ? undefined : emphasis} numberZones={crops}
         title={`Stage ${page.index + 1}: ${page.name}, everything this stage adds`} />
       {i === 0 && page.unplugFirst && <UsbBanner banner={{ usb: "unplugged", text: "Unplug USB first." }} />}
-      {i === 0 && (aloneRef !== null || labelRef !== null) && (
+      {i === 0 && aloneRef !== null && (
         <div className="absolute left-2 top-2 w-[56%] overflow-hidden rounded-lg border-2 border-[#f2b33d] shadow-lg shadow-black/50">
           <div className="aspect-[24/17]">
-            <PartCloseup library={context.library} plan={guide.plan} ref_={(aloneRef ?? labelRef) as string}
+            <PartCloseup library={context.library} plan={guide.plan} ref_={aloneRef}
               probes={activeCheck?.kind === "check" ? { red: activeCheck.line.redLeg?.pin, black: activeCheck.line.blackLeg?.pin } : undefined} />
           </div>
-          <p className="bg-[#f2b33d] px-1.5 py-0.5 text-center text-[12px] font-bold text-[#1a1405]">{aloneRef !== null ? "On its own, not in the board" : "Labels as printed"}</p>
+          <p className="bg-[#f2b33d] px-1.5 py-0.5 text-center text-[12px] font-bold text-[#1a1405]">On its own, not in the board</p>
+        </div>
+      )}
+      {i === 0 && labelRef !== null && activeCheck?.kind === "labels" && (
+        <div className="absolute inset-x-2 top-2 flex gap-1.5">
+          {activeCheck.refs.map((ref, k) => (
+            <div key={ref} className="min-w-0 flex-1 overflow-hidden rounded-lg border-2 border-[#f2b33d] shadow-lg shadow-black/50">
+              <div className="aspect-[24/17]"><PartCloseup library={context.library} plan={guide.plan} ref_={ref} /></div>
+              <p className="truncate bg-[#f2b33d] px-1.5 py-0.5 text-center text-[12px] font-bold text-[#1a1405]">{activeCheck.names[k]}, as printed</p>
+            </div>
+          ))}
         </div>
       )}
     </div>
   );
 
-  const onPart = page.before.filter((c) => c.kind === "labels" || (c.kind === "check" && c.phase === "part-alone"));
-  const wiring = page.before.filter((c) => !onPart.includes(c));
+  const onPart = page.before.filter((c) => isRequired(c) && (c.kind === "labels" || (c.kind === "check" && c.phase === "part-alone")));
+  const wiring = page.before.filter((c) => isRequired(c) && !onPart.includes(c));
+  const poweredReq = page.powered.filter(isRequired);
+  const more = all.filter((c) => !isRequired(c));
+  // A failed check with power opens the planner's troubleshooting checks for it, most likely first.
+  const suspects = failedPowered.flatMap((c) => troubleshootFor(pages, c));
   const nParts = page.parts.length;
   const nWires = page.wires.length;
-  const nChecks = all.length;
+  const nChecks = required.length;
   const sentence = isAlive
     ? "It's alive!"
     : page.boardStep !== null && nWires === 0
@@ -1174,15 +1196,15 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
     const ans = answerOf(c);
     const vp = virtualPass(c);
     const title =
-      c.kind === "meter" ? c.gate.title : c.kind === "check" ? c.line.title : `labels on the ${c.name} match the drawing`;
+      c.kind === "meter" ? c.gate.title : c.kind === "check" ? c.line.title : `labels on the ${listOf(c.names)} match the drawing`;
     const expect =
       c.kind === "meter"
-        ? `${c.gate.hold !== undefined ? "Hold the button. " : ""}Expect ${wantWords(c.gate)}.`
+        ? `${c.gate.hold !== undefined ? "Hold the button. " : ""}Meter on ${c.gate.mode === "continuity" ? "beep" : c.gate.mode === "resistance" ? "ohms (Ω)" : "diode"}: expect ${wantWords(c.gate)}.`
         : c.kind === "check"
           ? c.line.setting !== null
             ? `Meter on ${c.line.setting}: ${c.line.expect.charAt(0).toLowerCase()}${c.line.expect.slice(1)}.`
             : c.line.expect
-          : "Read the labels on your part; stop if one differs.";
+          : `Tap to see ${c.refs.length > 1 ? "them" : "it"} as printed. Read the labels on your ${c.refs.length > 1 ? "parts" : "part"}; stop if one differs.`;
     const meterScreen = c.kind === "meter" ? screenOf(c.screen) : -1;
     const member = c.kind === "meter" && screens[meterScreen]?.item.type === "gate" ? gateMembers(screens[meterScreen].item as Gate).findIndex((m) => m.id === c.gate.id) : -1;
     return (
@@ -1213,9 +1235,24 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
       </li>
     );
   };
-  const failNote = (c: PageCheck) => answerOf(c) === "fail" ? (
-      <p key={`${checkKey(c)}-stop`} className="px-1 text-[14px] font-semibold text-[#ffb4a6]">Stop here: unplug USB and find the cause before you go on.</p>
-    ) : null;
+  const failNote = (c: PageCheck) => {
+    if (answerOf(c) !== "fail") return null;
+    const list = troubleshootFor(pages, c);
+    if (c.kind === "check" && c.phase !== "part-alone" && list.length > 0) {
+      return (
+        <li key={`${checkKey(c)}-why`} className="rounded-lg border-2 border-[#e5604d] bg-[#2a1915] p-2.5">
+          <p className="text-[15px] font-bold text-[#ffb4a6]">Unplug USB. Then try these, most likely first:</p>
+          <ol className="mt-1.5 flex flex-col gap-1.5">
+            {list.map(({ check, page: at }) => at === page.index
+              ? row(check, false)
+              : <li key={checkKey(check)} className="px-1 text-[14px] text-[#ebe7db]">On stage {at + 1}: {check.kind === "meter" ? check.gate.title : check.kind === "check" ? check.line.title : "labels"}</li>)}
+          </ol>
+        </li>
+      );
+    }
+    return <p key={`${checkKey(c)}-stop`} className="px-1 text-[14px] font-semibold text-[#ffb4a6]">Stop here: unplug USB and find the cause before you go on.</p>;
+  };
+  const shownInFail = new Set(suspects.filter((x) => x.page === page.index).map((x) => checkKey(x.check)));
 
   return (
     <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pb-28 pt-2 sm:px-5 lg:pb-8">
@@ -1280,17 +1317,27 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
           )}
           {wiring.length > 0 && (
             <section aria-label="Checks before power">
-              <h2 className="mb-1.5 text-[15px] font-bold text-[#f2b33d]">Then, with the wires in and USB out, meter each pair</h2>
+              <h2 className="mb-1.5 text-[15px] font-bold text-[#f2b33d]">Then, USB still out, {wiring.length === 1 ? "one meter check" : `${wiring.length} meter checks`}</h2>
+              <p className="mb-1.5 text-[13px] leading-snug text-[#a9b1aa]">These catch every wiring mistake that could damage a part. Tap one to see where the probes go.</p>
               <ol className="flex flex-col gap-1.5">{wiring.map((c) => [row(c, false), failNote(c)])}</ol>
             </section>
           )}
-          {page.powered.length > 0 && (
+          {poweredReq.length > 0 && (
             <section aria-label="Checks with power">
               <h2 className="mb-1.5 flex items-center gap-2 text-[15px] font-bold text-[#f2b33d]">
                 {beforeDone ? "Now plug in USB, then:" : "Plug in USB only when every check above passes"}
               </h2>
-              <ol className="flex flex-col gap-1.5">{page.powered.map((c) => [row(c, !beforeDone), failNote(c)])}</ol>
+              <ol className="flex flex-col gap-1.5">{poweredReq.map((c) => [row(c, !beforeDone), failNote(c)])}</ol>
             </section>
+          )}
+          {more.filter((c) => !shownInFail.has(checkKey(c))).length > 0 && (
+            <details open={moreOpen} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)}
+              className="rounded-lg border border-[#2a322e] bg-[#151a18]">
+              <summary className="min-h-11 cursor-pointer px-3 py-2.5 text-[15px] font-semibold text-[#ebe7db]">
+                More checks if something is not working ({more.filter((c) => !shownInFail.has(checkKey(c))).length})
+              </summary>
+              <ol className="flex flex-col gap-1.5 px-2 pb-2">{more.filter((c) => !shownInFail.has(checkKey(c))).map((c) => [row(c, false), failNote(c)])}</ol>
+            </details>
           )}
           {firstScreen >= 0 && !isAlive && (
             <button type="button" onClick={() => onDrill(firstScreen, null, null)}
@@ -1309,7 +1356,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
             {page.index < pages.length - 1 ? (
               <button type="button" onClick={() => onPage(page.index + 1)} disabled={!allDone}
                 className="min-h-14 flex-[2] rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] disabled:opacity-40 lg:flex-1">
-                {allDone ? "Next stage" : `${all.filter((c) => answerOf(c) !== "pass").length} checks to go`}
+                {allDone ? "Next stage" : (() => { const n = required.filter((c) => answerOf(c) !== "pass").length; return n === 1 ? "1 check to go" : `${n} checks to go`; })()}
               </button>
             ) : (
               <Link href="/" className="flex min-h-14 flex-[2] items-center justify-center rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] lg:flex-1">Finish</Link>
@@ -1322,9 +1369,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
 }
 
 /** At least a breadboard's width of columns of rows across, so hole letters and numbers stay readable. */
-function fitRegion(b: Box): Box {
-  const minW = 15 * PITCH;
-  const minH = 9 * PITCH;
+function fitRegion(b: Box, minW = 15 * PITCH, minH = 9 * PITCH): Box {
   const w = Math.max(b.w, minW);
   const h = Math.max(b.h, minH);
   return { x: b.x - (w - b.w) / 2, y: b.y - (h - b.h) / 2, w, h };
