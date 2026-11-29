@@ -60,34 +60,34 @@ Rules that apply to every task:
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm test`. Fix anything failing. Commit `feat(planner): add build-guide schema, generated types, and additive data and rules exports [spec planner task 1]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 15.1 to 15.8_
 
-- [ ] 2. Planner entry point, pin assignment, footprint reading
-  - [ ] 2.1 Create `src/planner/types.ts` and the `PlannerResult` shape
+- [x] 2. Planner entry point, pin assignment, footprint reading
+  - [x] 2.1 Create `src/planner/types.ts` and the `PlannerResult` shape
     - Define `PlannerProblem` (`Problem` from `src/rules` with `rule` narrowed to the template literal `` `planner:${string}` ``), `PlannerResult` (`{ ok: true; guide: BuildGuide } | { ok: false; problems: PlannerProblem[]; codes: string[] }`), and the internal-only `Module`, `StageResult<T>` types from the design's Data Models section. `BuildGuide` and its nested types are imported from `src/parts` (task 1.2), not redeclared.
     - _Requirements: 1.1_
 
-  - [ ] 2.2 Implement `src/planner/pins/assign.ts`
+  - [x] 2.2 Implement `src/planner/pins/assign.ts`
     - `export interface Assignment { endpoint: string; label: string; }` and `export function assignPins(resolved: ResolvedPlan, netlist: Netlist): { assignments: Assignment[] } | { blocker: PlannerProblem }`.
     - For every resolved connection endpoint of kind `"board"` or `"rail"`, record an `Assignment` from the endpoint text to the already-resolved `label` (Requirement 2.1 for GPIO; 2.2/2.3 tie-break for a rail with headers on both sides — same Breadboard as the part wins, left header when the part is on neither; this tie-break needs the part's eventual Breadboard, which is not yet known at this stage, so defer the final rail-header choice: record both candidate labels and resolve the tie in `layout/place.ts` once placement is known; store the unresolved choice as `label: string[]` internally, narrowed to one `label: string` by the time `assemble.ts` runs).
     - For every GPIO `Assignment`, call `pinLegalityFor(resolved, netlist, endpoint)` on the assigned board pin (Requirement 2.4); on failure, call `chooseBoardPin` with the same board, free/legal predicates used by `src/rules/rules/pins.ts`, and return `{ blocker }` with code `PIN_ASSIGNMENT_ILLEGAL`, naming the endpoint, the pin, and the chooser's proposal (or `null`).
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7_
 
-  - [ ] 2.3 Implement `src/planner/footprint/read.ts`
+  - [x] 2.3 Implement `src/planner/footprint/read.ts`
     - `export function footprintOf(card: IGORPartCard, variantId: string | null): Footprint | null` reading `variant.footprint ?? card.physical.footprint`, returning `null` when absent.
     - `export function collectUnverifiedFacts(card: IGORPartCard, footprint: Footprint | null, boardGrid: { origin: "ai-draft" | "measured" } | null): UnverifiedFact[]` collecting the card id (or board id) and the `hand_checks[].id` entries whose `affects` includes `"physical.footprint"` (or `"physical.breadboard.grid"` for the board) into the shape the schema's `unverified_facts` expects.
     - For a part with `physical.mount` `"breadboard"` and `footprintOf(...) === null`, the caller (`entry.ts`, wired in task 7) must raise `FOOTPRINT_UNKNOWN` — implement that check here as `export function requireFootprint(part, card, variantId): { footprint: Footprint } | { blocker: PlannerProblem }` so the blocker-naming logic lives next to the lookup.
     - _Requirements: 3.1, 3.2, 3.6, 3.7_
 
-  - [ ] 2.4 Write unit tests for pin assignment and footprint reading
+  - [x] 2.4 Write unit tests for pin assignment and footprint reading
     - `src/planner/pins/assign.test.ts`: using `plant-alarm.igor.json` and the real library, assert every connection's board/rail endpoint gets an `Assignment` with the correct label; assert the rail tie-break by constructing a small synthetic resolved plan with a part reachable from both headers.
     - `src/planner/footprint/read.test.ts`: a card with `footprint: null` and `mount: "breadboard"` gives `FOOTPRINT_UNKNOWN` from `requireFootprint`; a card with an `ai-draft` footprint has its hand-check ids collected by `collectUnverifiedFacts`; a `flying-leads` part is not required to have a footprint.
     - _Requirements: 2.1 to 2.7, 3.1, 3.2, 3.6, 3.7_
 
-  - [ ] 2.5 Write property test P8 (pin assignment legality, re-asserted on the final guide)
+  - [x] 2.5 Write property test P8 (pin assignment legality, re-asserted on the final guide)
     - File `tests/property/p08-pin-assignment-legality.property.test.ts`. Generate plans with `arbRulePlan(library)`, run `planBuild`, and for every GPIO `Assignment` in a returned guide independently re-check against the board profile's own `pins[]` entries (`class`, `roles`, `input_only`, `adc`, `strapping`) that it is never TX0/RX0/EN/`flash_gpio`, never input-only used as output, never ADC2-for-analog with `wifi: true`, never a strapping pin given to a part that can drive/pull it — written as independent boolean checks against raw board-profile data, not by calling `pinLegalityFor`.
     - **Property 8: Pin assignment is always legal (re-asserted on the final guide)**
     - **Validates: Requirements 2.4, 2.5, 2.7**
 
-  - [ ] 2.6 Checkpoint — gate, commit, push
+  - [x] 2.6 Checkpoint — gate, commit, push
     - Run the full gate. Commit `feat(planner): add pin assignment, footprint reading, and property 8 [spec planner task 2]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 2.1 to 2.7, 3.1, 3.2, 3.6, 3.7_
 
