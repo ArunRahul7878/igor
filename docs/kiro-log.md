@@ -702,3 +702,12 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 
 - `LabContext.unknown = "report"` (opt-in; default unchanged: an unknown gate still keeps a build from being alive). With it, `runState` returns the gates the lab cannot decide in the new `unknownGates` list (gate id and missing fact, step order) and decides `alive` from the decided gates, the self-tests and the powered run only. A wrong (decided) reading still stops `alive`; an unknown gate is never reported as passed. `basis` and `assumed` are untouched; the run itself (LEDs, buzzers) is identical with or without the option.
 - Tests in `src/lab/reading-api.test.ts`: default unchanged, plant alarm alive with the option and first unknown `board-short:3V3`, judge fault still refuses on blink-button and plant-alarm, list equals the gates `readGateAt` calls unknown. L1-L4, P6 and P9 property files pass unchanged.
+
+## 2026-11-29 - workbench 3, task 2: the workbench reads through the lab's reading API
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- `src/render/workbench/lab-bench.ts` now calls `readGateAt`, `readProbes` and `runState` with `assume: "healthy"` and `unknown: "report"`; the adapter's own `rules readProbes` fallback, its basis type logic and circuit builders are deleted. Unpowered checks are read on the whole bench (gate steps last, plug-in steps left out) because a person places in any order.
+- "Ready to power?" lists three groups: checks that pass (assumed ones tagged "assumed: part not measured yet"), checks IGOR cannot simulate yet (count plus an expandable list; never counted as passed, never blocking), and wrong or missing (blocks). Real parts mode keeps the flat list the person answers.
+- plant-alarm built correctly: power allowed, `runState.alive` true, 17 checks listed as not simulable. A damaging mistake (a two-legged part turned round) still refuses.
+- Consequence: the old fallback decided some checks the lab cannot (e.g. I2C wires into the MPU6050). A wire left in an empty strip there is now `unknown`, so it does not block; the planner's reaction still names the wire. Blink + button now says "Safe to power" with 1 check IGOR cannot simulate (board pin), not "Every check passes".

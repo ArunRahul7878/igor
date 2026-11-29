@@ -907,11 +907,19 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
   check: ReturnType<typeof powerCheck>; real: boolean; pointRow: string | null; setPointRow: (id: string | null) => void;
   answers: Record<string, boolean>; setAnswer: (id: string, v: boolean) => void; onClose: () => void; onPower: () => void; onShow: (id: string) => void; spec: BenchSpec;
 }) {
-  const passes = check.rows.filter((r) => r.pass === true).length;
-  const fails = check.rows.filter((r) => r.pass === false);
+  const passes = check.passing.length;
+  const fails = check.wrongReads;
+  const line = (r: CheckRow) => (
+    <CheckLine key={r.gateId} row={r} real={real} open={pointRow === r.gateId} onOpen={() => setPointRow(pointRow === r.gateId ? null : r.gateId)} answer={answers[r.gateId]} setAnswer={(v) => setAnswer(r.gateId, v)} spec={spec} />
+  );
+  const missingNames = check.missing.map((id) => {
+    const item = spec.items.find((i) => i.id === id);
+    return item === undefined ? id : item.kind === "part" ? spec.words.part(item.ref) : spec.words.wire(item.wire).text;
+  });
+  const blocks = !real && (check.damage !== null || fails.length > 0 || check.missing.length > 0);
   return (
     <section className={`rounded-xl border-2 ${check.canPower ? "border-[#7fcf6a]" : fails.length > 0 || check.damage !== null ? "border-[#e5604d]" : "border-[#f6d48a]"} bg-[#1b211e] px-3 py-2.5`} aria-label="Ready to power?" data-testid="power-sheet">
-      <p className="text-[12px] font-bold uppercase tracking-wide text-[#9ba39c]">Ready to power? · {passes}/{check.rows.length} checks pass</p>
+      <p className="text-[12px] font-bold uppercase tracking-wide text-[#9ba39c]">Ready to power? · {passes}/{check.rows.length} checks pass{!real && check.cannotSimulate.length > 0 ? `, ${check.cannotSimulate.length} cannot be simulated yet` : ""}</p>
       <p className="mt-0.5 text-[16px] font-semibold leading-snug text-[#ebe7db]" data-testid="power-summary">{check.summary}</p>
       {check.wrong.length > 0 && (
         <ul className="mt-1.5 space-y-1">
@@ -924,11 +932,30 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
           ))}
         </ul>
       )}
-      <ul className="mt-1.5 divide-y divide-[#2a322e]">
-        {check.rows.map((r) => (
-          <CheckLine key={r.gateId} row={r} real={real} open={pointRow === r.gateId} onOpen={() => setPointRow(pointRow === r.gateId ? null : r.gateId)} answer={answers[r.gateId]} setAnswer={(v) => setAnswer(r.gateId, v)} spec={spec} />
-        ))}
-      </ul>
+      {real ? (
+        <ul className="mt-1.5 divide-y divide-[#2a322e]">{check.rows.map(line)}</ul>
+      ) : (
+        <div className="mt-1.5 space-y-2">
+          {blocks && (
+            <div data-testid="group-wrong">
+              <p className="text-[13px] font-bold text-[#e5604d]">Wrong or missing: this blocks power</p>
+              {check.damage !== null && <p className="text-[13.5px] leading-snug text-[#ffd9d2]">Once powered, {check.damage}.</p>}
+              {check.missing.length > 0 && <p className="text-[13.5px] leading-snug text-[#f6d48a]">Still to place ({check.missing.length}): {missingNames.join(", ")}.</p>}
+              {fails.length > 0 && <ul className="divide-y divide-[#2a322e]">{fails.map(line)}</ul>}
+            </div>
+          )}
+          <div data-testid="group-pass">
+            <p className="text-[13px] font-bold text-[#7fcf6a]">Checks that pass ({passes})</p>
+            {passes === 0 ? <p className="text-[13px] text-[#9ba39c]">None yet.</p> : <ul className="divide-y divide-[#2a322e]">{check.passing.map(line)}</ul>}
+          </div>
+          {check.cannotSimulate.length > 0 && (
+            <details data-testid="group-cannot">
+              <summary className="cursor-pointer text-[13px] font-bold text-[#9ba39c]">{check.cannotSimulate.length} {check.cannotSimulate.length === 1 ? "check" : "checks"} IGOR cannot simulate yet (not counted as passed; they do not block power)</summary>
+              <ul className="divide-y divide-[#2a322e]">{check.cannotSimulate.map(line)}</ul>
+            </details>
+          )}
+        </div>
+      )}
       <Buttons>
         <Btn primary disabled={!check.canPower} onClick={onPower}>Plug in USB</Btn>
         <Btn onClick={onClose}>Close</Btn>

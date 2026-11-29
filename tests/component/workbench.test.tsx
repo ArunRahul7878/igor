@@ -91,7 +91,7 @@ describe("Workbench, Blink + button, 390 px", () => {
     }
     expect(screen.getByText("Everything is in, and it matches the plan")).toBeTruthy();
     tapButton("Ready to power?");
-    expect(screen.getByTestId("power-summary").textContent).toMatch(/Every check passes/);
+    expect(screen.getByTestId("power-summary").textContent).toMatch(/Safe to power/);
     tapButton("Plug in USB");
     expect(screen.getByText(/It's alive!/)).toBeTruthy();
     expect(screen.getByTestId("run-state").textContent).toMatch(/LED: off/);
