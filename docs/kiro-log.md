@@ -590,3 +590,11 @@ Built by a Claude Opus 5.5 agent (not Kiro), from Kiro's `tasks.md`.
 - `run-view.ts` (`reduceRunEvents`, `initialRunView`): alive only after the first reading with pins in sync and while no part has an `E_DEVICE_SILENT`/`E_DEVICE_ID` fault (a later non-null reading from the part clears its fault); a fault carries one sentence with the card's name; a null reading from a driver the simulator does not model (`SIM_NULL_READING_DRIVERS`, from `RUN_MODE_NOTE`) is "not simulated".
 - Run mode itself (the plan's rules on the board and in the simulator) already existed and is unchanged: firmware and simulator agree on the transcript. Nothing has run on a real board.
 - F6 and Property 9 at 500 runs.
+
+## 2026-11-29 - gate-keeper: flaky meter test and slow planner properties (gate-1)
+
+Built by a Claude Sonnet 5.5 agent (not Kiro): fixes to make the gate reliably green.
+
+- Root cause of `src/lab/meter.test.ts` "series: nominal is the sum": not shared state and not `isolate: false`. The property draws resistors from 1 ohm to 9.99 Mohm, and fast-check picks a fresh seed each run, so a failing seed shows up only about one run in six (seeds 3, 8, 11, 21, 25, 31, 40 fail every time). In a chain such as 1.55, 1, 1000, 3 020 000 and 1 ohm the general dense solve (Gaussian elimination on the conductance matrix) subtracts nearly equal conductances and lands 1.002e-9 off the sum, just past the test's 1e-9 bound. Scaling and iterative refinement did not help, because the loss sits in the rounded matrix entries.
+- Fix: `ohmsBetween` in `src/lab/meter.ts` now reduces the resistor network by star-mesh elimination (wires merge nodes; each removed node adds g_i*g_j/G between its neighbours), which only adds and multiplies positive numbers and keeps full relative precision. The assertion and its 1e-9 bound are unchanged; 80 seeds over all of `src/lab` pass, also with `--sequence.shuffle`. The diode and voltage modes still use `solveNetwork`.
+- Slow properties: `p06-gate-coverage-guide` and `p-determinism-guide` took 62 s and 58 s in one test each. Another agent had already split each into two tests on `main` (same idea, same 500-run floor), so my own split was dropped in the rebase and their files kept; timings after the split are in the commit report. No timeout raised.

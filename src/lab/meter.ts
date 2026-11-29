@@ -133,26 +133,75 @@ function network(p: Parts, corners: ReadonlyMap<string, Corner>, withDiodes: boo
 
 const METER_SOURCE = "meter";
 
-/** Ohms between red and black with diodes off and sources removed; Infinity for no path; a string for a solver reason. */
-function ohmsBetween(p: Parts, corners: ReadonlyMap<string, Corner>, red: NodeId, black: NodeId): number | string {
+/**
+ * Ohms between red and black with diodes off and sources removed; Infinity for no path.
+ *
+ * Star-mesh elimination of the resistor network: wires merge nodes, then every node
+ * except the probes is removed, each removal adding g_i*g_j/G between its neighbours
+ * (G the sum of its conductances). Only sums and products of positive numbers occur, so
+ * the answer keeps full relative precision however far apart the values are. A general
+ * linear solve of the same network loses about 1e-9 once one chain holds 1 ohm and 3 Mohm
+ * together, because the elimination subtracts nearly equal conductances.
+ */
+function ohmsBetween(p: Parts, corners: ReadonlyMap<string, Corner>, red: NodeId, black: NodeId): number {
   const net = network(p, corners, false, false);
-  const withMeter: Network = { ...net, isources: [{ id: METER_SOURCE, from: black, to: red, ma: METER_TEST_CURRENT_MA }] };
-  const r = solveNetwork(withMeter, black, [red]);
-  if (!r.ok) return r.reason === "FLOATING_SOURCE" ? Infinity : r.detail;
-  const v = r.solution.voltages.get(red);
-  if (v === undefined) return Infinity;
-  return v / (METER_TEST_CURRENT_MA / 1000);
+  const parent = new Map<NodeId, NodeId>();
+  const find = (n: NodeId): NodeId => {
+    let r = n;
+    while (parent.has(r) && parent.get(r) !== r) r = parent.get(r) as NodeId;
+    parent.set(n, r);
+    return r;
+  };
+  const union = (a: NodeId, b: NodeId) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra === rb) return;
+    if (compareText(ra, rb) < 0) parent.set(rb, ra);
+    else parent.set(ra, rb);
+  };
+  for (const w of net.wires) union(w.a, w.b);
+  const rs = net.resistors.filter((r) => r.ohms === 0);
+  for (const r of rs) union(r.a, r.b);
+  const from = find(red);
+  const to = find(black);
+  if (from === to) return 0;
+  // Conductance matrix as nested maps, sorted node order so the result never depends on input order.
+  const g = new Map<NodeId, Map<NodeId, number>>();
+  const add = (a: NodeId, b: NodeId, v: number) => {
+    const row = g.get(a) ?? g.set(a, new Map()).get(a)!;
+    row.set(b, (row.get(b) ?? 0) + v);
+  };
+  for (const r of net.resistors) {
+    if (r.ohms === 0) continue;
+    const a = find(r.a);
+    const b = find(r.b);
+    if (a === b) continue;
+    const c = 1 / r.ohms;
+    add(a, b, c);
+    add(b, a, c);
+  }
+  for (const k of [...g.keys()].sort(compareText)) {
+    if (k === from || k === to) continue;
+    const row = g.get(k) as Map<NodeId, number>;
+    let total = 0;
+    for (const v of row.values()) total += v;
+    const nbrs = [...row.entries()].sort((x, y) => compareText(x[0], y[0]));
+    for (const [i] of nbrs) g.get(i)?.delete(k);
+    for (const [i, gi] of nbrs) {
+      for (const [j, gj] of nbrs) if (i !== j) add(i, j, (gi * gj) / total);
+    }
+    g.delete(k);
+  }
+  const direct = g.get(from)?.get(to) ?? 0;
+  return direct > 0 ? 1 / direct : Infinity;
 }
 
 function resistanceReading(p: Parts, red: NodeId, black: NodeId): Reading {
   const all = (c: Corner) => new Map(p.resistors.map((r) => [r.id, c] as const));
   const nominal = ohmsBetween(p, new Map(), red, black);
-  if (typeof nominal === "string") return unknown(nominal);
   if (nominal === Infinity) return { kind: "resistance", state: "OL", nominal_ohm: Infinity, min_ohm: Infinity, max_ohm: Infinity, simulated: true };
   const low = ohmsBetween(p, all("low"), red, black);
   const high = ohmsBetween(p, all("high"), red, black);
-  if (typeof low === "string") return unknown(low);
-  if (typeof high === "string") return unknown(high);
   return { kind: "resistance", state: "value", nominal_ohm: nominal, min_ohm: Math.min(low, nominal), max_ohm: Math.max(high, nominal), simulated: true };
 }
 
