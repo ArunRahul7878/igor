@@ -72,3 +72,10 @@ export type { Adjacency, BreadboardGrid, BreadboardId, Half, HeaderMount, RailSp
 export { placeAll } from "./layout/place";
 export type { Layout, RailUse } from "./layout/place";
 export { SIGNAL_PALETTE, buildWires, lengthClass } from "./layout/wires";
+
+// Modules, stages and order_before (task group 4).
+export { groupModules, hostsOf } from "./stages/group";
+export { buildSteps, draftStages } from "./stages/steps";
+export type { GatePositions, GateSlots, StageDraft, StepTexts } from "./stages/steps";
+export { applyOrderBefore, renumberWires, wireOfGate } from "./stages/order-before";
+export type { OrderBeforeResult } from "./stages/order-before";

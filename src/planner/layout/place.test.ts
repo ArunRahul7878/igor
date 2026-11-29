@@ -2,7 +2,8 @@
  * Spec planner task 3.4 (layout). Validates: Requirements 3.3, 4.1 to 4.4.
  */
 import { describe, expect, it } from "vitest";
-import { buildablePlan, checked, examplePlan, oneModulePerPart } from "../../../tests/property/helpers/example-plans";
+import { buildablePlan, checked, examplePlan } from "../../../tests/property/helpers/example-plans";
+import { groupModules } from "../stages/group";
 import type { IGORPlan, Placement } from "../../parts";
 import type { ResolvedPlan } from "../../rules";
 import { requireFootprint } from "../footprint/read";
@@ -25,7 +26,7 @@ function footprints(resolved: ResolvedPlan): Map<string, Footprint | null> {
 function layoutOf(plan: IGORPlan, grid?: (g: BreadboardGrid) => BreadboardGrid): { resolved: ResolvedPlan; result: ReturnType<typeof placeAll> } {
   const { resolved } = checked(buildablePlan(plan));
   const g = gridOf(resolved.board);
-  return { resolved, result: placeAll(resolved, grid === undefined ? g : grid(g), footprints(resolved), oneModulePerPart(resolved)) };
+  return { resolved, result: placeAll(resolved, grid === undefined ? g : grid(g), footprints(resolved), groupModules(resolved)) };
 }
 
 function ok(result: ReturnType<typeof placeAll>): Layout {
@@ -101,8 +102,10 @@ describe("placeAll", () => {
       const h = layout.placements.find((p) => p.ref === ref)?.holes[0].hole;
       return h !== undefined && "column" in h ? `${h.column}${h.half}` : "";
     };
-    // LED1 takes 16-17 in half t, LED2 the same columns in half b, LED3 moves on to column 18.
-    expect([first("LED1"), first("LED2"), first("LED3")]).toEqual(["16t", "16b", "18t"]);
+    // Module order is LED1, R1, LED2, R2, LED3, R3. LED1 takes 16-17 in half t and R1 16 and 20 in
+    // half b, so LED2 cannot start at 16 in either half and moves on to 17-18 in half b; R2 takes
+    // 18 and 22 in half t, so LED3 moves on to 19-20 in half t.
+    expect([first("LED1"), first("R1"), first("LED2"), first("R2"), first("LED3")]).toEqual(["16t", "16b", "17b", "18t", "19t"]);
   });
 
   it("returns LAYOUT_DOES_NOT_FIT when no column fits (4.4)", () => {

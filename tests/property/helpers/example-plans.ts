@@ -30,14 +30,3 @@ export function checked(plan: IGORPlan, context: RuleContext = realContext()): {
   if (resolved === null) throw new Error("plan did not resolve");
   return { resolved, netlist: buildNetlist(resolved) };
 }
-
-/**
- * One Module per part, in ref order. A stand-in for `groupModules` (task group 4)
- * so the layout can be tested before Module grouping exists.
- */
-export function oneModulePerPart(resolved: ResolvedPlan): { leadRef: string; refs: string[] }[] {
-  return resolved.parts
-    .map((p) => p.ref)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-    .map((ref) => ({ leadRef: ref, refs: [ref] }));
-}

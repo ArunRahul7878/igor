@@ -124,20 +124,20 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(planner): add breadboard layout, wires, and property 1 [spec planner task 3]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 3.3, 3.4, 3.5, 4.1 to 4.8, 5.1 to 5.5_
 
-- [ ] 4. Modules, stage ordering, and `order_before`
-  - [ ] 4.1 Implement `src/planner/stages/group.ts`
+- [x] 4. Modules, stage ordering, and `order_before`
+  - [x] 4.1 Implement `src/planner/stages/group.ts`
     - `export interface Module { leadRef: string; refs: string[]; }`, `export function groupModules(resolved: ResolvedPlan): Module[]`.
     - Union-find over `resolved.parts` keyed on "touches only this non-passive part, a rail, or a board pin" (a passive touching several non-passives joins the lowest-ref Module), implemented locally (not shared with `src/rules`'s `UnionFind`, which unions netlist nodes, not parts).
     - Order Modules so a host's Module (via the plan's `hosts` relationships, re-derived locally from `resolved.parts`/`resolved.connections` exactly as `findHosts` in `src/rules/gates/generate.ts` derives it from public data) comes before its guest's, then ascending by lead ref in code-unit order (Requirement 6.3).
     - _Requirements: 6.2, 6.3_
 
-  - [ ] 4.2 Implement `src/planner/stages/steps.ts`
+  - [x] 4.2 Implement `src/planner/stages/steps.ts`
     - `export function buildSteps(stage: { id: string; refs: readonly string[] }, wires: readonly Wire[], gateSlots: { partAlone: Gate[]; unpowered: Gate[]; powered: Gate[]; selfTest: Gate[] }): Step[]`.
     - Emit, in order: one `unplug` step whose text begins "Unplug USB" (Requirement 6.6); one `confirm-labels` step plus part-alone Gates per part that has them; one `place-part` step per part of the Module; one `place-wire` step per Wire of the Module; the unpowered Gates; one `plug-in` step whose text states every unpowered Gate of the Stage must have a recorded reading first (Requirement 6.7); the powered Gates; the self-test Gates; one `stage-done` step. Emit `plug-in` and `stage-done` even when a Stage has neither a powered nor a self-test Gate (Requirement 6.8).
     - `S0` (the power Stage) holds only Feeder_Wires and no part steps; build it with the same function, passing an empty part list (Requirement 6.1).
     - _Requirements: 6.1, 6.4, 6.5, 6.6, 6.7, 6.8_
 
-  - [ ] 4.3 Implement `src/planner/stages/order-before.ts`
+  - [x] 4.3 Implement `src/planner/stages/order-before.ts`
     - `export function applyOrderBefore(stages: Stage[], gateRequirements: readonly GateRequirement[], resolved: ResolvedPlan, wires: readonly Wire[]): { stages: Stage[] } | { blocker: PlannerProblem }`.
     - For each `GateRequirement` with `order_before`, find the target Gate among `gateRequirements` (Requirement 7.7: missing target → `{ blocker }` `ORDER_TARGET_MISSING` naming both Gate ids); find the target's Wire by matching the target Gate's two probe nodes (via the additively exported `probeNode`) against each connection's resolved endpoints (Requirement 7.2; 7.8: no match → `{ blocker }` `ORDER_TARGET_NOT_A_WIRE` naming both Gate ids).
     - `part-alone`/`unpowered` target phase: insert the source Gate's step directly before the target Wire's `place-wire` step in the same Stage (Requirement 7.3).
@@ -145,17 +145,17 @@ Rules that apply to every task:
     - Assert, as a final structural check before returning, that every powered/self-test Gate of each Stage/Sub_Stage comes after its `plug-in` step and every part-alone/unpowered Gate comes before it (Requirement 7.9) — if this ever fails it is a Planner defect, so throw (caught by `entry.ts` as `PLANNER_FAILED`), not a user-facing blocker.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8, 7.9_
 
-  - [ ] 4.4 Write unit tests for modules, steps, and `order_before`
+  - [x] 4.4 Write unit tests for modules, steps, and `order_before`
     - `src/planner/stages/group.test.ts`: Module grouping and host-before-guest ordering using a synthetic HX711-plus-load-cell fixture (`data/parts/hx711.json`, `data/parts/load-cell-4wire.json`) built from the real library.
     - `src/planner/stages/order-before.test.ts`: the divider-tap `order_before` case from `ultrasonic-distance.igor.json` (2.2 kΩ / 3.3 kΩ divider; arithmetic worked in a comment: top 2.2 kΩ from Echo, bottom 3.3 kΩ to GND, tap at `5 V_echo × 3.3k/(2.2k+3.3k) ≈ 3.0 V`, matching `electrical-safety.md`'s worked-example convention) exercised directly against `applyOrderBefore`; `ORDER_TARGET_MISSING` and `ORDER_TARGET_NOT_A_WIRE` forced by synthetic malformed `GateRequirement`s.
     - _Requirements: 6.1 to 6.8, 7.1 to 7.9_
 
-  - [ ] 4.5 Write property test P5 (no powered/self-test gate precedes its stage's continuity gates)
+  - [x] 4.5 Write property test P5 (no powered/self-test gate precedes its stage's continuity gates)
     - File `tests/property/p05-gate-order-power-after-continuity.property.test.ts`. Generate plans with `arbRulePlan(library)`, run `planBuild`, and for every Stage/Sub_Stage of a returned guide assert every `powered`/`self-test` Gate's step index exceeds every `part-alone`/`unpowered` Gate's step index, with the `plug-in` step strictly between them, by a plain linear scan of `stage.steps` against `guide.gates`.
     - **Property 5: No powered/self-test gate precedes its stage's continuity gates**
     - **Validates: Requirements 7.9, 6.4, 6.7**
 
-  - [ ] 4.6 Checkpoint — gate, commit, push
+  - [x] 4.6 Checkpoint — gate, commit, push
     - Run the full gate. Commit `feat(planner): add module grouping, stage/step assembly, order_before, and property 5 [spec planner task 4]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 6.1 to 6.8, 7.1 to 7.9_
 

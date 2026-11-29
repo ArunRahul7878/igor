@@ -2,7 +2,8 @@
  * Spec planner task 3.4 (wires). Validates: Requirements 4.5 to 4.7, 5.1 to 5.5.
  */
 import { describe, expect, it } from "vitest";
-import { buildablePlan, checked, examplePlan, oneModulePerPart } from "../../../tests/property/helpers/example-plans";
+import { buildablePlan, checked, examplePlan } from "../../../tests/property/helpers/example-plans";
+import { groupModules } from "../stages/group";
 import type { IGORPlan, Wire } from "../../parts";
 import type { ResolvedPlan } from "../../rules";
 import { requireFootprint } from "../footprint/read";
@@ -22,9 +23,9 @@ function planned(plan: IGORPlan): { resolved: ResolvedPlan; layout: Layout; wire
       return [p.ref, r.footprint] as const;
     }),
   );
-  const layout = placeAll(resolved, grid, fps, oneModulePerPart(resolved));
+  const layout = placeAll(resolved, grid, fps, groupModules(resolved));
   if ("blocker" in layout) throw new Error(layout.blocker.message);
-  return { resolved, layout, wires: buildWires(resolved, layout, grid, oneModulePerPart(resolved)) };
+  return { resolved, layout, wires: buildWires(resolved, layout, grid, groupModules(resolved)) };
 }
 
 function wiresOf(plan: IGORPlan): Wire[] {
@@ -111,7 +112,7 @@ describe("buildWires", () => {
       ...layout,
       placements: [...layout.placements, { ref: "X9", kind: "footprint", breadboard: "A", rotation: 0, holes: filler.map((hole) => ({ pin_id: "1", hole, net: null })) }],
     };
-    const result = buildWires(resolved, full, grid, oneModulePerPart(resolved));
+    const result = buildWires(resolved, full, grid, groupModules(resolved));
     expect("blocker" in result).toBe(true);
     if (!("blocker" in result)) return;
     expect(result.blocker).toMatchObject({ code: "LAYOUT_NO_FREE_HOLE", severity: "blocker", rule: "planner:layout" });

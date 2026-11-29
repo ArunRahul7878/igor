@@ -1,11 +1,10 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Hole } from "../../src/parts";
-import { buildWires, gridOf, placeAll, requireFootprint } from "../../src/planner";
+import { buildWires, gridOf, groupModules, placeAll, requireFootprint } from "../../src/planner";
 import type { Footprint } from "../../src/planner";
 import { acceptFixes, checkPlan, resolvePlan } from "../../src/rules";
 import { arbRulePlan } from "./arbitraries/rule-plan";
-import { oneModulePerPart } from "./helpers/example-plans";
 import { fcParams } from "./helpers/fc-config";
 import { loadRealLibrary } from "./helpers/real-library";
 
@@ -20,8 +19,8 @@ import { loadRealLibrary } from "./helpers/real-library";
  * Also: no hole holds two pins or wire ends, and every connection's two
  * endpoints end up in one group.
  *
- * Source: `placeAll` + `buildWires` on plans the rules pass (after fixes), with one
- * Module per part. Planner-3 adds the final `planBuild` guide as a second source
+ * Source: `placeAll` + `buildWires` on plans the rules pass (after fixes), in the
+ * Module order of `groupModules`. Planner-3 adds the final `planBuild` guide as a second source
  * (task 6); the oracle stays the same.
  */
 
@@ -71,7 +70,7 @@ describe("planner P1: no breadboard strip holds two nets", () => {
           footprints.set(p.ref, r.footprint);
         }
         const grid = gridOf(resolved.board);
-        const modules = oneModulePerPart(resolved);
+        const modules = groupModules(resolved);
         const layout = placeAll(resolved, grid, footprints, modules);
         if ("blocker" in layout) {
           expect(layout.blocker.code).toBe("LAYOUT_DOES_NOT_FIT");

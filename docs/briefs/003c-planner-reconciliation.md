@@ -78,3 +78,14 @@ Planner-3 writes the adapter from this table. "Add" means added to `build-guide.
 - The preview's "ground reaches the whole rail" gate is a layout fact with no rules source. The planner adds gates only from the rules and Requirement 11.3, so the UI loses it unless planner-2 or the director adds a feeder-continuity gate.
 - Module bodies that cover holes (the HC-SR04's right-angle header, the DevKit over the joint-side rails) are only partly modelled: the joint-side rails are not used; other covered holes are not.
 - `hx711` (two headers on opposite edges, 34 mm apart) and `potentiometer-10k` (pitch unknown) get no Footprint, so `loadcell-scale` and both `servo-pot` plans stop at `FOOTPRINT_UNKNOWN` until someone measures them.
+
+## 5. Task groups 4 and 5 (planner-2): defects, gaps and their resolution
+
+Written by planner-2 (a Claude Opus 5.5 agent, not Kiro), 2026-11-29. Same rule as above: where the spec is defective or silent, the stricter reading.
+
+### Task group 4
+
+1. **Modules for passives that touch no non-passive.** The Glossary lets a passive whose pins reach only rails and board pins join "that part", which is every part. Resolution: passives sharing a signal net form one cluster (a divider); a cluster joins the lowest-ref non-passive it shares a signal net with, else the lowest-ref non-passive it shares a rail with (the Glossary's tie rule), else it is a Module of its own. A servo's bulk capacitor and a pot on 3V3/GND/analog pin therefore join the servo's Module.
+2. **Stage of a wire held back by `order_before`.** A wire named by an unpowered `order_before` moves to the end of its stage's wires, so the gate that must come right before it (7.3) reads the stage with everything else in. Wire ids are renumbered after `order_before` so they follow step order (5.1), and `stage_id` names the Sub_Stage of a Held_Back_Wire.
+3. **Part-alone gates with `order_before`** (a hosted part's checks before its first wire to the host) stay before the part's place-part step (8.3), which already comes before every wire of the part; 7.3's "directly before the wire" would move them after the part is in.
+4. **Signatures of the stage functions.** The internal stage type is `StageDraft` (`id`, `kind`, `parent`, `leadRef`, `refs`, `wires`), not the schema's `Stage`, because steps are assembled only once gates are placed. `applyOrderBefore(drafts, gateRequirements, resolved, wires)` returns the drafts plus `beforeWire`, `poweredIn` and `heldIn`; `buildSteps(stage, wires, gateSlots, positions?, texts?)` takes where unpowered gates sit among the wires. Step ids are `<stage>.<n>` (section 3).

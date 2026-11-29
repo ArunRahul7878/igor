@@ -77,7 +77,23 @@
       "interface": {
         "nominal_value": "100uF"
       },
-      "notes": "The servo card asks for 470 µF, so a 100 µF part does not satisfy the bulk-capacitor rule for it."
+      "notes": "The servo card asks for 470 µF, so a 100 µF part does not satisfy the bulk-capacitor rule for it.",
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "+",
+        "pins": [
+          {
+            "pin_id": "+",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "-",
+            "d_column": 1,
+            "d_half": "same"
+          }
+        ]
+      }
     }
   ],
   "pins": [
@@ -145,7 +161,23 @@
     "connector": "legs",
     "pitch_mm": null,
     "body_mm": null,
-    "note": "Radial leads. Panasonic FR-A lead spacing is 2.0 mm for 5 mm diameter bodies, 2.5 mm for 6.3 mm, 3.5 mm for 8 mm and 5.0 mm for 10 mm. A 100 µF 25 V part is 6.3 x 11.2 mm and a 470 µF 25 V part is 10 x 12.5 mm in that series. Other makes differ. Fit it close to the servo's supply pins."
+    "note": "Radial leads. Panasonic FR-A lead spacing is 2.0 mm for 5 mm diameter bodies, 2.5 mm for 6.3 mm, 3.5 mm for 8 mm and 5.0 mm for 10 mm. A 100 µF 25 V part is 6.3 x 11.2 mm and a 470 µF 25 V part is 10 x 12.5 mm in that series. Other makes differ. Fit it close to the servo's supply pins.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "+",
+      "pins": [
+        {
+          "pin_id": "+",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "-",
+          "d_column": 2,
+          "d_half": "same"
+        }
+      ]
+    }
   },
   "checks": {
     "meter": [
@@ -286,6 +318,19 @@
         "affects": [
           "interface.note"
         ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the capacitor into a breadboard without bending the legs and read off the column offset of the stripe (-) leg from the long (+) leg. The draft takes the Panasonic FR-A lead spacing the card cites: 5.0 mm for the 10 mm body of a 470 uF 25 V part (two columns, 5.08 mm) and 2.5 mm for the 6.3 mm body of a 100 uF 25 V part (one column, 2.54 mm). Other makes differ; see the lead-spacing hand check.",
+        "expect": "Matches physical.footprint.pins and each variant's footprint.",
+        "affects": [
+          "physical.footprint",
+          "variants[100uf-25v].footprint"
+        ],
+        "safety": false,
         "done": false,
         "result": null
       }
