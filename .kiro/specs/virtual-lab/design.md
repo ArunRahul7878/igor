@@ -261,17 +261,29 @@ export function judgeFault(guide: BuildGuide, library: Library, profile: IGORBoa
   { ok: true; fault: InjectableFault } | { ok: false; error: "NO_CATCHING_GATE"; guide: string };
 ```
 
-**The Planner gap.** `BuildGuide` carries only fault ids and sentences (`FaultEntry`, `fault_signature`). Task 1 adds to `src/planner/index.ts`, additive only:
+**The Planner gap, closed.** `BuildGuide` carries only fault ids and sentences (`FaultEntry`, `fault_signature`), but the planner already exports its enumeration and the guide-level classification (task 1 added nothing). The shape:
 
 ```ts
-export type Fault =
-  | { id: string; kind: "wire-removed"; wire: string }
-  | { id: string; kind: "end-one-column-off"; wire: string; end: "from" | "to"; to: Hole }
-  | { id: string; kind: "end-across-gap"; wire: string; end: "from" | "to"; to: Hole }
-  | { id: string; kind: "wire-ends-swapped"; wires: [string, string] }
-  | { id: string; kind: "part-rotated-180"; ref: string }
-  | { id: string; kind: "feeders-swapped"; wires: [string, string] };
-export function enumerateFaults(layout: Layout, library: Library, profile: IGORBoardProfile): Fault[];
+// Already exported by src/planner/index.ts (nothing added for the lab):
+export type FaultKind = "missing-wire" | "one-column-off" | "across-gap" | "swapped-wires" | "wrong-rail" | "rotated-part";
+export type FaultChange =
+  | { type: "remove-wire"; wire: string }
+  | { type: "move-end"; wire: string; end: "from" | "to"; to: Hole }
+  | { type: "swap-ends"; a: { wire: string; end: "from" | "to" }; b: { wire: string; end: "from" | "to" } }
+  | { type: "rotate"; ref: string; legs: { pin: string; hole: Hole }[] };
+export interface Fault {
+  id: string;            // missing:W03, off:W03.from>A.d17, gap:..., swap:W03.from~W05.to, feeder-swap:W01~W02, rotate:LED1
+  klass: FaultKind;
+  stage: string;         // stage of the wire or part
+  needs: string[];       // wires that must be in for the fault to exist
+  change: FaultChange;
+  suspect: Suspect;
+  should_be: Hole | null;
+  moved_to: Hole | null;
+  circuit: Circuit;      // the planner's naive-meter circuit; the lab does not use it
+}
+export interface GuideFault extends Fault { rank: number; damaging: string | null }
+export function faultsOfGuide(guide, resolved: ResolvedPlan): GuideFault[];   // the lab's entry
 ```
 
 The six kinds are those of planner requirement 10.1. The exact field names above are a proposal; the Planner already enumerates these internally to produce each gate's `fault_signature`, and task 1 must **export what it already builds**, so the shape follows the Planner's internal type and this block is corrected to match it. The only constraints from this spec: a stable `id` equal to the id used in `fault_signature` entries, a rank order, and a `damaging` classification (the Planner's own definition of Damaging_Fault). The task adds the export and a test that every existing Planner output stays deep-equal (requirement 7.1, 20.5). If the Planner's internal shape cannot carry `damaging` or `rank`, task 1 computes them from the same code the Planner already uses for gate coverage, and does not recompute them in the lab.
@@ -598,4 +610,4 @@ UI rendering (drawing, layout) is covered by component and e2e tests, not proper
 1. Approve or reject the `src/render → src/lab` diagram record above.
 2. Confirm the 220 Ω tolerance band comes from the resistor card (requirement 9.10).
 3. Confirm drafting no `internal_paths` numbers in this spec (field present, board value `null`), which makes board-touching probes read `unknown` until a person measures them. The judge path therefore relies on part-to-part probes and on powered readings that do not need a board-internal path. If the plant alarm's gates need a board-internal path, the judge path would show `unknown`. **Check in task 3 whether any plant-alarm or blink-button gate touches a board pin on an unpowered probe;** if so the draft `internal_paths` (same-net GND pins only, with hand checks) must be added before the judge path can pass. This is the one risk to the judge path in this design.
-4. The Planner's real `Fault` shape (task 1) may differ from the proposal above; the design is to be corrected to match.
+4. Resolved: the Planner's real `Fault` shape is the block above (`GuideFault` adds `rank` and `damaging`). The lab reaches it through `faultsOfGuide(guide, resolved)`, so `injectableFaults`, `judgeFault` and `circuitAt` take the plan the guide was built from (a placement carries no card id, value or variant).

@@ -20,23 +20,23 @@ Rules that apply to every task:
 
 ## Tasks
 
-- [ ] 1. Planner gap: export `enumerateFaults` and `Fault` (additive)
-  - [ ] 1.1 Export the Planner's fault enumeration
+- [x] 1. Planner gap: export `enumerateFaults` and `Fault` (additive)
+  - [x] 1.1 Export the Planner's fault enumeration
     - Files: `src/planner/index.ts`, plus the Planner file that already builds the faults for each gate's `fault_signature` (found through the header comment in `src/planner/index.ts`).
     - Export, additive only: `type Fault`, `function enumerateFaults(layout: Layout, library: Library, profile: IGORBoardProfile): Fault[]`. Export what the Planner already builds. Do not write a second enumeration.
     - Each `Fault` carries: stable `id` equal to the id used in `fault_signature` entries, `kind` (the six kinds of Planner requirement 10.1: wire removed, end one column off, end across the gap, swapped wire ends, part rotated 180 degrees, 3V3 and VIN feeders swapped), the target, `stage`, `rank`, and `damaging` (the Planner's own Damaging_Fault definition). If the internal shape lacks `rank` or `damaging`, compute them from the same code the Planner uses for gate coverage.
     - Change no existing Planner output.
     - _Requirements: 7.1, 20.5_
-  - [ ] 1.2 Write the Planner export test
+  - [x] 1.2 Write the Planner export test
     - File: `src/planner/enumerate-faults-export.test.ts`.
     - Tests: (a) `enumerateFaults` and `Fault` are exported from `src/planner/index.ts`; (b) for every starter and example plan in `data/plans/`, the `BuildGuide` and all other existing Planner outputs are deep-equal to the outputs captured before the change (compare against the pre-change values run on the same inputs); (c) every id in every gate `fault_signature` appears in `enumerateFaults` output; (d) output order is deterministic; (e) all six kinds appear for at least one plan.
     - Run the whole Planner suite and `tests/property` P1, P2, P5, P6 (Planner half), P9; all stay green.
     - _Requirements: 7.1, 20.5_
-  - [ ] 1.3 Correct the `Fault` block in `design.md`
+  - [x] 1.3 Correct the `Fault` block in `design.md`
     - File: `.kiro/specs/virtual-lab/design.md`, section "Faults". Replace the proposed `Fault` union with the real exported shape. Update `design.md` open item 4 as resolved.
     - Call `validate_spec_format` on the file afterwards.
     - _Requirements: 7.1_
-  - [ ] 1.4 Group commit
+  - [x] 1.4 Group commit
     - Commit: `feat(planner): export enumerateFaults and Fault [spec virtual-lab task 1]`
 
 - [x] 2. Existing code verified, board `internal_paths` data, barrel names
