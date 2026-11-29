@@ -12,8 +12,8 @@ describe("home page", () => {
     expect(screen.getByRole("img", { name: /Breadboard drawing/ })).toBeTruthy();
     const doors = screen.getByRole("navigation", { name: "Ways in" });
     const links = Array.from(doors.querySelectorAll("a"));
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/check", "/make", "/bench/blink-button"]);
-    expect(links.map((a) => a.querySelector("span span")?.textContent)).toEqual(["Paste an AI plan", "Start from my parts", "Try an example"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/check", "/make", "/sheets/plant-alarm"]);
+    expect(links.map((a) => a.querySelector("span span")?.textContent)).toEqual(["Paste an AI plan", "Start from my parts", "See an example"]);
   });
 
   it("keeps the 30-second demo as a small link and has no jargon on the page", () => {

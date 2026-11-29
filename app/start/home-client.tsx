@@ -27,11 +27,11 @@ const reel =
         REEL_FRAME.w / REEL_FRAME.h,
       );
 
-/** The three ways in, one line each. Each ends on the workbench. */
+/** The three ways in, one line each. */
 const DOORS: { href: string; title: string; line: string; icon: ReactNode; primary?: boolean }[] = [
   { href: "/check", title: "Paste an AI plan", line: "Give your AI the IGOR prompt, paste its answer.", icon: <PasteIcon />, primary: true },
   { href: "/make", title: "Start from my parts", line: "Tap what you have. IGOR plans it.", icon: <PartsIcon /> },
-  { href: "/bench/blink-button", title: "Try an example", line: "Wire an LED and a button on screen.", icon: <BenchIcon /> },
+  { href: "/sheets/plant-alarm", title: "See an example", line: "Printable wiring sheets for a plant alarm.", icon: <BenchIcon /> },
 ];
 
 export default function HomeClient() {

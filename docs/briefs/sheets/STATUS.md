@@ -39,4 +39,15 @@
   2. Plans with more than 22 wires paginate cleanly across Wire list continuation pages so rows never clip.
   3. Omitted the sample script's throwaway `"WHERE THIS SAMPLE CAME FROM"` disclaimer card from the production Wire list page.
 - **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in added files), `test:fast -- --maxWorkers=4` (179/179 files, 1641/1641 tests), and `build` (39/39 static pages including all `/sheets/[id]` paths) all green.
-- **Next:** Phase 4: Front doors (`/check`, `/make`, home page, and updated label tests).
+
+## Phase 4: Front doors — Done
+
+- **Files changed:**
+  - `app/check/paste-flow.tsx` (primary result CTA is now `"Get the wiring sheets"` → `/sheets/plan`, with `"Build it on screen"` → `/bench/plan` as a smaller second button; both hand over the checked/fixed plan via `GUIDE_PLAN_KEY`)
+  - `app/make/result.tsx` (primary CTA is now `"Get the wiring sheets"` → `/sheets/plan`, with `"Build it on screen"` → `/bench/plan` as a smaller second button; keeps `"Step pages instead"` and `"Copy plan"`)
+  - `app/start/home-client.tsx` (third door is now `"See an example"` → `/sheets/plant-alarm`)
+  - `tests/component/home.test.tsx`, `tests/component/make.test.tsx`, `tests/component/paste-flow.test.tsx` (updated only the old button/door label and href assertions, verifying both the new primary wiring-sheets CTA and the secondary on-screen bench CTA)
+- **Decisions:**
+  1. Kept `/check`'s unmeasured-part path (`picture.build.state === "cannot"`) intact so unmeasured plans still show the existing guidance and `"Build the rest from parts"` without weakening any test.
+- **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in changed files), `test:fast -- --maxWorkers=4` (179/179 files, 1641/1641 tests), and `build` (39/39 static pages) all green.
+- **Next:** Phase 5: For your coding AI (Copy button on the last sheet + `"Copy for your coding AI"` button on `/check`).

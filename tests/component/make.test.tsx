@@ -15,14 +15,15 @@ describe("make page: one screen", () => {
   it("LED and button: the sentence is written the moment the pair is valid, IGOR says what it adds, one button builds", async () => {
     const user = userEvent.setup();
     render(<MakeClient />);
-    expect(screen.getByRole("link", { name: "Build it" }).getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByRole("link", { name: "Get the wiring sheets" }).getAttribute("aria-disabled")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Add LED" }));
     await user.click(screen.getByRole("button", { name: "Add button" }));
     expect(screen.getByTestId("sentence-r1").textContent).toBe("When button is pressed, LED on, otherwise LED off.");
     expect(screen.getByTestId("fix-line").textContent).toBe("IGOR adds:");
     expect(screen.getByRole("region", { name: "What IGOR adds" }).textContent).toMatch(/A 220 Ω resistor \(LED resistor\)/);
-    const build = screen.getByRole("link", { name: "Build it" });
-    expect(build.getAttribute("href")).toBe("/bench/plan");
+    const sheets = screen.getByRole("link", { name: "Get the wiring sheets" });
+    expect(sheets.getAttribute("href")).toBe("/sheets/plan");
+    expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
     expect(savedPlan().parts.map((p: { ref: string }) => p.ref)).toEqual(["LED1", "SW1", "R1"]);
   });
 

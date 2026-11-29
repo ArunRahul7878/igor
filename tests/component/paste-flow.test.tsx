@@ -25,7 +25,7 @@ describe("paste door", () => {
     expect(copied).toContain(`Paste this plan into IGOR at ${window.location.origin}`);
   });
 
-  it("a plan with a mistake: one plain headline, what IGOR added with its reason, and Build it opens the bench with the fixed plan", async () => {
+  it("a plan with a mistake: one plain headline, what IGOR added with its reason, and Get the wiring sheets hands over the fixed plan", async () => {
     const user = userEvent.setup();
     render(<PasteFlow prompt={prompt} />);
     paste(`Here you go:\n\`\`\`json\n${JSON.stringify(planOf("ultrasonic-no-divider"), null, 2)}\n\`\`\``);
@@ -38,10 +38,11 @@ describe("paste door", () => {
     expect(screen.getByTestId("mark-reason").textContent).toMatch(/^IGOR added two resistors \(2\.2 kΩ and 3\.3 kΩ\) between the HC-SR04's Echo pin and the D19 pin\./);
     expect(screen.getAllByRole("button", { name: /Added/ }).length).toBeGreaterThan(1); // the chip and the outlines on the drawing
 
-    const build = screen.getByRole("link", { name: "Build it" });
-    expect(build.getAttribute("href")).toBe("/bench/plan");
-    build.addEventListener("click", (e) => e.preventDefault());
-    await user.click(build);
+    const sheets = screen.getByRole("link", { name: "Get the wiring sheets" });
+    expect(sheets.getAttribute("href")).toBe("/sheets/plan");
+    expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
+    sheets.addEventListener("click", (e) => e.preventDefault());
+    await user.click(sheets);
     const handed = JSON.parse(sessionStorage.getItem("igor.guide-plan") ?? "null");
     expect(handed.parts.length).toBeGreaterThan((planOf("ultrasonic-no-divider") as { parts: unknown[] }).parts.length);
 
@@ -56,12 +57,13 @@ describe("paste door", () => {
     expect(screen.getByRole("link", { name: "Step-by-step pages" }).getAttribute("href")).toBe("/build/ultrasonic-no-divider");
   });
 
-  it("a safe plan says so and still offers Build it", async () => {
+  it("a safe plan says so and offers wiring sheets plus Build it on screen", async () => {
     const user = userEvent.setup();
     render(<PasteFlow prompt={prompt} />);
     await user.click(screen.getByRole("button", { name: "Ultrasonic distance" }));
     expect(screen.getByTestId("verdict-line").textContent).toBe("This plan is safe as written.");
-    expect(screen.getByRole("link", { name: "Build it" }).getAttribute("href")).toBe("/bench/plan");
+    expect(screen.getByRole("link", { name: "Get the wiring sheets" }).getAttribute("href")).toBe("/sheets/plan");
+    expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
   });
 
   it("offers only examples the bench can set out, so no chip leads to a dead end", () => {
@@ -78,7 +80,8 @@ describe("paste door", () => {
     paste(JSON.stringify(planOf("loadcell-scale")));
     await user.click(screen.getByRole("button", { name: "Check it" }));
     expect(screen.getByText(/someone needs to measure the real part first/)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Build it" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Get the wiring sheets" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Build it on screen" })).toBeNull();
     expect(screen.getByRole("link", { name: "Build the rest from parts" }).getAttribute("href")).toBe("/make");
   });
 
@@ -95,12 +98,14 @@ describe("paste door", () => {
     const user = userEvent.setup();
     render(<PasteFlow prompt={prompt} />);
     await user.click(screen.getByRole("button", { name: "Desk weather station" }));
-    expect(screen.queryByRole("link", { name: "Build it" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Get the wiring sheets" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Build it on screen" })).toBeNull();
     const group = screen.getByRole("group", { name: /Which .* do you have/ });
     const options = within(group).getAllByRole("button");
     expect(options).toHaveLength(2);
     await user.click(options[0]);
-    expect(screen.getByRole("link", { name: "Build it" }).getAttribute("href")).toBe("/bench/plan");
+    expect(screen.getByRole("link", { name: "Get the wiring sheets" }).getAttribute("href")).toBe("/sheets/plan");
+    expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
   });
 
   it("says, without opening Full findings, that the part data has not been hand-checked, and names the parts behind a fold", async () => {
@@ -128,7 +133,8 @@ describe("paste door", () => {
     expect(screen.getByTestId("verdict-line").textContent).toBe("This plan is safe as written.");
     await user.click(again()[0]);
     expect(again()[0].getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("link", { name: "Build it" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Get the wiring sheets" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Build it on screen" })).toBeTruthy();
   });
 
   it("text with no plan in it: one sentence, the text kept, still on the paste screen", async () => {

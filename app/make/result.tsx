@@ -8,8 +8,10 @@ import type { MadeView } from "./plan-view";
 
 export const BUILD_HREF = "/build/plan";
 export const BENCH_HREF = "/bench/plan";
+export const SHEETS_HREF = "/sheets/plan";
 
 const primary = "flex min-h-14 w-full items-center justify-center rounded-xl bg-[#f2b33d] px-5 text-lg font-bold text-[#1a1405]";
+const secondary = "flex min-h-11 w-full items-center justify-center rounded-xl border border-[#3a443f] px-4 text-[15px] font-semibold text-[#ebe7db] hover:border-[#555e66]";
 const off = "flex min-h-14 w-full items-center justify-center rounded-xl border-2 border-[#3a443f] px-5 text-lg font-bold text-[#7d867f]";
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -45,14 +47,17 @@ export function BuildBar({ view, empty, hint, onCopy, copied }: { view: MadeView
     <div className="fixed inset-x-0 bottom-0 z-10 border-t border-[#2a322e] bg-[#0f1311]/95 px-4 pt-2 pb-3 backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:px-0">
       <div className="mx-auto grid max-w-6xl gap-1.5">
         {ready ? (
-          <Link href={BENCH_HREF} className={primary}>Build it</Link>
+          <>
+            <Link href={SHEETS_HREF} className={primary}>Get the wiring sheets</Link>
+            <Link href={BENCH_HREF} className={secondary}>Build it on screen</Link>
+          </>
         ) : (
-          <span role="link" aria-disabled="true" className={off}>Build it</span>
+          <span role="link" aria-disabled="true" className={off}>Get the wiring sheets</span>
         )}
         <p className="text-center text-[13px] text-[#9ba39c]">
           {empty ? "Add a part to start." : ready ? (
             <>
-              Opens the workbench. <Link href={BUILD_HREF} className="underline underline-offset-2">Step pages instead</Link>
+              Printable wiring sheets. <Link href={BUILD_HREF} className="underline underline-offset-2">Step pages instead</Link>
               {" · "}
               <button type="button" onClick={onCopy} className="underline underline-offset-2">{copied ? "Copied" : "Copy plan"}</button>
             </>

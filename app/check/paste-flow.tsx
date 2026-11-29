@@ -20,6 +20,7 @@ const GUIDE_FOR = plannerGuideFor(context, EXAMPLES);
 
 const btnPrimary = "flex min-h-14 w-full items-center justify-center rounded-lg bg-[#f2b33d] px-5 text-lg font-bold text-[#1a1405]";
 const btnSecondary = "flex min-h-12 w-full items-center justify-center rounded-lg border-2 border-[#f2b33d] px-5 text-base font-bold text-[#f2b33d]";
+const btnQuiet = "flex min-h-11 w-full items-center justify-center rounded-lg border border-[#3a443f] px-4 text-[15px] font-semibold text-[#ebe7db] hover:border-[#555e66]";
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -318,7 +319,12 @@ function Result({ text }: { text: string }) {
               </p>
             </div>
           )}
-          {picture.build.state === "ready" && <Link href="/bench/plan" onClick={handOver} className={btnPrimary}>Build it</Link>}
+          {picture.build.state === "ready" && (
+            <div className="space-y-2">
+              <Link href="/sheets/plan" onClick={handOver} className={btnPrimary}>Get the wiring sheets</Link>
+              <Link href="/bench/plan" onClick={handOver} className={btnQuiet}>Build it on screen</Link>
+            </div>
+          )}
           {picture.build.state === "cannot" && (
             <div className="space-y-3">
               <p className="rounded-lg border border-[#3a443f] bg-[#151a18] p-3 text-[15px] leading-snug text-[#ebe7db]" role="status">{picture.build.sentence}</p>
