@@ -1,7 +1,23 @@
 /**
- * Public API of src/lab. Today: breadboard topology, an unpowered virtual meter
- * (connectivity stand-in, not the DC solver) and the single-fault model.
+ * Public API of src/lab (spec 5, virtual-lab). Pure: no React, DOM, clock,
+ * randomness, network or Node-only API. Imports only the public entries of
+ * src/parts, src/rules and src/planner; never src/render.
+ *
+ * Name resolution (design.md, "Name resolution"): the connectivity stand-in's
+ * `measure`/`meetsExpect` and the bench fault model's `Fault`/`enumerateFaults`/
+ * `applyFault` are re-exported here under Bench names. The plain names
+ * `measure`, `meetsReading`, `applyFault`, `injectableFaults` and `Fault` belong to
+ * the solver-backed lab. `faults.test.ts` and `connectivity.test.ts` import from
+ * the file paths and are unchanged.
  */
 export * from "./breadboard";
-export * from "./connectivity";
-export * from "./faults";
+
+// Connectivity stand-in: kept as the independent same-net oracle (requirement 6).
+export { groupsOf, heldJoins, joined, terminalSignature } from "./connectivity";
+export { measure as measureBench, meetsExpect as meetsBenchExpect } from "./connectivity";
+export type { Bench, BenchLeg, BenchPart, BenchPin, BenchWire, MeterContext, MeterExpect, MeterReading } from "./connectivity";
+
+// Bench single-fault model: the lab's extra "leg moved" kinds (requirement 7.5).
+export { faultApplies, faultMatters, faultTarget, faultWords } from "./faults";
+export { applyFault as applyBenchFault, enumerateFaults as enumerateBenchFaults } from "./faults";
+export type { Fault as BenchFault, FaultTarget } from "./faults";

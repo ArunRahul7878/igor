@@ -39,33 +39,33 @@ Rules that apply to every task:
   - [ ] 1.4 Group commit
     - Commit: `feat(planner): export enumerateFaults and Fault [spec virtual-lab task 1]`
 
-- [ ] 2. Existing code verified, board `internal_paths` data, barrel names
-  - [ ] 2.1 Exists: verify and document the stand-in and bench code
+- [x] 2. Existing code verified, board `internal_paths` data, barrel names
+  - [x] 2.1 Exists: verify and document the stand-in and bench code
     - Files (exist, not rebuilt): `src/lab/connectivity.ts`, `src/lab/connectivity.test.ts`, `src/lab/faults.ts`, `src/lab/faults.test.ts`, `src/lab/breadboard.ts`, `src/render/virtual-bench.ts`, `src/render/virtual-bench.test.ts`, `app/build/preview/*`, `tests/component/judge-path.test.tsx`.
     - Run each existing test file and confirm it passes unchanged. Write a short "exists: verified" table (file, exports, test file, result) into the group's log entry (task 8.1). Change no file in this sub-task.
     - Requirement 6 is met by this verification. Confirm no edit touches `connectivity.test.ts`.
     - _Requirements: 6.1, 6.2, 6.3_
-  - [ ] 2.2 Barrel renames in `src/lab/index.ts`
+  - [x] 2.2 Barrel renames in `src/lab/index.ts`
     - Files: `src/lab/index.ts`, `src/render/virtual-bench.ts` (import names only), `src/render/breadboard/*` if they import renamed names.
     - Replace `export *` of `connectivity` and `faults` with explicit named re-exports. Aliases: `measure` as `measureBench`, `meetsExpect` as `meetsBenchExpect`, `Fault` as `BenchFault`, `enumerateFaults` as `enumerateBenchFaults`, `applyFault` as `applyBenchFault`. Keep every other existing export under its current name. The new names `measure`, `applyFault`, `injectableFaults`, `Fault` are reserved for tasks 3 to 5.
     - Update only import names in `virtual-bench.ts`. `faults.test.ts` and `connectivity.test.ts` import from the file paths and stay unchanged.
     - Exported signatures unchanged: `measureBench(bench, red, black, ctx)`, `meetsBenchExpect(...)`, `enumerateBenchFaults(...)`, `applyBenchFault(...)`.
     - _Requirements: 6.1, 6.2, 7.5_
-  - [ ] 2.3 Add `power.internal_paths` to the board profile schema
+  - [x] 2.3 Add `power.internal_paths` to the board profile schema
     - Files: `data/schemas/board-profile.schema.json`, `data/boards/esp32-devkit-v1-30pin.json`, regenerated `src/parts/generated/*` (use the repo's type-generation script; never hand-edit generated files).
     - Add the optional, nullable `internal_paths` property under `power` exactly as in `design.md`: `origin` const `"ai-draft"`, `same_net`, `regulator_path`, `vin_diode`, `gpio_protection`, `hand_checks` (min 1, `$ref` to the common hand-check definition).
     - Set `internal_paths: null` on the ESP32 DevKit V1 profile and add one line to its `notes[]`. Draft no numbers. Tick no hand check. Do not touch `trust`.
     - _Requirements: 3.1, 3.2, 3.4, 3.5, 3.6_
-  - [ ] 2.4 Schema and round-trip tests for `internal_paths`
+  - [x] 2.4 Schema and round-trip tests for `internal_paths`
     - Files: `tests/property/p11-card-round-trip.property.test.ts` (extend if it already loads board profiles, never replace) or new `tests/property/lab-board-profile-round-trip.property.test.ts`; example tests in `src/parts/board-internal-paths.test.ts`.
     - **Property 13: Board profile round trip with `internal_paths`.** Save, load, save gives an equal file for generated profiles with the field absent, `null`, and a valid draft object. At least 500 runs with `fcParams()`.
     - Example tests: absent validates, `null` validates, a draft object validates, `origin: "measured"` fails, missing `hand_checks` fails, every existing profile in `data/boards/` still validates. Run `npm run validate:data`.
     - **Validates: Requirements 3.1, 3.2, 3.5, 19.3**
-  - [ ] 2.5 Boundary and trust guard tests
+  - [x] 2.5 Boundary and trust guard tests
     - File: `src/lab/boundary.test.ts`.
     - Tests: no file in `src/lab` (excluding tests) imports `src/render`, `react`, or uses `document`, `window`, `fetch`, `Math.random`, `Date`, `performance.now`, `fs`, `process`; every import in `src/lab` resolves to a public entry of `src/parts`, `src/rules` or `src/planner`; no file in `src/lab` assigns to `trust`, `verified`, `verified_by`; no file in `src/lab` imports `src/rules/gates/evaluate` internals; no `part.id ===` appears in `src/lab`. Run `npm run lint` to confirm repository import-boundary checks pass.
     - _Requirements: 3.4, 4.7, 10.1, 10.2, 10.6, 10.7, 11.3, 11.5_
-  - [ ] 2.6 Group commit
+  - [x] 2.6 Group commit
     - Commit: `feat(lab): board internal_paths field, barrel renames, boundary tests [spec virtual-lab task 2]`
 
 - [ ] 3. Circuit model and DC solver, with P7

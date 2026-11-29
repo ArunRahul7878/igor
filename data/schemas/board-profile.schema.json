@@ -100,6 +100,79 @@
             "note": { "type": "string" }
           }
         },
+        "internal_paths": {
+          "description": "How the board's own parts join its header pins as an unpowered meter sees them (USB unplugged, nothing else feeding the board). Pins are named header.label, for example left.GND. Null until drafted; the Virtual Lab then reads unknown for every probe that touches the board. Added by spec 5 (virtual-lab).",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["origin", "same_net", "regulator_path", "vin_diode", "gpio_protection", "hand_checks"],
+              "additionalProperties": false,
+              "properties": {
+                "origin": { "const": "ai-draft" },
+                "note": { "type": "string" },
+                "same_net": {
+                  "description": "Header pins that are one metal net (0 ohm). Listed explicitly, never inferred.",
+                  "type": "array",
+                  "items": { "type": "array", "minItems": 2, "items": { "type": "string", "pattern": "^[a-z]+\\.[A-Za-z0-9]+$" } }
+                },
+                "isolated": {
+                  "description": "End-to-end readings: in each listed meter mode, any pin of a reads open (OL, no beep) to any different pin of b. A pin pair that is neither same_net nor listed here is unknown to the lab in that mode.",
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["a", "b", "modes"],
+                    "additionalProperties": false,
+                    "properties": {
+                      "a": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[a-z]+\\.[A-Za-z0-9]+$" } },
+                      "b": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[a-z]+\\.[A-Za-z0-9]+$" } },
+                      "modes": { "type": "array", "minItems": 1, "items": { "enum": ["continuity", "resistance", "diode"] } },
+                      "note": { "type": "string" }
+                    }
+                  }
+                },
+                "regulator_path": {
+                  "description": "The 3V3 regulator seen unpowered between its input-side pin and the 3V3 pin. Null if not known.",
+                  "type": ["object", "null"],
+                  "required": ["from_pin", "to_pin", "diode_mode_v", "resistance_ohm"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "from_pin": { "type": "string" },
+                    "to_pin": { "type": "string" },
+                    "diode_mode_v": { "type": ["number", "null"] },
+                    "resistance_ohm": { "type": ["number", "null"] }
+                  }
+                },
+                "vin_diode": {
+                  "description": "The diode between the USB supply and the VIN pin. Null if not known.",
+                  "type": ["object", "null"],
+                  "required": ["anode_pin", "cathode_pin", "vf_v"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "anode_pin": { "type": "string" },
+                    "cathode_pin": { "type": "string" },
+                    "vf_v": { "type": ["number", "null"] }
+                  }
+                },
+                "gpio_protection": {
+                  "description": "Protection diodes on GPIO pins as the meter sees them in diode mode. Null if not known.",
+                  "type": ["object", "null"],
+                  "required": ["to_rail", "vf_v"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "to_rail": { "enum": ["3V3", "GND"] },
+                    "vf_v": { "type": ["number", "null"] }
+                  }
+                },
+                "hand_checks": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": { "$ref": "common.schema.json#/$defs/handCheck" }
+                }
+              }
+            }
+          ]
+        },
         "rails": {
           "type": "array",
           "minItems": 2,

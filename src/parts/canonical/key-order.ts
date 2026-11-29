@@ -404,11 +404,24 @@ export const ROOT_SHAPES: Readonly<Record<DocKind, Shape>> = {
         },
         power: {
           object: {
-            keys: ["usb", "regulator", "board_draw_ma", "rails"],
+            keys: ["usb", "regulator", "board_draw_ma", "internal_paths", "rails"],
             props: {
               usb: { object: { keys: ["min_v", "typ_v", "max_v", "port_limit_ma"] } },
               regulator: { object: { keys: ["part", "out_v", "out_tolerance_pct", "max_ma", "dropout_v", "note"] } },
               board_draw_ma: { object: { keys: ["typ", "peak", "note"] } },
+              // Added by spec 5 (virtual-lab): what an unpowered meter sees between header pins.
+              internal_paths: {
+                object: {
+                  keys: ["origin", "note", "same_net", "isolated", "regulator_path", "vin_diode", "gpio_protection", "hand_checks"],
+                  props: {
+                    isolated: { array: { object: { keys: ["a", "b", "modes", "note"] } } },
+                    regulator_path: { object: { keys: ["from_pin", "to_pin", "diode_mode_v", "resistance_ohm"] } },
+                    vin_diode: { object: { keys: ["anode_pin", "cathode_pin", "vf_v"] } },
+                    gpio_protection: { object: { keys: ["to_rail", "vf_v"] } },
+                    hand_checks: { array: { ref: "common/handCheck" } },
+                  },
+                },
+              },
               rails: {
                 array: {
                   object: {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadRealLibrary } from "../../tests/property/helpers/real-library";
-import { enumerateFaults, faultMatters, faultWords } from "../lab";
+import { enumerateBenchFaults as enumerateFaults, faultMatters, faultWords } from "../lab";
 import { checkPlan } from "../rules";
 import { BLINK_BUTTON_GUIDE as guide } from "./fixtures/blink-button-guide";
 import {

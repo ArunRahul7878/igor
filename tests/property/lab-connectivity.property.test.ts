@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { allHoleIds, gridOf, joined, measure, stripOfHole } from "../../src/lab";
+import { allHoleIds, gridOf, joined, measureBench as measure, stripOfHole } from "../../src/lab";
 import type { Bench } from "../../src/lab";
 import { fcParams } from "./helpers/fc-config";
 import { loadRealLibrary } from "./helpers/real-library";

@@ -9,8 +9,16 @@
 import type { IGORBoardProfile, Library } from "../parts";
 import { gridOf } from "../planner";
 import type { GateRequirement } from "../rules";
-import { applyFault, enumerateFaults, faultApplies, faultMatters, faultTarget, measure, meetsExpect } from "../lab";
-import type { Bench, Fault, MeterExpect, MeterReading } from "../lab";
+import {
+  applyBenchFault as applyFault,
+  enumerateBenchFaults as enumerateFaults,
+  faultApplies,
+  faultMatters,
+  faultTarget,
+  measureBench as measure,
+  meetsBenchExpect as meetsExpect,
+} from "../lab";
+import type { Bench, BenchFault as Fault, MeterExpect, MeterReading } from "../lab";
 import { placeDevkit } from "./breadboard/devkit";
 import type { PlacedPin } from "./breadboard/devkit";
 import { flattenGuide, probeHole, sceneAt } from "./breadboard/scene";

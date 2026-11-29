@@ -43,6 +43,70 @@
       "peak": 500,
       "note": "Peak applies while Wi-Fi transmits. IGOR test firmware keeps Wi-Fi off, so typical draw applies during builds."
     },
+    "internal_paths": {
+      "origin": "ai-draft",
+      "note": "Drafted from the ESP32 datasheet (every GPIO pad sits behind protection diodes, so an unpowered pin has no resistive path to another pin) and the usual DevKit schematic (Espressif DevKitC V4 reference; DOIT clones follow it): EN has a pull-up and a capacitor, TX0 and RX0 go to the USB-serial chip, D2 drives the blue LED on most boards, 3V3, VIN and GND are joined through the regulator, a diode and capacitors. Those pins are left out of the isolated lists, and the regulator, VIN diode and GPIO protection diodes are null, so the Virtual Lab reads unknown wherever they could change a reading. Not measured on this board.",
+      "same_net": [["left.GND", "right.GND"]],
+      "isolated": [
+        {
+          "a": ["left.VP", "left.VN", "left.D34", "left.D35", "left.D32", "left.D33", "left.D25", "left.D26", "left.D27", "left.D14", "left.D12", "left.D13", "right.D23", "right.D22", "right.D21", "right.D19", "right.D18", "right.D5", "right.TX2", "right.RX2", "right.D4", "right.D15"],
+          "b": ["left.VP", "left.VN", "left.D34", "left.D35", "left.D32", "left.D33", "left.D25", "left.D26", "left.D27", "left.D14", "left.D12", "left.D13", "right.D23", "right.D22", "right.D21", "right.D19", "right.D18", "right.D5", "right.TX2", "right.RX2", "right.D4", "right.D15"],
+          "modes": ["continuity", "resistance"],
+          "note": "Two different GPIO pins: any path between them crosses at least two protection-diode junctions inside the chip, which a meter on continuity or resistance does not drive into conduction. Excludes TX0, RX0 (USB-serial chip) and D2 (on-board LED)."
+        },
+        {
+          "a": ["left.VP", "left.VN", "left.D34", "left.D35", "left.D32", "left.D33", "left.D25", "left.D26", "left.D27", "left.D14", "left.D12", "left.D13", "right.D23", "right.D22", "right.D21", "right.D19", "right.D18", "right.D5", "right.TX2", "right.RX2", "right.D4", "right.D15"],
+          "b": ["left.GND", "right.GND", "right.3V3", "left.VIN", "left.EN"],
+          "modes": ["continuity"],
+          "note": "A GPIO pin to GND, 3V3, VIN or EN crosses at least one junction: a few hundred millivolts at the continuity test current, far above the beep threshold. Resistance mode is not claimed here: a meter whose ohms test voltage reaches a junction's knee can show a value."
+        }
+      ],
+      "regulator_path": null,
+      "vin_diode": null,
+      "gpio_protection": null,
+      "hand_checks": [
+        {
+          "id": "internal-gnd-same-net",
+          "what": "The two GND header pins are one net on the board.",
+          "how": "USB unplugged, nothing else wired to the board. Meter on continuity. Red probe on the left GND pin (left header, position 14), black probe on the right GND pin (right header, position 14).",
+          "expect": "Beeps, about 0 ohm.",
+          "affects": ["power.internal_paths.same_net"],
+          "safety": true,
+          "done": false,
+          "result": null
+        },
+        {
+          "id": "internal-gpio-continuity",
+          "what": "A GPIO pin does not beep to another GPIO pin, GND, 3V3, VIN or EN while unpowered.",
+          "how": "USB unplugged, nothing wired to the board. Meter on continuity. Red probe on D26; touch the black probe to D27, D4, D23, left GND, 3V3, VIN and EN in turn. Swap the probes and repeat. Then do the same with D27 as the red pin.",
+          "expect": "No beep on any pair, either way round. Write down any pair that beeps.",
+          "affects": ["power.internal_paths.isolated"],
+          "safety": true,
+          "done": false,
+          "result": null
+        },
+        {
+          "id": "internal-gpio-resistance",
+          "what": "Two GPIO pins read open to each other on the resistance setting while unpowered.",
+          "how": "USB unplugged, nothing wired to the board. Meter on resistance, auto range (or the highest range). Red probe on D26, black probe on D27, then on D4 and D23. Swap the probes and repeat.",
+          "expect": "OL on every pair, either way round. Write down any pair that shows a value, with the value.",
+          "affects": ["power.internal_paths.isolated"],
+          "safety": false,
+          "done": false,
+          "result": null
+        },
+        {
+          "id": "internal-diode-mode",
+          "what": "What the diode setting reads from a GPIO pin to GND and to 3V3, and between 3V3 and VIN, so the null diode entries can be filled in.",
+          "how": "USB unplugged, nothing wired to the board. Meter on diode. Read and write down: red GND, black D26; red D26, black GND; red D26, black 3V3; red 3V3, black D26; red 3V3, black VIN; red VIN, black 3V3.",
+          "expect": "Not known until measured. Protection diodes typically show a few hundred millivolts one way and OL the other way. Record every value; do not guess.",
+          "affects": ["power.internal_paths.gpio_protection", "power.internal_paths.regulator_path", "power.internal_paths.vin_diode"],
+          "safety": false,
+          "done": false,
+          "result": null
+        }
+      ]
+    },
     "rails": [
       {
         "pin": "3V3",
@@ -258,6 +322,7 @@
   },
   "notes": [
     "The pin order comes from the owner's photo of the actual board. All electrical values come from datasheets and are not yet measured on this board.",
-    "design_limit_ma, total_design_limit_ma and the two external_budget_ma values are IGOR's own conservative limits. They are deliberately far below the datasheet maximums."
+    "design_limit_ma, total_design_limit_ma and the two external_budget_ma values are IGOR's own conservative limits. They are deliberately far below the datasheet maximums.",
+    "power.internal_paths is an ai-draft of what an unpowered meter sees between header pins (spec 5, virtual-lab). Only the GND pair and GPIO isolation are claimed; diode paths are null until the internal-* hand checks are done."
   ]
 }

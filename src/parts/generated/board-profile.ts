@@ -96,6 +96,63 @@ peak: number
 note?: string
 }
 /**
+ * How the board's own parts join its header pins as an unpowered meter sees them (USB unplugged, nothing else feeding the board). Pins are named header.label, for example left.GND. Null until drafted; the Virtual Lab then reads unknown for every probe that touches the board. Added by spec 5 (virtual-lab).
+ */
+internal_paths?: (null | {
+origin: "ai-draft"
+note?: string
+/**
+ * Header pins that are one metal net (0 ohm). Listed explicitly, never inferred.
+ */
+same_net: [string, string, ...(string)[]][]
+/**
+ * End-to-end readings: in each listed meter mode, any pin of a reads open (OL, no beep) to any different pin of b. A pin pair that is neither same_net nor listed here is unknown to the lab in that mode.
+ */
+isolated?: {
+/**
+ * @minItems 1
+ */
+a: [string, ...(string)[]]
+/**
+ * @minItems 1
+ */
+b: [string, ...(string)[]]
+/**
+ * @minItems 1
+ */
+modes: [("continuity" | "resistance" | "diode"), ...(("continuity" | "resistance" | "diode"))[]]
+note?: string
+}[]
+/**
+ * The 3V3 regulator seen unpowered between its input-side pin and the 3V3 pin. Null if not known.
+ */
+regulator_path: ({
+from_pin: string
+to_pin: string
+diode_mode_v: (number | null)
+resistance_ohm: (number | null)
+} | null)
+/**
+ * The diode between the USB supply and the VIN pin. Null if not known.
+ */
+vin_diode: ({
+anode_pin: string
+cathode_pin: string
+vf_v: (number | null)
+} | null)
+/**
+ * Protection diodes on GPIO pins as the meter sees them in diode mode. Null if not known.
+ */
+gpio_protection: ({
+to_rail: ("3V3" | "GND")
+vf_v: (number | null)
+} | null)
+/**
+ * @minItems 1
+ */
+hand_checks: [HandCheck, ...(HandCheck)[]]
+})
+/**
  * @minItems 2
  */
 rails: [{
@@ -365,6 +422,28 @@ note?: string
 trust: Trust
 notes?: string[]
 }
+/**
+ * One thing a person must confirm on the real part before the card can be marked verified.
+ */
+export interface HandCheck {
+/**
+ * Lower-case kebab-case identifier. Equals the file name without .json.
+ */
+id: string
+what: string
+how: string
+expect?: string
+/**
+ * Card fields that must be corrected if the check disagrees.
+ */
+affects?: string[]
+/**
+ * True when a wrong value here could damage a part.
+ */
+safety?: boolean
+done: boolean
+result?: (string | null)
+}
 export interface BoardPin {
 /**
  * Exactly as printed.
@@ -414,26 +493,4 @@ kind: ("datasheet" | "vendor-page" | "schematic" | "library" | "tutorial" | "mea
 accessed?: string
 licence?: string
 note?: string
-}
-/**
- * One thing a person must confirm on the real part before the card can be marked verified.
- */
-export interface HandCheck {
-/**
- * Lower-case kebab-case identifier. Equals the file name without .json.
- */
-id: string
-what: string
-how: string
-expect?: string
-/**
- * Card fields that must be corrected if the check disagrees.
- */
-affects?: string[]
-/**
- * True when a wrong value here could damage a part.
- */
-safety?: boolean
-done: boolean
-result?: (string | null)
 }
