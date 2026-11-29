@@ -5,7 +5,10 @@
  * `planBuild` and `replayGuide` arrive with task group 6. Exported now, additive
  * to the design (reconciliation 003c): the breadboard model, because src/lab and
  * src/render use the planner's one hole/strip/rail model; the fault enumeration
- * joins it with task group 5.
+ * (`enumerateFaults`, `Fault`, and `faultsOfGuide` for a finished guide, with the
+ * Damaging_Fault classification), because the Virtual Lab injects the planner's
+ * own faults; `planGuideParts`, the pipeline through task group 5 that
+ * `planBuild` calls.
  */
 export type {
   BoardGridData,
@@ -79,3 +82,22 @@ export { buildSteps, draftStages } from "./stages/steps";
 export type { GatePositions, GateSlots, StageDraft, StepTexts } from "./stages/steps";
 export { applyOrderBefore, renumberWires, wireOfGate } from "./stages/order-before";
 export type { OrderBeforeResult } from "./stages/order-before";
+
+// Gates, readings, faults and coverage (task group 5).
+export { placeGates, assembleStages, assertPhaseOrder, heldJoins, SOURCE_ISOLATION, SOURCE_LAYOUT } from "./gates/place";
+export type { GateRead, PlaceContext, PlacedGates } from "./gates/place";
+export { classifyReading, decides, isMeterKind, staticKind } from "./gates/reading";
+export type { Classified, Expectation, GateKind, ReadPoints } from "./gates/reading";
+export { circuitOf, elementsOf, headerNodes, stripNode } from "./gates/as-built";
+export type { Build, Elements, MeteredCircuit, PlacedLeg } from "./gates/as-built";
+export { Timeline } from "./gates/timeline";
+export type { Moment } from "./gates/timeline";
+export { FAULT_RANK, applyFault, enumerateFaults, rotated } from "./faults/enumerate";
+export type { Fault, FaultChange, FaultKind, StageEnd, WireEnd } from "./faults/enumerate";
+export { FaultBench, buildSignatures, catches, signatureOf } from "./faults/signature";
+export { changesNets, checkGuideCoverage, damage, protects } from "./faults/coverage";
+export type { CoverageContext } from "./faults/coverage";
+export { draftsOfGuide, faultsOfGuide } from "./faults/guide-faults";
+export type { GuideFault } from "./faults/guide-faults";
+export { planGuideParts } from "./guide-parts";
+export type { GuideParts } from "./guide-parts";

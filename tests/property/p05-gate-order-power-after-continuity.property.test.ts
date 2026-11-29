@@ -7,6 +7,7 @@ import {
   buildWires,
   draftStages,
   gridOf,
+  planGuideParts,
   groupModules,
   placeAll,
   renumberWires,
@@ -31,8 +32,8 @@ import { loadRealLibrary } from "./helpers/real-library";
  * Source (task group 4): the stages of `draftStages` + `applyOrderBefore`, with
  * every rule gate slotted by its phase into the stage of its part (the powered
  * source of an `order_before` into its parent stage) and assembled by
- * `buildSteps`. Task group 5 adds the placed gates of the planner pipeline as a
- * second source; planner-3 adds `planBuild`.
+ * `buildSteps`; and (task group 5) the stages and placed gates of the planner
+ * pipeline, `planGuideParts`. Planner-3 adds `planBuild`.
  */
 
 const real = loadRealLibrary();
@@ -124,6 +125,9 @@ describe("planner P5: powered and self-test gates come after plug-in, every othe
         if (built === null) return;
         checked++;
         assertPowerAfterChecks(built.stages, built.gates, generated.title);
+        const placed = planGuideParts(ok.resolved, ok.check);
+        if ("blocker" in placed) return;
+        assertPowerAfterChecks(placed.value.stages, placed.value.gates, `${generated.title} (placed)`);
       }),
       fcParams(),
     );

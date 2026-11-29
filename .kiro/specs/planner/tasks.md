@@ -159,37 +159,37 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(planner): add module grouping, stage/step assembly, order_before, and property 5 [spec planner task 4]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 6.1 to 6.8, 7.1 to 7.9_
 
-- [ ] 5. Gate placement, reading classification, fault enumeration and coverage
-  - [ ] 5.1 Implement `src/planner/gates/place.ts`
+- [x] 5. Gate placement, reading classification, fault enumeration and coverage
+  - [x] 5.1 Implement `src/planner/gates/place.ts`
     - `export function placeGates(stages: readonly Stage[], gateRequirements: readonly GateRequirement[], resolved: ResolvedPlan): { stages: Stage[]; gates: Gate[] } | { blocker: PlannerProblem }`.
     - Place each part-alone `GateRequirement` before its part's `place-part` step (Requirement 8.3); place each unpowered `GateRequirement` with no `order_before` directly after the earliest `place-wire` step of its Stage whose As_Built_Circuit gives `evaluateGate` a reading `readingMatches` the expected interval, scanning in step order (Requirement 8.4); when none matches anywhere in the Stage, return `{ blocker }` with `GATE_NOT_DETERMINED` naming the Gate id and Stage (Requirement 8.6); repeat the generic `board-short:<rail>` Gate into every later Stage's unpowered Gates with id `` `${id}@${stageId}` `` (Requirement 8.5); place `powered` Gates after `plug-in` and `self-test` Gates after every powered Gate (Requirement 8.7). Carry `requires_reading`, `if_fail`, `why`, `user_action` unchanged (Requirement 8.8, 8.9), prefixing any wire-moving `user_action` with "Unplug USB" if not already present.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9_
 
-  - [ ] 5.2 Implement `src/planner/gates/reading.ts`
+  - [x] 5.2 Implement `src/planner/gates/reading.ts`
     - `export function classifyReading(check: GateCheck, circuitAtStep: Circuit, circuitWithoutLaterSteps: Circuit, board: IGORBoardProfile): { kind: Gate["kind"] } | { omit: true }`.
     - `continuity`/`isolation`/`resistance`/`diode` from `check.mode`/`expect.state` (Requirement 9.1, 9.2); `rail-voltage` when `mode === "dc-voltage"` and both probes' As-Built nodes carry a rail/ground, interval = the board profile's own rail intervals' difference rounded outward with `roundOutward`/`REPORT_DECIMALS` (Requirement 9.3); `bound` when the rules' expectation is already a safety limit or card-declared output range (Requirement 9.4); `self-test`/`label-confirm` pass through.
     - When a `continuity`/`isolation`/`resistance`/`diode` Gate's reading is `undecided` at every candidate step, return `{ omit: true }` (consumed by `place.ts`/`assemble.ts` to move it to `omitted_gates` with reason `NEEDS_SOLVER`, Requirement 9.5).
     - Assert (throw on failure, a Planner defect) that the reading on `circuitAtStep` equals the reading on `circuitWithoutLaterSteps` for `resistance` Gates (Requirement 9.7).
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7_
 
-  - [ ] 5.3 Implement `src/planner/faults/enumerate.ts`
+  - [x] 5.3 Implement `src/planner/faults/enumerate.ts`
     - `export interface Fault { id: string; klass: "missing-wire" | "one-column-off" | "across-gap" | "swapped-wires" | "wrong-rail" | "rotated-part"; circuit: Circuit; }`, `export function enumerateFaults(stage: Stage, placements: readonly Placement[], wires: readonly Wire[], grid: BreadboardGrid): Fault[]`.
     - Enumerate, per Stage/Sub_Stage, exactly the six kinds of Requirement 10.1 (wire removed; each end one column left/right via `neighbourColumns`; each end across the gap via `acrossGap`; each pair of the Stage's Wires with one end exchanged; each part of the Stage rotated 180°; in `S0` only, the 3V3 and VIN Feeder_Wires exchanged), skipping any Fault that would place a Hole outside the Breadboard (Requirement 10.2), and building each faulted circuit as a shallow copy of the As_Built_Circuit without mutating it (Requirement 10.3).
     - _Requirements: 10.1, 10.2, 10.3_
 
-  - [ ] 5.4 Implement `src/planner/faults/signature.ts` and `src/planner/faults/coverage.ts`
+  - [x] 5.4 Implement `src/planner/faults/signature.ts` and `src/planner/faults/coverage.ts`
     - `signature.ts`: `export function buildSignatures(gates: readonly Gate[], faultsByStage: ReadonlyMap<string, readonly Fault[]>, circuitAtGateStep: (gateId: string) => Circuit): Gate[]`. For each Gate, collect every Fault of its Stage or an earlier Stage for which `evaluateGate` on the faulted circuit gives a reading `readingDisjoint` from the Gate's expected interval (Requirement 10.4), order by the fixed rank table then Fault id (Requirement 10.5), render each as a plain sentence via `words.ts` (task 6.1) with the repair instruction starting "Unplug USB" (Requirement 10.6), and give Gates of kind `self-test`/`label-confirm`/`bound`/`rail-voltage` an empty signature (Requirement 10.7).
     - `coverage.ts`: `export function checkGuideCoverage(stages: readonly Stage[], gates: readonly Gate[], faultsByStage: ReadonlyMap<string, readonly Fault[]>): { gates: Gate[] } | { blocker: PlannerProblem }`. Classify each Fault as damaging using only As-Built node-key comparisons (Requirement 11.1); for each Damaging_Fault of a Stage/Sub_Stage, require at least one part-alone/unpowered Gate of that Stage or an earlier Stage's repeated gate to hold it in its `fault_signature` (Requirement 11.2); when none does, add one `planner-isolation`-sourced unpowered isolation Gate per Requirement 11.3 (only when the normal/faulted readings differ); when a gap still remains, return `{ blocker }` with `GUIDE_COVERAGE_GAP` naming the Fault and Stage, and no guide (Requirement 11.4). Never consult a `powered`/`self-test`/`label-confirm` Gate as protection (Requirement 11.6). Mark every Requirement-11.3 Gate's `source` field... (Gate has no `source` field in the schema — tag it instead via its id prefix `planner-isolation:` so it is identifiable, consistent with how `board-short:<rail>@<stage>` ids are built) (Requirement 11.5).
     - _Requirements: 10.4, 10.5, 10.6, 10.7, 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
 
-  - [ ] 5.5 Write unit tests for gate placement, reading, faults and coverage
+  - [x] 5.5 Write unit tests for gate placement, reading, faults and coverage
     - `src/planner/gates/place.test.ts`: `GATE_NOT_DETERMINED` forced by a synthetic plan with an isolated passive whose reading never becomes decided; `board-short` repetition across two Stages using `plant-alarm.igor.json`.
     - `src/planner/gates/reading.test.ts`: `NEEDS_SOLVER` omission forced by a synthetic two-resistor bridge network with no direct pair between the probed nodes (so `resistanceReading` returns `undecided`); `rail-voltage` classification on `ultrasonic-distance.igor.json`'s VIN-powered sensor.
     - `src/planner/faults/enumerate.test.ts`: the six fault kinds enumerated against a two-wire synthetic Stage, asserted by hand-checked expected ids.
     - `src/planner/faults/coverage.test.ts`: `GUIDE_COVERAGE_GAP` forced by a synthetic Stage with a Damaging_Fault and no gate; the `planner-isolation` Gate added and accepted when the readings do differ.
     - _Requirements: 8.1 to 8.9, 9.1 to 9.7, 10.1 to 10.7, 11.1 to 11.6_
 
-  - [ ] 5.6 Write property tests P6 and P9
+  - [x] 5.6 Write property tests P6 and P9
     - File `tests/property/p06-gate-coverage-guide.property.test.ts`: generate plans with `arbRulePlan(library)`, run `planBuild`, and for every returned guide independently re-classify Damaging_Faults from the guide's own `placements`/`wires` (a from-scratch classifier, not calling `src/planner/faults/*`), asserting every independently-found Damaging_Fault id appears in some Gate's `fault_signature`; for a `{ ok: false, codes: ["GUIDE_COVERAGE_GAP"] }` result, assert the problem names a specific Fault and Stage.
       - **Property 6: Every damaging fault is caught before its stage is powered**
       - **Validates: Requirements 11.2, 11.3, 11.4**
@@ -197,7 +197,7 @@ Rules that apply to every task:
       - **Property 9: A decided gate's reading never depends on what comes after it**
       - **Validates: Requirements 9.2, 9.6, 9.7**
 
-  - [ ] 5.7 Checkpoint — gate, commit, push
+  - [x] 5.7 Checkpoint — gate, commit, push
     - Run the full gate. Commit `feat(planner): add gate placement, reading classification, fault coverage, and properties 6 and 9 [spec planner task 5]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 8.1 to 8.9, 9.1 to 9.7, 10.1 to 10.7, 11.1 to 11.6_
 
