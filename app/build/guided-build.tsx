@@ -426,6 +426,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
             30-second demo
           </Link>
         )}
+        {!preview && <Link href={`/bench/${guide.id}`} className="shrink-0 rounded-full border border-[#f2b33d] px-3 py-1 text-sm font-bold text-[#f2b33d]">Workbench</Link>}
       </header>
 
       <section aria-label="Progress" className="mt-2">
@@ -1224,6 +1225,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
         <h1 className="truncate text-lg font-semibold text-[#ebe7db]">{guide.title}</h1>
         {preview && <span className="rounded-full border border-[#f2b33d] px-2.5 py-0.5 text-sm font-semibold text-[#f2b33d]">Preview</span>}
         <Link href="/build/preview?demo=judge" className="ml-auto shrink-0 rounded-full bg-[#f2b33d] px-3 py-1 text-sm font-bold text-[#1a1405]">30-second demo</Link>
+        {!preview && <Link href={`/bench/${guide.id}`} className="shrink-0 rounded-full border border-[#f2b33d] px-3 py-1 text-sm font-bold text-[#f2b33d]">Workbench</Link>}
       </header>
       <section aria-label="Progress" className="mt-2">
         <p className="flex items-baseline justify-between gap-3 text-[15px]">

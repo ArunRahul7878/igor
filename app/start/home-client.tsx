@@ -202,6 +202,9 @@ function HeroButtons() {
       <Link href="/build/preview?demo=judge" className={btnPrimary}>
         Try the 30-second demo
       </Link>
+      <Link href="/bench/blink-button" className={btnSecondary}>
+        Try it yourself: wire it on screen
+      </Link>
       <Link href="/build/preview" className={btnSecondary}>
         See a full guided build
       </Link>
@@ -371,7 +374,23 @@ function VerdictBlock({ plan, verdict }: { plan: IGORPlan; verdict: PlanVerdict 
         >
           Build it
         </Link>
-      ) : verdict.open === 0 && verdict.tone !== "refused" ? (
+      ) : null}
+      {link.ready && link.handOver && (
+        <Link
+          href={link.href.replace(/^\/build\//, "/bench/")}
+          onClick={() => {
+            try {
+              sessionStorage.setItem(GUIDE_PLAN_KEY, JSON.stringify(verdict.plan));
+            } catch {
+              // storage off: the link still opens the workbench
+            }
+          }}
+          className={btnSecondary}
+        >
+          Wire it on screen first (Workbench)
+        </Link>
+      )}
+      {link.ready ? null : verdict.open === 0 && verdict.tone !== "refused" ? (
         <div className="space-y-2">
           <p className="text-[15px] leading-snug text-[#c9c5b9]">
             The guided build for this plan is still being finished. Read the details, or try the demo build.
@@ -408,6 +427,11 @@ function StarterTile({ card, onCheck }: { card: StarterCard; onCheck: () => void
           </Link>
         )}
       </div>
+      {card.href !== null && card.href.startsWith("/build/") && card.href !== "/build/preview" && (
+        <Link href={card.href.replace(/^\/build\//, "/bench/")} aria-label={`Workbench for ${card.title}`} className="mt-2 flex min-h-11 items-center justify-center rounded-lg border border-[#f2b33d] text-[15px] font-bold text-[#f2b33d]">
+          Workbench: wire it on screen
+        </Link>
+      )}
     </li>
   );
 }

@@ -519,7 +519,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
           </button>
         </div>
       </div>
-      <div className="flex min-h-0 shrink-0 flex-col lg:w-[26rem] lg:shrink-0 lg:justify-end">
+      <div className="flex min-h-0 shrink-0 flex-col lg:w-[26rem] lg:shrink-0 lg:justify-start lg:pt-12">
         <div className="max-h-[38dvh] overflow-y-auto px-3 pt-2 lg:max-h-none">{sheet && check !== null ? (
           <PowerSheet
             check={check}

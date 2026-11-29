@@ -674,3 +674,13 @@ Built by a Claude Opus 5.5 agent (not Kiro).
 - `src/render/breadboard/breadboard-view.tsx`: one additive optional prop, `extra`, drawn on top in board units (ghosts, highlights).
 - State survives reload (localStorage) and travels in `?s=`; `sel`, `inspect`, `meter`, `power`, `alive`, `react` query parameters open a given screen for screenshots.
 - Tests: `tests/property/workbench.property.test.ts` (W1 any order ends complete with the planner's netlist; W2 same strip stays complete; W3 a wrong hole is never complete and the reaction names nets really joined; W4 power is refused whenever the planner marks the bench damaging), `tests/component/workbench.test.tsx` (Blink + button at 390 px: full build out of order to alive, a wrong placement and Move it, same strip, inspector on part, wire and pin, meter).
+
+## 2026-11-29 - the Workbench, stage 2 (brief workbench)
+
+Built by a Claude Opus 5.5 agent (not Kiro).
+
+- Readings carry their basis, by the director's decision: `solved` (the lab's solver), `assumed-healthy` (the solver lacks a part's or the board's inside, so the planner's own connection meter, rules `readProbes`, reads the as-built circuit with every part assumed healthy; tagged "assumed: part not measured yet") or `unknown` ("IGOR cannot simulate this check yet", greyed, does not block the virtual build). A wrong reading on the as-built bench now always blocks power. This is the Workbench's own adapter in `src/render/workbench/lab-bench.ts`, shaped like the API lab-2 is adding; swap it for the lab's when it lands.
+- Real parts mode on the same screen: tap a part or wire to see where it goes and mark it done, any order; "Ready to power?" asks each check of the person (Pass / Not what I see) and shows the planner's likely causes in rank order.
+- No "wrong items" when the as-built netlist is the planned one (a whole build in other holes is the planned circuit). Saved benches are keyed by plan and layout, so a save from an older layout does not come back against a new one.
+- Entry points: "Try it yourself: wire it on screen" on the home page, "Workbench: wire it on screen" on each guided starter card, "Wire it on screen first (Workbench)" beside "Build it" for a pasted plan, and a "Workbench" link on the build pages.
+- Verified on every example the planner guides today: plant-alarm, ultrasonic-distance, ultrasonic-no-divider, blink-button, dual-mpu6050 (complete, every check passes or is assumed, power allowed). weather-station, servo-pot and loadcell-scale are refused before the planner and get the "cannot set out a bench" page. `tests/fixtures/workbench-power.test.ts` covers all of them.

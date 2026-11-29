@@ -77,6 +77,11 @@ export function isComplete(spec: BenchSpec, state: Pick<BenchState, "placed">): 
   return sameNets(netsOf(spec, state.placed), spec.plannedNets);
 }
 
+/** The same items as `placed`, where the plan puts them. */
+export function plannedSubset(spec: BenchSpec, placed: PlacedMap): Record<string, Placed> {
+  return Object.fromEntries(spec.items.filter((i) => placed[i.id] !== undefined).map((i) => [i.id, plannedPlacement(i)]));
+}
+
 /** The full planned build with only `id` where it is on the bench. */
 function withOnly(spec: BenchSpec, id: string, at: Placed): Record<string, Placed> {
   return { ...plannedAll(spec), [id]: at };
@@ -286,8 +291,13 @@ export function reactionOf(spec: BenchSpec, id: string, at: Placed): Reaction {
   };
 }
 
-/** Reactions of every placed item that is not where the plan puts it, in guide order. */
+/**
+ * Reactions of every placed item that is not where the plan puts it, in guide order. None
+ * when the bench as built has the planned netlist: a whole build laid out in other holes is
+ * still the planned circuit.
+ */
 export function wrongItems(spec: BenchSpec, state: Pick<BenchState, "placed">): Reaction[] {
+  if (sameNets(netsOf(spec, state.placed), netsOf(spec, plannedSubset(spec, state.placed)))) return [];
   return spec.items.flatMap((i) => {
     const at = state.placed[i.id];
     if (at === undefined) return [];

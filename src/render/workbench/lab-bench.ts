@@ -214,12 +214,19 @@ export function readGateOnBench(spec: BenchSpec, placed: PlacedMap, gate: GuideG
   return { reading: as, basis: "assumed-healthy", missing: reading.reason, verdict: readingMatches(naive, gate.expect) ? "pass" : "fail" };
 }
 
+/** Planner text with part refs and wire ids in words ("W01" -> "the black wire from ... to ..."). */
+export function plainWords(spec: BenchSpec, text: string): string {
+  const ids = new Set(spec.guide.wires.map((w) => w.id));
+  const de = deRef(text, spec.plan.parts.map((p) => p.ref), spec.words);
+  return de.replace(/\b(?:wire )?(W\d+)\b/g, (m, id: string) => (ids.has(id) ? spec.words.wire(id).text : m));
+}
+
 function holeNode(h: GuideGate["red"]): string | null {
   return h === null || "body" in h ? null : stripNode(h);
 }
 
 function gateTitle(spec: BenchSpec, g: GuideGate): string {
-  let t = deRef(g.title, spec.plan.parts.map((p) => p.ref), spec.words);
+  let t = plainWords(spec, g.title);
   // A title that still names pins by id ("Wire the LED.A to the resistor.2") reads better as the two probe points.
   if (/\b[A-Za-z]+\.[A-Za-z0-9]+\b/.test(t) && g.red_node !== null && g.black_node !== null) {
     t = `${nodeName(spec, g.red_node)} to ${nodeName(spec, g.black_node)}`;
@@ -254,7 +261,7 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
   const missing = remaining(spec, state).map((i) => i.id);
   const rows: CheckRow[] = benchGates(spec).map((g) => {
     const holes = [probeHole(spec, placed, g, "red"), probeHole(spec, placed, g, "black")].filter((h): h is string => h !== null);
-    const base = { gateId: g.id, title: gateTitle(spec, g), expect: expectWords(g), holes, why: deRef(g.why, spec.plan.parts.map((p) => p.ref), spec.words), gate: g };
+    const base = { gateId: g.id, title: gateTitle(spec, g), expect: expectWords(g), holes, why: plainWords(spec, g.why), gate: g };
     if (real) {
       const a = answers[g.id];
       return { ...base, pass: a === undefined ? null : a, basis: "asked" as const, missing: "", reading: a === undefined ? "" : a ? "As expected" : "Not what I see", note: "" };

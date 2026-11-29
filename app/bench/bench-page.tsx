@@ -58,7 +58,7 @@ export default function BenchPage({ id }: { id: string }) {
   if (built === null || !built.ok || spec === null) {
     return <Blocked title={plan.title} sentences={built !== null && !built.ok ? built.sentences : ["IGOR could not lay out this plan on a bench."]} />;
   }
-  return <Workbench spec={spec} screen={built.build.guide} storageKey={`igor-bench:${id}:${key.length}:${hash(key)}`} params={params} />;
+  return <Workbench spec={spec} screen={built.build.guide} storageKey={`igor-bench:${id}:${hash(key)}:${hash(JSON.stringify(spec.items.map((i) => (i.kind === "part" ? i.legs.map((l) => l.hole) : [i.from, i.to]))))}`} params={params} />;
 }
 
 function hash(s: string): string {
