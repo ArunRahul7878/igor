@@ -1,21 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { BridgeClient, commandApi } from "../../src/bridge/client";
 import type { CommandApi, ConnectOutcome } from "../../src/bridge/client";
 import { boardErrorText, linkErrorText } from "../../src/bridge/messages";
 import { LinkError } from "../../src/bridge/client";
-import { blinkPins } from "../../src/bridge/plan-pins";
+import { verifyStoredConfig } from "../../src/bridge/pin-sync";
 import type { Reply, CommandName } from "../../src/bridge/protocol";
 import { SIM_BOARD_PROFILE, SimFirmware } from "../../src/bridge/sim-firmware";
 import { emptyWorld } from "../../src/bridge/sim-world";
 import { WebSerialTransport, requestBoardPort, webSerialSupported } from "../../src/bridge/web-serial-transport";
-import { BLINK_BUTTON_GUIDE } from "../../src/render/fixtures/blink-button-guide";
+import FirstContact from "./first-contact";
 import InstallPanel from "./install-panel";
-
-// The pins come from the Blink + button preview and the board profile; none is typed here.
-const PINS = blinkPins(BLINK_BUTTON_GUIDE.plan, SIM_BOARD_PROFILE, BLINK_BUTTON_GUIDE.alive.ledRef, BLINK_BUTTON_GUIDE.alive.buttonRef);
+import { CONNECT_EXAMPLES, DEFAULT_CONNECT_PLAN, connectPlanFor } from "./plan-config";
 
 type Support = "checking" | "yes" | "phone" | "no";
 type Link =
@@ -49,6 +47,11 @@ export default function ConnectClient() {
   const apiRef = useRef<CommandApi | null>(null);
   const simRef = useRef<SimFirmware | null>(null);
   const seq = useRef(0);
+  const [planId, setPlanId] = useState(DEFAULT_CONNECT_PLAN);
+  // The pins come from the chosen plan through planBuild and runConfigFor; none is typed here.
+  const chosen = useMemo(() => connectPlanFor(planId), [planId]);
+  const PINS = chosen.ok && chosen.light !== null && chosen.button !== null ? { led: chosen.light, button: chosen.button } : null;
+  const [reported, setReported] = useState<{ boot: string | null; stored: string | null }>({ boot: null, stored: null });
 
   useEffect(() => {
     return () => {
@@ -72,6 +75,14 @@ export default function ConnectClient() {
           apiRef.current = null;
         });
         setLink({ kind: "ready", via, firmware: `${h.fw} ${h.fw_version}`, proto: `${h.proto}.${h.proto_minor}`, board: h.board });
+        setReported({ boot: outcome.boot === null ? null : `reset reason ${outcome.boot.reset_reason}`, stored: h.config === null ? null : (h.config.title ?? h.config.plan_hash) });
+        // Before anything else: a board that reports a stored config is checked against the chosen plan (Req 12.5, 12.6).
+        if (h.config !== null && chosen.ok) {
+          void verifyStoredConfig(commandApi(client), chosen.expected).then(
+            (v) => !v.inSync && setLog((l) => [{ id: ++seq.current, tone: "bad" as const, text: `The board held settings that do not match "${chosen.title}". IGOR cleared them${v.cleared ? "" : " (the board did not confirm)"}; it stays in test mode.` }, ...l]),
+            () => undefined,
+          );
+        }
       } else if (outcome.status === "proto_mismatch") {
         void client.close();
         setLink({ kind: "problem", text: `This board speaks protocol ${outcome.boardProto}; this IGOR speaks ${outcome.hostProto}. No tests were sent. Use "Install IGOR on my board" below to give it the current firmware.` });
@@ -80,7 +91,7 @@ export default function ConnectClient() {
         setLink({ kind: "problem", text: "Nothing on this port answered like IGOR firmware. Check you chose the ESP32's port. If the board does not have IGOR yet, use \"Install IGOR on my board\" below." });
       }
     },
-    [],
+    [chosen],
   );
 
   const connectBoard = async () => {
@@ -155,7 +166,7 @@ export default function ConnectClient() {
     act(async (api) => {
       if (PINS === null) return;
       say("ok", `Blinking the LED on ${PINS.led.label} (GPIO${PINS.led.gpio}) three times. Watch it.`);
-      const r = await api.gpio_pulse({ pin: PINS.led.gpio, active: "high", on_ms: 300, off_ms: 300, count: 3 });
+      const r = await api.gpio_pulse({ pin: PINS.led.gpio, active: PINS.led.active, on_ms: 300, off_ms: 300, count: 3 });
       say(r.ok ? "ok" : "bad", r.ok ? `Done: ${r.res.count} blinks sent.` : failure(r));
     });
 
@@ -183,6 +194,26 @@ export default function ConnectClient() {
       <p className="text-[17px] leading-relaxed text-[#cfcbbf]">
         Link IGOR to your ESP32 over USB, then prove the link with three small actions. No board? Use the simulator: it runs the same code.
       </p>
+
+      <section aria-label="Plan" className={box}>
+        <label className="flex flex-col gap-2 text-[16px] text-[#ebe7db]">
+          <span className="font-semibold">Plan</span>
+          <select className="min-h-12 rounded-lg border border-[#3a443f] bg-[#0f1311] px-3 text-[#ebe7db]" value={planId} onChange={(e) => setPlanId(e.target.value)} disabled={link.kind === "ready" || link.kind === "connecting"}>
+            {CONNECT_EXAMPLES.map((e) => (
+              <option key={e.id} value={e.id}>{e.title}</option>
+            ))}
+          </select>
+        </label>
+        {chosen.ok ? (
+          <p className="mt-2 text-sm text-[#9ba39c]">Board settings built from this plan: {chosen.config.devices.length} parts, {chosen.expected.pins.length} pins.</p>
+        ) : (
+          <ul aria-label="Plan problems" className="mt-2 flex flex-col gap-1 text-[15px] text-[#ffd9d2]">
+            {chosen.sentences.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       <section aria-label="Browser support" className={box}>
         {support === "checking" && <p className="text-[#9ba39c]">Checking this browser…</p>}
@@ -224,6 +255,10 @@ export default function ConnectClient() {
               <dt className="text-[#9ba39c]">Board</dt>
               <dd className="font-mono text-[#ebe7db]" style={{ fontFamily: "var(--font-plex-mono), monospace" }}>{ready.board}</dd>
             </dl>
+            <p className="mt-2 text-sm text-[#9ba39c]">
+              The board reported these. {reported.boot !== null ? `Its boot message gave ${reported.boot}. ` : "No boot message arrived; IGOR asked it directly. "}
+              {reported.stored !== null ? `It holds stored settings: ${reported.stored}.` : "It holds no stored settings."}
+            </p>
           </section>
 
           <section aria-label="Prove the link" className="flex flex-col gap-3">
@@ -235,7 +270,7 @@ export default function ConnectClient() {
               Read the button{PINS !== null ? ` on ${PINS.button.label}` : ""}
             </button>
             <p className="text-sm text-[#9ba39c]">
-              These are the pins of the Blink + button build in the <Link className="underline" href="/build/preview">guided-build preview</Link>.
+              These are the pins of the build IGOR planned for &ldquo;{chosen.title}&rdquo;.
             </p>
           </section>
 
@@ -265,6 +300,8 @@ export default function ConnectClient() {
           <button type="button" className={secondary} onClick={disconnect}>Disconnect</button>
         </>
       )}
+
+      <FirstContact />
 
       {ready === null && <InstallPanel supported={support === "yes"} blocked={link.kind === "connecting" ? "Wait for the connection attempt to finish." : null} />}
       {ready !== null && ready.via === "board" && <p className="text-sm text-[#9ba39c]">To install or update IGOR on this board, disconnect first.</p>}

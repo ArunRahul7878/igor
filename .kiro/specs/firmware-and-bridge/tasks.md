@@ -200,11 +200,11 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Signature: `export function simWorldFor(circuit: Circuit): BoardWorld` with a structural `BoardWorld` twin of `SimWorld` (ties, shorts, i2c, hx711, echo, `brownoutOnServo`, `silentDevices`, `adcNoiseMv`). It reads the device model in `src/lab/devices.ts`. The shape test asserts at compile time that `BoardWorld` and `SimWorld` are mutually assignable. No `src/lab` import from `src/bridge`; no steering edit (design Decision 1).
     - If spec 5 task 5.2 (`src/lab/devices.ts`) has not landed, do not invent a device model: report this task as blocked in the log, finish 7.2 to 7.5 with hand-built `SimWorld` values, and skip F4 clause b with a recorded reason.
     - _Requirements: 10.1, 10.2, 16.1, 16.3, 16.7_
-  - [ ] 7.2 Rewire `/connect` to `runConfigFor`
+  - [x] 7.2 Rewire `/connect` to `runConfigFor`
     - Files: `app/connect/connect-client.tsx`, `app/connect/page.tsx`, `tests/component/connect-client.test.tsx`.
     - The page builds its config from any chosen example plan through `planBuild` and `runConfigFor`, and shows `problems` as sentences. It no longer calls `blinkPins` or reads the hand-made fixture. Existing `blinkPins` and fixture tests pass unchanged. Web Serial detection and the route to the Virtual Lab stay (exists: verify and document).
     - _Requirements: 6.10, 6.11, 16.4_
-  - [ ] 7.3 Add the first-contact list and board hand checks
+  - [x] 7.3 Add the first-contact list and board hand checks
     - Files: `app/connect/first-contact.tsx` (new), `app/connect/connect-client.tsx`, `data/boards/esp32-devkit-v1-30pin.json`, `tests/component/first-contact.test.tsx`.
     - List the flash, the `boot` event after the port opens, the port filter from `usb_serial.usb_ids`, and safe state with the 10 s release, each beside the hand checks it bears on (`usb-chip-marking`, `auto-reset`, `vin-on-usb`, `rail-3v3`, `adc-attenuation-ranges`). Reported facts are labelled "the board reported". The page reads the profile and writes nothing.
     - Add new first-contact checks to the board profile as `origin: "ai-draft"`, `done: false`. Leave every existing `done` and `result` unchanged. `npm run validate:data` must pass; any schema failure blocks the task.
@@ -218,18 +218,18 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Files: `app/build/[id]/*`, `app/pack/[id]/*`, `tests/component/download-sketch.test.tsx`.
     - The link calls `sketchFor` and offers `igor_pins.h` and `<plan id>.ino`. When `sketchFor` returns a problem, the link is disabled and shows the first problem as a sentence. Test: `plant-alarm` gives an `igor_pins.h` that matches the guide; the disabled state.
     - _Requirements: 13.7, 13.9, 26.10_
-  - [ ] 7.6 Write property test F4
+  - [x] 7.6 Write property test F4
     - File: `tests/property/f4-one-path.property.test.ts`.
     - **Property 5 (F4): One path.** Clause a: commands recorded on `SimFirmware` and on a scripted fake board are the same sequence of names and params apart from `hello` board values. Clause b (when 7.1 landed): each `card_self_test` verdict from `runStageCheck` on `SimFirmware` equals `simulateSelfTest(...).ok`, with a person's confirmation as yes and `unknown` matching `manual_only`.
     - **Validates: Requirements 10.2, 10.3, 22.1, 22.2, 22.3**
-  - [ ] 7.7 Write property test F7
+  - [x] 7.7 Write property test F7
     - File: `tests/property/f7-no-auto-tick.property.test.ts`.
     - **Property 8 (F7): No auto-tick.** Oracle: deep-frozen inputs with a clone taken before the call, and a source scan of `app/` and `src/bridge` for assignment to `done`, `result`, `verified_by` or `trust`.
     - **Validates: Requirements 15.4, 25.1, 25.2, 25.3**
   - [ ] 7.8 Confirm the judge path still passes
     - File: `tests/e2e/judge-path.spec.ts` (run; edit only if a selector changed because of 7.4, never weaken it).
     - _Requirements: 26.5_
-  - [ ] 7.9 Log and commit group 7
+  - [x] 7.9 Log and commit group 7
     - Append the group 7 entry to `docs/kiro-log.md`, listing hand checks for Arun (real board first contact, compiling the sketch) as open.
     - Commit: `feat(app): self-test stage, run screen, sketch link, first contact [spec firmware-and-bridge task 7]`. Push.
     - _Requirements: 25.4, 26.7_

@@ -41,3 +41,23 @@ describe("/connect page", () => {
     expect(screen.getByRole("button", { name: "Connect my board" })).toBeTruthy();
   });
 });
+
+describe("/connect builds its settings from the chosen plan (spec firmware-and-bridge task 7.2)", () => {
+  it("every example plan gives board settings or the modules' problem sentences", async () => {
+    const { EXAMPLES } = await import("../../app/check/examples");
+    const { connectPlanFor } = await import("../../app/connect/plan-config");
+    for (const e of EXAMPLES) {
+      const c = connectPlanFor(e.id);
+      if (c.ok) expect(c.expected.pins.length).toBeGreaterThan(0);
+      else expect(c.sentences.length).toBeGreaterThan(0);
+    }
+    const pa = connectPlanFor("plant-alarm");
+    expect(pa.ok && [pa.light?.label, pa.button?.label]).toEqual(["D26", "D27"]);
+  });
+  it("choosing a blocked plan shows its problems as sentences", async () => {
+    const user = userEvent.setup();
+    render(<ConnectClient />);
+    await user.selectOptions(screen.getByRole("combobox"), "blink-button");
+    expect(screen.getByRole("list", { name: "Plan problems" }).textContent).toMatch(/resistor/);
+  });
+});
