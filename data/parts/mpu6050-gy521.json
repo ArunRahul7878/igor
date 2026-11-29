@@ -1,0 +1,575 @@
+{
+  "schema_version": "1.0",
+  "id": "mpu6050-gy521",
+  "kind": "module",
+  "identity": {
+    "name": "MPU-6050 six-axis accelerometer and gyroscope, GY-521 breakout",
+    "category": "sensor",
+    "summary": "I2C motion sensor on the common 8-pin GY-521 board. Has a 3.3 V regulator and I2C pull-ups on the board. Address is 0x68, or 0x69 when AD0 is tied high. Two boards on one bus need AD0 of one tied to 3V3.",
+    "aliases": [
+      "MPU6050",
+      "MPU-6050",
+      "GY-521",
+      "GY521",
+      "MPU6050 module",
+      "MPU6050 breakout",
+      "accelerometer gyroscope",
+      "6-axis IMU",
+      "gyro accelerometer",
+      "IMU"
+    ],
+    "markings": [
+      {
+        "text": "GY-521",
+        "where": "silkscreen"
+      },
+      {
+        "text": "MPU-6050",
+        "where": "chip",
+        "note": "Printed on the 4 x 4 mm package. Clone chips may print something else."
+      },
+      {
+        "text": "VCC GND SCL SDA XDA XCL AD0 INT",
+        "where": "silkscreen"
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "MPU-9250 or MPU-6500 board",
+        "how_to_tell": "WHO_AM_I at register 0x75 does not read 0x68. Often sold as MPU6050 on the same style of board."
+      },
+      {
+        "name": "GY-521 clone with a different chip",
+        "how_to_tell": "WHO_AM_I does not read 0x68, or readings are noisy or frozen."
+      },
+      {
+        "name": "Adafruit MPU-6050 breakout",
+        "how_to_tell": "Different pin order (VIN 3Vo GND SCL SDA ...). Different board with 10 kilohm pull-ups and level shifting."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "gy521-8pin",
+      "name": "GY-521, 8-pin header",
+      "how_to_tell": "Eight holes in a row labelled VCC GND SCL SDA XDA XCL AD0 INT. A small regulator beside the chip.",
+      "default": true,
+      "pin_order": [
+        "VCC",
+        "GND",
+        "SCL",
+        "SDA",
+        "XDA",
+        "XCL",
+        "AD0",
+        "INT"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "label_variants": [
+        "VIN",
+        "3V3",
+        "3.3V",
+        "5V"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "role": "ground",
+      "direction": "power"
+    },
+    {
+      "id": "SCL",
+      "label": "SCL",
+      "label_variants": [
+        "SCK"
+      ],
+      "role": "i2c-scl",
+      "direction": "in"
+    },
+    {
+      "id": "SDA",
+      "label": "SDA",
+      "label_variants": [
+        "SDI"
+      ],
+      "role": "i2c-sda",
+      "direction": "bidir"
+    },
+    {
+      "id": "XDA",
+      "label": "XDA",
+      "label_variants": [
+        "AUX_DA"
+      ],
+      "role": "nc",
+      "direction": "bidir",
+      "required": false,
+      "notes": "Auxiliary I2C data, for a second sensor behind the chip. Leave unconnected."
+    },
+    {
+      "id": "XCL",
+      "label": "XCL",
+      "label_variants": [
+        "AUX_CL"
+      ],
+      "role": "nc",
+      "direction": "in",
+      "required": false,
+      "notes": "Auxiliary I2C clock. Leave unconnected."
+    },
+    {
+      "id": "AD0",
+      "label": "AD0",
+      "label_variants": [
+        "ADO",
+        "A0"
+      ],
+      "role": "config",
+      "direction": "in",
+      "required": false,
+      "notes": "Address select. Unconnected or GND gives 0x68; tied to 3V3 gives 0x69. The board has a 4.7 kilohm pull-down on this pin."
+    },
+    {
+      "id": "INT",
+      "label": "INT",
+      "role": "digital-out",
+      "direction": "out",
+      "required": false,
+      "notes": "Interrupt output. Leave unconnected for basic readings."
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.3,
+      "typ_v": 3.3,
+      "max_v": 5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Module figures: one vendor says the board takes 5 V on VCC through its regulator and another powers it from 3.3 V. The chip itself needs 2.375 to 3.46 V (absolute maximum 6 V on VDD). The lowest VCC that works depends on the regulator on your board, so IGOR uses 3.3 V as the minimum and powers it from 3V3."
+    },
+    "logic": {
+      "family": "3v3",
+      "input_high_min_v": 2.31,
+      "input_low_max_v": 0.99,
+      "output_high_max_v": null,
+      "tolerant_5v": false,
+      "note": "The chip's inputs are 0.7 x VLOGIC high and 0.3 x VLOGIC low (datasheet). With VLOGIC at 3.3 V that is 2.31 V and 0.99 V. Inputs must not exceed VDD + 0.5 V."
+    },
+    "current_ma": {
+      "idle": 0.005,
+      "typ": 3.9,
+      "max": null,
+      "note": "Chip only: 3.9 mA with gyroscope, accelerometer and DMP running; 5 µA in full-chip idle. The regulator's own current on the board is not in any source used."
+    }
+  },
+  "interface": {
+    "type": "i2c",
+    "addresses": [
+      "0x68",
+      "0x69"
+    ],
+    "default_address": "0x68",
+    "address_select": "AD0 pin: low or unconnected = 0x68, tied to 3V3 = 0x69.",
+    "id_register": {
+      "reg": "0x75",
+      "expect": [
+        "0x68"
+      ]
+    },
+    "pullups_onboard": {
+      "present": "yes",
+      "ohms": null,
+      "to": "regulated-3v3"
+    },
+    "max_khz": 400,
+    "note": "WHO_AM_I (0x75) holds the upper six bits of the address, so it reads 0x68 on both addresses. Pull-up value is not in any source used. Another vendor's board lists 4.7 kilohm; measure yours. With two boards on one bus the pull-ups are in parallel."
+  },
+  "runtime": {
+    "driver": "i2c-generic",
+    "readings": [
+      {
+        "id": "accel_x_g",
+        "unit": "g",
+        "description": "Acceleration along X.",
+        "calibration": "none"
+      },
+      {
+        "id": "accel_y_g",
+        "unit": "g",
+        "description": "Acceleration along Y.",
+        "calibration": "none"
+      },
+      {
+        "id": "accel_z_g",
+        "unit": "g",
+        "description": "Acceleration along Z.",
+        "calibration": "none"
+      },
+      {
+        "id": "gyro_x_dps",
+        "unit": "deg/s",
+        "description": "Rotation rate about X.",
+        "calibration": "none"
+      },
+      {
+        "id": "gyro_y_dps",
+        "unit": "deg/s",
+        "description": "Rotation rate about Y.",
+        "calibration": "none"
+      },
+      {
+        "id": "gyro_z_dps",
+        "unit": "deg/s",
+        "description": "Rotation rate about Z.",
+        "calibration": "none"
+      },
+      {
+        "id": "temperature_c",
+        "unit": "C",
+        "description": "Die temperature, not air temperature.",
+        "calibration": "none"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 21,
+      "w": 16
+    },
+    "note": "Header usually supplied loose and must be soldered. One vendor lists 21 x 16 mm and another board 21 x 14 mm; measure yours."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "ad0-pulldown",
+        "title": "AD0 has a pull-down on the board",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:AD0",
+        "black": "pin:GND",
+        "expect": {
+          "min": 2000,
+          "max": 12000,
+          "unit": "ohm"
+        },
+        "why": "One vendor says AD0 has a built-in 4.7 kilohm pull-down. This confirms the board holds AD0 low, so it answers at 0x68 when AD0 is left unconnected. The range is wide because the value is not sourced for every board.",
+        "protects_against": [
+          "wrong-variant",
+          "missing-component"
+        ],
+        "if_fail": [
+          {
+            "reading": "Open (OL)",
+            "likely": "No pull-down on this board, so AD0 floats and the address may change.",
+            "fix": "Tie AD0 to GND yourself, or to 3V3 for 0x69."
+          },
+          {
+            "reading": "Near 0 ohm",
+            "likely": "AD0 is bridged to GND, or the AD0 jumper pad is soldered.",
+            "fix": "Check the back of the board for a solder bridge."
+          }
+        ]
+      },
+      {
+        "id": "pullup-sda",
+        "title": "SDA pull-up is on the board",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:SDA",
+        "black": "pin:VCC",
+        "expect": {
+          "min": 2000,
+          "max": 12000,
+          "unit": "ohm"
+        },
+        "why": "The board is described as having I2C pull-ups. This proves it before the board relies on them. The range covers 4.7 and 10 kilohm.",
+        "protects_against": [
+          "missing-component"
+        ],
+        "if_fail": [
+          {
+            "reading": "Open (OL)",
+            "likely": "This board has no pull-ups.",
+            "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3."
+          }
+        ]
+      },
+      {
+        "id": "pullup-scl",
+        "title": "SCL pull-up is on the board",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:SCL",
+        "black": "pin:VCC",
+        "expect": {
+          "min": 2000,
+          "max": 12000,
+          "unit": "ohm"
+        },
+        "why": "Same as SDA.",
+        "protects_against": [
+          "missing-component"
+        ],
+        "if_fail": [
+          {
+            "reading": "Open (OL)",
+            "likely": "This board has no pull-ups.",
+            "fix": "IGOR will add 4.7 kilohm resistors from SDA and SCL to 3V3."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "i2c-id",
+      "command": "i2c_id",
+      "params": {
+        "addresses": [
+          "0x68",
+          "0x69"
+        ],
+        "len": 1,
+        "reg": "0x75"
+      },
+      "pass": {
+        "found_one_of": [
+          "0x68",
+          "0x69"
+        ],
+        "id_one_of": [
+          "0x68"
+        ]
+      },
+      "needs_user": false,
+      "if_fail": [
+        {
+          "reading": "No device answers",
+          "likely": "SDA and SCL swapped, no power, or the sensor is damaged.",
+          "fix": "Check SDA on D21 and SCL on D22, then VCC and GND."
+        },
+        {
+          "reading": "ID reads something other than 0x68",
+          "likely": "The chip is not an MPU-6050 (a clone or an MPU-6500 or 9250 family part).",
+          "fix": "Write the ID down and tell IGOR. Do not trust the readings until it is identified."
+        },
+        {
+          "reading": "Two boards answer at the same address, or one answer where two are expected",
+          "likely": "Both AD0 pins are at the same level.",
+          "fix": "Unplug USB. Tie AD0 of one board to 3V3 and leave the other unconnected."
+        },
+        {
+          "reading": "Bus stuck low",
+          "likely": "SDA or SCL is shorted to GND, or the board is in backwards.",
+          "fix": "Unplug USB. Check each pin sits in the row the step shows."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": {
+      "name": "Adafruit MPU6050",
+      "include": "Adafruit_MPU6050.h",
+      "url": "https://github.com/adafruit/Adafruit_MPU6050",
+      "depends_on": [
+        "Adafruit Unified Sensor",
+        "Adafruit BusIO"
+      ]
+    },
+    "snippet": {
+      "globals": "Adafruit_MPU6050 {{ref}};",
+      "setup": "Wire.begin({{pin.SDA}}, {{pin.SCL}});\nif (!{{ref}}.begin(0x68, &Wire)) {\n  Serial.println(\"MPU6050 not found\");\n}",
+      "loop": "sensors_event_t a, g, t;\n{{ref}}.getEvent(&a, &g, &t);\nSerial.print(a.acceleration.x);\nSerial.print(\" \");\nSerial.print(a.acceleration.y);\nSerial.print(\" \");\nSerial.println(a.acceleration.z);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "MPU-6000 and MPU-6050 Product Specification, rev 3.2 (InvenSense, PS-MPU-6000A-00)",
+        "url": "https://alliance.seas.upenn.edu/~medesign/wiki/uploads/Guides/MPU6050_datasheet.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-29",
+        "note": "VDD 2.375 to 3.46 V, absolute maximum VDD 6 V, VIH 0.7 x VLOGIC, VIL 0.3 x VLOGIC, 3.9 mA, 5 µA idle, I2C 400 kHz, addresses 1101000 and 1101001."
+      },
+      {
+        "title": "MPU-6000 and MPU-6050 Register Map and Descriptions, RM-MPU-6000A (WHO_AM_I register 117 = 0x75, default 0x68)",
+        "url": "https://shop.cpu.com.tw/upload/2013/03/RM-MPU-6000A.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-29",
+        "note": "WHO_AM_I holds the upper six bits of the 7-bit I2C address; the AD0 bit is not reflected."
+      },
+      {
+        "title": "ProtoSupplies: MPU-6050 GY-521 module",
+        "url": "https://protosupplies.com/product/mpu-6050-gy-521-3-axis-accel-gryo-sensor-module/",
+        "kind": "vendor-page",
+        "accessed": "2026-11-29",
+        "note": "Pin order VCC GND SCL SDA XDA XCL ADO INT, built-in 3.3 V regulator, 4.7 kilohm pull-down on ADO, pull-ups to 3.3 V, 21 x 16 mm."
+      },
+      {
+        "title": "Earth People Technology: MPU6050 breakout datasheet",
+        "url": "https://earthpeopletechnology.com/wp-content/uploads/2022/03/MPU6050_BREAKOUT_DS.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-29",
+        "note": "A different board: on-board 3.3 V regulator, 4.7 kilohm pull-ups, 14 x 21 mm. Used only as a second source for pull-up values."
+      },
+      {
+        "title": "Adafruit MPU6050 library",
+        "url": "https://github.com/adafruit/Adafruit_MPU6050",
+        "kind": "library",
+        "accessed": "2026-11-29"
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "variant",
+        "what": "Which board you have.",
+        "how": "Count the holes and read the labels.",
+        "expect": "Eight holes: VCC GND SCL SDA XDA XCL AD0 INT, with a small regulator beside the chip.",
+        "affects": [
+          "variants",
+          "pins"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pin-order",
+        "what": "Printed pin order.",
+        "how": "Read the silkscreen with the labels upright.",
+        "expect": "VCC GND SCL SDA XDA XCL AD0 INT. Some boards print ADO with a letter O.",
+        "affects": [
+          "pins",
+          "variants"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "chip-id",
+        "what": "It is a real MPU-6050.",
+        "how": "Run the self-test and read WHO_AM_I (register 0x75).",
+        "expect": "0x68. Anything else: record it and treat the board as a different chip.",
+        "affects": [
+          "interface.id_register",
+          "identity.lookalikes"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "address-ad0-open",
+        "what": "Address with AD0 unconnected.",
+        "how": "Run the I2C scan with only this board connected and AD0 unconnected.",
+        "expect": "0x68.",
+        "affects": [
+          "interface.default_address",
+          "pins"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "address-ad0-high",
+        "what": "Address with AD0 tied to 3V3.",
+        "how": "Tie AD0 to the 3V3 pin and scan again.",
+        "expect": "0x69, and WHO_AM_I still reads 0x68.",
+        "affects": [
+          "interface.addresses",
+          "interface.address_select"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "ad0-pulldown",
+        "what": "Pull-down on AD0.",
+        "how": "Unpowered, resistance from AD0 to GND.",
+        "expect": "About 4.7 kilohm. Record the value.",
+        "affects": [
+          "pins",
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pullup-value",
+        "what": "Pull-up resistor value on SDA and SCL.",
+        "how": "Unpowered, resistance from SDA to VCC and from SCL to VCC.",
+        "expect": "Record the values. None is given on the card.",
+        "affects": [
+          "interface.pullups_onboard",
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "vcc-min",
+        "what": "Lowest VCC at which your board works, and the regulator marked on it.",
+        "how": "Read the regulator marking. Power the board from 3V3 and run the self-test; note what the 3V3 pin and the chip supply read.",
+        "expect": "Self-test passes on 3.3 V. Record the regulator and its dropout.",
+        "affects": [
+          "electrical.supply"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "logic-level",
+        "what": "SDA and SCL idle at 3.3 V.",
+        "how": "Powered, meter from SDA to GND, then SCL to GND.",
+        "expect": "About 3.3 V, not 5 V.",
+        "affects": [
+          "electrical.logic"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "board-current",
+        "what": "Current the whole board draws.",
+        "how": "Meter in series with VCC, board powered from 3V3 and idle, then reading.",
+        "expect": "Record it. The chip alone is 3.9 mA; the board adds the regulator.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "outline",
+        "what": "Board outline.",
+        "how": "Vernier.",
+        "expect": "About 21 x 16 mm.",
+        "affects": [
+          "physical.body_mm"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

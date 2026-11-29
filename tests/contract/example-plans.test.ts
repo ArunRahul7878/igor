@@ -1,0 +1,121 @@
+/**
+ * Every plan in data/plans/examples/ goes through checkPlan.
+ *
+ * Two kinds of assertion:
+ *  1. For all plans: the plan passes the schema and every endpoint, part, variant
+ *     and ref resolves (no resolve-stage problem codes).
+ *  2. For the four starter plans added with the wider part library: the rule codes
+ *     checkPlan really produces today. Nothing is snapshotted; codes are compared as
+ *     sorted "severity:code:refs" strings.
+ *
+ * Where a planted beginner mistake is NOT caught, the test asserts what is produced
+ * and a comment names the gap for the director. src/rules is not changed here.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { checkPlan } from "../../src/rules";
+import type { CheckResult } from "../../src/rules";
+import { loadRealLibrary } from "../property/helpers/real-library";
+
+const { library, validator } = loadRealLibrary();
+const DIR = join(__dirname, "..", "..", "data", "plans", "examples");
+
+/** Codes that mean the plan could not be read or resolved against the library. */
+const RESOLVE_STAGE_CODES = [
+  "PLAN_INVALID",
+  "BOARD_UNKNOWN",
+  "PART_NEEDS_IDENTIFY",
+  "VARIANT_UNKNOWN",
+  "ENDPOINT_UNKNOWN",
+  "ENDPOINT_AMBIGUOUS",
+  "PIN_UNCONNECTED",
+  "REF_DUPLICATE",
+  "VALUE_MISSING",
+  "DATA_MISSING",
+];
+
+function load(file: string): unknown {
+  return JSON.parse(readFileSync(join(DIR, file), "utf8"));
+}
+
+function run(name: string): CheckResult {
+  return checkPlan(load(`${name}.igor.json`), { library, validator });
+}
+
+function findings(r: CheckResult): string[] {
+  return r.problems.map((p) => `${p.severity}:${p.code}:${[...p.refs].sort().join(",")}`);
+}
+
+const files = readdirSync(DIR)
+  .filter((f) => f.endsWith(".igor.json"))
+  .sort();
+
+describe("every example plan loads and resolves", () => {
+  it("the folder holds the three originals and the four starter plans", () => {
+    expect(files).toEqual(
+      expect.arrayContaining([
+        "blink-button.igor.json",
+        "dual-mpu6050.igor.json",
+        "loadcell-scale.igor.json",
+        "plant-alarm.igor.json",
+        "servo-pot.igor.json",
+        "ultrasonic-distance.igor.json",
+        "weather-station.igor.json",
+      ]),
+    );
+  });
+
+  for (const file of files) {
+    it(`${file}: schema valid, no resolve errors, result is JSON-safe`, () => {
+      const r = checkPlan(load(file), { library, validator });
+      const codes = r.problems.map((p) => p.code);
+      for (const code of RESOLVE_STAGE_CODES) expect(codes).not.toContain(code);
+      expect(JSON.parse(JSON.stringify(r))).toEqual(r);
+    });
+  }
+});
+
+describe("starter plans: real checkPlan findings", () => {
+  it("blink-button: LED straight on the pin is caught with a 220R fix", () => {
+    const r = run("blink-button");
+    expect(findings(r)).toEqual(["blocker:SERIES_RESISTOR_MISSING:LED1"]);
+    expect(r.problems[0].fix?.summary).toBe("Add a 220R resistor in series with LED1.");
+    expect(r.buildable).toBe(false);
+  });
+
+  it("servo-pot: no bulk capacitor on the servo is caught, the pot raises nothing", () => {
+    const r = run("servo-pot");
+    expect(findings(r)).toEqual([
+      "blocker:BULK_CAP_MISSING:M1",
+      "warning:SUPPLY_MARGINAL:M1",
+      "warning:SURGE_ABOVE_BUDGET:M1",
+    ]);
+    const cap = r.problems.find((p) => p.code === "BULK_CAP_MISSING");
+    // The fix is a capacitor part with the plan's polarised pins, sized above 470 uF
+    // because the card's 20 % tolerance is counted at its lowest value.
+    const ops = cap?.fix?.ops ?? [];
+    expect(ops.some((o) => o.op === "add-part" && o.part.part === "capacitor-electrolytic")).toBe(true);
+    expect(r.buildable).toBe(false);
+  });
+
+  it("loadcell-scale: the HX711 and bridge wiring is clean; the OLED has no pull-ups", () => {
+    const r = run("loadcell-scale");
+    expect(findings(r)).toEqual(["blocker:I2C_PULLUPS_MISSING:DS1", "info:HX711_RATE_INFO:U1"]);
+    expect(r.buildable).toBe(false);
+  });
+
+  it("dual-mpu6050: both boards at 0x68 is caught as an address clash", () => {
+    const r = run("dual-mpu6050");
+    expect(findings(r)).toEqual([
+      "blocker:I2C_ADDRESS_CLASH:U1,U2",
+      "warning:SUPPLY_MARGINAL:U1",
+      "warning:SUPPLY_MARGINAL:U2",
+    ]);
+    const clash = r.problems.find((p) => p.code === "I2C_ADDRESS_CLASH");
+    // GAP: the fix is a set-param (address 0x69), not a wire from U2.AD0 to 3V3.
+    // Owner: src/rules/rules/i2c.ts, checkAddresses (fix ops).
+    expect(clash?.fix?.ops).toEqual([{ op: "set-param", ref: "U2", key: "address", value: "0x69" }]);
+    expect(r.buildable).toBe(false);
+  });
+});

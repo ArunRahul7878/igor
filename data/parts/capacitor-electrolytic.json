@@ -1,0 +1,287 @@
+{
+  "schema_version": "1.0",
+  "id": "capacitor-electrolytic",
+  "kind": "passive",
+  "identity": {
+    "name": "Capacitor, aluminium electrolytic, radial, polarised",
+    "category": "passive",
+    "summary": "Polarised bulk capacitor. Used across a servo's supply and ground so a start-up surge does not reset the board. The leg under the stripe is minus and goes to GND.",
+    "aliases": [
+      "electrolytic capacitor",
+      "bulk capacitor",
+      "reservoir capacitor",
+      "decoupling capacitor",
+      "470uF capacitor",
+      "470 µF capacitor",
+      "100uF capacitor",
+      "100 µF capacitor",
+      "1000uF capacitor",
+      "capacitor",
+      "cap",
+      "polarised capacitor"
+    ],
+    "markings": [
+      {
+        "text": "470µF 25V",
+        "where": "body",
+        "note": "Value and rated voltage are printed on the sleeve. Check the voltage is at least 10 V."
+      },
+      {
+        "text": "stripe with minus signs",
+        "where": "body",
+        "note": "The stripe marks the negative leg. The positive leg is the longer one on a new part."
+      },
+      {
+        "text": "105°C",
+        "where": "body"
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Ceramic capacitor (disc, not polarised)",
+        "how_to_tell": "Small flat disc or block with a code such as 104. Far too small in value for a bulk capacitor."
+      },
+      {
+        "name": "Tantalum capacitor",
+        "how_to_tell": "Small drop or block, plus sign marked on the positive side. Fails with a bang if reversed."
+      },
+      {
+        "name": "Electrolytic of a low voltage rating (6.3 V)",
+        "how_to_tell": "Voltage printed on the sleeve is under 10 V. Do not use it on a 5 V rail."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "470uf-25v",
+      "name": "470 µF, 25 V (or any 10 V or more)",
+      "how_to_tell": "Sleeve reads 470µF and a voltage of 10 V or more. Needed for an SG90 servo.",
+      "default": true,
+      "pin_order": [
+        "+",
+        "-"
+      ]
+    },
+    {
+      "id": "100uf-25v",
+      "name": "100 µF, 25 V (or any 10 V or more)",
+      "how_to_tell": "Sleeve reads 100µF and a voltage of 10 V or more. Fine for a sensor, too small for a servo.",
+      "pin_order": [
+        "+",
+        "-"
+      ],
+      "notes": "The servo card asks for 470 µF, so a 100 µF part does not satisfy the bulk-capacitor rule for it."
+    }
+  ],
+  "pins": [
+    {
+      "id": "+",
+      "label": "long leg (+)",
+      "label_variants": [
+        "positive",
+        "plus",
+        "anode",
+        "long leg",
+        "+"
+      ],
+      "role": "anode",
+      "direction": "passive",
+      "connects_to": "any",
+      "notes": "Longer leg on a new part. Goes to the supply."
+    },
+    {
+      "id": "-",
+      "label": "stripe side (-)",
+      "label_variants": [
+        "negative",
+        "minus",
+        "cathode",
+        "short leg",
+        "stripe",
+        "striped leg",
+        "-"
+      ],
+      "role": "cathode",
+      "direction": "passive",
+      "connects_to": "any",
+      "notes": "The leg under the stripe. Goes to GND. Reversed, the capacitor can heat, vent or burst."
+    }
+  ],
+  "electrical": {
+    "supply": null,
+    "logic": {
+      "family": "none",
+      "tolerant_5v": null
+    },
+    "current_ma": {
+      "idle": 0,
+      "typ": null,
+      "max": null,
+      "note": "Set by the circuit. After charging only leakage flows: no more than 0.01 x C x V microamps after two minutes (C in microfarad, V rated volts)."
+    }
+  },
+  "interface": {
+    "type": "passive",
+    "passive_kind": "capacitor",
+    "value_required": true,
+    "tolerance_pct": 20,
+    "note": "Tolerance is plus or minus 20 % (Panasonic FR-A series at 120 Hz, 20 C), so a marked 470 µF part can be as low as 376 µF. Polarised: the stripe leg is minus and goes to GND. The rated voltage printed on the sleeve must be at least 10 V on a 5 V rail; 25 V parts are the usual choice. No rated-voltage field exists in the card schema, so it is a hand check."
+  },
+  "runtime": {
+    "driver": "none",
+    "readings": [],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "legs",
+    "pitch_mm": null,
+    "body_mm": null,
+    "note": "Radial leads. Panasonic FR-A lead spacing is 2.0 mm for 5 mm diameter bodies, 2.5 mm for 6.3 mm, 3.5 mm for 8 mm and 5.0 mm for 10 mm. A 100 µF 25 V part is 6.3 x 11.2 mm and a 470 µF 25 V part is 10 x 12.5 mm in that series. Other makes differ. Fit it close to the servo's supply pins."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "not-shorted",
+        "title": "Capacitor is not shorted",
+        "phase": "part-alone",
+        "mode": "continuity",
+        "red": "pin:+",
+        "black": "pin:-",
+        "expect": {
+          "state": "no-continuity"
+        },
+        "why": "A good capacitor charges from the meter and then stops beeping. A part that beeps steadily is shorted and would hold the supply to GND.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Beeps and keeps beeping",
+            "likely": "Shorted capacitor.",
+            "fix": "Do not fit it. Use another one."
+          },
+          {
+            "reading": "A short beep that stops",
+            "likely": "This is the capacitor charging. It is fine.",
+            "fix": "Continue."
+          }
+        ]
+      }
+    ],
+    "self_test": null
+  },
+  "code": null,
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "Panasonic Aluminum Electrolytic Capacitors, Radial Lead Type, FR-A series (copy hosted by CERN)",
+        "url": "https://sy-dep-epc-lpc.web.cern.ch/components/datasheets/epc-lpc%20(converters)/FR-Aluminium-Capacitor_Panasonic.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-29",
+        "note": "Capacitance tolerance plus or minus 20 %, category -40 to +105 C, 6.3 to 100 V, 4.7 to 8200 µF, leakage current, lead spacing by diameter, EEUFR1E101 (100 µF) and EEUFR1E471 (470 µF) case sizes, polarity warning."
+      },
+      {
+        "title": "Panasonic EEU-FR1E471 listing (datasheets.com)",
+        "url": "https://www.datasheets.com/panasonic/eeu-fr1e471",
+        "kind": "vendor-page",
+        "accessed": "2026-11-29",
+        "note": "470 µF, 25 V DC, plus or minus 20 %, -40 to 105 C, 5 mm pitch, 10 x 12.5 mm."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "rated-voltage",
+        "what": "Rated voltage printed on your capacitors.",
+        "how": "Read the sleeve of each capacitor you will use.",
+        "expect": "10 V or more (25 V is typical). If it reads 6.3 V, do not use it on 5 V.",
+        "affects": [
+          "variants",
+          "interface.note"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "stripe-side",
+        "what": "Which leg is minus on your capacitor.",
+        "how": "Find the stripe with minus signs on the sleeve; the leg beside it is minus. Compare with the leg lengths.",
+        "expect": "Stripe side is minus. Record whether the shorter leg is also the stripe side.",
+        "affects": [
+          "pins"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "marked-value",
+        "what": "Value printed on the sleeve.",
+        "how": "Read the sleeve.",
+        "expect": "470µF (or 100µF). Record any other value.",
+        "affects": [
+          "variants",
+          "interface"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "measured-value",
+        "what": "Actual capacitance of your parts.",
+        "how": "Use a meter with a capacitance range, unpowered and discharged.",
+        "expect": "Within 20 % of the marked value (376 to 564 µF for 470 µF). Record it.",
+        "affects": [
+          "interface.tolerance_pct"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "leakage-short",
+        "what": "It is not shorted.",
+        "how": "Run the continuity check on the part alone.",
+        "expect": "A short beep that stops, not a steady beep.",
+        "affects": [
+          "checks.meter"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "lead-spacing",
+        "what": "Lead spacing and body size of your capacitor.",
+        "how": "Vernier across the legs and body.",
+        "expect": "2.5 mm and 6.3 mm for the 100 µF Panasonic; 5.0 mm and 10 mm for the 470 µF. Record yours, as other makes differ.",
+        "affects": [
+          "physical.pitch_mm",
+          "physical.body_mm"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "temperature-rating",
+        "what": "Temperature rating marked on the sleeve.",
+        "how": "Read the sleeve.",
+        "expect": "105 C for the Panasonic FR series. Record other values.",
+        "affects": [
+          "interface.note"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

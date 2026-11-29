@@ -1,0 +1,384 @@
+{
+  "schema_version": "1.0",
+  "id": "potentiometer-10k",
+  "kind": "passive",
+  "identity": {
+    "name": "Potentiometer, 10 kilohm linear (B10K), three terminals",
+    "category": "input",
+    "summary": "Rotary knob with three terminals. The two outer terminals go across the supply and the middle one (the wiper) gives a voltage between them. IGOR uses it as an analog divider on 3V3.",
+    "aliases": [
+      "potentiometer",
+      "pot",
+      "10k pot",
+      "10k potentiometer",
+      "B10K",
+      "B10K potentiometer",
+      "10k linear potentiometer",
+      "10k trimmer",
+      "trimpot",
+      "variable resistor",
+      "rotary potentiometer",
+      "knob"
+    ],
+    "markings": [
+      {
+        "text": "B10K",
+        "where": "body",
+        "note": "B means linear taper. 103 is the same value (10 x 10^3 ohm) on small trimmers."
+      },
+      {
+        "text": "A10K",
+        "where": "body",
+        "note": "A means logarithmic taper. Wrong for a position reading; see lookalikes."
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Logarithmic (audio) potentiometer, A10K",
+        "how_to_tell": "Marked A10K or A103. The wiper voltage is far from half at the middle of the travel."
+      },
+      {
+        "name": "Potentiometer of another value (1K, 50K, 100K)",
+        "how_to_tell": "Marked B1K, B50K, B100K or 102, 503, 104. Measure the two outer terminals."
+      },
+      {
+        "name": "Rheostat or two-terminal variable resistor",
+        "how_to_tell": "Only two terminals. Cannot make a divider."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "linear-10k",
+      "name": "Linear taper, 10 kilohm total (B10K)",
+      "how_to_tell": "Marked B10K or B103. Three terminals in a row; the middle one is the wiper.",
+      "default": true,
+      "pin_order": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "1",
+      "label": "terminal 1",
+      "label_variants": [
+        "pin 1",
+        "left",
+        "CCW",
+        "end 1",
+        "1",
+        "GND",
+        "low end"
+      ],
+      "role": "terminal",
+      "direction": "passive",
+      "connects_to": "any",
+      "notes": "One end of the track. Which end is 'low' depends on how you wire it; turning the knob towards this end moves the wiper towards this terminal."
+    },
+    {
+      "id": "2",
+      "label": "wiper",
+      "label_variants": [
+        "middle",
+        "centre",
+        "center",
+        "pin 2",
+        "terminal 2",
+        "SIG",
+        "OUT",
+        "W",
+        "signal"
+      ],
+      "role": "analog-out",
+      "direction": "out",
+      "connects_to": "any",
+      "notes": "Middle terminal. Gives a voltage between the two outer terminals."
+    },
+    {
+      "id": "3",
+      "label": "terminal 3",
+      "label_variants": [
+        "pin 3",
+        "right",
+        "CW",
+        "end 3",
+        "3",
+        "VCC",
+        "3V3",
+        "high end"
+      ],
+      "role": "terminal",
+      "direction": "passive",
+      "connects_to": "any",
+      "notes": "The other end of the track."
+    }
+  ],
+  "electrical": {
+    "supply": null,
+    "logic": {
+      "family": "none",
+      "tolerant_5v": null
+    },
+    "current_ma": {
+      "idle": 0,
+      "typ": null,
+      "max": null,
+      "note": "Set by the circuit: 3.3 V across 10 kilohm is 0.33 mA. The power rating is in the interface block."
+    }
+  },
+  "interface": {
+    "type": "passive",
+    "passive_kind": "potentiometer",
+    "value_required": false,
+    "tolerance_pct": 20,
+    "power_rating_w": 0.2,
+    "note": "Total resistance tolerance and the 0.2 W rating of a linear (B) taper are from the Taiwan Alpha 16 mm series specification; your pot may be another make. The wiper is read as an analog voltage: put the outer terminals across 3V3 and GND, the wiper to an ADC1 pin. Do not run the outer terminals from 5 V into a 3.3 V pin. The linear taper gives 40 to 60 % of the voltage at mid-travel (150 degrees of 300)."
+  },
+  "runtime": {
+    "driver": "adc",
+    "readings": [
+      {
+        "id": "position_mv",
+        "unit": "mV",
+        "description": "Raw wiper voltage.",
+        "calibration": "none"
+      },
+      {
+        "id": "position_pct",
+        "unit": "%",
+        "description": "0 = knob at terminal 1 end, 100 = at terminal 3 end, after a two-point calibration.",
+        "calibration": "two-point"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "legs",
+    "pitch_mm": null,
+    "body_mm": null,
+    "note": "Breadboard trimmers and PCB pots have three legs. Panel pots such as the Alpha RV16AF-10 have solder lugs and need wires soldered on. Pitch and size depend on the type: measure yours."
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "track-total",
+        "title": "Total resistance of the track",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:1",
+        "black": "pin:3",
+        "expect": {
+          "min": 8000,
+          "max": 12000,
+          "unit": "ohm"
+        },
+        "why": "Proves it is a 10 kilohm part and not 1 kilohm or 100 kilohm, which changes the current drawn and the reading. The range is 10 kilohm plus or minus the 20 % tolerance in the Taiwan Alpha 16 mm specification.",
+        "protects_against": [
+          "wrong-value",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "About 1 kilohm or 100 kilohm",
+            "likely": "Wrong value pot (B1K or B100K).",
+            "fix": "Use a B10K, or tell IGOR the value you have."
+          },
+          {
+            "reading": "Open (OL)",
+            "likely": "Wrong two terminals, or a broken track.",
+            "fix": "Try the other outer pair. The wiper is the middle terminal."
+          }
+        ]
+      },
+      {
+        "id": "wiper-at-stop",
+        "title": "Wiper reaches the end of the track",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:1",
+        "black": "pin:2",
+        "expect": {
+          "min": 0,
+          "max": 10,
+          "unit": "ohm"
+        },
+        "user_action": "Turn the knob fully towards terminal 1 until it stops.",
+        "why": "Residual resistance at the end stop is 10 ohm at most for tracks of 20 kilohm and below (Taiwan Alpha specification). A high reading means a worn or dirty wiper.",
+        "protects_against": [
+          "broken-part",
+          "wrong-row"
+        ],
+        "if_fail": [
+          {
+            "reading": "Reads near 10 kilohm",
+            "likely": "You turned the wrong way, or the wiper is not the middle terminal.",
+            "fix": "Turn the other way and check the middle terminal."
+          },
+          {
+            "reading": "Open or jumping",
+            "likely": "Dirty or worn wiper track.",
+            "fix": "Turn the knob end to end a few times; replace it if it still jumps."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "adc-range",
+      "command": "adc_read",
+      "params": {
+        "samples": 32
+      },
+      "pass": {
+        "phases": [
+          "low",
+          "high"
+        ],
+        "user_confirms": true
+      },
+      "needs_user": true,
+      "prompt": "Turn the knob fully one way, then fully the other way, when asked.",
+      "if_fail": [
+        {
+          "reading": "Reads 0 mV all the time",
+          "likely": "Wiper not on the ADC pin, or the outer terminals have no supply.",
+          "fix": "Unplug USB. Check the middle terminal goes to the analog pin and one outer terminal to 3V3."
+        },
+        {
+          "reading": "Reads about 3300 mV all the time",
+          "likely": "Wiper wire is on an outer terminal that goes to 3V3.",
+          "fix": "Unplug USB. Move the signal wire to the middle terminal."
+        },
+        {
+          "reading": "Jumps or is noisy",
+          "likely": "Worn wiper, or a loose leg in the breadboard.",
+          "fix": "Press the legs in firmly. Try another pot."
+        }
+      ]
+    }
+  },
+  "code": null,
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "Taiwan Alpha RV16A series specification (Tayda A-8591): total resistance tolerance, B-taper power rating, residual resistance, taper curve, rotation angle",
+        "url": "https://taydaelectronics.com/datasheets/files/A-8591.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-29",
+        "note": "Tolerance plus or minus 20 %, 0.2 W for B taper, 10 ohm maximum residual for 20 kilohm and below, B taper 40 to 60 % at 150 degrees, 300 degrees plus or minus 5, -10 to +70 C."
+      },
+      {
+        "title": "Taiwan Alpha 16 mm rotary, metal shaft series (Rapid Electronics copy)",
+        "url": "https://static.rapidonline.com/pdf/571100_v1.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-11-29",
+        "note": "Order codes: B means linear taper, A means log taper; terminal types."
+      },
+      {
+        "title": "Tayda: B10K ohm linear taper potentiometer",
+        "url": "https://www.taydaelectronics.com/b10k-ohm-linear-taper-potentiometer-round-shaft-solder-lugs-l.html",
+        "kind": "vendor-page",
+        "accessed": "2026-11-29",
+        "note": "Example of a B10K panel pot with solder lugs."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "marking",
+        "what": "Taper and value printed on the pot.",
+        "how": "Read the body. Look for B10K or B103.",
+        "expect": "B10K or B103 (linear, 10 kilohm). A10K is logarithmic and wrong for this card.",
+        "affects": [
+          "identity.markings",
+          "variants",
+          "interface"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "track-resistance",
+        "what": "Total resistance of your pot.",
+        "how": "Unpowered, nothing connected, meter across the two outer terminals. Record it.",
+        "expect": "About 10 kilohm, within 20 % (8 to 12 kilohm).",
+        "affects": [
+          "interface.tolerance_pct",
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "wiper-terminal",
+        "what": "Which terminal is the wiper.",
+        "how": "Meter between one outer terminal and the middle one while turning the knob.",
+        "expect": "The reading changes smoothly from near 0 to about 10 kilohm as you turn.",
+        "affects": [
+          "pins"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pin-order",
+        "what": "Order of the three terminals on your part.",
+        "how": "Look at the pot from the legs side with the shaft pointing away, and note which leg is in the middle.",
+        "expect": "Three in a row, wiper in the middle.",
+        "affects": [
+          "pins",
+          "variants"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "tolerance-your-make",
+        "what": "Tolerance and power rating of your own pot.",
+        "how": "Read the datasheet or listing of the pot you bought; the 20 % and 0.2 W come from one maker's 16 mm series.",
+        "expect": "20 % or better, 0.2 W or more. Record the make.",
+        "affects": [
+          "interface.tolerance_pct",
+          "interface.power_rating_w"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "taper-midpoint",
+        "what": "The linear taper really gives about half at mid-travel.",
+        "how": "Turn the knob to the middle of its travel and measure wiper to terminal 1, then wiper to terminal 3.",
+        "expect": "Each about 5 kilohm; 40 to 60 % of the total is the datasheet band.",
+        "affects": [
+          "interface.note"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint",
+        "what": "Leg pitch and body size of your pot.",
+        "how": "Vernier across the legs and body.",
+        "expect": "Record pitch and size. No value is given on the card because it depends on the make.",
+        "affects": [
+          "physical.pitch_mm",
+          "physical.body_mm"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

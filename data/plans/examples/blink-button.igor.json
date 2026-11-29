@@ -1,0 +1,77 @@
+{
+  "igor_plan": "1.0",
+  "title": "Blink with a button",
+  "description": "An LED that lights while you hold a push button.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": {
+    "source": "usb"
+  },
+  "wifi": false,
+  "parts": [
+    {
+      "ref": "LED1",
+      "part": "led-5mm",
+      "variant": "red",
+      "name": "Status LED"
+    },
+    {
+      "ref": "SW1",
+      "part": "push-button",
+      "variant": "four-leg",
+      "name": "Push button"
+    }
+  ],
+  "connections": [
+    {
+      "from": "board.D26",
+      "to": "LED1.A",
+      "note": "LED anode straight to the pin."
+    },
+    {
+      "from": "LED1.K",
+      "to": "board.GND"
+    },
+    {
+      "from": "SW1.A",
+      "to": "board.D27",
+      "note": "Uses the internal pull-up."
+    },
+    {
+      "from": "SW1.B",
+      "to": "board.GND"
+    }
+  ],
+  "behavior": {
+    "summary": "The LED is on while the button is held and off otherwise.",
+    "sample_ms": 50,
+    "rules": [
+      {
+        "when": {
+          "reading": "SW1.pressed",
+          "op": "eq",
+          "value": 1
+        },
+        "then": [
+          {
+            "target": "LED1",
+            "action": "on"
+          }
+        ],
+        "otherwise": [
+          {
+            "target": "LED1",
+            "action": "off"
+          }
+        ]
+      }
+    ]
+  },
+  "notes": [
+    "The ESP32 pins are 3.3 V and the LED is small, so it can be driven straight from the pin."
+  ],
+  "source": {
+    "kind": "ai-chat",
+    "ai": "ChatGPT",
+    "prompt_version": "igor-prompt-1"
+  }
+}

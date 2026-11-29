@@ -1,0 +1,105 @@
+{
+  "igor_plan": "1.0",
+  "title": "Kitchen scale",
+  "description": "Weighs up to 5 kg with a load cell and an HX711, and shows the weight on a small OLED.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": {
+    "source": "usb"
+  },
+  "wifi": false,
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "hx711",
+      "variant": "green-xfw",
+      "name": "Load cell amplifier"
+    },
+    {
+      "ref": "LC1",
+      "part": "load-cell-4wire",
+      "variant": "bar-1k",
+      "name": "Load cell"
+    },
+    {
+      "ref": "DS1",
+      "part": "ssd1306-oled-i2c",
+      "variant": "vcc-gnd-scl-sda",
+      "name": "Display"
+    }
+  ],
+  "connections": [
+    {
+      "from": "U1.VCC",
+      "to": "board.3V3"
+    },
+    {
+      "from": "U1.GND",
+      "to": "board.GND"
+    },
+    {
+      "from": "U1.DT",
+      "to": "board.D19"
+    },
+    {
+      "from": "U1.SCK",
+      "to": "board.D18"
+    },
+    {
+      "from": "LC1.E+",
+      "to": "U1.E+",
+      "note": "Red wire."
+    },
+    {
+      "from": "LC1.E-",
+      "to": "U1.E-",
+      "note": "Black wire."
+    },
+    {
+      "from": "LC1.A+",
+      "to": "U1.A+",
+      "note": "Green wire."
+    },
+    {
+      "from": "LC1.A-",
+      "to": "U1.A-",
+      "note": "White wire."
+    },
+    {
+      "from": "DS1.VCC",
+      "to": "board.3V3"
+    },
+    {
+      "from": "DS1.GND",
+      "to": "board.GND"
+    },
+    {
+      "from": "DS1.SDA",
+      "to": "board.D21"
+    },
+    {
+      "from": "DS1.SCL",
+      "to": "board.D22"
+    }
+  ],
+  "behavior": {
+    "summary": "Read the weight twice a second and show it in grams. Tare with no load before use.",
+    "sample_ms": 500,
+    "display": [
+      {
+        "target": "DS1",
+        "lines": [
+          "IGOR scale",
+          "{U1.weight_g:0} g"
+        ]
+      }
+    ]
+  },
+  "notes": [
+    "Tare with the platform empty, then calibrate with a known weight."
+  ],
+  "source": {
+    "kind": "ai-chat",
+    "ai": "ChatGPT",
+    "prompt_version": "igor-prompt-1"
+  }
+}
