@@ -23,7 +23,7 @@ export { applyFault as applyBenchFault, enumerateFaults as enumerateBenchFaults 
 export type { Fault as BenchFault, FaultTarget } from "./faults";
 
 // Circuit model and DC solver (task group 3).
-export { boardNode, circuitFromBench, elementEnds, partNode } from "./circuit";
+export { boardNode, circuitFromBench, elementEnds, interfaceOf, nodesOf, partAloneCircuit, partNode } from "./circuit";
 export type { BenchCircuitOptions, Circuit, CircuitBoard, CircuitResult, Element, MeterMode, MissingValue, NodeId, ValueRange } from "./circuit";
 export { MAX_ITERATIONS, R_ON, STATE_EPS_V, solveDC } from "./solve";
 export type { DiodeState, Solution, SolveReason, SolveResult } from "./solve";
@@ -32,3 +32,14 @@ export { PIVOT_EPS } from "./linsolve";
 // Meter (task group 4).
 export { BEEP_OHM, BRACKET_REL_TOL, MAX_CORNER_ELEMENTS, METER_OPEN_V, METER_TEST_CURRENT_MA, measure, meetsReading } from "./meter";
 export type { GateExpect, Reading } from "./meter";
+
+// Circuit of a planner guide, gate readings, planner faults and simulated devices (task groups 3.1, 4, 5).
+export { benchAt, circuitAt, flatSteps, poweredAt, stepOfGate } from "./build";
+export type { CircuitAtOptions, FlatStep } from "./build";
+export { applyPlannerFault } from "./fault-apply";
+export { heldOf, modeOf, nodeOfKey, probeNode, readAllGates, readGate } from "./gate-read";
+export type { GateRead, LabContext } from "./gate-read";
+export { applyFault, injectableFaults, injectableLegFaults, judgeFault, plannerFaults } from "./faults-planner";
+export type { Fault, InjectableFault, JudgeFault, PlannerFault } from "./faults-planner";
+export { notAlive, runOf, simulateRun, simulateSelfTest } from "./devices";
+export type { RunState, SelfTestResult } from "./devices";

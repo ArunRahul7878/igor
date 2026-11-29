@@ -1,0 +1,251 @@
+/**
+ * Simulated devices (spec 5, task 5.2). Pure. Every value is `simulated: true`.
+ *
+ * Nothing here knows a part by its id. A self-test asks one generic question:
+ * is each connection the plan makes to this part really joined on the bench
+ * (the meter's continuity through the circuit, faults included)? If so it returns
+ * a value taken from inside the card's `checks.self_test.pass` bounds, else the
+ * card's `if_fail`. A card without a self-test gives `unknown`.
+ *
+ * The run state drives the board's output pins from the plan's behaviour rules
+ * that depend on a button, solves the powered circuit, and reads what the
+ * solution says: an LED is lit when current flows in it, a buzzer sounds when
+ * its trigger pin sits at the card's active electrical level (LOW means under the
+ * profile's `vil_max_v`, HIGH over `vih_min_v`, compared directly, no
+ * inversion), a soil sensor's output is the middle of its card's output range.
+ * `alive` is derived, never typed in.
+ */
+import type { FailureHint, IGORBoardProfile, IGORPlan, Library } from "../parts";
+import { resolvePlan } from "../rules";
+import { circuitAt, flatSteps } from "./build";
+import type { Circuit, NodeId } from "./circuit";
+import { interfaceOf } from "./circuit";
+import type { PlannerFault } from "./fault-apply";
+import { nodeOfKey, readAllGates } from "./gate-read";
+import type { LabContext } from "./gate-read";
+import { measure } from "./meter";
+import { solveDC } from "./solve";
+import type { Solution } from "./solve";
+
+/** Current below this (mA) is solver noise, not a lit LED. Numerical, not electrical: the card gives no visible-current threshold. */
+export const LIT_MIN_MA = 1e-6;
+
+export type SelfTestResult =
+  | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly simulated: true }
+  | { readonly ok: false; readonly if_fail: FailureHint; readonly broken: string; readonly simulated: true }
+  | { readonly ok: "unknown"; readonly reason: string; readonly simulated: true };
+
+export interface RunState {
+  readonly simulated: true;
+  /** False when the solver could not solve the powered circuit; then nothing below is claimed. */
+  readonly solved: boolean;
+  readonly reason: string;
+  readonly leds: ReadonlyMap<string, { readonly lit: boolean; readonly current_ma: number }>;
+  readonly buzzers: ReadonlyMap<string, { readonly sounding: boolean }>;
+  readonly soil: ReadonlyMap<string, { readonly aout_v: number }>;
+  readonly alive: boolean;
+}
+
+function cardOf(ctx: Pick<LabContext, "plan" | "library">, ref: string) {
+  const entry = ctx.plan.parts.find((p) => p.ref === ref);
+  return entry === undefined ? undefined : { entry, card: ctx.library.partCards.get(entry.part)?.card };
+}
+
+/** A pass value chosen inside the card's bounds: the middle of a min/max pair, a lone bound as it stands, anything else copied. */
+function passValue(pass: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(pass)) {
+    if (k.endsWith("_min") && typeof v === "number") {
+      const base = k.slice(0, -4);
+      const max = pass[`${base}_max`];
+      out[base] = typeof max === "number" ? (v + max) / 2 : v;
+    } else if (k.endsWith("_max") && typeof v === "number") {
+      if (typeof pass[`${k.slice(0, -4)}_min`] !== "number") out[k.slice(0, -4)] = v;
+    } else out[k] = v;
+  }
+  return out;
+}
+
+/**
+ * The part's self-test on a powered circuit (an unpowered one is fine for the
+ * wiring question). `ok: true` only when every connection of the plan to this
+ * part is joined and the card has a self-test.
+ */
+export function simulateSelfTest(ctx: LabContext, ref: string, circuit: Circuit): SelfTestResult {
+  const found = cardOf(ctx, ref);
+  const test = found?.card?.checks.self_test;
+  if (found === undefined || found.card === undefined) return { ok: "unknown", reason: `${ref} is not a part of this plan.`, simulated: true };
+  if (test === undefined || test === null) return { ok: "unknown", reason: `The card for ${ref} has no self-test.`, simulated: true };
+  const resolved = resolvePlan(ctx.plan, ctx.library).resolved;
+  if (resolved === null) return { ok: "unknown", reason: "The plan does not resolve.", simulated: true };
+  for (const c of resolved.connections) {
+    if (c.from === null || c.to === null) continue;
+    if (c.from.ref !== ref && c.to.ref !== ref) continue;
+    const a = nodeOfKey(circuit, ctx.profile, c.from.key);
+    const b = nodeOfKey(circuit, ctx.profile, c.to.key);
+    const what = `${c.from.text} to ${c.to.text}`;
+    if (a === null || b === null || !circuit.nodes.includes(a) || !circuit.nodes.includes(b)) {
+      return { ok: false, if_fail: test.if_fail[0], broken: what, simulated: true };
+    }
+    const r = measure(circuit, a, b, "continuity");
+    if (r.kind === "unknown") return { ok: "unknown", reason: r.reason, simulated: true };
+    if (r.kind !== "continuity" || r.state !== "beep") return { ok: false, if_fail: test.if_fail[0], broken: what, simulated: true };
+  }
+  return { ok: true, value: passValue(test.pass as Record<string, unknown>), simulated: true };
+}
+
+// ---------------------------------------------------------------------------
+// Run state
+// ---------------------------------------------------------------------------
+
+interface Rule {
+  when?: { reading?: string; op?: string; value?: unknown };
+  then?: { target?: string; action?: string }[];
+  otherwise?: { target?: string; action?: string }[];
+}
+
+/** Rules whose condition is a button being pressed: the only ones the lab can evaluate without a sensor value. */
+function buttonRules(plan: IGORPlan): { button: string; rule: Rule }[] {
+  const rules = (plan.behavior as { rules?: Rule[] } | undefined)?.rules ?? [];
+  const out: { button: string; rule: Rule }[] = [];
+  for (const rule of rules) {
+    const [button, what] = (rule.when?.reading ?? "").split(".");
+    if (what === "pressed" && rule.when?.op === "eq" && rule.when.value === 1) out.push({ button, rule });
+  }
+  return out;
+}
+
+/** What each target should do while `held` buttons are down, from the button rules: true = active, false = inactive. */
+function expectedActive(plan: IGORPlan, held: ReadonlySet<string>): Map<string, boolean> {
+  const out = new Map<string, boolean>();
+  for (const { button, rule } of buttonRules(plan)) {
+    const acts = held.has(button) ? (rule.then ?? []) : (rule.otherwise ?? []);
+    for (const a of acts) {
+      if (a.target === undefined) continue;
+      if (a.action === "on" || a.action === "beep") out.set(a.target, true);
+      else if (a.action === "off" || a.action === "mute") out.set(a.target, false);
+    }
+  }
+  return out;
+}
+
+/** The board pin (printed label) that drives a part: through the plan's connections, across two-pin passives, to a GPIO. */
+function drivingPin(plan: IGORPlan, library: Library, profile: IGORBoardProfile, ref: string): string | null {
+  const resolved = resolvePlan(plan, library).resolved;
+  if (resolved === null) return null;
+  const rails = new Set(profile.power.rails.map((r) => r.pin.toLowerCase()));
+  const edges: [string, string][] = resolved.connections.flatMap((c) => (c.from !== null && c.to !== null ? [[c.from.key, c.to.key] as [string, string]] : []));
+  const twoPin = (r: string) => (resolved.parts.find((p) => p.ref === r)?.pins.length ?? 0) === 2;
+  const seen = new Set<string>();
+  const queue: string[] = resolved.parts.find((p) => p.ref === ref)?.pins.map((p) => `part:${ref}.${p.id}`) ?? [];
+  for (const q of queue) seen.add(q);
+  while (queue.length > 0) {
+    const k = queue.shift() as string;
+    for (const [a, b] of edges) {
+      const other = a === k ? b : b === k ? a : null;
+      if (other === null || seen.has(other)) continue;
+      seen.add(other);
+      if (other.startsWith("board:") && !rails.has(other.slice(6).toLowerCase())) return other.slice(6);
+      if (other.startsWith("part:")) {
+        const r = other.slice(5, other.indexOf("."));
+        if (r !== ref && twoPin(r)) for (const p of resolved.parts.find((x) => x.ref === r)?.pins ?? []) if (!seen.has(`part:${r}.${p.id}`)) { seen.add(`part:${r}.${p.id}`); queue.push(`part:${r}.${p.id}`); }
+      }
+      queue.push(other);
+    }
+  }
+  return null;
+}
+
+function activeLevel(ctx: Pick<LabContext, "plan" | "library">, ref: string): "high" | "low" | null {
+  const f = cardOf(ctx, ref);
+  if (f === undefined || f.card === undefined) return null;
+  const level = interfaceOf(f.card, f.entry.variant).active_level;
+  return level === "low" ? "low" : level === "high" ? "high" : null;
+}
+
+function driveFor(ctx: LabContext, held: ReadonlySet<string>): Map<string, "high" | "low"> {
+  const drive = new Map<string, "high" | "low">();
+  for (const [target, active] of expectedActive(ctx.plan, held)) {
+    const level = activeLevel(ctx, target);
+    const pin = drivingPin(ctx.plan, ctx.library, ctx.profile, target);
+    if (level === null || pin === null) continue;
+    drive.set(pin, active ? level : level === "high" ? "low" : "high");
+  }
+  return drive;
+}
+
+function solved(circuit: Circuit): { ok: true; solution: Solution } | { ok: false; reason: string } {
+  const r = solveDC(circuit);
+  return r.ok ? r : { ok: false, reason: r.detail };
+}
+
+/** The powered run of the finished build (or of `stepIndex`) with `held` buttons down. Never claims what the solver could not solve. */
+export function runOf(ctx: LabContext, held: ReadonlySet<string>, fault: PlannerFault | null, stepIndex?: number): Omit<RunState, "alive"> {
+  const last = stepIndex ?? flatSteps(ctx.guide).length - 1;
+  const base = { simulated: true as const, leds: new Map(), buzzers: new Map(), soil: new Map() };
+  const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: driveFor(ctx, held) });
+  if (!built.ok) return { ...base, solved: false, reason: built.reasons.join(" ") };
+  const s = solved(built.circuit);
+  if (!s.ok) return { ...base, solved: false, reason: s.reason };
+  const leds = new Map<string, { lit: boolean; current_ma: number }>();
+  const buzzers = new Map<string, { sounding: boolean }>();
+  const soil = new Map<string, { aout_v: number }>();
+  const g = ctx.profile.gpio_electrical;
+  for (const p of ctx.plan.parts) {
+    const card = ctx.library.partCards.get(p.part)?.card;
+    if (card === undefined) continue;
+    const iface = interfaceOf(card, p.variant);
+    if (iface.load_kind === "led") {
+      const mA = s.solution.branchCurrentsMa.get(p.ref) ?? 0;
+      leds.set(p.ref, { lit: mA > LIT_MIN_MA, current_ma: mA });
+    } else if (iface.load_kind === "buzzer") {
+      const trigger = built.circuit.nodes.filter((n: NodeId) => n.startsWith(`part:${p.ref}.`));
+      const role = (card.variants?.find((v) => v.id === p.variant) ?? card.variants?.find((v) => v.default === true))?.pins?.find((x) => x.role === "digital-in");
+      const node = role === undefined ? undefined : trigger.find((n: NodeId) => n === `part:${p.ref}.${role.id}`);
+      const v = node === undefined ? undefined : s.solution.voltages.get(node);
+      const level = iface.active_level;
+      const sounding = v !== undefined && (level === "low" ? v <= g.vil_max_v : level === "high" ? v >= g.vih_min_v : false);
+      buzzers.set(p.ref, { sounding });
+    } else if (iface.type === "analog" && typeof iface.out_min_v === "number" && typeof iface.out_max_v === "number") {
+      soil.set(p.ref, { aout_v: (iface.out_min_v + iface.out_max_v) / 2 });
+    }
+  }
+  return { simulated: true, solved: true, reason: "", leds, buzzers, soil };
+}
+
+function activeOf(run: Omit<RunState, "alive">, ref: string): boolean | null {
+  const led = run.leds.get(ref);
+  if (led !== undefined) return led.lit;
+  const bz = run.buzzers.get(ref);
+  return bz === undefined ? null : bz.sounding;
+}
+
+/** The first thing that stops the build being alive, or null: a gate not passed, a self-test not passed, or a run that contradicts the plan's button rules. */
+export function notAlive(ctx: LabContext, fault: PlannerFault | null): string | null {
+  const gates = readAllGates(ctx, fault);
+  const bad = gates.find((g) => g.pass === false);
+  if (bad !== undefined) return `Check ${bad.gateId} did not pass.${bad.note === "" ? "" : ` ${bad.note}`}`;
+  const full = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, flatSteps(ctx.guide).length - 1, fault, { powered: true });
+  if (!full.ok) return full.reasons.join(" ");
+  for (const p of ctx.plan.parts) {
+    const t = simulateSelfTest(ctx, p.ref, full.circuit);
+    if (t.ok === false) return `The self-test of ${p.ref} did not pass: ${t.broken}.`;
+  }
+  const buttons = [...new Set(buttonRules(ctx.plan).map((b) => b.button))];
+  const scenarios: ReadonlySet<string>[] = [new Set<string>(), ...buttons.map((b) => new Set([b]))];
+  for (const held of scenarios) {
+    const run = runOf(ctx, held, fault);
+    if (!run.solved) return `The lab could not solve the powered circuit. ${run.reason}`;
+    for (const [target, want] of expectedActive(ctx.plan, held)) {
+      const got = activeOf(run, target);
+      if (got !== null && got !== want) return `With ${held.size === 0 ? "no button" : [...held].join(" and ")} held, ${target} should be ${want ? "on" : "off"} and is not.`;
+    }
+  }
+  return null;
+}
+
+/** The run with `held` buttons down, with every value simulated and `alive` derived. */
+export function simulateRun(ctx: LabContext, held: ReadonlySet<string> = new Set(), fault: PlannerFault | null = null): RunState {
+  const run = runOf(ctx, held, fault);
+  return { ...run, alive: notAlive(ctx, fault) === null };
+}

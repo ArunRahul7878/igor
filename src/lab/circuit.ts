@@ -94,6 +94,8 @@ export interface Circuit {
   readonly board: CircuitBoard | null;
   /** True when USB is plugged in: the board's rails are sources. */
   readonly powered: boolean;
+  /** Id of the planner fault injected into this copy (task 5.1), absent on a fault-free circuit. */
+  readonly fault?: string | null;
 }
 
 export type CircuitResult = { ok: true; circuit: Circuit } | { ok: false; reasons: string[] };
@@ -103,6 +105,12 @@ export interface BenchCircuitOptions {
   readonly held?: ReadonlySet<string>;
   /** USB plugged in. Default false: an unpowered bench, as every unpowered gate is read. */
   readonly powered?: boolean;
+  /**
+   * Output pins the firmware drives, by printed label (`D26`): each becomes a
+   * source from the pin to the board's ground, at the profile's logic levels
+   * (`gpio_electrical`). Only while powered. Default none.
+   */
+  readonly drive?: ReadonlyMap<string, "high" | "low">;
 }
 
 export function partNode(ref: string, pin: string): NodeId {
@@ -117,10 +125,10 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
-type Interface = Record<string, unknown>;
+export type Interface = Record<string, unknown>;
 
 /** The card's interface with the chosen (or default) variant's override on top. Never mutates the card. */
-function interfaceOf(card: IGORPartCard, variant: string | undefined): Interface {
+export function interfaceOf(card: IGORPartCard, variant: string | undefined): Interface {
   const v = card.variants?.find((x) => x.id === variant) ?? card.variants?.find((x) => x.default === true);
   return { ...(card.interface as Interface), ...((v?.interface ?? {}) as Interface) };
 }
@@ -132,21 +140,31 @@ function rangeOf(x: unknown): ValueRange | null {
   return { min: r.min, typ: r.typ, max: r.max };
 }
 
-function isResistorCard(card: IGORPartCard): boolean {
-  return (card.interface as Interface).passive_kind === "resistor" && card.pins.length === 2;
+type PinList = readonly { readonly id: string; readonly role?: string }[];
+
+/** The pins of the chosen (or default) variant: the variant's own list when it has one, else the card's. */
+function pinsOf(card: IGORPartCard, variant: string | undefined): PinList {
+  const v = card.variants?.find((x) => x.id === variant) ?? card.variants?.find((x) => x.default === true);
+  const own = (v as { pins?: PinList } | undefined)?.pins;
+  return own !== undefined && own.length > 0 ? own : card.pins;
 }
 
-function diodePins(card: IGORPartCard): { anode: string; cathode: string } | null {
-  if (card.pins.length !== 2) return null;
-  const anode = card.pins.find((p) => p.role === "anode");
-  const cathode = card.pins.find((p) => p.role === "cathode");
+function isResistorCard(card: IGORPartCard, pins: PinList): boolean {
+  return (card.interface as Interface).passive_kind === "resistor" && pins.length === 2;
+}
+
+function diodePins(pins: PinList): { anode: string; cathode: string } | null {
+  if (pins.length !== 2) return null;
+  const anode = pins.find((p) => p.role === "anode");
+  const cathode = pins.find((p) => p.role === "cathode");
   return anode !== undefined && cathode !== undefined ? { anode: anode.id, cathode: cathode.id } : null;
 }
 
 function partElements(part: BenchPart, card: IGORPartCard, held: ReadonlySet<string>, missing: MissingValue[]): Element[] {
   const where = `part:${part.ref}`;
-  if (isResistorCard(card)) {
-    const [a, b] = card.pins.map((p) => p.id);
+  const pins = pinsOf(card, part.variant);
+  if (isResistorCard(card, pins)) {
+    const [a, b] = pins.map((p) => p.id);
     let ohms: number | null = null;
     if (part.value !== undefined) {
       const parsed = parseValue(part.value);
@@ -158,7 +176,7 @@ function partElements(part: BenchPart, card: IGORPartCard, held: ReadonlySet<str
     if (tolerance_pct === null) missing.push({ where, field: "interface.tolerance_pct" });
     return [{ kind: "resistor", id: part.ref, ref: part.ref, a: partNode(part.ref, a), b: partNode(part.ref, b), ohms, tolerance_pct }];
   }
-  const d = diodePins(card);
+  const d = diodePins(pins);
   if (d !== null) {
     const iface = interfaceOf(card, part.variant);
     const vf_v = rangeOf(iface.forward_voltage_v);
@@ -176,7 +194,7 @@ function partElements(part: BenchPart, card: IGORPartCard, held: ReadonlySet<str
     ];
   }
   const joins = heldJoins(card);
-  if (joins.length > 0 && card.pins.length === 2) {
+  if (joins.length > 0 && pins.length === 2) {
     return joins.map(([a, b]) => ({
       kind: "switch" as const,
       id: `${part.ref}:${a}-${b}`,
@@ -187,15 +205,15 @@ function partElements(part: BenchPart, card: IGORPartCard, held: ReadonlySet<str
     }));
   }
   // No lab model for this card: every pair of its pins is an undescribed path.
-  const pins = card.pins.map((p) => p.id);
+  const ids = pins.map((p) => p.id);
   const out: Element[] = [];
-  for (let i = 0; i < pins.length; i++) {
-    for (let j = i + 1; j < pins.length; j++) {
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
       out.push({
         kind: "unknown-path",
-        id: `${part.ref}:${pins[i]}~${pins[j]}`,
-        a: partNode(part.ref, pins[i]),
-        b: partNode(part.ref, pins[j]),
+        id: `${part.ref}:${ids[i]}~${ids[j]}`,
+        a: partNode(part.ref, ids[i]),
+        b: partNode(part.ref, ids[j]),
         open_in: [],
         why: `The lab has no electrical model of ${part.ref} (${card.id}).`,
       });
@@ -314,6 +332,21 @@ export function circuitFromBench(bench: Bench, library: Library, profile: IGORBo
       }
     }
 
+    if (powered && reference !== null) {
+      const g = profile.gpio_electrical;
+      for (const [label, level] of [...(options.drive ?? new Map<string, "high" | "low">())].sort((x, y) => compareText(x[0], y[0]))) {
+        const pin = bench.pins.find((p) => p.label === label);
+        if (pin === undefined) continue;
+        elements.push({
+          kind: "vsource",
+          id: `drive:${label}`,
+          plus: boardNode(pin.id),
+          minus: reference,
+          v: level === "high" ? { min: g.voh_min_v, typ: g.vdd_v, max: g.vdd_v } : { min: 0, typ: 0, max: g.vol_max_v },
+        });
+      }
+    }
+
     const paths = profile.power.internal_paths;
     if (paths === null || paths === undefined) {
       missing.push({ where: `board:${profile.id}`, field: "power.internal_paths" });
@@ -324,23 +357,34 @@ export function circuitFromBench(bench: Bench, library: Library, profile: IGORBo
   }
 
   if (reasons.length > 0) return { ok: false, reasons };
-  const nodes = new Set<NodeId>();
-  for (const e of elements) {
-    if (e.kind === "diode") {
-      nodes.add(e.anode);
-      nodes.add(e.cathode);
-    } else if (e.kind === "vsource") {
-      nodes.add(e.plus);
-      nodes.add(e.minus);
-    } else {
-      nodes.add(e.a);
-      nodes.add(e.b);
-    }
-  }
   return {
     ok: true,
-    circuit: { nodes: [...nodes].sort(compareText), elements, missing, reference, board, powered },
+    circuit: { nodes: nodesOf(elements), elements, missing, reference, board, powered },
   };
+}
+
+/** Every node the elements touch, sorted. */
+export function nodesOf(elements: readonly Element[]): NodeId[] {
+  const nodes = new Set<NodeId>();
+  for (const e of elements) {
+    const [a, b] = elementEnds(e);
+    nodes.add(a);
+    nodes.add(b);
+  }
+  return [...nodes].sort(compareText);
+}
+
+/**
+ * A part on its own, nothing wired (a part-alone gate): its own elements, every
+ * pin a node of its own, no board and no breadboard. Reasons when the card is
+ * not in the library.
+ */
+export function partAloneCircuit(part: BenchPart, library: Library): CircuitResult {
+  const card = library.partCards.get(part.part)?.card;
+  if (card === undefined) return { ok: false, reasons: [`${part.ref} uses card ${part.part}, which is not in the library.`] };
+  const missing: MissingValue[] = [];
+  const elements = partElements(part, card, new Set<string>(), missing);
+  return { ok: true, circuit: { nodes: nodesOf(elements), elements, missing, reference: null, board: null, powered: false } };
 }
 
 /** The two nodes an element joins, as [a, b] (anode first for a diode, plus first for a source). */

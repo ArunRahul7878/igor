@@ -68,8 +68,8 @@ Rules that apply to every task:
   - [x] 2.6 Group commit
     - Commit: `feat(lab): board internal_paths field, barrel renames, boundary tests [spec virtual-lab task 2]`
 
-- [ ] 3. Circuit model and DC solver, with P7
-  - [ ] 3.1 Build the circuit model
+- [x] 3. Circuit model and DC solver, with P7
+  - [x] 3.1 Build the circuit model
     - File: `src/lab/circuit.ts` (new), export from `src/lab/index.ts`.
     - Exports: `type NodeId`, `type Element`, `interface MissingValue`, `interface Circuit`, `type CircuitResult`, `function circuitAt(guide: BuildGuide, library: Library, profile: IGORBoardProfile, stepIndex: number, fault: Fault | null): CircuitResult`. `Fault` here is the Planner's type from task 1.
     - Nodes from Planner strips; wires, resistors (value via `parseValue`, tolerance from the card), switches (closed only while the gate's `user_action` holds), diodes and LEDs (card `forward_voltage_v`), board sources and GPIO levels from the profile, internal paths from `power.internal_paths`. A `null` needed value adds a `MissingValue` and is never defaulted. `internal_paths` absent or `null` adds `MissingValue{ field: "power.internal_paths" }`. USB sources only after the plug-in step. Deterministic order. Never mutates inputs, including temporarily. A non-null `fault` is applied through `applyFault` (task 5.1) on the copy; until then, accept only `null`.
