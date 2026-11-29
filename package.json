@@ -18,6 +18,7 @@
     "firmware:pins": "tsx scripts/gen-firmware-pins.ts",
     "firmware:test": "bash scripts/firmware-test.sh",
     "firmware:build": "tsx scripts/firmware-build.ts",
+    "firmware:repro": "tsx scripts/firmware-repro.ts",
     "mcp:stdio": "tsx scripts/mcp-stdio.ts",
     "generate:prompt": "tsx scripts/gen-igor-prompt.ts"
   },

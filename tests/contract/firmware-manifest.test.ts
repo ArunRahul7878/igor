@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest";
 import { parseManifest } from "../../src/bridge/firmware-manifest";
 import { PROTO_MAJOR, PROTO_MINOR } from "../../src/bridge/protocol";
 import { FW_VERSION, SIM_BOARD_PROFILE } from "../../src/bridge/sim-firmware";
-import { parsePartitionTable } from "../../scripts/firmware-build";
+import { FIRMWARE_SOURCES, parsePartitionTable } from "../../scripts/firmware-build";
 
 const DIR = resolve(__dirname, "../../public/firmware");
 const raw = JSON.parse(readFileSync(resolve(DIR, "manifest.json"), "utf8")) as unknown;
@@ -47,12 +47,25 @@ describe("public/firmware/manifest.json", () => {
   it("was built from the latest firmware source (run npm run firmware:build after changing firmware/)", () => {
     let last: string;
     try {
-      last = execFileSync("git", ["log", "-1", "--format=%H", "--", "firmware/lib", "firmware/src", "firmware/platformio.ini"], { cwd: resolve(__dirname, "../.."), encoding: "utf8" }).trim();
+      last = execFileSync("git", ["log", "-1", "--format=%H", "--", ...FIRMWARE_SOURCES], { cwd: resolve(__dirname, "../.."), encoding: "utf8" }).trim();
     } catch {
       return; // no git here: the hash and size checks above still hold
     }
     if (last === "") return; // history too shallow to see the firmware's last commit
     expect(m.source_commit).toBe(last);
+  });
+  it("staleness covers the firmware sources and the pin generator (spec firmware-and-bridge task 8.2)", () => {
+    // The board-profile fields the generator reads reach the image only through
+    // firmware/lib/igor_core/pins_generated.h, which firmware-pins-sync.test.ts keeps current.
+    expect(FIRMWARE_SOURCES).toEqual(["firmware/lib", "firmware/src", "firmware/platformio.ini", "scripts/gen-firmware-pins.ts"]);
+    const pins = readFileSync(resolve(__dirname, "../../firmware/lib/igor_core/pins_generated.h"), "utf8");
+    expect(pins).toContain(`"${SIM_BOARD_PROFILE.id}"`);
+  });
+  it("fw_version disagreeing with FW_VERSION or core.h fails (checked both ways)", () => {
+    const core = readFileSync(resolve(__dirname, "../../firmware/lib/igor_core/core.h"), "utf8");
+    const inCore = /kFwVersion\s*=\s*"([^"]+)"/.exec(core)?.[1];
+    expect(inCore).toBe(FW_VERSION);
+    expect(m.fw_version).toBe(inCore);
   });
   it("offsets: bootloader at 0x1000, partition table at 0x8000, otadata and app where the table says", () => {
     expect(file("bootloader").offset).toBe(0x1000);

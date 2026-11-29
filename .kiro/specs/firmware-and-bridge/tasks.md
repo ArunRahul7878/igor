@@ -235,21 +235,21 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - _Requirements: 25.4, 26.7_
 
 - [ ] 8. Reproducible images, manifest rules and final gate
-  - [ ] 8.1 Add the reproducibility check
+  - [x] 8.1 Add the reproducibility check
     - Files: `scripts/firmware-repro.ts` (clones the repo twice into temp dirs, runs `npm run firmware:build` in each, compares SHA-256 of every image), `scripts/firmware-build.ts` (exists: verify and document; remove any non-deterministic input such as paths or timestamps, or record it), `package.json` script `firmware:repro`.
     - Differing bytes are located and either removed or recorded in `docs/kiro-log.md` and the manifest notes.
     - _Requirements: 17.1, 17.2_
-  - [ ] 8.2 Add the manifest staleness rules
+  - [x] 8.2 Add the manifest staleness rules
     - File: `tests/contract/firmware-manifest.test.ts` (exists: verify and document what it checks, then extend).
     - Fail when `source_commit` is older than the last commit touching `firmware/`, `scripts/gen-firmware-pins.ts` or the profile fields it reads, and when `fw_version` disagrees with `core.h` or `FW_VERSION`. Rebuild and commit `public/firmware/manifest.json` if the test finds it stale.
     - _Requirements: 17.3, 17.4, 17.5_
-  - [ ] 8.3 Run the clean-clone comparison
+  - [x] 8.3 Run the clean-clone comparison
     - Run `npm run firmware:repro` and write the result (equal hashes, or the remaining difference and its cause) in `docs/kiro-log.md`.
     - _Requirements: 17.1, 17.2_
   - [ ] 8.4 Final checkpoint: all-or-nothing gate
     - Run `npm run validate:data`, `typecheck`, `lint`, `test`, `test:property`, `build`, and `npm run firmware:test`. Any one failing fails the gate. Confirm P14 and F1 to F7 each ran at least 500 cases, that every existing property is green, and that `/lab?build=plant-alarm` and `/connect` behave as in Req 26.9 and 26.10. Ask the user if questions arise.
     - _Requirements: 26.5, 26.8, 26.9, 26.10, 26.12_
-  - [ ] 8.5 Log and commit group 8
+  - [x] 8.5 Log and commit group 8
     - Append the group 8 entry and the spec-level entry to `docs/kiro-log.md`: Kiro features used, surprises, every counterexample with seed, the Arun-only hand checks still open.
     - Commit: `chore(firmware): reproducible images, manifest staleness, final gate [spec firmware-and-bridge task 8]`. Push.
     - _Requirements: 17, 26.7, 26.11_
