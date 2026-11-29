@@ -11,4 +11,15 @@
   5. Every `required: true` unpowered check of a step (including `S0` power checks attached to the step introducing their rail, and sub-stages like `S4a` attached to their parent step) is carried in `step.before` / `step.beforeChecks`. Continuity checks are paired two per bullet when needed so `BEFORE YOU POWER` stays within four concise lines.
   6. Fixed two pre-existing Windows path-separator bugs in `src/connect/boundary.test.ts` (`path.join(SRC, "parts")`) and `src/connect/pin-sync.test.ts` (normalising `path.sep` to `/`) without weakening any assertion.
 - **Gate:** `validate:data`, `typecheck`, `lint`, `test:fast` (177/177 files, 1624/1624 tests; note: on Windows `--maxWorkers=4` avoids worker CPU contention causing existing `src/render/screens.test.ts` to exceed its 60 s timeout), and `build` all green.
-- **Next:** Phase 2: Layout (`src/sheets/layout.ts`).
+
+## Phase 2: Layout — Done
+
+- **Files added:** `src/sheets/layout.ts`, `src/sheets/layout.test.ts` (12 tests including all 8 examples, the reference plan `mpu-oled-led.igor.json`, VCC-first OLED variant, a dual-rail 3V3 + VIN plan, and a 35-run `fast-check` property test).
+- **Decisions:**
+  1. Pure `layoutSheet(pack)` operates on the 1123 × 794 A4 landscape drawing area with six horizontal bands (modules top, upper breadboard rail strip(s), upper routing lanes, five-hole signal columns, ESP32 board in the middle, discrete symbols below).
+  2. When a board has both 3V3 and VIN rails in use, a second rail strip is stacked cleanly underneath the first, with committed hole landings tracked per strip so no two wires share a hole or erase an existing landing.
+  3. Adjacent-pin signal columns (e.g. D21 and D19) compact horizontally (10 px hole pitch, 50 px wide) and stagger vertically by 21 px so vertical wires from the board never clip a neighbouring column. Cross-board wires targeting a column route around the left/right edges into a dedicated lower escape band below all columns.
+  4. Horizontal and vertical wire lanes are allocated strictly inside their bands with exact collision-free channel allocation (midpoint subdivision fallback when a band is dense) plus post-check deduplication so no two wires ever share a collinear segment.
+  5. Wire badges are sampled along each wire's segments (biased near the part end and clear of corners, pads, other wires, other badges, and boxes) and verified against all four hard rules in `layout.test.ts`.
+- **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in `src/sheets/`), `test:fast -- --maxWorkers=4` (178/178 files, 1636/1636 tests), and `build` (29/29 static pages) all green.
+- **Next:** Phase 3: Pages (`src/render/sheets/` + `app/sheets/[id]/page.tsx`).
