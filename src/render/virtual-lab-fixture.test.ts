@@ -52,13 +52,13 @@ describe("solver meter on the Blink + button fixture (USB unplugged)", () => {
     const rail = stripOfHole(fullBench.grid, "A.L-61");
     for (const gnd of ["left.GND", "right.GND"]) {
       const r = measure(full, boardNode(gnd), rail, "continuity");
-      expect(r, gnd).toEqual({ kind: "continuity", state: "beep", simulated: true });
+      expect(r, gnd).toMatchObject({ kind: "continuity", state: "beep", beep: true });
     }
   });
 
   it("reads the button open when released and closed when held, D27 to GND", () => {
     const released = measure(full, boardNode("left.D27"), boardNode("left.GND"), "continuity");
-    expect(released).toEqual({ kind: "continuity", state: "no-beep", simulated: true });
+    expect(released).toMatchObject({ kind: "continuity", state: "no-beep", beep: false });
     const heldCircuit = circuitFromBench(fullBench, real.library, profile, { held: new Set(["SW1"]) });
     if (!heldCircuit.ok) throw new Error("no circuit");
     expect(measure(heldCircuit.circuit, boardNode("left.D27"), boardNode("left.GND"), "continuity")).toMatchObject({ state: "beep" });

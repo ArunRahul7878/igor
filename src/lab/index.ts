@@ -42,7 +42,8 @@ export { PIVOT_EPS } from "./linsolve";
 
 // Meter (task group 4).
 export { BEEP_OHM, BRACKET_REL_TOL, MAX_CORNER_ELEMENTS, METER_OPEN_V, METER_TEST_CURRENT_MA, measure, meetsReading } from "./meter";
-export type { GateExpect, Reading } from "./meter";
+export { missingWords } from "./meter";
+export type { GateExpect, MissingFact, Reading } from "./meter";
 
 // Circuit of a planner guide, gate readings, planner faults and simulated devices (task groups 3.1, 4, 5).
 export { benchAt, circuitAt, flatSteps, poweredAt, stepOfGate } from "./build";

@@ -24,7 +24,8 @@ import type { RunState } from "./devices";
 import type { PlannerFault } from "./fault-apply";
 import { measureBased, nodeOfKey, readGate } from "./gate-read";
 import type { Basis, LabContext } from "./gate-read";
-import type { Reading } from "./meter";
+import { missingWords } from "./meter";
+import type { MissingFact, Reading } from "./meter";
 
 /** The state of the bench a reading is taken on. Every field is optional. */
 export interface BenchState {
@@ -53,6 +54,10 @@ export interface GateReading {
   readonly basis: Basis;
   /** The missing fact behind an unknown or assumed-healthy reading, else null. */
   readonly missing: string | null;
+  /** The missing fact, structured: which part or board, which pins. */
+  readonly fact: MissingFact | null;
+  /** The missing fact in a few words for a person. */
+  readonly words: string | null;
   readonly assumed: readonly AssumedFact[];
   readonly note: string;
 }
@@ -63,6 +68,8 @@ export interface ProbeReading {
   readonly reading: Reading;
   readonly basis: Basis;
   readonly missing: string | null;
+  readonly fact: MissingFact | null;
+  readonly words: string | null;
   readonly assumed: readonly AssumedFact[];
 }
 
@@ -78,10 +85,10 @@ function verdictOf(pass: boolean | null, reading: Reading | null): Verdict {
 export function readGateAt(ctx: LabContext, gateId: string, state: Pick<BenchState, "fault"> = {}): GateReading {
   const gate: GuideGate | undefined = ctx.guide.gates.find((g) => g.id === gateId);
   if (gate === undefined) {
-    return { simulated: true, gateId, mode: null, reading: null, verdict: "unknown", basis: "solved", missing: `The guide has no gate ${gateId}.`, assumed: [], note: `The guide has no gate ${gateId}.` };
+    return { simulated: true, gateId, mode: null, reading: null, verdict: "unknown", basis: "solved", missing: `The guide has no gate ${gateId}.`, fact: null, words: null, assumed: [], note: `The guide has no gate ${gateId}.` };
   }
   const r = readGate(ctx, gate, state.fault ?? null);
-  return { simulated: true, gateId, mode: r.mode, reading: r.reading, verdict: verdictOf(r.pass, r.reading), basis: r.basis, missing: r.missing, assumed: r.assumed, note: r.note };
+  return { simulated: true, gateId, mode: r.mode, reading: r.reading, verdict: verdictOf(r.pass, r.reading), basis: r.basis, missing: r.missing, fact: r.fact, words: r.words, assumed: r.assumed, note: r.note };
 }
 
 /**
@@ -90,7 +97,7 @@ export function readGateAt(ctx: LabContext, gateId: string, state: Pick<BenchSta
  * when a probe is on nothing, never throws.
  */
 export function readProbes(ctx: LabContext, red: string, black: string, mode: MeterMode, state: BenchState = {}): ProbeReading {
-  const bad = (why: string): ProbeReading => ({ simulated: true, mode, reading: { kind: "unknown", reason: why, simulated: true }, basis: "solved", missing: why, assumed: [] });
+  const bad = (why: string): ProbeReading => ({ simulated: true, mode, reading: { kind: "unknown", reason: why, missing: { code: "probe-off-circuit" }, simulated: true }, basis: "solved", missing: why, fact: { code: "probe-off-circuit" }, words: missingWords({ code: "probe-off-circuit" }), assumed: [] });
   const steps = flatSteps(ctx.guide);
   const step = state.step ?? steps.length - 1;
   const opts = { ...(state.held !== undefined ? { held: state.held } : {}), ...(state.powered !== undefined ? { powered: state.powered } : {}) };
@@ -113,7 +120,7 @@ export function readProbes(ctx: LabContext, red: string, black: string, mode: Me
   if (r === null) return bad(`The red probe ${red} is not on anything in this build.`);
   if (b === null) return bad(`The black probe ${black} is not on anything in this build.`);
   const based = measureBased(plain.circuit, assumed?.ok === true ? assumed.circuit : null, r, b, mode);
-  return { simulated: true, mode, reading: based.reading, basis: based.basis, missing: based.missing, assumed: based.assumed };
+  return { simulated: true, mode, reading: based.reading, basis: based.basis, missing: based.missing, fact: based.fact, words: based.words, assumed: based.assumed };
 }
 
 /** The simulated run of the finished build with `held` buttons down and `fault` injected: LEDs, buzzers, sensor, `alive`, and the basis. */

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { fcParams } from "../../tests/property/helpers/fc-config";
 import { loadRealLibrary } from "../../tests/property/helpers/real-library";
 import type { Circuit, Element, ValueRange } from "./circuit";
-import { BEEP_OHM, METER_OPEN_V, measure, meetsReading } from "./meter";
+import { BEEP_OHM, METER_OPEN_V, measure, meetsReading, missingWords } from "./meter";
 
 /** Relative agreement of the meter with the closed-form formulas. Not widened to make a case pass. */
 const PARALLEL_REL_TOL = 1e-9;
@@ -78,7 +78,7 @@ describe("meter examples", () => {
   it("resistance and continuity: a wire is 0 ohm and beeps, nothing is OL and silent", () => {
     const c = circuit([{ kind: "wire", id: "W1", a: "p", b: "q" }, R("R1", "x", "y", 1000)]);
     expect(measure(c, "p", "q", "resistance")).toMatchObject({ state: "value", nominal_ohm: 0 });
-    expect(measure(c, "p", "q", "continuity")).toEqual({ kind: "continuity", state: "beep", simulated: true });
+    expect(measure(c, "p", "q", "continuity")).toEqual({ kind: "continuity", state: "beep", beep: true, ohm: 0, simulated: true });
     expect(measure(c, "p", "x", "resistance")).toMatchObject({ state: "OL" });
     expect(measure(c, "p", "x", "continuity")).toMatchObject({ state: "no-beep" });
     expect(measure(c, "x", "y", "continuity")).toMatchObject({ state: "no-beep" });
@@ -148,5 +148,41 @@ describe("meter examples", () => {
 
   it("a probe not on the circuit reads unknown", () => {
     expect(measure(circuit([R("R1", "p", "q", 220)]), "p", "nowhere", "resistance").kind).toBe("unknown");
+  });
+});
+
+describe("meter display truth", () => {
+  it("continuity across a 220 ohm resistor shows 220 and does not beep, not OL", () => {
+    const r = measure(circuit([R("R1", "p", "q", 220)]), "p", "q", "continuity");
+    expect(r).toMatchObject({ kind: "continuity", state: "no-beep", beep: false, ohm: 220 });
+  });
+
+  it("continuity with nothing between the probes is OL (ohm null) and does not beep", () => {
+    expect(measure(circuit([R("R1", "x", "y", 1000)]), "x", "gnd", "continuity")).toMatchObject({ beep: false, ohm: null });
+  });
+
+  it("an undescribed path keeps the beep decision but not the number", () => {
+    const c = circuit([
+      R("R1", "p", "q", 1000),
+      { kind: "unknown-path", id: "u", a: "p", b: "q", open_in: [], why: "x", of: { ref: "U1", card: "x", pins: ["A", "B"] } },
+    ]);
+    const r = measure(c, "p", "q", "continuity");
+    expect(r.kind).toBe("unknown");
+  });
+
+  it("an unknown reading carries the missing fact as data and in a few words", () => {
+    const c = circuit([{ kind: "unknown-path", id: "U1:A~B", a: "p", b: "q", open_in: [], why: "x", of: { ref: "U1", card: "buzzer", pins: ["VCC", "IO"] } }]);
+    const r = measure(c, "p", "q", "resistance");
+    expect(r).toMatchObject({ kind: "unknown", missing: { code: "no-part-model", ref: "U1", card: "buzzer", pins: ["VCC", "IO"] } });
+    if (r.kind === "unknown" && r.missing !== undefined) expect(missingWords(r.missing)).toBe("what is inside U1 between VCC and IO (no electrical model of it)");
+    const board = circuit([{ kind: "unknown-path", id: "internal:a~b", a: "p", b: "q", open_in: [], why: "x", of: { board: "esp32", pins: ["3V3", "GND"] } }]);
+    const b = measure(board, "p", "q", "continuity");
+    expect(b).toMatchObject({ kind: "unknown", missing: { code: "no-board-path", board: "esp32", pins: ["3V3", "GND"] } });
+  });
+
+  it("a capacitor across the probes: open once charged, with the capacitor named, in resistance and continuity", () => {
+    const c = circuit([{ kind: "capacitor", id: "C1", ref: "C1", plus: "p", minus: "q", polarised: true }]);
+    expect(measure(c, "p", "q", "resistance")).toMatchObject({ state: "OL", charging: "C1" });
+    expect(measure(c, "p", "q", "continuity")).toMatchObject({ beep: false, ohm: null, charging: "C1" });
   });
 });

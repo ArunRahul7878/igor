@@ -16,8 +16,8 @@ import { partAloneCircuit, statedPairCircuit } from "./circuit";
 import type { AssumedFact, Circuit, CircuitResult, MeterMode, NodeId } from "./circuit";
 import { heldJoins } from "./connectivity";
 import type { PlannerFault } from "./fault-apply";
-import { measure, meetsReading } from "./meter";
-import type { GateExpect, Reading } from "./meter";
+import { measure, meetsReading, missingWords } from "./meter";
+import type { GateExpect, MissingFact, Reading } from "./meter";
 
 export interface LabContext {
   readonly guide: IGORBuildGuide;
@@ -48,6 +48,10 @@ export interface BasedReading {
   readonly basis: Basis;
   /** The first missing fact that made the model-only reading unknown (set whenever the basis is assumed-healthy, and on an unknown reading); null otherwise. */
   readonly missing: string | null;
+  /** The same fact, structured (which part or board, which pins), or null. */
+  readonly fact: MissingFact | null;
+  /** The fact in a few words for a person ("what is inside BZ1 between VCC and IO"), or null. */
+  readonly words: string | null;
   /** The assumptions the reading rests on; empty unless the basis is assumed-healthy. */
   readonly assumed: readonly AssumedFact[];
 }
@@ -66,6 +70,10 @@ export interface GateRead {
   readonly basis: Basis;
   /** The missing fact behind an assumed-healthy or unknown reading, else null. */
   readonly missing: string | null;
+  /** The same fact, structured, or null. */
+  readonly fact: MissingFact | null;
+  /** The fact in a few words for a person, or null. */
+  readonly words: string | null;
   /** The assumptions an assumed-healthy reading rests on; empty otherwise. */
   readonly assumed: readonly AssumedFact[];
 }
@@ -77,14 +85,23 @@ export interface GateRead {
  * assumptions. A decided plain reading is never replaced.
  */
 export function measureBased(plain: Circuit, assumed: Circuit | null, red: NodeId, black: NodeId, mode: MeterMode): BasedReading {
+  const based = (reading: Reading, basis: Basis, missing: string | null, fact: MissingFact | null, assumedFacts: readonly AssumedFact[]): BasedReading => ({
+    reading,
+    basis,
+    missing,
+    fact,
+    words: fact === null ? null : missingWords(fact),
+    assumed: assumedFacts,
+  });
   const first = measure(withNodes(plain, [red, black]), red, black, mode);
-  if (first.kind !== "unknown") return { reading: first, basis: "solved", missing: null, assumed: [] };
+  if (first.kind !== "unknown") return based(first, "solved", null, null, []);
+  const firstFact = first.missing ?? null;
   if (assumed !== null && (assumed.assumed?.length ?? 0) > 0) {
     const second = measure(withNodes(assumed, [red, black]), red, black, mode);
-    if (second.kind !== "unknown") return { reading: second, basis: "assumed-healthy", missing: first.reason, assumed: assumed.assumed ?? [] };
-    return { reading: second, basis: "solved", missing: second.reason, assumed: [] };
+    if (second.kind !== "unknown") return based(second, "assumed-healthy", first.reason, firstFact, assumed.assumed ?? []);
+    return based(second, "solved", second.reason, second.missing ?? null, []);
   }
-  return { reading: first, basis: "solved", missing: first.reason, assumed: [] };
+  return based(first, "solved", first.reason, firstFact, []);
 }
 
 /** The meter mode a gate is read in, or null when it is not a meter reading. */
@@ -151,7 +168,7 @@ function withNodes(circuit: Circuit, nodes: readonly NodeId[]): Circuit {
 }
 
 function none(gate: GuideGate, stepIndex: number, mode: MeterMode | null, note: string): GateRead {
-  return { gateId: gate.id, stepIndex, mode, reading: null, pass: null, simulated: true, note, basis: "solved", missing: null, assumed: [] };
+  return { gateId: gate.id, stepIndex, mode, reading: null, pass: null, simulated: true, note, basis: "solved", missing: null, fact: null, words: null, assumed: [] };
 }
 
 /**
@@ -200,19 +217,28 @@ export function readGate(ctx: LabContext, gate: GuideGate, fault: PlannerFault |
   const absentPin = [red, black].find((n) => n !== null && n.startsWith("part:") && !built.circuit.nodes.includes(n) && !(assumedBuilt?.ok === true && assumedBuilt.circuit.nodes.includes(n)));
   const based: BasedReading =
     red === null || black === null
-      ? { reading: { kind: "unknown", reason: "A probe is not on anything in this build yet.", simulated: true }, basis: "solved", missing: "A probe is not on anything in this build yet.", assumed: [] }
+      ? {
+          reading: { kind: "unknown", reason: "A probe is not on anything in this build yet.", missing: { code: "probe-off-circuit" }, simulated: true },
+          basis: "solved",
+          missing: "A probe is not on anything in this build yet.",
+          fact: { code: "probe-off-circuit" },
+          words: missingWords({ code: "probe-off-circuit" }),
+          assumed: [],
+        }
       : absentPin !== undefined
         ? {
-            reading: { kind: "unknown", reason: `The check puts a probe on ${absentPin?.slice(5)}, which is not a pin of that part as chosen in the plan.`, simulated: true },
+            reading: { kind: "unknown", reason: `The check puts a probe on ${absentPin?.slice(5)}, which is not a pin of that part as chosen in the plan.`, missing: { code: "probe-off-circuit" }, simulated: true },
             basis: "solved",
             missing: `${absentPin?.slice(5)} is not a pin of that part as chosen in the plan.`,
+            fact: { code: "probe-off-circuit" },
+            words: missingWords({ code: "probe-off-circuit" }),
             assumed: [],
           }
         : measureBased(built.circuit, assumedBuilt?.ok === true ? assumedBuilt.circuit : null, red, black, mode);
   const reading = based.reading;
   const pass = meetsReading(reading, gate.expect as GateExpect);
   const note = pass ? "" : reading.kind === "unknown" ? reading.reason : "The reading is outside what the check expects.";
-  return { gateId: gate.id, stepIndex, mode, reading, pass, simulated: true, note, basis: based.basis, missing: based.missing, assumed: based.assumed };
+  return { gateId: gate.id, stepIndex, mode, reading, pass, simulated: true, note, basis: based.basis, missing: based.missing, fact: based.fact, words: based.words, assumed: based.assumed };
 }
 
 /** Every gate of the guide read in step order. */

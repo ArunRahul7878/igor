@@ -73,7 +73,16 @@ export type Element =
    * A conductive path nobody has described: open in the listed meter modes,
    * anything from open to a short in the others. The meter brackets it.
    */
-  | { readonly kind: "unknown-path"; readonly id: string; readonly a: NodeId; readonly b: NodeId; readonly open_in: readonly MeterMode[]; readonly why: string };
+  | {
+      readonly kind: "unknown-path";
+      readonly id: string;
+      readonly a: NodeId;
+      readonly b: NodeId;
+      readonly open_in: readonly MeterMode[];
+      readonly why: string;
+      /** What is missing, for a screen to put in words: a part (ref, card, pin ids) or the board (id, pin labels). */
+      readonly of?: { readonly ref?: string; readonly card?: string; readonly board?: string; readonly pins: readonly [string, string] };
+    };
 
 /**
  * A fact the lab took from a card's own stated healthy reading in place of a measured
@@ -302,6 +311,7 @@ function partElements(
         a: partNode(part.ref, ids[i]),
         b: partNode(part.ref, ids[j]),
         open_in: [],
+        of: { ref: part.ref, card: card.id, pins: [ids[i], ids[j]] },
         why: `The lab has no electrical model of ${part.ref} (${card.id}).`,
       });
     }
@@ -343,6 +353,7 @@ function boardInternalElements(pins: readonly string[], paths: InternalPaths, bo
         a: boardNode(reps[i]),
         b: boardNode(reps[j]),
         open_in: (["continuity", "resistance", "diode"] as const).filter((m) => modes.has(m)),
+        of: { board: boardId, pins: [reps[i].slice(reps[i].indexOf(".") + 1), reps[j].slice(reps[j].indexOf(".") + 1)] },
         why: `The board profile ${boardId} does not say what a meter reads between ${reps[i]} and ${reps[j]}.`,
       });
     }

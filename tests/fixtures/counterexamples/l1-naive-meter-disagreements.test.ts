@@ -74,7 +74,7 @@ describe("L1 counterexample 2: continuity across a resistor below the beep thres
       board: null,
       powered: false,
     };
-    expect(measure(lab, "p", "q", "continuity")).toEqual({ kind: "continuity", state: "beep", simulated: true });
+    expect(measure(lab, "p", "q", "continuity")).toMatchObject({ kind: "continuity", state: "beep", beep: true, ohm: 10 });
   });
 });
 

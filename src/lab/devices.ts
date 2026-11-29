@@ -27,7 +27,6 @@ import { displayLines, evaluateRules } from "./rules-run";
 import type { Command, Readings, RuleFire } from "./rules-run";
 import { measure } from "./meter";
 import { solveDC } from "./solve";
-import type { Solution } from "./solve";
 
 /** Current below this (mA) is solver noise, not a lit LED. Numerical, not electrical: the card gives no visible-current threshold. */
 export const LIT_MIN_MA = 1e-6;

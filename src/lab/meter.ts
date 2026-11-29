@@ -55,7 +55,17 @@ export const MAX_CORNER_ELEMENTS = 8;
 export const BRACKET_REL_TOL = 1e-9;
 
 export type Reading =
-  | { readonly kind: "continuity"; readonly state: "beep" | "no-beep"; readonly simulated: true }
+  | {
+      readonly kind: "continuity";
+      readonly state: "beep" | "no-beep";
+      /** Whether the meter beeps. Equal to `state === "beep"`. */
+      readonly beep: boolean;
+      /** What a common meter shows in continuity mode: the resistance in ohms, or null for OL (no path). A beep or not does not hide it. Absent when an undescribed path could change the number (the beep decision still stands). */
+      readonly ohm?: number | null;
+      /** The ref of a capacitor across the probes: the display climbs toward OL as it charges. */
+      readonly charging?: string;
+      readonly simulated: true;
+    }
   | {
       readonly kind: "resistance";
       readonly state: "value" | "OL";
@@ -63,19 +73,79 @@ export type Reading =
       readonly nominal_ohm: number;
       readonly min_ohm: number;
       readonly max_ohm: number;
+      /** The ref of a capacitor across the probes: the reading climbs toward OL as it charges. */
+      readonly charging?: string;
       readonly simulated: true;
     }
   | { readonly kind: "dc-voltage"; readonly v: number; readonly min_v: number; readonly max_v: number; readonly simulated: true }
   | { readonly kind: "diode"; readonly state: "drop" | "OL"; readonly v: number | null; readonly simulated: true }
-  | { readonly kind: "unknown"; readonly reason: string; readonly simulated: true };
+  | { readonly kind: "unknown"; readonly reason: string; readonly missing?: MissingFact; readonly simulated: true };
+
+/**
+ * The fact that stops a reading being decided, structured so a screen can put it in a few words
+ * (`missingWords`). `ref` and `card` name a part, `board` the board profile, `pins` the two pins the missing
+ * path or value is between or on.
+ */
+export interface MissingFact {
+  readonly code:
+    | "no-part-model"
+    | "no-board-path"
+    | "no-board-internals"
+    | "no-value"
+    | "no-tolerance"
+    | "no-forward-voltage"
+    | "no-source-voltage"
+    | "straddles-beep"
+    | "probe-off-circuit"
+    | "no-ground-path"
+    | "too-many-spreads"
+    | "cannot-solve";
+  readonly ref?: string;
+  readonly card?: string;
+  readonly board?: string;
+  readonly pins?: readonly [string, string];
+  /** For `straddles-beep`: the resistance the probes could read, in ohms. */
+  readonly ohm?: readonly [number, number];
+}
+
+/** A few words for a missing fact, for a person (no node ids): "the BZ1 buzzer module: what is inside between VCC and IO". */
+export function missingWords(f: MissingFact): string {
+  const between = f.pins === undefined ? "" : ` between ${f.pins[0]} and ${f.pins[1]}`;
+  switch (f.code) {
+    case "no-part-model":
+      return `what is inside ${f.ref ?? "a part"}${between} (no electrical model of it)`;
+    case "no-board-path":
+      return `what is inside the board${between}`;
+    case "no-board-internals":
+      return "what is inside the board (its profile has no internal paths yet)";
+    case "no-value":
+      return `the value of ${f.ref ?? "a part"}`;
+    case "no-tolerance":
+      return `the tolerance of ${f.ref ?? "a part"}`;
+    case "no-forward-voltage":
+      return `the forward voltage of ${f.ref ?? "a part"}`;
+    case "no-source-voltage":
+      return `the voltage of ${f.ref ?? "a supply"} in the board profile`;
+    case "straddles-beep":
+      return f.ohm === undefined ? "a resistance that could be either side of the beep point" : `a resistance between ${Math.round(f.ohm[0])} and ${Math.round(f.ohm[1])} ohm, either side of the beep point`;
+    case "probe-off-circuit":
+      return "a probe that is not on anything yet";
+    case "no-ground-path":
+      return "a path from the probes to the board's GND";
+    case "too-many-spreads":
+      return "too many parts with a spread of values to bound the reading";
+    case "cannot-solve":
+      return "a steady state the lab can solve";
+  }
+}
 
 /** A gate's `expect` (common.schema.json `expectation`): an interval with a unit, or a state. */
 export type GateExpect =
   | { readonly min: number; readonly max: number; readonly unit: "ohm" | "V" | "mV" | "mA" }
   | { readonly state: "open" | "continuity" | "no-continuity" };
 
-function unknown(reason: string): Reading {
-  return { kind: "unknown", reason, simulated: true };
+function unknown(reason: string, missing?: MissingFact): Reading {
+  return missing === undefined ? { kind: "unknown", reason, simulated: true } : { kind: "unknown", reason, missing, simulated: true };
 }
 
 function compareText(a: string, b: string): number {
@@ -208,9 +278,11 @@ function resistanceReading(p: Parts, red: NodeId, black: NodeId): Reading {
 function continuityReading(p: Parts, red: NodeId, black: NodeId): Reading {
   const r = resistanceReading(p, red, black);
   if (r.kind !== "resistance") return r;
-  if (r.state === "OL" || r.min_ohm >= BEEP_OHM) return { kind: "continuity", state: "no-beep", simulated: true };
-  if (r.max_ohm < BEEP_OHM) return { kind: "continuity", state: "beep", simulated: true };
-  return unknown(`The resistance between the probes (${r.min_ohm} to ${r.max_ohm} ohm) straddles the beep threshold.`);
+  const charging = r.charging === undefined ? {} : { charging: r.charging };
+  if (r.state === "OL") return { kind: "continuity", state: "no-beep", beep: false, ohm: null, ...charging, simulated: true };
+  if (r.min_ohm >= BEEP_OHM) return { kind: "continuity", state: "no-beep", beep: false, ohm: r.nominal_ohm, simulated: true };
+  if (r.max_ohm < BEEP_OHM) return { kind: "continuity", state: "beep", beep: true, ohm: r.nominal_ohm, simulated: true };
+  return unknown(`The resistance between the probes (${r.min_ohm} to ${r.max_ohm} ohm) straddles the beep threshold.`, { code: "straddles-beep", ohm: [r.min_ohm, r.max_ohm] });
 }
 
 /** True when wires alone join a and b (the probes touch one piece of metal). */
@@ -237,24 +309,24 @@ function diodeReading(p: Parts, red: NodeId, black: NodeId): Reading {
     meter: { id: METER_SOURCE, plus: red, minus: black, ma: METER_TEST_CURRENT_MA, maxV: METER_OPEN_V },
   };
   const r = solveNetwork(net, black, [red]);
-  if (!r.ok) return unknown(r.detail);
+  if (!r.ok) return unknown(r.detail, { code: "cannot-solve" });
   if (r.solution.meterLimited) return { kind: "diode", state: "OL", v: null, simulated: true };
   const v = r.solution.voltages.get(red);
-  if (v === undefined) return unknown("The meter's red probe has no voltage.");
+  if (v === undefined) return unknown("The meter's red probe has no voltage.", { code: "cannot-solve" });
   return { kind: "diode", state: "drop", v, simulated: true };
 }
 
 function voltageReading(p: Parts, circuit: Circuit, comp: ReadonlySet<NodeId>, red: NodeId, black: NodeId): Reading {
   if (p.vsources.length === 0) return { kind: "dc-voltage", v: 0, min_v: 0, max_v: 0, simulated: true };
   const reference = circuit.reference !== null && comp.has(circuit.reference) ? circuit.reference : null;
-  if (reference === null) return unknown("The probes reach a source but not the circuit's ground.");
+  if (reference === null) return unknown("The probes reach a source but not the circuit's ground.", { code: "no-ground-path" });
   const varying = [
     ...p.vsources.filter((s) => s.v.min < s.v.max).map((s) => s.id),
     ...p.resistors.filter((r) => r.tol > 0).map((r) => r.id),
     ...p.diodes.filter((d) => d.vf.min < d.vf.max).map((d) => d.id),
   ].sort(compareText);
   if (varying.length > MAX_CORNER_ELEMENTS) {
-    return unknown(`The reading depends on ${varying.length} values with a spread; the lab computes intervals over at most ${MAX_CORNER_ELEMENTS}.`);
+    return unknown(`The reading depends on ${varying.length} values with a spread; the lab computes intervals over at most ${MAX_CORNER_ELEMENTS}.`, { code: "too-many-spreads" });
   }
   const read = (corners: ReadonlyMap<string, Corner>): number | string => {
     const r = solveNetwork(network(p, corners, true, true), reference, [red, black]);
@@ -265,13 +337,13 @@ function voltageReading(p: Parts, circuit: Circuit, comp: ReadonlySet<NodeId>, r
     return vr - vb;
   };
   const nominal = read(new Map());
-  if (typeof nominal === "string") return unknown(nominal);
+  if (typeof nominal === "string") return unknown(nominal, { code: "cannot-solve" });
   let min = nominal;
   let max = nominal;
   for (let mask = 0; mask < 2 ** varying.length; mask++) {
     const corners = new Map<string, Corner>(varying.map((id, i) => [id, (mask >> i) & 1 ? "high" : "low"]));
     const v = read(corners);
-    if (typeof v === "string") return unknown(v);
+    if (typeof v === "string") return unknown(v, { code: "cannot-solve" });
     min = Math.min(min, v);
     max = Math.max(max, v);
   }
@@ -297,7 +369,11 @@ const near = (a: number, b: number) => a === b || Math.abs(a - b) <= BRACKET_REL
 function agree(a: Reading, b: Reading): Reading | null {
   if (a.kind === "unknown") return null;
   if (b.kind === "unknown") return null;
-  if (a.kind === "continuity" && b.kind === "continuity") return a.state === b.state ? a : null;
+  if (a.kind === "continuity" && b.kind === "continuity") {
+    if (a.state !== b.state) return null;
+    if (a.ohm !== undefined && b.ohm !== undefined && (a.ohm === b.ohm || (a.ohm !== null && b.ohm !== null && near(a.ohm, b.ohm)))) return a;
+    return { kind: "continuity", state: a.state, beep: a.beep, ...(a.charging !== undefined ? { charging: a.charging } : {}), simulated: true };
+  }
   if (a.kind === "diode" && b.kind === "diode") {
     if (a.state !== b.state) return null;
     return a.v === null || b.v === null || near(a.v, b.v) ? a : null;
@@ -322,16 +398,16 @@ function agree(a: Reading, b: Reading): Reading | null {
  */
 export function measure(circuit: Circuit, red: NodeId, black: NodeId, mode: MeterMode): Reading {
   const known = new Set(circuit.nodes);
-  if (!known.has(red) || !known.has(black)) return unknown("A probe is not on anything in this circuit.");
+  if (!known.has(red) || !known.has(black)) return unknown("A probe is not on anything in this circuit.", { code: "probe-off-circuit" });
   const comp = componentOf(circuit.elements, [red, black]);
   if (circuit.board !== null && circuit.board.internal_paths === "missing" && circuit.board.pins.some((p) => comp.has(p.node))) {
-    return unknown(`The probes reach a pin of ${circuit.board.id}, whose internal paths (power.internal_paths) are not in its board profile.`);
+    return unknown(`The probes reach a pin of ${circuit.board.id}, whose internal paths (power.internal_paths) are not in its board profile.`, { code: "no-board-internals", board: circuit.board.id });
   }
   const inReach = circuit.elements.filter((e) => comp.has(elementEnds(e)[0]));
 
   // Values the mode needs, only for elements in reach of the probes.
   const p: Parts = { wires: [], resistors: [], diodes: [], vsources: [] };
-  const paths: { id: string; a: NodeId; b: NodeId; why: string }[] = [];
+  const paths: { id: string; a: NodeId; b: NodeId; why: string; of?: Extract<Element, { kind: "unknown-path" }>["of"] }[] = [];
   for (const e of inReach) {
     switch (e.kind) {
       case "wire":
@@ -341,20 +417,20 @@ export function measure(circuit: Circuit, red: NodeId, black: NodeId, mode: Mete
         if (e.closed) p.wires.push(e);
         break;
       case "resistor":
-        if (e.ohms === null || !(e.ohms > 0)) return unknown(`${e.ref} has no value to read.`);
+        if (e.ohms === null || !(e.ohms > 0)) return unknown(`${e.ref} has no value to read.`, { code: "no-value", ref: e.ref });
         // Diode mode reads one value at the nominal resistance; every other mode needs the tolerance.
-        if (e.tolerance_pct === null && mode !== "diode") return unknown(`${e.ref} has no tolerance on its card.`);
+        if (e.tolerance_pct === null && mode !== "diode") return unknown(`${e.ref} has no tolerance on its card.`, { code: "no-tolerance", ref: e.ref });
         p.resistors.push({ id: e.id, a: e.a, b: e.b, ohms: e.ohms, tol: e.tolerance_pct ?? 0 });
         break;
       case "diode":
         if (mode === "diode" || mode === "dc-voltage") {
-          if (e.vf_v === null) return unknown(`${e.ref} has no forward voltage on its card.`);
+          if (e.vf_v === null) return unknown(`${e.ref} has no forward voltage on its card.`, { code: "no-forward-voltage", ref: e.ref });
           p.diodes.push({ id: e.id, anode: e.anode, cathode: e.cathode, vf: e.vf_v });
         }
         break;
       case "vsource":
         if (mode === "dc-voltage") {
-          if (e.v === null) return unknown(`${e.id} has no voltage in the board profile.`);
+          if (e.v === null) return unknown(`${e.id} has no voltage in the board profile.`, { code: "no-source-voltage", ref: e.id });
           p.vsources.push({ id: e.id, plus: e.plus, minus: e.minus, v: e.v });
         }
         break;
@@ -373,13 +449,38 @@ export function measure(circuit: Circuit, red: NodeId, black: NodeId, mode: Mete
     for (let i = paths.length - 1; i >= 0; i--) if (held(paths[i].a) && held(paths[i].b)) paths.splice(i, 1);
   }
 
-  const open = readWith(mode, p, circuit, comp, red, black);
+  const capacitor = chargingAcross(circuit, red, black);
+  const open = withCharging(readWith(mode, p, circuit, comp, red, black), capacitor);
   if (paths.length === 0) return open;
   const shorted = readWith(mode, { ...p, wires: [...p.wires, ...paths] }, circuit, comp, red, black);
   const both = agree(open, shorted);
   if (both !== null) return both;
   if (open.kind === "unknown") return open;
-  return unknown(`The reading depends on a path the lab has no data for. ${paths[0].why}`);
+  const of = paths[0].of;
+  const fact: MissingFact =
+    of === undefined
+      ? { code: "cannot-solve" }
+      : of.board !== undefined
+        ? { code: "no-board-path", board: of.board, pins: of.pins }
+        : { code: "no-part-model", ...(of.ref !== undefined ? { ref: of.ref } : {}), ...(of.card !== undefined ? { card: of.card } : {}), pins: of.pins };
+  return unknown(`The reading depends on a path the lab has no data for. ${paths[0].why}`, fact);
+}
+
+/** The ref of a capacitor with one end on the red probe's metal and the other on the black probe's, or undefined. */
+function chargingAcross(circuit: Circuit, red: NodeId, black: NodeId): string | undefined {
+  const caps = circuit.elements.filter((e): e is Extract<Element, { kind: "capacitor" }> => e.kind === "capacitor");
+  if (caps.length === 0) return undefined;
+  const solid = circuit.elements.filter((e) => e.kind === "wire" || (e.kind === "switch" && e.closed));
+  const r = componentOf(solid, [red]);
+  const b = componentOf(solid, [black]);
+  return caps.find((c) => (r.has(c.plus) && b.has(c.minus)) || (r.has(c.minus) && b.has(c.plus)))?.ref;
+}
+
+/** A capacitor across the probes: the reading is open once charged, and the display climbs toward it. */
+function withCharging(r: Reading, ref: string | undefined): Reading {
+  if (ref === undefined) return r;
+  if ((r.kind === "resistance" && r.state === "OL") || (r.kind === "continuity" && r.ohm === null)) return { ...r, charging: ref };
+  return r;
 }
 
 /** Nodes fixed relative to the reference by wires and ideal sources alone. */

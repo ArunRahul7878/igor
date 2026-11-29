@@ -199,3 +199,27 @@ describe("unknown: report (opt-in)", () => {
     expect(on.basis).toBe(off.basis);
   });
 });
+
+describe("missing facts as data", () => {
+  it("an undecided gate carries the fact (which part or board, which pins) and a few words", () => {
+    const board = readGateAt(plant.ctx, "board-short:3V3");
+    expect(board.fact).toMatchObject({ code: "no-board-path", board: "esp32-devkit-v1-30pin" });
+    expect(board.words).toMatch(/inside the board between/);
+    const part = readGateAt(plant.ctx, "supply-ground:U1.VCC");
+    expect(part.fact?.code).toMatch(/no-part-model|straddles-beep/);
+    expect(part.words).toMatch(/\S/);
+  });
+
+  it("a free two-probe reading carries it too", () => {
+    const r = readProbes(plant.ctx, "part:BZ1.VCC", "part:BZ1.IO", "resistance");
+    expect(r.reading.kind).toBe("unknown");
+    expect(r.fact).toMatchObject({ code: "no-part-model", ref: "BZ1", pins: ["VCC", "IO"] });
+    expect(r.words).toBe("what is inside BZ1 between VCC and IO (no electrical model of it)");
+  });
+
+  it("a decided reading has no missing fact", () => {
+    const r = readGateAt(blink.ctx, "resistor:R1");
+    expect(r.fact).toBeNull();
+    expect(r.words).toBeNull();
+  });
+});
