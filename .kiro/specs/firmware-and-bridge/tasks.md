@@ -82,8 +82,8 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Commit: `feat(bridge): run config, pin map and plan hash from the plan [spec firmware-and-bridge task 2]`. Push.
     - _Requirements: 26.7_
 
-- [ ] 3. Stage check steps, judging and causes
-  - [ ] 3.1 Implement `stageCheckSteps`
+- [x] 3. Stage check steps, judging and causes
+  - [x] 3.1 Implement `stageCheckSteps`
     - Files: `src/bridge/stage-steps.ts`, `src/bridge/stage-steps.test.ts`.
     - Signature: `export function stageCheckSteps(guide: BuildGuide, stageIndex: number, plan: IGORPlan, library: PartLibrary, profile: IGORBoardProfile): { ok: true; steps: StageCheckStep[] } | { ok: false; problems: BridgeProblem[] }`, with `StageCheckStep` as in design.md (`hello`, `config`, `short_scan`, `line_probe`, `card_self_test`, `powered_gate`, `manual_only`).
     - Order: `hello`, `config` (`autostart:false`, with the config and `ExpectedBuild` from `runConfigFor`), `short_scan`, `line_probe`, `card_self_test` or `manual_only`, `powered_gate`.
@@ -93,28 +93,28 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - `STAGE_STEP_UNKNOWN_COMMAND` when a command is not in contract section 8 or `caps`, naming the card. No part id, no pass or fail number.
     - Unit tests: stage with 0, 1, 2, 16, 17, 33 signal pins; card with `self_test: null`; unknown command; each example plan's stages.
     - _Requirements: 8.1-8.9, 9.5, 16.1, 16.5_
-  - [ ] 3.2 Implement `judgeStep`
+  - [x] 3.2 Implement `judgeStep`
     - Files: `src/bridge/judge.ts`, `src/bridge/judge.test.ts`.
     - Signature: `export type Verdict = { status: "passed" } | { status: "failed"; code: string; detail?: JsonObject } | { status: "unknown" }; export function judgeStep(step: StageCheckStep, answers: StepAnswers): Verdict;`
     - A table of key shapes per method (design.md), holding no numbers. Keys read: `found_one_of`, `id_one_of`, `echo_us_min`, `echo_us_max`, `min_valid_of_repeats`, `noise_pp_max_counts`, `press_delta_min_counts`, `not_saturated`, `not_stuck`, `ready`, `min_count`, `phases`, `<phase>_mv_min`, `<phase>_mv_max`, `air_mv_min`, `air_mv_max`, `wet_drop_min_mv`, `edge_seen`, `idle_level`, `no_brownout`, `user_confirms`. An unknown key returns failed with `PASS_KEY_UNKNOWN` (fail closed).
     - Powered gates compare through `src/rules/interval.ts` (`contains`) against the gate's `expect`, with one unit conversion function for `mV`, `V`, `mA`. No `===` on floats.
     - Unit tests: one passing and one failing example per method, using each card in `data/parts/`; unknown key; edge values exactly on a limit.
     - _Requirements: 9.6, 9.7, 21.1, 16.5_
-  - [ ] 3.3 Implement `causesOf`
+  - [x] 3.3 Implement `causesOf`
     - Files: `src/bridge/causes.ts`, `src/bridge/causes.test.ts`; extend `src/bridge/messages.ts` only to add `err.code` entries that a self-test can raise.
     - Signature: `export function causesOf(step: StageCheckStep, verdict: Verdict): Cause[] | { gap: string }`.
     - Order: `fault_signature` by `rank`, most likely first, then matching `if_fail` cases. Sentences come from `err.code`, the card and the gate. `err.msg` is never read. No `if_fail` and no `fault_signature` gives `STEP_NO_CAUSE` naming the card and the check, not "something is wrong". A cause with a `suspect` is passed through for the drawing.
     - Unit tests: every `err.code` of contract section 12 that a self-test can raise; a marker string in `err.msg` never appears; a step with no cause.
     - _Requirements: 11.1, 11.3, 11.4_
-  - [ ] 3.4 Write property test for stage steps
+  - [x] 3.4 Write property test for stage steps
     - File: `tests/property/bridge-stage-steps.property.test.ts`.
     - **Property 11: Stage steps have a fixed shape and order.** Oracle: an independent walk of the guide's stage steps and gates that computes the expected kind sequence and chunk sizes; deep-equal on repeat calls.
     - **Validates: Requirements 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.8, 8.9**
-  - [ ] 3.5 Write the F3 boundary scan and property test
+  - [x] 3.5 Write the F3 boundary scan and property test
     - Files: `src/bridge/boundary.test.ts` (scan like `src/lab/boundary.test.ts` over `src/bridge/**` and `firmware/**`, with a named allow-list for protocol limits, each entry commented), `tests/property/f3-host-judges.property.test.ts`.
     - **Property 4 (F3): Host judges.** Oracle: a closed-form per-method check written in the test from the card's keys. The test moves a card's `pass` limit and a gate's `expect` limit by one unit and requires the verdict to flip at that edge.
     - **Validates: Requirements 9.6, 21.1, 21.2, 21.3, 21.4, 21.5**
-  - [ ] 3.6 Log and commit group 3
+  - [x] 3.6 Log and commit group 3
     - Append the group 3 entry to `docs/kiro-log.md`, including the key vocabulary per method (planner gap 2).
     - Commit: `feat(bridge): stage check steps, judging and causes [spec firmware-and-bridge task 3]`. Push.
     - _Requirements: 26.7_
