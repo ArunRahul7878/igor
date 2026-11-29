@@ -1,26 +1,9 @@
 import { defineConfig } from "vitest/config";
-import { fileURLToPath } from "node:url";
+import { fastInclude, propertyInclude, shared, testOptions } from "./vitest.shared";
 
+// The whole suite (`npm test`, and `npx vitest run <file>` for any one file).
+// Tiers: vitest.fast.config.mts (`npm run test:fast`) and vitest.property.config.mts (`npm run test:property`).
 export default defineConfig({
-  resolve: {
-    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
-  },
-  test: {
-    environment: "node",
-    include: [
-      "src/**/*.test.ts",
-      "scripts/**/*.test.ts",
-      "tests/property/**/*.test.ts",
-      "tests/contract/**/*.test.ts",
-      "tests/fixtures/**/*.test.ts",
-      "tests/component/**/*.test.tsx",
-      "tests/hooks/**/*.test.ts",
-      "app/api/**/*.test.ts",
-      "power/**/*.test.ts",
-    ],
-    testTimeout: 60_000,
-    // Reuse workers across files: each file otherwise pays ~3.7 s of worker startup.
-    isolate: false,
-    passWithNoTests: true,
-  },
+  ...shared,
+  test: { ...testOptions, include: [...fastInclude, ...propertyInclude] },
 });
