@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { gridOf } from "../../src/planner";
 import { BreadboardView, devkitBounds } from "../../src/render/breadboard/breadboard-view";
 import { placeDevkit } from "../../src/render/breadboard/devkit";
-import { boundsOf, cameraFrame, drawingMatchesGrid, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
+import { boardOriginX, boundsOf, cameraFrame, drawingMatchesGrid, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
 import type { Box, Point } from "../../src/render/breadboard/geometry";
 import { flattenGuide, focusBox, probeHole, sceneAt, suspectPointsIn } from "../../src/render/breadboard/scene";
 import type { SceneState, Screen } from "../../src/render/breadboard/scene";
@@ -1120,14 +1120,20 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   }
   if (probes !== undefined) for (const h of [probes.red, probes.black]) if (h !== null) pts.push(holeXY(h));
   if (pts.length === 0) pts.push(...scene.parts.flatMap((p) => p.legs.map((l) => holeXY(l.hole))));
-  const region = fitRegion(boundsOf(pts, 1.6 * PITCH, sceneBox(grid)));
-  // A tall region is drawn as two crops one above the other, never as a view to pan.
-  const crops: Box[] = region.h > 1.7 * region.w
-    ? [
-        { x: region.x, y: region.y, w: region.w, h: region.h / 2 + PITCH },
-        { x: region.x, y: region.y + region.h / 2 - PITCH, w: region.w, h: region.h / 2 + PITCH },
-      ]
-    : [region];
+  // One crop per breadboard the stage uses when it uses both (each readable on a phone), and a
+  // tall crop split in two, one above the other: never a view to pan.
+  const splitX = boardOriginX("B");
+  const byBoard = [pts.filter((p) => p.x < splitX), pts.filter((p) => p.x >= splitX)].filter((g) => g.length > 0);
+  const whole = fitRegion(boundsOf(pts, 1.6 * PITCH, sceneBox(grid)));
+  const regions = whole.w > 24 * PITCH && byBoard.length > 1 ? byBoard.map((g) => fitRegion(boundsOf(g, 1.6 * PITCH, sceneBox(grid)))) : [whole];
+  const crops: Box[] = regions.flatMap((region) =>
+    region.h > 1.7 * region.w
+      ? [
+          { x: region.x, y: region.y, w: region.w, h: region.h / 2 + PITCH },
+          { x: region.x, y: region.y + region.h / 2 - PITCH, w: region.w, h: region.h / 2 + PITCH },
+        ]
+      : [region],
+  );
 
   const emphasis = { wires: page.wires.map((w) => w.wire.id), parts: page.parts.map((p) => p.part.ref) };
   const drawing = (box: Box, i: number) => (

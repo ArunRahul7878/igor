@@ -248,7 +248,8 @@ export function FamilyBody({ family, f, card, name }: { family: Family; f: PartF
       );
     }
     case "transducers": {
-      const len = Math.max(L + 2 * P, (body?.l ?? 45) * mm);
+      // Drawn shorter than life (it stands upright at the board edge): its pins and both transducers, no more.
+      const len = Math.min(Math.max(L + 2 * P, (body?.l ?? 45) * mm), L + 7 * P);
       const u0 = L / 2 - len / 2;
       const deep = 2.6 * P;
       const d = rect(f, u0, u0 + len, -0.7 * P, deep);
@@ -366,7 +367,8 @@ export function bodyReach(family: Family, f: PartFrame, card: IGORPartCard): { o
       return { out: Math.min((body?.w ?? 27) * mm * 0.42, 4.2 * P), back: 0.7 * P, past: (len - L) / 2 };
     }
     case "transducers": {
-      const len = Math.max(L + 2 * P, (body?.l ?? 45) * mm);
+      // Drawn shorter than life (it stands upright at the board edge): its pins and both transducers, no more.
+      const len = Math.min(Math.max(L + 2 * P, (body?.l ?? 45) * mm), L + 7 * P);
       const r = Math.min(len * 0.2, 2.3 * P);
       return { out: 2.6 * P + 1.55 * r, back: 0.7 * P, past: (len - L) / 2 };
     }
