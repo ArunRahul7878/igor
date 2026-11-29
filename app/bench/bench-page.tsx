@@ -71,7 +71,7 @@ export default function BenchPage({ id }: { id: string }) {
           <span className="text-[#5c665f]" aria-hidden>/</span>
           <h1 className="text-lg font-semibold text-[#ebe7db]">{plan.title}</h1>
         </header>
-        <p className="text-[16px] leading-snug text-[#ebe7db]">Before IGOR sets out the bench, it needs to know which version of {unanswered.length === 1 ? "a part" : "some parts"} you have, because the versions have their pins in different places.</p>
+        <p className="text-[16px] leading-snug text-[#ebe7db]">Before IGOR sets out the bench, it needs to know which version of {unanswered.length === 1 ? "a part" : "some parts"} you have, because the versions have their pins in different places. Pick one to continue.</p>
         {unanswered.map((q) => (
           <VariantChooser key={q.ref} question={q} chosen={picks[q.ref]} onChoose={(v) => setPicks((p) => ({ ...p, [q.ref]: v }))} />
         ))}

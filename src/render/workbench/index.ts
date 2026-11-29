@@ -6,3 +6,4 @@ export * from "./lab-bench";
 export { inspectHole, inspectItem, inspectPin, stripContents } from "./inspect";
 export type { Inspection } from "./inspect";
 export * from "./hit";
+export { holeNames } from "./words";

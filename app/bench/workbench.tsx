@@ -15,6 +15,7 @@ import type { ReactNode } from "react";
 import type { MeterMode } from "../../src/lab";
 import type { BuildGuide, PartPlacement, WirePlacement } from "../../src/render/guide";
 import { BreadboardView } from "../../src/render/breadboard/breadboard-view";
+import { holeNames } from "../../src/render/workbench/words";
 import { tapFrame } from "../../src/render/workbench/frame";
 import { boundsOf, cameraFrame, holeShortLabel, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
 import type { Box, Point } from "../../src/render/breadboard/geometry";
@@ -434,22 +435,37 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     panel = <MeterPanel meter={meter} setMeter={setMeter} reading={reading} powered={powered} real={real} spec={spec} placed={runPlaced} />;
   } else if (selItem !== undefined && !real) {
     const step = stepText(spec, selItem);
-    const prompt =
+    const holeNamesOf = ghostHoles.filter((g) => g.strong || selItem.kind === "part").map((g) => holeShortLabel(g.hole));
+    // A rail hole is "the − rail", a breadboard hole is "hole e19".
+    const holeSay = (h: string) => (/rail$/.test(h) ? `the ${h}` : `hole ${h}`);
+    const long =
       selItem.kind === "part"
         ? `Tap the hole for ${spec.words.pinWhat(selItem.ref, selItem.legs[0].pin)}. The rest of ${spec.words.part(selItem.ref)} follows.`
         : pendingEnd === null
           ? `Tap where one end of ${itemWords(spec, selItem)} goes.`
           : `Now tap where the other end goes.`;
+    // One line of instruction (with the hole names when the ghosts are on); the longer sentence is behind a tap.
+    const target = state.hints || fixFor !== null;
+    const short =
+      selItem.kind === "part"
+        ? target && holeNamesOf.length > 0 ? `Tap ${holeSay(holeNamesOf[0])}${holeNamesOf.length > 1 ? ` (then it covers ${holeNamesOf.slice(1).map(holeSay).join(", ")})` : ""}.` : "Tap the hole for its first leg."
+        : target && holeNamesOf.length > 0 ? `Tap ${holeSay(holeNamesOf[0])}${pendingEnd === null ? " for one end" : " for the other end"}.` : pendingEnd === null ? "Tap a hole for one end." : "Now tap a hole for the other end.";
+    const more = [long, fixFor !== null ? "The green strip is where it should go." : null, state.hints && fixFor === null ? step : null].filter((x): x is string => x !== null);
     panel = (
-      <Panel tone="neutral" title={fixFor !== null ? `Move ${itemWords(spec, selItem)}` : `Place ${itemWords(spec, selItem)}`}>
-        <p className="text-[16px] leading-snug text-[#ebe7db]">{prompt}</p>
-        {fixFor !== null && <p className="mt-1 text-[14px] text-[#7fcf6a]">The green strip is where it should go.</p>}
-        {state.hints && fixFor === null && step !== null && <p className="mt-1 text-[14px] leading-snug text-[#a9b1aa]">{step}</p>}
-        {note !== null && <p className="mt-1 text-[14px] font-semibold text-[#f6d48a]" role="status">{note}</p>}
-        <Buttons>
+      <section className="rounded-xl border-2 border-[#2a322e] bg-[#1b211e] px-3 py-2" aria-live="polite" data-testid="place-card">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[12px] font-bold uppercase tracking-wide text-[#9ba39c]">{fixFor !== null ? "Move" : "Place"} {itemWords(spec, selItem)}</p>
+            <p className="text-[16px] font-semibold leading-snug text-[#ebe7db]">{short}</p>
+          </div>
           <Btn onClick={() => select(null)}>Cancel</Btn>
-        </Buttons>
-      </Panel>
+        </div>
+        {note !== null && <p className="mt-1 text-[14px] font-semibold text-[#f6d48a]" role="status">{note}</p>}
+        <details className="mt-1">
+          <summary className="cursor-pointer text-[13px] font-semibold text-[#9ba39c]">More</summary>
+          {more.map((m) => <p key={m} className="mt-1 text-[14px] leading-snug text-[#a9b1aa]">{m}</p>)}
+        </details>
+      </section>
     );
   } else if (reaction !== null) {
     const r = reaction;
@@ -518,7 +534,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
             onChange={(v) => { dispatch({ type: "mode", mode: v as BenchState["mode"] }); setSelected(null); setReaction(null); setFocus(null); setSheet(false); setPowered(false); }}
           />
         </header>
-        <div className="relative min-h-0 flex-1 touch-manipulation select-none overflow-hidden lg:rounded-xl" onClick={tapSvg} data-testid="board" data-camera={`${camera.x},${camera.y},${camera.w},${camera.h}`}>
+        <div className="relative min-h-[50dvh] flex-1 touch-manipulation select-none overflow-hidden lg:min-h-0 lg:rounded-xl" onClick={tapSvg} data-testid="board" data-camera={`${camera.x},${camera.y},${camera.w},${camera.h}`}>
           <div ref={boardRef} className="absolute inset-0">
           <BreadboardView
             guide={screenGuide}
@@ -550,7 +566,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
         </div>
       </div>
       <div className="flex min-h-0 shrink-0 flex-col lg:w-[26rem] lg:shrink-0 lg:justify-start lg:pt-12">
-        <div className="max-h-[38dvh] overflow-y-auto px-3 pt-2 lg:max-h-none">{sheet && check !== null ? (
+        <div key={sheet ? "sheet" : "panel"} className={`${sheet ? "max-h-[30dvh]" : "max-h-[24dvh]"} overflow-y-auto px-3 pt-2 lg:max-h-none`}>{sheet && check !== null ? (
           <PowerSheet
             check={check}
             real={real}
@@ -589,7 +605,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
             </button>
           )}
         </nav>
-        <div className="flex shrink-0 justify-between px-3 pb-2 text-[12px] text-[#6f7872]">
+        <div className="flex shrink-0 justify-between px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[12px] text-[#6f7872]">
           <button type="button" className="underline underline-offset-2" onClick={() => { if (window.confirm("Clear the bench?")) { dispatch({ type: "reset" }); setReaction(null); setFocus(null); setFlash([]); setPowered(false); setAnswers({}); } }}>Reset the bench</button>
           <Link href={`/build/${spec.id}`} className="underline underline-offset-2">Step-by-step guide</Link>
         </div>
@@ -615,8 +631,8 @@ function pinLabel(spec: BenchSpec, ref: string, pin: string): string {
 function stepText(spec: BenchSpec, item: Item): string | null {
   for (const s of spec.guide.stages) {
     for (const x of s.steps) {
-      if (item.kind === "part" && x.kind === "place-part" && x.ref === item.ref) return x.text;
-      if (item.kind === "wire" && x.kind === "place-wire" && x.wire_id === item.wire) return x.text;
+      if (item.kind === "part" && x.kind === "place-part" && x.ref === item.ref) return holeNames(x.text);
+      if (item.kind === "wire" && x.kind === "place-wire" && x.wire_id === item.wire) return holeNames(x.text);
     }
   }
   return null;
@@ -762,8 +778,7 @@ function Segmented({ value, options, onChange }: { value: string; options: { v: 
 function Tray({ spec, items, selected, real, focusId, onPick }: { spec: BenchSpec; items: Item[]; selected: string | null; real: boolean; focusId: string | null; onPick: (id: string) => void }) {
   if (items.length === 0) return null;
   return (
-    <div className="shrink-0 px-3 pt-2" aria-label={real ? "Still to build" : "Parts and wires to place"}>
-      <p className="mb-1 text-[12px] font-bold uppercase tracking-wide text-[#9ba39c]">{real ? "Still to build" : "Tray"} · {items.length}</p>
+    <div className="shrink-0 px-3 pt-2" aria-label={`${real ? "Still to build" : "Parts and wires to place"}: ${items.length}`}>
       <ul className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
         {items.map((i) => {
           const on = selected === i.id || focusId === i.id;
@@ -845,9 +860,9 @@ function MeterPanel({ meter, setMeter, reading, powered, real, spec, placed }: {
       </div>
       <p className="mt-1 text-[13px] text-[#9ba39c]">
         {meter.red === null
-          ? "Tap a hole for the red probe."
+          ? "Red probe: tap near a hole to zoom in, then tap the hole."
           : meter.black === null
-            ? "Now tap a hole for the black probe."
+            ? "Black probe: tap near a hole to zoom in, then tap the hole."
             : reading?.basis === "unknown"
               ? "IGOR cannot simulate this reading yet."
               : "Simulated on the circuit as it is built now. Tap again to move the probes."}
@@ -879,7 +894,7 @@ function InspectPanel({ spec, ins, real, done, onClose, onMove, onRemove, onTurn
             <p className="text-[14px] leading-snug text-[#d9d5c9]">{ins.summary}</p>
             <ul className="mt-1 space-y-0.5 text-[13.5px] leading-snug text-[#c9c5b9]">
               {ins.pins.map((p) => (
-                <li key={p.label}><span className="font-mono font-bold text-[#f2b33d]">{p.label}</span>{p.hole !== null ? ` in ${holeShortLabel(p.hole)}` : ""} → {p.goesTo}</li>
+                <li key={p.label}><span className="font-mono font-bold text-[#f2b33d]">{p.label}</span>{p.hole !== null ? ` in ${/^[LR][+-]|[LR][+-]\d+$/.test(p.hole) ? holeShortLabel(p.hole) : `hole ${holeShortLabel(p.hole)}`}` : ""} → {p.goesTo}</li>
               ))}
             </ul>
           </>
@@ -952,6 +967,10 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
     <section className={`rounded-xl border-2 ${check.canPower ? "border-[#7fcf6a]" : fails.length > 0 || check.damage !== null ? "border-[#e5604d]" : "border-[#f6d48a]"} bg-[#1b211e] px-3 py-2.5`} aria-label="Ready to power?" data-testid="power-sheet">
       <p className="text-[12px] font-bold uppercase tracking-wide text-[#9ba39c]">Ready to power? · {passes}/{check.rows.length} checks pass{!real && check.cannotSimulate.length > 0 ? `, ${check.cannotSimulate.length} cannot be simulated yet` : ""}</p>
       <p className="mt-0.5 text-[16px] font-semibold leading-snug text-[#ebe7db]" data-testid="power-summary">{check.summary}</p>
+      <Buttons>
+        <Btn primary disabled={!check.canPower} onClick={onPower}>Plug in USB</Btn>
+        <Btn onClick={onClose}>Close</Btn>
+      </Buttons>
       {check.wrong.length > 0 && (
         <ul className="mt-1.5 space-y-1" data-testid="power-wrong">
           {check.wrong.map((w) => (
@@ -989,10 +1008,6 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
           )}
         </div>
       )}
-      <Buttons>
-        <Btn primary disabled={!check.canPower} onClick={onPower}>Plug in USB</Btn>
-        <Btn onClick={onClose}>Close</Btn>
-      </Buttons>
     </section>
   );
 }
@@ -1008,7 +1023,7 @@ function CheckLine({ row, real, open, onOpen, answer, setAnswer, spec }: { row: 
         <span className={`w-4 shrink-0 text-[16px] font-bold ${colour}`} aria-label={row.pass === true ? "passes" : row.pass === false ? "fails" : "not checked"}>{mark}</span>
         <span className={`min-w-0 flex-1 text-[14px] leading-snug ${cannot ? "text-[#7d857f]" : "text-[#ebe7db]"}`}>
           {row.title}
-          {!real && row.reading !== "" && <span className="ml-1 font-mono text-[12.5px] text-[#9ba39c]">{row.reading}</span>}
+          {!real && row.reading !== "" && <span className="ml-1 font-mono text-[12.5px] text-[#9ba39c]">· {row.reading}</span>}
           {!real && row.basis === "assumed-healthy" && <span className="ml-1 rounded bg-[#2b2412] px-1 text-[11.5px] font-semibold text-[#f6d48a]">assumed: part not measured yet</span>}
           {cannot && <span className="ml-1 text-[12px] italic text-[#7d857f]">IGOR cannot simulate this check yet</span>}
         </span>

@@ -14,6 +14,7 @@ import { expectWords } from "../../planner";
 import { deRef } from "../planner-guide";
 import { asBuiltGuide, damageOf, damageWords, isComplete, nodeName, remaining, wrongItems } from "./analysis";
 import type { Reaction } from "./analysis";
+import { holeNames } from "./words";
 import type { BenchSpec } from "./spec";
 import type { BenchState, Placed } from "./state";
 import { isWirePlaced, plannedAll } from "./state";
@@ -177,7 +178,7 @@ export function readGateOnBench(spec: BenchSpec, placed: PlacedMap, gate: GuideG
 export function plainWords(spec: BenchSpec, text: string): string {
   const ids = new Set(spec.guide.wires.map((w) => w.id));
   const de = deRef(text, spec.plan.parts.map((p) => p.ref), spec.words);
-  return de.replace(/\b(?:wire )?(W\d+)\b/g, (m, id: string) => (ids.has(id) ? spec.words.wire(id).text : m));
+  return holeNames(de.replace(/\b(?:wire )?(W\d+)\b/g, (m, id: string) => (ids.has(id) ? spec.words.wire(id).text : m)));
 }
 
 function gateTitle(spec: BenchSpec, g: GuideGate): string {

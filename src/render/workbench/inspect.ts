@@ -8,6 +8,7 @@
 import { replayGuide, stripOfId } from "../../planner";
 import type { Netlist } from "../../rules";
 import { holeWords } from "../breadboard/geometry";
+import { holeNames } from "./words";
 import { deRef } from "../planner-guide";
 import { nodeName, reactionOf } from "./analysis";
 import type { Reaction } from "./analysis";
@@ -86,7 +87,7 @@ export function stripContents(spec: BenchSpec, placed: PlacedMap, hole: string, 
 
 function endWords(spec: BenchSpec, placed: PlacedMap, hole: string, skip: string): string {
   const holds = stripContents(spec, placed, hole, skip);
-  const where = holeWords(hole);
+  const where = holeNames(holeWords(hole));
   return holds.length === 0 ? `${where} (nothing else in that strip yet)` : `${where}, beside ${holds.join(", ")}`;
 }
 
@@ -191,7 +192,7 @@ export function inspectHole(spec: BenchSpec, placed: PlacedMap, hole: string): I
   const strip = stripHoles(spec, hole);
   const holds = stripContents(spec, placed, hole);
   const isRail = /[LR][+-]\d+$/.test(hole);
-  const title = isRail ? cap(holeWords(hole).replace(/, at column \d+$/, "")) : cap(holeWords(hole));
+  const title = isRail ? cap(holeNames(holeWords(hole)).replace(/, at column \d+$/, "")) : cap(holeNames(holeWords(hole)));
   const joined = isRail ? "Every hole along this rail is joined inside the breadboard." : `These ${strip.length} holes are joined inside the breadboard.`;
   return { kind: "hole", hole, title, strip, holds: holds.length === 0 ? `${joined} Nothing is in this strip yet.` : `${joined} In it: ${holds.join(", ")}.` };
 }

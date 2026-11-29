@@ -758,3 +758,11 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 Built by a Claude Sonnet 5.5 agent (not Kiro).
 
 - The meter, and "Let me try", now start on the whole board. The first tap only zooms the view to the tapped spot (32 px a hole, nothing about the planned holes shown); the next tap picks the hole and the view returns to the whole board; "Whole board" steps back out. With "Show me where" on, the automatic framing from task 3 is unchanged. No drag or pinch gesture. Tests in `tests/component/workbench-phone.test.tsx` (two far-apart meter holes; every blink-button item placed blind).
+
+## 2026-11-29 - workbench 3 follow-up, items 3 and 4: use the phone's height, hole names
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- Layout at 390 x 844: the board area is at least half the viewport (`min-h-[50dvh]`), the instruction card is one line (with the hole names when "Show me where" is on) plus Cancel, the longer sentence and the planner's step text are behind "More", the tray is one scrolling row without its heading, "Ready to power?" puts "Plug in USB" and "Close" at the top of the sheet (they were below the check list), the sheet and cards have height caps so the toolbar and the links under it are fully visible above the safe area. A rail hole is said as "the − rail".
+- Hole names: the bench says "hole e19" everywhere (`src/render/workbench/words.ts`, applied to the planner's step text, the check titles and the inspector); the planner's "column 19, row e" is rewritten at display only.
+- Checked in headless Chrome against the production build (screenshots /tmp/shots/b4-*.png).

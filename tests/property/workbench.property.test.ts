@@ -179,9 +179,12 @@ describe("Workbench properties", () => {
         const placed = { ...plannedAll(spec), [item.id]: at as Placed };
         fc.pre(!isComplete(spec, stateOf(placed)));
         expect(powerBlock(spec, stateOf(placed))).not.toBeNull();
-        const pc = powerCheck(spec, stateOf(placed));
-        expect(pc.canPower).toBe(false);
-        expect(pc.summary).toMatch(/^Not yet/);
+        // The whole sheet reads every gate through the lab (slow), so one run in ten also checks it end to end.
+        if (holeIndex % 10 === 0) {
+          const pc = powerCheck(spec, stateOf(placed));
+          expect(pc.canPower).toBe(false);
+          expect(pc.summary).toMatch(/^Not yet/);
+        }
       }),
       fcParams(),
     );

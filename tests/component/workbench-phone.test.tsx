@@ -79,6 +79,8 @@ describe("Workbench on a phone: the view frames itself for the next tap", () => 
     expect(W / whole[2] * PITCH, "whole-board view is small").toBeLessThan(MIN_HOLE_PX);
     for (const item of SPEC.items) {
       pick(item.id);
+      // The bench says "hole e19", never "column 19, row e".
+      expect(document.body.textContent).not.toMatch(/column \d+, row [a-j]/);
       const taps = item.kind === "part" ? [item.legs[0].hole] : [item.from, item.to];
       const seen: string[] = [];
       for (const h of taps) {
