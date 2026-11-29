@@ -10,7 +10,8 @@ import { describe, expect, it } from "vitest";
 
 import { i2cGenericOpts } from "../../src/bridge/card-runtime";
 import { parseBoardLine } from "../../src/bridge/codec";
-import { PROTO_MINOR } from "../../src/bridge/protocol";
+import { BridgeClient } from "../../src/bridge/client";
+import { PROTO_MINOR, TIMEOUT_MARGIN_MS, commandMaxMs, hostTimeoutMs } from "../../src/bridge/protocol";
 import type { BoardEvent, RunConfig } from "../../src/bridge/protocol";
 import { CONFIG_STORE_MAX_BYTES, checkConfig } from "../../src/bridge/sim-config";
 import { FW_VERSION, SIM_BOARD_PROFILE } from "../../src/bridge/sim-firmware";
@@ -18,6 +19,8 @@ import { buildPinPolicy } from "../../src/bridge/pin-policy";
 import type { IGORPartCard } from "../../src/parts/generated/part-card";
 import { connectedRig } from "../helpers/bridge-rig";
 import { VALID_CONFIG, sampleWorld } from "../helpers/command-samples";
+import { ManualTimers } from "../helpers/manual-timers";
+import { BOOT_LINE, ScriptedTransport } from "../helpers/scripted-transport";
 
 const ROOT = resolve(__dirname, "../..");
 const cards = readdirSync(resolve(ROOT, "data/parts"))
@@ -255,5 +258,133 @@ describe("versions agree with the firmware source", () => {
   it("fw_version and proto_minor", () => {
     expect(core).toContain(`kFwVersion = "${FW_VERSION}"`);
     expect(core).toMatch(new RegExp(`kProtoMinor = ${PROTO_MINOR};`));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Spec firmware-and-bridge task 1.1: the clarifications that had no test named by id.
+
+describe("C-07 I2C bus check: a bus with no pull-ups is still probed", () => {
+  it("C-07: no_pullups still probes with the internal pull-ups", async () => {
+    const world = sampleWorld();
+    world.i2c = { ...world.i2c!, externalPullups: false };
+    const { api, sim } = await connectedRig({ world });
+    const scan = await api.i2c_scan({ sda: 21, scl: 22, khz: 100 });
+    expect(scan).toMatchObject({ ok: true, res: { bus: "no_pullups" } });
+    expect(scan.ok && scan.res.found).toEqual(["0x3c", "0x76"]);
+    const id = await api.i2c_id({ sda: 21, scl: 22, addresses: ["0x76"], reg: "0xd0" });
+    expect(id).toMatchObject({ ok: true, res: { bus: "no_pullups", address: "0x76", data: ["0x60"] } });
+    expect(sim.unsafePins).toEqual([]);
+  });
+});
+
+describe("C-08 rules with a null reading", () => {
+  const base = (when: Record<string, unknown>): RunConfig => ({
+    plan_hash: "sha256:c08",
+    sample_ms: 100,
+    devices: [
+      { ref: "U1", driver: "adc", pins: { signal: 34 }, opts: { atten_db: 11 }, readings: ["moisture_mv", "moisture_pct"] },
+      { ref: "LED1", driver: "digital-out", pins: { signal: 26 }, opts: { active: "high" } },
+      { ref: "BZ1", driver: "digital-out", pins: { signal: 25 }, opts: { active: "low" } },
+    ],
+    rules: [{ when, then: [{ target: "LED1", action: "on" }, { target: "BZ1", action: "on" }], otherwise: [{ target: "LED1", action: "on" }, { target: "BZ1", action: "on" }] } as never],
+  });
+  async function runWith(when: Record<string, unknown>) {
+    const { api, client, sim, timers } = await connectedRig({ world: sampleWorld() });
+    const events: BoardEvent[] = [];
+    client.on((e) => events.push(e));
+    expect((await api.config_set({ config: base(when) })).ok).toBe(true);
+    expect((await api.mode_set({ mode: "run" })).ok).toBe(true);
+    timers.advance(350);
+    return { events, sim };
+  }
+  it("C-08: a null reading gives state:false, unknown:true and every output of the rule inactive", async () => {
+    const { events, sim } = await runWith({ reading: "U1.moisture_pct", op: "lt", value: 30 });
+    expect(events.filter((e) => e.evt === "rule")).toEqual([expect.objectContaining({ index: 0, state: false, unknown: true })]);
+    expect(sim.drivenLevel(26)).toBe(0); // LED active high: inactive is low
+    expect(sim.drivenLevel(25)).toBe(1); // BZ1 active low: inactive is high
+  });
+  it("C-08: one null among several conditions sets outputs inactive", async () => {
+    const { events, sim } = await runWith({
+      all: [
+        { reading: "U1.moisture_mv", op: "gt", value: 0 },
+        { reading: "U1.moisture_pct", op: "lt", value: 30 },
+      ],
+    });
+    expect(events.filter((e) => e.evt === "rule")).toEqual([expect.objectContaining({ index: 0, state: false, unknown: true })]);
+    expect(sim.drivenLevel(26)).toBe(0);
+    expect(sim.drivenLevel(25)).toBe(1);
+  });
+  it("C-08: any with one false and one null is unknown, outputs inactive", async () => {
+    const { events, sim } = await runWith({
+      any: [
+        { reading: "U1.moisture_mv", op: "lt", value: 0 },
+        { reading: "U1.moisture_pct", op: "lt", value: 30 },
+      ],
+    });
+    expect(events.filter((e) => e.evt === "rule")).toEqual([expect.objectContaining({ index: 0, state: false, unknown: true })]);
+    expect(sim.drivenLevel(26)).toBe(0);
+    expect(sim.drivenLevel(25)).toBe(1);
+  });
+});
+
+describe("C-09 result details", () => {
+  it("C-09: short_scan skips input-only pins as drivers and never lists them stuck", async () => {
+    const world = sampleWorld();
+    world.ties[35] = { type: "ground" };
+    world.ties[36] = { type: "vcc" };
+    const { api, sim } = await connectedRig({ world });
+    const r = await api.short_scan({ pins: [35, 36, 4, 13] });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    for (const p of [35, 36]) {
+      expect(r.res.stuck_low).not.toContain(p);
+      expect(r.res.stuck_high).not.toContain(p);
+    }
+    expect(sim.unsafePins).toEqual([]);
+  });
+  it("C-09: short_scan reports shorts in request order", async () => {
+    const world = sampleWorld();
+    world.shorts = [[13, 4]];
+    const { api } = await connectedRig({ world });
+    const r = await api.short_scan({ pins: [4, 13, 14] });
+    expect(r.ok && r.res.shorts).toEqual([[4, 13]]);
+  });
+  it("C-09: wait_edge.edge_count includes the first edge", async () => {
+    const { api, sim, timers } = await connectedRig({ world: sampleWorld() });
+    const p = api.wait_edge({ pin: 27, pull: "up", edge: "falling", timeout_ms: 2000 });
+    timers.advance(300);
+    sim.pressButton(27);
+    timers.advance(500);
+    const r = await p;
+    expect(r.ok && r.res.edge_seen).toBe(true);
+    expect(r.ok && r.res.edge_count).toBe(1);
+  });
+});
+
+describe("C-15 known limits", () => {
+  it("C-15: a ping 300 ms late in run mode does not trip the maximum + 1 000 ms host timeout", async () => {
+    expect(hostTimeoutMs("ping") - commandMaxMs("ping")).toBe(TIMEOUT_MARGIN_MS);
+    expect(TIMEOUT_MARGIN_MS).toBeGreaterThan(300);
+    const timers = new ManualTimers();
+    const t = new ScriptedTransport();
+    t.autoHello({ mode: "run" });
+    const client = new BridgeClient(t, { timers });
+    const c = client.connect();
+    t.emit(BOOT_LINE);
+    await c;
+    const pending: number[] = [];
+    t.onSend = (line) => {
+      const o = JSON.parse(line) as { id: number; cmd: string };
+      if (o.cmd === "ping") pending.push(o.id);
+    };
+    let result: unknown = "pending";
+    client.request("ping", {}).then((r) => (result = r), (e) => (result = e));
+    timers.advance(commandMaxMs("ping") + 300);
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(t.sent.some((l) => (JSON.parse(l) as { cmd: string }).cmd === "cancel")).toBe(false);
+    t.emit(JSON.stringify({ id: pending[0], ok: true, res: { uptime_ms: 5 } }));
+    for (let i = 0; i < 5; i++) await Promise.resolve();
+    expect(result).toMatchObject({ ok: true, res: { uptime_ms: 5 } });
   });
 });

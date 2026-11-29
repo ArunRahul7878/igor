@@ -392,3 +392,50 @@ TEST(b12_absent_rev_and_title_are_null_in_hello_and_config_get) {
   CHECK(g["res"]["config"]["rev"].isNull() && g["res"]["config"]["title"].isNull());
   CHECK(g["res"]["config"]["plan_hash"] == "h");
 }
+
+// Spec firmware-and-bridge task 1.1: C-08 named natively (the simulator half is in
+// tests/contract/firmware-clarifications.test.ts).
+static const char* kC08 = R"({
+  "plan_hash":"sha256:c08","sample_ms":100,
+  "devices":[
+    {"ref":"U1","driver":"adc","pins":{"signal":34},"opts":{"atten_db":11},"readings":["moisture_mv","moisture_pct"]},
+    {"ref":"LED1","driver":"digital-out","pins":{"signal":26},"opts":{"active":"high"}},
+    {"ref":"BZ1","driver":"digital-out","pins":{"signal":25},"opts":{"active":"low"}}
+  ],
+  "rules":[{"when":WHEN,
+    "then":[{"target":"LED1","action":"on"},{"target":"BZ1","action":"on"}],
+    "otherwise":[{"target":"LED1","action":"on"},{"target":"BZ1","action":"on"}]}]
+})";
+
+static void c08Case(const std::string& when) {
+  Bench b;
+  b.hal.adcMv[34] = 2000;
+  std::string cfg = kC08;
+  cfg.replace(cfg.find("WHEN"), 4, when);
+  storeAndRun(b, cfg);
+  size_t mk = b.mark();
+  CHECK(ok(b.call(R"({"id":1,"cmd":"mode_set","mode":"run"})")));
+  b.run(350000);
+  int rules = 0;
+  for (JsonDocument& e : b.since(mk))
+    if (e["evt"] == "rule") {
+      rules++;
+      CHECK(e["state"] == false);
+      CHECK(e["unknown"] == true);
+    }
+  CHECK_EQ(rules, 1);
+  CHECK_EQ(b.hal.pin[26].outLevel, 0);  // LED1 active high: inactive
+  CHECK_EQ(b.hal.pin[25].outLevel, 1);  // BZ1 active low: inactive
+}
+
+TEST(c08_a_null_reading_gives_unknown_and_inactive_outputs) {
+  c08Case(R"({"reading":"U1.moisture_pct","op":"lt","value":30})");
+}
+
+TEST(c08_one_null_among_several_conditions_sets_outputs_inactive) {
+  c08Case(R"({"all":[{"reading":"U1.moisture_mv","op":"gt","value":0},{"reading":"U1.moisture_pct","op":"lt","value":30}]})");
+}
+
+TEST(c08_any_with_one_false_and_one_null_is_unknown) {
+  c08Case(R"({"any":[{"reading":"U1.moisture_mv","op":"lt","value":0},{"reading":"U1.moisture_pct","op":"lt","value":30}]})");
+}

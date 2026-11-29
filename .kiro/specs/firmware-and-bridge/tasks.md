@@ -23,8 +23,8 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
 
 ## Tasks
 
-- [ ] 1. Contract as met: verify and document (exists: verify and document)
-  - [ ] 1.1 Exists: verify and document CT-01 to CT-22 and C-01 to C-16; add the missing named tests
+- [x] 1. Contract as met: verify and document (exists: verify and document)
+  - [x] 1.1 Exists: verify and document CT-01 to CT-22 and C-01 to C-16; add the missing named tests
     - Files: `tests/contract/firmware-protocol.test.ts`, `tests/contract/firmware-clarifications.test.ts`, `tests/contract/firmware-commands.test.ts`, `tests/contract/firmware-sim-agreement.test.ts`, `firmware/test/test_native/*`.
     - Run every existing contract test and `npm run firmware:test` and confirm each case in Req 1 to 4 has a test that names its id.
     - Add named tests where the Req 3 and 4 tables say "no test id found": C-07 (`no_pullups` still probes with internal pull-ups), C-08 (a `null` reading gives `state:false, unknown:true`; one `null` among several conditions sets every output of the rule inactive, for the Simulator in `tests/contract` and the Firmware natively), C-09 (`short_scan` skips input-only pins as drivers and never lists them stuck; `wait_edge.edge_count` includes the first edge), C-15 (a `ping` 300 ms late in run mode does not trip the maximum + 1 000 ms host timeout).
@@ -32,15 +32,15 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Exported signatures: none new. Test names carry the id, for example `it("C-08: one null among several conditions sets outputs inactive")`.
     - If any test reveals missing behaviour, follow "Contract first" above in this same commit. Do not edit the contract text to fit.
     - _Requirements: 1.1-1.8, 2.1-2.10, 3.1-3.7, 4.1-4.11, 5.1-5.5_
-  - [ ] 1.2 Write the conformance table
+  - [x] 1.2 Write the conformance table
     - File: `docs/contracts/firmware-conformance.md` (new). One row per CT-NN and C-NN: statement, requirement id, test file and test name, side (host, board, both). Rows with a gap found in 1.1 say what was added.
     - Verify that `src/bridge/web-serial-transport.ts` sets DTR and RTS false, filters by `usb_serial.usb_ids` and waits 3 000 ms for `boot`, and that the 4 096 and 12 000 byte limits are tested. Name the proving tests in the table.
     - _Requirements: 1.7, 1.8, 5.4, 26.7_
-  - [ ] 1.3 Exists: verify the existing bridge property tests use `fcParams()` and run at least 500 cases
+  - [x] 1.3 Exists: verify the existing bridge property tests use `fcParams()` and run at least 500 cases
     - Files: `tests/property/bridge-*.property.test.ts` (read; edit only the run count or `fcParams()` use if short of the rule; never loosen a property).
     - `tests/property/bridge-pin-sync.property.test.ts` stays and passes unchanged (Req 18.6).
     - _Requirements: 18.6, 26.5_
-  - [ ] 1.4 Log and commit group 1
+  - [x] 1.4 Log and commit group 1
     - Append the group 1 entry to `docs/kiro-log.md`, including any gap and its contract change.
     - Commit: `test(contract): verify CT and C coverage, add conformance table [spec firmware-and-bridge task 1]`. Push.
     - _Requirements: 26.7_

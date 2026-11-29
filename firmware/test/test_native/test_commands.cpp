@@ -422,3 +422,38 @@ TEST(c03_adc_clipped_uses_the_profile_range_for_each_attenuation) {
   CHECK_EQ(igor_pins::kAdcRangeCount, 4);
   CHECK(b.allSafe());
 }
+
+// Spec firmware-and-bridge task 1.1: C-07 and C-09 named natively.
+TEST(c07_no_pullups_still_probes_with_the_internal_pullups) {
+  Bench b;
+  b.hal.i2c.push_back(mpu());
+  JsonDocument n = b.call(R"({"id":1,"cmd":"i2c_scan","sda":21,"scl":22,"khz":100})");
+  CHECK(n["res"]["bus"] == "no_pullups");
+  CHECK_EQ(n["res"]["found"].size(), (size_t)1);
+  CHECK(n["res"]["found"][0] == "0x68");
+  CHECK(b.allSafe());
+}
+
+TEST(c09_short_scan_never_drives_or_lists_input_only_pins_as_stuck) {
+  Bench b;
+  b.hal.pin[35].ext = 0;
+  b.hal.pin[36].ext = 1;
+  JsonDocument d = b.call(R"({"id":1,"cmd":"short_scan","pins":[35,36,4,13]})");
+  CHECK(ok(d));
+  for (JsonVariantConst v : d["res"]["stuck_low"].as<JsonArrayConst>()) CHECK(v.as<int>() != 35 && v.as<int>() != 36);
+  for (JsonVariantConst v : d["res"]["stuck_high"].as<JsonArrayConst>()) CHECK(v.as<int>() != 35 && v.as<int>() != 36);
+  CHECK_EQ(b.hal.pin[35].outputs, 0u);
+  CHECK_EQ(b.hal.pin[36].outputs, 0u);
+  CHECK(b.allSafe());
+}
+
+TEST(c09_wait_edge_edge_count_includes_the_first_edge) {
+  Bench b;
+  uint64_t t = b.hal.now;
+  b.hal.pin[27].ext = -1;
+  b.hal.pin[27].waveInitial = 1;
+  b.hal.edgeAt(27, t + 200000, 0);
+  JsonDocument d = b.call(R"({"id":1,"cmd":"wait_edge","pin":27,"pull":"up","edge":"falling","timeout_ms":1000})");
+  CHECK(d["res"]["edge_seen"] == true);
+  CHECK_EQ(d["res"]["edge_count"].as<int>(), 1);
+}

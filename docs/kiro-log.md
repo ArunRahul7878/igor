@@ -469,3 +469,12 @@ Built by a Claude Sonnet 5.5 agent (not Kiro), from Kiro's `tasks.md`; Kiro revi
 
 **Result:** 8 task groups, no task run, no code written. Design adds three properties beyond P14 and F1 to F7 (alive only after first reading, plan-hash stability, stage-step shape) and puts simWorldFor in src/lab. Both need Arun's confirmation. Optional markers on property-test sub-tasks removed so the brief's done-when holds.
 
+
+## 2026-11-29 - spec firmware-and-bridge, task group 1 (fb-1)
+
+Built by a Claude Opus 5.5 agent (not Kiro), from Kiro's `tasks.md`.
+
+- Ran every contract test and `npm run firmware:test`. Added the named tests the requirement tables lacked: C-07 (a `no_pullups` bus is still probed), C-08 (a `null` reading gives `state:false, unknown:true`; one `null` under `all`, and a false plus a `null` under `any`, set every output of the rule inactive), C-09 (`short_scan` never drives input-only pins nor lists them stuck; shorts in request order; `wait_edge.edge_count` includes the first edge), C-15 (a run-mode `ping` answered 300 ms late does not trip maximum + 1 000 ms), each on the simulator in `tests/contract/firmware-clarifications.test.ts` and natively in `test_runtime.cpp` / `test_commands.cpp` (81 native tests, was 75). The CT-14 50 µs bound was already a native test. Added a boot-wait test (3 000 ms before `hello`) to `src/bridge/web-serial-transport.test.ts`.
+- No test showed missing behaviour, so no contract change; `proto` 1, `proto_minor` 1 unchanged. Noted in the table: the simulator's world finds no device above 100 kHz on a bus without external pull-ups (a world-model choice), the firmware probes at the requested `khz`.
+- `bridge-codec.property.test.ts`: the outer loop of "a result with any required field removed is refused" ran 60 cases without `fcParams()`; it now uses `fcParams()`. Other bridge properties already did.
+- `docs/contracts/firmware-conformance.md`: one row per CT and C id with its proving tests. Nothing has run on a real board; board-side rows are the native build against a fake HAL.

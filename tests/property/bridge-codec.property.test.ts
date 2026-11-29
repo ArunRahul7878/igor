@@ -105,7 +105,8 @@ describe("codec round trip (property)", () => {
           { numRuns: 20 },
         ),
       ),
-      { numRuns: 60 },
+      // Spec firmware-and-bridge task 1.3: the outer property now uses fcParams() (500-run floor; was 60).
+      fcParams(),
     );
   });
 

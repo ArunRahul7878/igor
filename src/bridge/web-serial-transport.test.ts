@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BridgeClient } from "./client";
+import { BOOT_WAIT_MS } from "./protocol";
 import { WebSerialTransport, requestBoardPort, webSerialSupported } from "./web-serial-transport";
 import type { SerialPortLike } from "./web-serial-transport";
 
@@ -74,6 +75,43 @@ describe("WebSerialTransport", () => {
     const hello = JSON.parse(f.written.at(-1)!) as { id: number };
     f.send(`${JSON.stringify({ id: hello.id, ok: true, res: { fw: "igor", fw_version: "0.1.0", proto: 1, proto_minor: 0, board: "b", chip: "c", mac: "m", mode: "test", reset_reason: "poweron", uptime_ms: 1, caps: ["ping"], config: null } })}\n`);
     expect(await c).toMatchObject({ status: "ready", caps: ["ping"] });
+    await client.close();
+  });
+});
+
+describe("boot wait (Req 1.7, spec firmware-and-bridge task 1.2)", () => {
+  it("waits 3 000 ms for boot before it sends hello", async () => {
+    let now = 0;
+    const due: { at: number; fn: () => void }[] = [];
+    const timers = {
+      now: () => now,
+      setTimeout: (fn: () => void, ms: number) => { const t = { at: now + ms, fn }; due.push(t); return t as unknown as ReturnType<typeof setTimeout>; },
+      clearTimeout: (h: unknown) => { const i = due.indexOf(h as never); if (i >= 0) due.splice(i, 1); },
+    };
+    const advance = (ms: number) => {
+      const end = now + ms;
+      for (;;) {
+        due.sort((a, b) => a.at - b.at);
+        const next = due[0];
+        if (next === undefined || next.at > end) break;
+        due.shift();
+        now = next.at;
+        next.fn();
+      }
+      now = end;
+    };
+    const f = fakePort();
+    const t = await WebSerialTransport.open(f.port);
+    const client = new BridgeClient(t, { timers } as never);
+    void client.connect().catch(() => undefined);
+    await tick();
+    advance(BOOT_WAIT_MS - 1);
+    await tick();
+    expect(f.written.filter((l) => l.includes('"hello"'))).toHaveLength(0);
+    advance(1);
+    await tick();
+    expect(f.written.filter((l) => l.includes('"hello"'))).toHaveLength(1);
+    expect(BOOT_WAIT_MS).toBe(3_000);
     await client.close();
   });
 });
