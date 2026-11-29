@@ -106,6 +106,8 @@ export interface BreadboardViewProps {
    * (its position in `wires`, from 1); everything placed earlier is drawn faint.
    */
   emphasis?: { wires: string[]; parts: string[] };
+  /** Workbench: extra marks drawn on top, in drawing units (ghosts, highlights). */
+  extra?: ReactNode;
 }
 
 // ---------------------------------------------------------------------------
@@ -782,7 +784,7 @@ const STYLE = `
 `;
 
 export function BreadboardView(props: BreadboardViewProps) {
-  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title, onHoleTap, emphasis } = props;
+  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title, onHoleTap, emphasis, extra } = props;
   const faintPart = (ref: string) => emphasis !== undefined && !emphasis.parts.includes(ref);
   const detail = overview === undefined;
   const uid = useId().replace(/:/g, "");
@@ -916,7 +918,7 @@ export function BreadboardView(props: BreadboardViewProps) {
       </defs>
       <rect x={0} y={0} width={frame.w} height={frame.h} fill={INK.bench} />
       <clipPath id={clipId}><rect x={0} y={0} width={frame.w} height={frame.h} /></clipPath>
-      <g clipPath={`url(#${clipId})`}><g className="bb-cam" style={camStyle}>{content}</g></g>
+      <g clipPath={`url(#${clipId})`}><g className="bb-cam" style={camStyle}>{content}{extra}</g></g>
           </svg>
   );
 }
