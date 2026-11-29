@@ -29,7 +29,7 @@ function withPin(label: string, edit: (p: IGORBoardProfile["pins"][number]) => v
 }
 
 /** Example plans whose cards carry every value the board needs. */
-const COMPLETE = ["blink-button", "dual-mpu6050", "plant-alarm", "weather-station"];
+const COMPLETE = ["blink-button", "dual-mpu6050", "plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider", "weather-station"];
 
 describe("runConfigFor", () => {
   it("every buildable example plan is either a config or names the card gap", () => {

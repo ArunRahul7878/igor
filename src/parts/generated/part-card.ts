@@ -110,6 +110,10 @@ level: ("high" | "low")
 pulse_min_us?: number
 pulse_max_us?: number
 timeout_us?: number
+/**
+ * Microseconds of echo per unit of the reading (58 for centimetres on an HC-SR04). The board will not invent it.
+ */
+us_per_unit?: number
 max_hz?: number
 note?: string
 } | {
@@ -207,6 +211,14 @@ unit: ("ohm" | "V" | "mV" | "mA")
 state: ("open" | "continuity" | "no-continuity")
 }
 }
+/**
+ * Variant ids this check applies to. Absent: every variant. A check whose pins a variant does not have names only the variants that do have them.
+ * 
+ * @minItems 1
+ * 
+ * Items: Lower-case kebab-case identifier. Equals the file name without .json.
+ */
+variants?: [string, ...(string)[]]
 /**
  * Something the user does while measuring, e.g. hold the button down.
  */
@@ -979,6 +991,28 @@ rows_same: number
 rows_other: number
 }[]
 })
+/**
+ * Arduino code for this variant, used instead of the card's code when the plan chooses it. Needed when the variant's pins differ from the card's.
+ */
+code?: {
+library: (null | {
+/**
+ * Name in the Arduino Library Manager.
+ */
+name: string
+include: string
+url?: string
+depends_on?: string[]
+})
+/**
+ * Arduino code. {{pin.<PIN_ID>}} becomes the GPIO number that drives or reads that pin in the plan (through any driver or divider the rules added); {{ref}} becomes the part ref in lower case.
+ */
+snippet: {
+globals: string
+setup: string
+loop: string
+}
+}
 }
 export interface Pin {
 /**

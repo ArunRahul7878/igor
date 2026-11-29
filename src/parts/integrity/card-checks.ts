@@ -222,14 +222,14 @@ const expectByVariantKeysExist: IntegrityCheck = {
     for (const { fileName, card } of cards(library)) {
       const variantIds = new Set((card.variants ?? []).map((variant) => variant.id));
       card.checks.meter.forEach((meter, index) => {
-        for (const key of Object.keys(meter.expect_by_variant ?? {})) {
+        for (const key of [...Object.keys(meter.expect_by_variant ?? {}), ...(meter.variants ?? [])]) {
           if (!variantIds.has(key)) {
             issues.push(
               issue(
                 "expect-by-variant-keys-exist",
                 fileName,
                 `/checks/meter/${index}/expect_by_variant/${seg(key)}`,
-                `expect_by_variant key "${key}" is not a variant id of this card.`,
+                `Variant "${key}" named by a meter check (expect_by_variant or variants) is not a variant id of this card.`,
                 key,
               ),
             );

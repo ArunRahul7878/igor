@@ -147,6 +147,12 @@
           "minProperties": 1,
           "additionalProperties": { "$ref": "#/$defs/expectation" }
         },
+        "variants": {
+          "description": "Variant ids this check applies to. Absent: every variant. A check whose pins a variant does not have names only the variants that do have them.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/id" }
+        },
         "user_action": {
           "description": "Something the user does while measuring, e.g. hold the button down.",
           "type": "string"

@@ -92,13 +92,12 @@ describe("stageCheckSteps", () => {
     const r = stageCheckSteps(guide, 2, plan, library, profile);
     expect(r).toEqual({ ok: false, problems: [expect.objectContaining({ code: "STAGE_STEP_UNKNOWN_COMMAND", card: "led-5mm", ref: "LED1" })] });
   });
-  it("each example plan's stages, deep-equal on repeat; a card gap stops the steps with the card named", () => {
+  it("each example plan's stages, deep-equal on repeat; every stage has steps now the cards carry their values", () => {
     for (const { name, plan, guide } of buildableExamples()) {
       guide.stages.forEach((_, i) => {
         const a = stageCheckSteps(guide, i, plan, library, profile);
         expect(a).toEqual(stageCheckSteps(structuredClone(guide), i, structuredClone(plan), library, profile));
-        if (name.startsWith("ultrasonic")) expect(!a.ok && a.problems[0]!.field).toBe("us_per_unit");
-        else expect(a.ok, `${name} stage ${i}`).toBe(true);
+        expect(a.ok, `${name} stage ${i}`).toBe(true);
       });
     }
   });

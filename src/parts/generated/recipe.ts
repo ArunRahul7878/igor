@@ -127,6 +127,14 @@ state: ("open" | "continuity" | "no-continuity")
 }
 }
 /**
+ * Variant ids this check applies to. Absent: every variant. A check whose pins a variant does not have names only the variants that do have them.
+ * 
+ * @minItems 1
+ * 
+ * Items: Lower-case kebab-case identifier. Equals the file name without .json.
+ */
+variants?: [string, ...(string)[]]
+/**
  * Something the user does while measuring, e.g. hold the button down.
  */
 user_action?: string

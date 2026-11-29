@@ -328,6 +328,10 @@
         "footprint": {
           "description": "Breadboard holes of this variant's pins. The card's physical.footprint describes the default variant only. Added by spec 3 (planner).",
           "$ref": "#/$defs/footprint"
+        },
+        "code": {
+          "description": "Arduino code for this variant, used instead of the card's code when the plan chooses it. Needed when the variant's pins differ from the card's.",
+          "$ref": "#/properties/code/oneOf/1"
         }
       }
     },
@@ -570,6 +574,7 @@
             "pulse_min_us": { "type": "number" },
             "pulse_max_us": { "type": "number" },
             "timeout_us": { "type": "number" },
+            "us_per_unit": { "description": "Microseconds of echo per unit of the reading (58 for centimetres on an HC-SR04). The board will not invent it.", "type": "number", "exclusiveMinimum": 0 },
             "max_hz": { "type": "number" },
             "note": { "type": "string" }
           }

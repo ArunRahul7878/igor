@@ -900,7 +900,7 @@
           "ref": "BZ1",
           "text": "Before the buzzer goes in, read the labels printed on it and do the checks on the part alone.",
           "gate_ids": [
-            "card:BZ1:not-shorted",
+            "card:BZ1:not-shorted-module",
             "imported-supply-ground:BZ1.VCC",
             "label-confirm:BZ1"
           ]
@@ -908,7 +908,7 @@
         {
           "id": "S1.3",
           "kind": "gate",
-          "gate_id": "card:BZ1:not-shorted"
+          "gate_id": "card:BZ1:not-shorted-module"
         },
         {
           "id": "S1.4",
@@ -2423,35 +2423,35 @@
       "required": false
     },
     {
-      "id": "card:BZ1:not-shorted",
+      "id": "card:BZ1:not-shorted-module",
       "ref": "BZ1",
       "phase": "part-alone",
       "kind": "resistance",
       "source": "gates",
-      "title": "Buzzer is not a dead short",
-      "text": "Set the meter to ohms (Ω) with the buzzer on its own and touch the red probe to the buzzer's POS pin and the black probe to the buzzer's NEG pin: it should read more than 30 Ω; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "title": "Buzzer module is not a dead short",
+      "text": "Set the meter to ohms (Ω) with the buzzer on its own and touch the red probe to the buzzer's VCC pin and the black probe to the buzzer's GND pin: it should read more than 30 Ω; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": null,
       "black": null,
-      "red_probe": "pin:POS",
-      "black_probe": "pin:NEG",
-      "red_node": "part:BZ1.POS",
-      "black_node": "part:BZ1.NEG",
+      "red_probe": "pin:VCC",
+      "black_probe": "pin:GND",
+      "red_node": "part:BZ1.VCC",
+      "black_node": "part:BZ1.GND",
       "expect": {
         "min": 30,
         "max": 100000000,
         "unit": "ohm"
       },
       "user_action": null,
-      "why": "A shorted buzzer would overload its driver.",
+      "why": "A shorted module would pull the 3V3 rail to ground. Same bound as the bare buzzer's check; the module's own value is a hand check.",
       "requires_reading": true,
       "protects_against": [
         "broken-part"
       ],
       "if_fail": [
         {
-          "reading": "Under 20 ohm and steady",
-          "likely": "This may be a passive buzzer (a bare coil reads about 16 ohm).",
-          "fix": "Check the underside. If you can see a green board it is passive; choose the passive buzzer part."
+          "reading": "Under 30 ohm and steady",
+          "likely": "A damaged module, or the pins are not VCC and GND as labelled.",
+          "fix": "Read the labels on the module and try another one. Do not power it."
         }
       ],
       "fault_signature": [],

@@ -573,7 +573,12 @@ class GateGenerator {
 
   private cardMeterGates(part: ResolvedPart, card: IGORPartCard): void {
     const variant = part.variantId ?? this.defaultVariantId(card);
+    const pinIds = new Set(part.pins.map((p) => p.id));
     for (const m of card.checks.meter) {
+      // A check names the variants it applies to; and never a pin the placed variant does not have
+      // (the planner would send the person to probe a pin that is not on their part).
+      if (m.variants !== undefined && (variant === null || !m.variants.includes(variant))) continue;
+      if ([m.red, m.black].some((p) => p.startsWith("pin:") && part.pins.length > 0 && !pinIds.has(p.slice("pin:".length)))) continue;
       const byVariant = variant === null ? undefined : m.expect_by_variant?.[variant];
       let expect: Expect | undefined = byVariant ?? m.expect;
       if (expect !== undefined && m.mode === "dc-voltage") expect = this.widenForAdc(card, m.red, expect);

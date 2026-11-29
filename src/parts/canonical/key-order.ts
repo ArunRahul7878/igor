@@ -55,7 +55,7 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
   },
   "common/meterCheck": {
     object: {
-      keys: ["id", "title", "phase", "mode", "red", "black", "expect", "expect_by_variant", "user_action", "why", "protects_against", "if_fail"],
+      keys: ["id", "title", "phase", "mode", "red", "black", "expect", "expect_by_variant", "variants", "user_action", "why", "protects_against", "if_fail"],
       props: {
         expect: { ref: "common/expectation" },
         expect_by_variant: { object: { keys: [], extra: { ref: "common/expectation" } } },
@@ -156,7 +156,7 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
       },
       {
         object: {
-          keys: ["type", "pulse_kind", "output_type", "trigger", "pulse_min_us", "pulse_max_us", "timeout_us", "max_hz", "note"],
+          keys: ["type", "pulse_kind", "output_type", "trigger", "pulse_min_us", "pulse_max_us", "timeout_us", "us_per_unit", "max_hz", "note"],
           tags: { type: "pulse" },
           props: {
             trigger: { object: { keys: ["pin", "pulse_us", "level"] } },
@@ -203,10 +203,19 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
   },
   "part-card/variant": {
     object: {
-      keys: ["id", "name", "how_to_tell", "default", "pin_order", "pins", "electrical", "interface", "recipes", "notes", "footprint"],
+      keys: ["id", "name", "how_to_tell", "default", "pin_order", "pins", "electrical", "interface", "recipes", "notes", "footprint", "code"],
       props: {
         pins: { array: { ref: "part-card/pin" } },
         footprint: { ref: "part-card/footprint" },
+        code: {
+          object: {
+            keys: ["library", "snippet"],
+            props: {
+              library: { object: { keys: ["name", "include", "url", "depends_on"] } },
+              snippet: { object: { keys: ["globals", "setup", "loop"] } },
+            },
+          },
+        },
       },
     },
   },

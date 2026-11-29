@@ -104,6 +104,26 @@
           "safety": false,
           "done": false,
           "result": null
+        },
+        {
+          "id": "internal-power-pins-unpowered",
+          "what": "What the board's power pins read to each other with nothing connected, on continuity and on resistance. The Virtual Lab's board-short checks (3V3 to GND, 5V to GND) wait for this.",
+          "how": "USB unplugged, nothing wired to the board. For each pair 3V3 and GND, VIN and GND, 3V3 and VIN: meter on continuity, then on resistance; red on the first pin, black on the second, write it down, then swap the probes.",
+          "expect": "Write down all twelve readings. A board that beeps between 3V3 and GND, or reads under about 50 ohm, is faulty. Do not guess the others.",
+          "affects": ["power.internal_paths.regulator_path", "power.internal_paths.vin_diode"],
+          "safety": true,
+          "done": false,
+          "result": null
+        },
+        {
+          "id": "internal-en-pin",
+          "what": "What the EN pin reads to GND and to 3V3 with nothing connected.",
+          "how": "USB unplugged, nothing wired. Meter on resistance, then on continuity. Red on EN, black on GND, then swap; red on EN, black on 3V3, then swap.",
+          "expect": "Write down all the readings. EN has a pull-up and a capacitor on most boards; do not guess.",
+          "affects": ["power.internal_paths.isolated"],
+          "safety": false,
+          "done": false,
+          "result": null
         }
       ]
     },

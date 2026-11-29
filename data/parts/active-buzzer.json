@@ -125,6 +125,14 @@
             "d_half": "same"
           }
         ]
+      },
+      "code": {
+        "library": null,
+        "snippet": {
+          "globals": "const int {{ref}}_pin = {{pin.IO}};",
+          "setup": "pinMode({{ref}}_pin, OUTPUT);\ndigitalWrite({{ref}}_pin, HIGH);",
+          "loop": "digitalWrite({{ref}}_pin, LOW);\ndelay(150);\ndigitalWrite({{ref}}_pin, HIGH);\ndelay(850);"
+        }
       }
     }
   ],
@@ -267,6 +275,9 @@
           "max": 100000000,
           "unit": "ohm"
         },
+        "variants": [
+          "bare-5v"
+        ],
         "why": "A shorted buzzer would overload its driver.",
         "protects_against": [
           "broken-part"
@@ -276,6 +287,33 @@
             "reading": "Under 20 ohm and steady",
             "likely": "This may be a passive buzzer (a bare coil reads about 16 ohm).",
             "fix": "Check the underside. If you can see a green board it is passive; choose the passive buzzer part."
+          }
+        ]
+      },
+      {
+        "id": "not-shorted-module",
+        "title": "Buzzer module is not a dead short",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "variants": [
+          "module-low-trigger"
+        ],
+        "why": "A shorted module would pull the 3V3 rail to ground. Same bound as the bare buzzer's check; the module's own value is a hand check.",
+        "protects_against": [
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the pins are not VCC and GND as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
           }
         ]
       }
@@ -449,6 +487,18 @@
           "physical.footprint.covers"
         ],
         "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "module-pins-unpowered",
+        "what": "What the module's three pins read to each other with nothing connected and USB unplugged.",
+        "how": "Module on its own, nothing wired. Meter on resistance, then on diode. For each pair VCC and GND, VCC and I/O, I/O and GND: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twelve readings (six on resistance, six on diode). The Virtual Lab assumes a healthy module reads open (OL) between VCC and GND in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter",
+          "variants.module-low-trigger"
+        ],
         "done": false,
         "result": null
       }

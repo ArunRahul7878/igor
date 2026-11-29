@@ -97,7 +97,9 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
       problems.push(problem("SKETCH_NO_CODE", `The card for ${card.identity.name} has no Arduino code yet, so IGOR cannot write a sketch for ${entry.ref}.`, { ref: entry.ref, card: card.id, field: "code" }));
       continue;
     }
-    const lib = card.code.library;
+    // A variant with pins of its own may carry its own code (the card's names the default variant's pins).
+    const code = card.variants?.find((v) => v.id === part.variantId)?.code ?? card.code;
+    const lib = code.library;
     if (lib !== null && lib !== undefined && !includes.includes(lib.include)) includes.push(lib.include);
     const fill = (text: string | undefined): string | null => {
       if (text === undefined) return "";
@@ -112,7 +114,7 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
       });
       return bad ? null : out;
     };
-    const snip = card.code.snippet as { globals?: string; setup?: string };
+    const snip = code.snippet as { globals?: string; setup?: string };
     const g = fill(snip.globals);
     const s = fill(snip.setup);
     if (g === null || s === null) continue;

@@ -324,6 +324,17 @@
         ],
         "done": false,
         "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the sensor's three pins read to each other with nothing connected and USB unplugged.",
+        "how": "Sensor on its own, nothing wired. Meter on resistance, then on diode. For each pair VCC and GND, VCC and AOUT, AOUT and GND: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twelve readings. The Virtual Lab assumes a healthy sensor reads open (OL) between VCC and GND in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
       }
     ]
   },

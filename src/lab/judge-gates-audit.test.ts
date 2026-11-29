@@ -48,8 +48,8 @@ describe("judge builds: gates that touch a board pin (task 4.2)", () => {
     const byWhy = (re: RegExp) => blocked.filter((r) => re.test(r.note)).map((r) => r.gateId);
     // 1. The board: 3V3 to GND (before any module is on the board) needs regulator_path (power.internal_paths).
     expect(byWhy(/esp32-devkit-v1-30pin/)).toEqual(["board-short:3V3"]);
-    // 2. The planner's part-alone gate for BZ1 probes POS and NEG, pins the plan's variant (module-low-trigger) does not have.
-    expect(byWhy(/not a pin of that part/)).toEqual(["card:BZ1:not-shorted"]);
+    // 2. No gate names a pin the placed variant lacks (the buzzer gate is now the module's own, VCC/GND).
+    expect(byWhy(/not a pin of that part/)).toEqual([]);
     // 3. Parts with no lab model: the buzzer module and the soil sensor have no internal-path facts on their cards.
     const noModel = byWhy(/no electrical model of/);
     expect(noModel.length).toBeGreaterThan(10);

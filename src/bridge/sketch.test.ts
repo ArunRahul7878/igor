@@ -50,11 +50,10 @@ describe("sketchFor", () => {
     const lib = withCard("push-button", (c) => (c.code = null as never));
     expect(sketchFor(plan, guide, lib, profile)).toEqual({ ok: false, problems: [expect.objectContaining({ code: "SKETCH_NO_CODE", card: "push-button", ref: "SW1" })] });
   });
-  it("plant-alarm: the buzzer card's code names a pin the module variant does not have, so no sketch (card gap)", () => {
+  it("plant-alarm: the buzzer module variant's own code names only its pins, so a sketch exists", () => {
     const { plan, guide } = get("plant-alarm");
     const r = sketchFor(plan, guide, library, profile);
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.problems).toEqual([expect.objectContaining({ code: "SKETCH_PIN_UNKNOWN", card: "active-buzzer", pin: "POS", ref: "BZ1" })]);
+    expect(r.ok).toBe(true);
   });
   it("each example plan: a sketch, or problems that name what is missing; deep-equal on repeat", () => {
     const outcome: Record<string, string> = {};
@@ -66,7 +65,7 @@ describe("sketchFor", () => {
     expect(outcome).toEqual({
       "blink-button": "ok",
       "dual-mpu6050": "ok",
-      "plant-alarm": "SKETCH_PIN_UNKNOWN",
+      "plant-alarm": "ok",
       "ultrasonic-distance": "SKETCH_RULE_UNSUPPORTED",
       "ultrasonic-no-divider": "SKETCH_RULE_UNSUPPORTED",
       "weather-station": "SKETCH_RULE_UNSUPPORTED",

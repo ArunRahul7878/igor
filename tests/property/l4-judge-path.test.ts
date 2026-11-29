@@ -20,7 +20,7 @@ import { rigNamed } from "../helpers/lab-rig";
 const BLOCKED_BLINK = ["polarity:LED1"];
 const BLOCKED_PLANT = [
   "board-short:3V3",
-  "card:BZ1:not-shorted",
+  "card:BZ1:not-shorted-module",
   "imported-supply-ground:BZ1.VCC",
   "rail-none:BZ1.VCC:5V",
   "sig-none:BZ1.IO:D25:3V3",
