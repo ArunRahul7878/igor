@@ -1,0 +1,19 @@
+{
+  "codes": [
+    "RULES_BLOCKED"
+  ],
+  "problems": [
+    {
+      "code": "RULES_BLOCKED",
+      "severity": "blocker",
+      "refs": [
+        "DS1"
+      ],
+      "endpoints": [],
+      "message": "IGOR's rule check found a problem to fix before it can write a guided build: SSD1306 OLED display, 0.96 inch, 128x64, I2C comes in versions with different pins. Look at yours and choose: gnd-vcc-scl-sda (Reading the header labels left to right with the display facing you: GND VCC SCL SDA.); vcc-gnd-scl-sda (Reading the header labels left to right with the display facing you: VCC GND SCL SDA.).",
+      "reason": "Rule check blockers: VARIANT_UNCONFIRMED.",
+      "rule": "planner:entry",
+      "fix": null
+    }
+  ]
+}

@@ -13,6 +13,7 @@
     "generate:types": "tsx scripts/generate-types.ts",
     "generate:library": "tsx scripts/gen-library-index.ts",
     "validate:data": "tsx scripts/validate-data.ts",
+    "guide:print": "tsx scripts/guide-print.ts",
     "firmware:pins": "tsx scripts/gen-firmware-pins.ts",
     "firmware:test": "bash scripts/firmware-test.sh",
     "firmware:build": "tsx scripts/firmware-build.ts"

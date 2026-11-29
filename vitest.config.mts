@@ -9,6 +9,7 @@ export default defineConfig({
     environment: "node",
     include: [
       "src/**/*.test.ts",
+      "scripts/**/*.test.ts",
       "tests/property/**/*.test.ts",
       "tests/contract/**/*.test.ts",
       "tests/fixtures/**/*.test.ts",

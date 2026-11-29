@@ -246,24 +246,24 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(planner): add words, assembly, replay, planBuild, and properties 2, 12, 15 [spec planner task 6]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 1.1 to 1.7, 12.1 to 12.3, 13.1 to 13.5, 14.1 to 14.5, 16.1 to 16.5_
 
-- [ ] 7. Fixtures and the print command
-  - [ ] 7.1 Generate and store the guide fixtures
+- [x] 7. Fixtures and the print command
+  - [x] 7.1 Generate and store the guide fixtures
     - Write a one-off Vitest test `tests/fixtures/guides/generate.fixtures.test.ts` (or reuse an existing fixture-writing pattern from spec 2 if one exists) that, for `plant-alarm.igor.json` and `ultrasonic-distance.igor.json`, calls `planBuild`, serializes the guide with `serializeDocument(guide, "build-guide")`, and writes it to `tests/fixtures/guides/plant-alarm.guide.json` / `ultrasonic-distance.guide.json` only if the file does not already match (first run creates it; the test then asserts byte-equality against the stored file on every subsequent run, per Requirement 17.5).
     - For `ultrasonic-no-divider.igor.json`: call `acceptFixes` first, then `planBuild` on the fixed plan; store the guide as `tests/fixtures/guides/ultrasonic-no-divider.guide.json`.
     - For `weather-station.igor.json` as stored: call `planBuild`, store the blocked result's `{ codes, problems: problems.map(p => p.code) }` (or the full problem objects, whichever the test needs to compare byte-for-byte) as `tests/fixtures/guides/weather-station.blocked.json`.
     - For a copy of `weather-station.igor.json` with DS1's `variant` set to the card's default variant id (built in the test, not written to `data/`): call `planBuild`, store the guide as `tests/fixtures/guides/weather-station-variant-set.guide.json`, with the variant-set fact noted in the file name as the requirement asks.
     - _Requirements: 17.1, 17.2, 17.3, 17.4, 17.5_
 
-  - [ ] 7.2 Implement `npm run guide:print`
+  - [x] 7.2 Implement `npm run guide:print`
     - Add `"guide:print": "tsx scripts/guide-print.ts"` to `package.json`.
     - Write `scripts/guide-print.ts`: load the library the same way `scripts/validate-data.ts` does, read the plan file from `process.argv[2]`, call `planBuild`; on `{ ok: true }` print every Stage's title, each Step's text, and each Gate's phase/probe text/expected reading/fault signature, plus the wire list with colours and length classes (Requirement 17.8); on `{ ok: false }` print every problem's code and message and `process.exit(1)` (Requirement 17.7).
     - _Requirements: 17.6, 17.7, 17.8_
 
-  - [ ] 7.3 Write a unit test for the print command
+  - [x] 7.3 Write a unit test for the print command
     - `scripts/guide-print.test.ts`: run the script (via `child_process.execFileSync` with `tsx`, or by importing and calling an exported `main(argv)` function directly — prefer the latter to keep the test fast) against `plant-alarm.igor.json` and assert the output contains every Stage title and at least one Gate's expected-reading text; against `weather-station.igor.json` and assert a non-zero exit code and the `VARIANT_UNCONFIRMED` code in the output.
     - _Requirements: 17.6, 17.7, 17.8_
 
-  - [ ] 7.4 Checkpoint — gate, commit, push
+  - [x] 7.4 Checkpoint — gate, commit, push
     - Run the full gate, including the new fixture test and `npm run guide:print -- data/plans/examples/plant-alarm.igor.json` printed once manually to confirm readable output. Commit `feat(planner): add guide fixtures and the guide:print command [spec planner task 7]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 17.1 to 17.8_
 
