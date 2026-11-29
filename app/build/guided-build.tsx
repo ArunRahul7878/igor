@@ -1191,7 +1191,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
     const pin = boardPinAt(hole, pins);
     return pin === null ? null : <span className="ml-1 font-sans text-[13px] font-semibold text-[#9fc7ff]">({pin.label})</span>;
   };
-  const emphasis = { wires: page.wires.map((w) => w.wire.id), parts: page.parts.map((p) => p.part.ref) };
+  const emphasis = { wires: page.wires.map((w) => w.wire.id), parts: page.parts.map((p) => p.part.ref), board: page.boardStep !== null };
   const drawing = (box: Box, i: number) => (
     <div key={i} className="relative w-full overflow-hidden rounded-xl border border-[#2a322e] bg-[#151a18]" style={{ aspectRatio: `${box.w} / ${box.h}` }}>
       <BreadboardView guide={guide} profile={profile} library={context.library}

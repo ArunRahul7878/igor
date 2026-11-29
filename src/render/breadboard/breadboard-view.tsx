@@ -106,7 +106,7 @@ export interface BreadboardViewProps {
    * A stage page: what this stage adds, drawn full strength with each wire's number on it
    * (its position in `wires`, from 1); everything placed earlier is drawn faint.
    */
-  emphasis?: { wires: string[]; parts: string[] };
+  emphasis?: { wires: string[]; parts: string[]; board?: boolean };
   /** Regions of the scene the page shows (its crops): wire numbers go inside one of them. */
   numberZones?: Box[];
   /** Workbench: extra marks drawn on top, in drawing units (ghosts, highlights). */
@@ -720,7 +720,7 @@ export function boardPinAt(hole: string, pins: readonly PlacedPin[]): PlacedPin 
  * an end in a board pin's strip is tagged with the pin ("D26"), and an end
  * outside this crop gets a tag at the crop's edge saying where the wire goes.
  */
-function WireEnds({ wire, path, pins, camera }: { wire: WirePlacement; path: Point[]; pins: PlacedPin[]; camera: Box }) {
+function WireEnds({ wire, path, pins, camera, numbers }: { wire: WirePlacement; path: Point[]; pins: PlacedPin[]; camera: Box; numbers: Point[] }) {
   const tags: { p: Point; text: string; edge: boolean }[] = [];
   const ends = [wire.from, wire.to];
   const exit = exitPoint(path, camera, 2);
@@ -740,7 +740,10 @@ function WireEnds({ wire, path, pins, camera }: { wire: WirePlacement; path: Poi
         const x = Math.min(Math.max(t.p.x - w / 2, camera.x + 1), camera.x + camera.w - w - 1);
         // Above the end, or below it near the crop's top (the row letters sit there).
         const above = t.p.y - h - 3.5 >= camera.y + 11;
-        const y = Math.min(Math.max(t.p.y + (t.edge || !above ? 3.5 : -h - 3.5), camera.y + 11), camera.y + camera.h - h - 1);
+        let y = Math.min(Math.max(t.p.y + (t.edge || !above ? 3.5 : -h - 3.5), camera.y + 11), camera.y + camera.h - h - 1);
+        // Off any wire number: step down (or up at the bottom) until clear.
+        const hits = (yy: number) => numbers.some((n) => n.x > x - 8 && n.x < x + w + 8 && n.y > yy - 8 && n.y < yy + h + 8);
+        for (let k = 0; k < 4 && hits(y); k++) y = y + h + 9 > camera.y + camera.h ? y - h - 9 : y + h + 9;
         return (
           <g key={k}>
             <rect x={x} y={y} width={w} height={h} rx={2} fill={t.edge ? wireHex(wire) : "#13263b"} stroke="#ffffff" strokeWidth={0.6} />
@@ -892,6 +895,8 @@ export function BreadboardView(props: BreadboardViewProps) {
   const uid = useId().replace(/:/g, "");
   const clipId = `bb-frame-${uid}`;
   const blurId = `bb-blur-${uid}`;
+  const fadeId = `bb-fade-${uid}`;
+  const fadeBlurId = `bb-fadeblur-${uid}`;
   const grid = gridOf(profile);
   const pins = scene.devkit === null ? [] : placeDevkit(profile, scene.devkit);
   const used = new Set<string>([
@@ -934,6 +939,10 @@ export function BreadboardView(props: BreadboardViewProps) {
     return <GenericPart part={p} library={library} current={isCur} name={p.name ?? card?.identity.name.split(/,| \(/)[0] ?? p.ref} layer="body" />;
   };
   const wireNo = new Map((emphasis?.wires ?? []).map((id, i) => [id, i + 1]));
+  const cutByCamera = (p: PartPlacement): boolean => {
+    const b = bodyBox(p, guide, library);
+    return b !== null && (b.x < camera.x || b.y < camera.y || b.x + b.w > camera.x + camera.w || b.y + b.h > camera.y + camera.h);
+  };
   // Wires go round the bodies they would cross; numbers sit where the background is clear.
   const bodies = scene.parts.map((p) => bodyBox(p, guide, library)).filter((b): b is Box => b !== null);
   const paths = new Map<string, Point[]>();
@@ -963,21 +972,24 @@ export function BreadboardView(props: BreadboardViewProps) {
         return <rect key={b} x={box.x + 2} y={box.y + 2} width={box.w - 4} height={box.h - 4} rx={4}
           fill="none" stroke={INK.accent} strokeWidth={2.4} className="bb-glow" />;
       })}
+      {/* A part this crop cuts fades out toward the crop's edge, so it never looks cut; parts placed earlier are faint. */}
       {scene.parts.map((p) => (
-        <g key={p.ref} opacity={faintPart(p.ref) ? 0.4 : 1}>{partBody(p)}</g>
+        <g key={p.ref} opacity={faintPart(p.ref) ? 0.4 : 1} mask={emphasis !== undefined && cutByCamera(p) ? `url(#${fadeId})` : undefined}>{partBody(p)}</g>
       ))}
       {pins.length > 0 && (
-        <Devkit pins={pins} profile={profile} current={cur?.kind === "devkit"} usbPlugged={scene.usbPlugged} detail={detail} pulse={false} />
+        <g mask={emphasis !== undefined && emphasis.board !== true ? `url(#${fadeId})` : undefined}>
+          <Devkit pins={pins} profile={profile} current={cur?.kind === "devkit"} usbPlugged={scene.usbPlugged} detail={detail} pulse={false} />
+        </g>
       )}
       {scene.usbPlugged && pins.length > 0 && <UsbCable pins={pins} profile={profile} current={cur?.kind === "usb"} />}
       {scene.wires.map((w) => (
         <Wire key={w.id} wire={w} path={paths.get(w.id)} current={cur?.kind === "wire" && cur.id === w.id}
           dim={(overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)) || (emphasis !== undefined && !wireNo.has(w.id))} />
       ))}
-      {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => <WireNumber key={`n-${w.id}`} wire={w} n={wireNo.get(w.id) ?? 0} at={numberAt.get(w.id) ?? wirePath(w)[0]} path={paths.get(w.id) ?? wirePath(w)} />)}
       {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => (
-        <WireEnds key={`e-${w.id}`} wire={w} path={paths.get(w.id) ?? wirePath(w)} pins={pins} camera={camera} />
+        <WireEnds key={`e-${w.id}`} wire={w} path={paths.get(w.id) ?? wirePath(w)} pins={pins} camera={camera} numbers={[...numberAt.values()]} />
       ))}
+      {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => <WireNumber key={`n-${w.id}`} wire={w} n={wireNo.get(w.id) ?? 0} at={numberAt.get(w.id) ?? wirePath(w)[0]} path={paths.get(w.id) ?? wirePath(w)} />)}
       {detail && scene.parts.filter((p) => familyOf(library.partCards.get(p.part)?.card) !== null).map((p) => (
         <FamilyPart key={`${p.ref}-labels`} part={p} guide={guide} library={library} current={false} detail={detail} layer="labels" />
       ))}
@@ -1039,7 +1051,16 @@ export function BreadboardView(props: BreadboardViewProps) {
       </defs>
       <rect x={0} y={0} width={frame.w} height={frame.h} fill={INK.bench} />
       <clipPath id={clipId}><rect x={0} y={0} width={frame.w} height={frame.h} /></clipPath>
-      <g clipPath={`url(#${clipId})`}><g className="bb-cam" style={camStyle}>{content}{extra}</g></g>
+      <g clipPath={`url(#${clipId})`}><g className="bb-cam" style={camStyle}>
+        {emphasis !== undefined && (
+          <defs>
+            <filter id={fadeBlurId} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation={0.7 * PITCH} /></filter>
+            <mask id={fadeId} maskUnits="userSpaceOnUse" x={camera.x - PITCH} y={camera.y - PITCH} width={camera.w + 2 * PITCH} height={camera.h + 2 * PITCH}>
+              <rect x={camera.x + 1.2 * PITCH} y={camera.y + 1.2 * PITCH} width={Math.max(0, camera.w - 2.4 * PITCH)} height={Math.max(0, camera.h - 2.4 * PITCH)} fill="#ffffff" filter={`url(#${fadeBlurId})`} />
+            </mask>
+          </defs>
+        )}
+        {content}{extra}</g></g>
           </svg>
   );
 }
