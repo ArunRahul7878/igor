@@ -32,6 +32,15 @@ export default function Home() {
       >
         Check a plan
       </Link>
+      <Link
+        href="/connect"
+        className="mt-4 flex min-h-12 items-center justify-center rounded-md border border-[#5c665f] px-6 text-base font-semibold text-[#cfcbbf]"
+      >
+        Connect a board
+      </Link>
+      <p className="mt-2 text-sm text-[#a9aca4]">
+        Link IGOR to your ESP32 over USB, or try the link with the simulator.
+      </p>
       <p className="mt-6 text-sm text-[#a9aca4]">Yes, master. Bring the plan.</p>
     </main>
   );

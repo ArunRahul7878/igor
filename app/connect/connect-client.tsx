@@ -1,0 +1,281 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { BridgeClient, commandApi } from "../../src/bridge/client";
+import type { CommandApi, ConnectOutcome } from "../../src/bridge/client";
+import { boardErrorText, linkErrorText } from "../../src/bridge/messages";
+import { LinkError } from "../../src/bridge/client";
+import { blinkPins } from "../../src/bridge/plan-pins";
+import type { Reply, CommandName } from "../../src/bridge/protocol";
+import { SIM_BOARD_PROFILE, SimFirmware } from "../../src/bridge/sim-firmware";
+import { emptyWorld } from "../../src/bridge/sim-world";
+import { WebSerialTransport, requestBoardPort, webSerialSupported } from "../../src/bridge/web-serial-transport";
+import { BLINK_BUTTON_GUIDE } from "../../src/render/fixtures/blink-button-guide";
+
+// The pins come from the Blink + button preview and the board profile; none is typed here.
+const PINS = blinkPins(BLINK_BUTTON_GUIDE.plan, SIM_BOARD_PROFILE, BLINK_BUTTON_GUIDE.alive.ledRef, BLINK_BUTTON_GUIDE.alive.buttonRef);
+
+type Support = "checking" | "yes" | "phone" | "no";
+type Link =
+  | { kind: "none" }
+  | { kind: "connecting"; via: "board" | "sim" }
+  | { kind: "ready"; via: "board" | "sim"; firmware: string; proto: string; board: string }
+  | { kind: "problem"; text: string };
+
+const subscribeNever = (): (() => void) => () => undefined;
+function detectSupport(): Support {
+  if (webSerialSupported()) return "yes";
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? "phone" : "no";
+}
+
+function failure(r: Reply<CommandName>): string {
+  if (r.ok) return "";
+  return r.kind === "error" ? boardErrorText(r.err) : "The board restarted while that was running.";
+}
+function linkProblem(e: unknown): string {
+  return e instanceof LinkError ? linkErrorText(e.kind) : "Something went wrong with the connection.";
+}
+
+export default function ConnectClient() {
+  const support = useSyncExternalStore(subscribeNever, detectSupport, () => "checking" as Support);
+  const [link, setLink] = useState<Link>({ kind: "none" });
+  const [log, setLog] = useState<{ id: number; tone: "ok" | "bad"; text: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [simLed, setSimLed] = useState(false);
+  const [simPressed, setSimPressed] = useState(false);
+  const clientRef = useRef<BridgeClient | null>(null);
+  const apiRef = useRef<CommandApi | null>(null);
+  const simRef = useRef<SimFirmware | null>(null);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      void clientRef.current?.close();
+    };
+  }, []);
+
+  const say = useCallback((tone: "ok" | "bad", text: string) => {
+    setLog((l) => [{ id: ++seq.current, tone, text }, ...l].slice(0, 8));
+  }, []);
+
+  const finishConnect = useCallback(
+    (client: BridgeClient, via: "board" | "sim", outcome: ConnectOutcome) => {
+      if (outcome.status === "ready") {
+        const h = outcome.hello;
+        clientRef.current = client;
+        apiRef.current = commandApi(client);
+        client.onClosed((e) => {
+          setLink({ kind: "problem", text: linkErrorText(e.kind) });
+          clientRef.current = null;
+          apiRef.current = null;
+        });
+        setLink({ kind: "ready", via, firmware: `${h.fw} ${h.fw_version}`, proto: `${h.proto}.${h.proto_minor}`, board: h.board });
+      } else if (outcome.status === "proto_mismatch") {
+        void client.close();
+        setLink({ kind: "problem", text: `This board speaks protocol ${outcome.boardProto}; this IGOR speaks ${outcome.hostProto}. No tests were sent. The board needs new firmware (flashing comes later).` });
+      } else {
+        void client.close();
+        setLink({ kind: "problem", text: "Nothing on this port answered like IGOR firmware. Check you chose the ESP32's port. Flashing the IGOR firmware onto a blank board comes later." });
+      }
+    },
+    [],
+  );
+
+  const connectBoard = async () => {
+    setLog([]);
+    setLink({ kind: "connecting", via: "board" });
+    try {
+      const port = await requestBoardPort(SIM_BOARD_PROFILE.usb_serial?.usb_ids ?? []);
+      const transport = await WebSerialTransport.open(port);
+      const client = new BridgeClient(transport);
+      finishConnect(client, "board", await client.connect());
+    } catch (e) {
+      const cancelled = e instanceof DOMException && e.name === "NotFoundError";
+      setLink(cancelled ? { kind: "none" } : { kind: "problem", text: e instanceof LinkError ? linkProblem(e) : "Could not open the port. Another program (a serial monitor, the Arduino IDE) may be using it." });
+    }
+  };
+
+  const connectSim = async () => {
+    setLog([]);
+    setLink({ kind: "connecting", via: "sim" });
+    setSimPressed(false);
+    setSimLed(false);
+    const world = emptyWorld();
+    if (PINS !== null) {
+      world.ties[PINS.led.gpio] = { type: "led" };
+      world.ties[PINS.button.gpio] = { type: "switch_to_ground", pressed: false };
+    }
+    const sim = new SimFirmware({ world });
+    sim.observe((o) => {
+      if (o.type === "pin" && PINS !== null && o.pin === PINS.led.gpio) setSimLed(o.driven === 1);
+    });
+    simRef.current = sim;
+    const client = new BridgeClient(sim);
+    const connecting = client.connect();
+    sim.powerOn();
+    try {
+      finishConnect(client, "sim", await connecting);
+    } catch (e) {
+      setLink({ kind: "problem", text: linkProblem(e) });
+    }
+  };
+
+  const disconnect = async () => {
+    await clientRef.current?.close();
+    clientRef.current = null;
+    apiRef.current = null;
+    simRef.current = null;
+    setLink({ kind: "none" });
+  };
+
+  const act = async (what: (api: CommandApi) => Promise<void>) => {
+    const api = apiRef.current;
+    if (api === null || busy) return;
+    setBusy(true);
+    try {
+      await what(api);
+    } catch (e) {
+      say("bad", linkProblem(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const readStatus = () =>
+    act(async (api) => {
+      const r = await api.hello({});
+      if (!r.ok) return say("bad", failure(r));
+      const c = r.res.config;
+      say("ok", `Board status: ${r.res.mode} mode, up ${(r.res.uptime_ms / 1000).toFixed(1)} s, last reset: ${r.res.reset_reason}. ${c === null ? "No project stored." : `Project stored: ${c.title ?? c.plan_hash}.`}`);
+    });
+
+  const blink = () =>
+    act(async (api) => {
+      if (PINS === null) return;
+      say("ok", `Blinking the LED on ${PINS.led.label} (GPIO${PINS.led.gpio}) three times. Watch it.`);
+      const r = await api.gpio_pulse({ pin: PINS.led.gpio, active: "high", on_ms: 300, off_ms: 300, count: 3 });
+      say(r.ok ? "ok" : "bad", r.ok ? `Done: ${r.res.count} blinks sent.` : failure(r));
+    });
+
+  const readButton = () =>
+    act(async (api) => {
+      if (PINS === null) return;
+      const r = await api.gpio_read({ pin: PINS.button.gpio, pull: "up" });
+      if (!r.ok) return say("bad", failure(r));
+      say("ok", r.res.level === 0 ? `Button on ${PINS.button.label}: pressed (the pin reads low).` : `Button on ${PINS.button.label}: not pressed (the pin reads high).`);
+    });
+
+  const ready = link.kind === "ready" ? link : null;
+  const box = "rounded-xl border border-[#2a322e] bg-[#151a18] p-4";
+  const primary = "flex min-h-14 w-full items-center justify-center rounded-lg bg-[#f2b33d] px-5 text-lg font-bold text-[#1a1405] disabled:opacity-40";
+  const secondary = "flex min-h-14 w-full items-center justify-center rounded-lg border border-[#3a443f] px-5 text-lg font-semibold text-[#ebe7db] disabled:opacity-40";
+
+  return (
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 px-4 py-6">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Link href="/" className="text-lg font-bold tracking-tight text-[#ebe7db]">IGOR</Link>
+        <span className="text-[#5c665f]" aria-hidden>/</span>
+        <h1 className="text-lg font-semibold text-[#ebe7db]">Connect a board</h1>
+      </header>
+
+      <p className="text-[17px] leading-relaxed text-[#cfcbbf]">
+        Link IGOR to your ESP32 over USB, then prove the link with three small actions. No board? Use the simulator: it runs the same code.
+      </p>
+
+      <section aria-label="Browser support" className={box}>
+        {support === "checking" && <p className="text-[#9ba39c]">Checking this browser…</p>}
+        {support === "yes" && <p className="text-[#ebe7db]"><strong className="text-[#f2b33d]">This browser can talk to a board.</strong> Web Serial is available.</p>}
+        {support === "phone" && (
+          <p className="text-[#ebe7db]"><strong className="text-[#f2b33d]">Phones cannot connect to a board.</strong> Web Serial only works in Chrome or Edge on a computer. You can still try the simulator below.</p>
+        )}
+        {support === "no" && (
+          <p className="text-[#ebe7db]"><strong className="text-[#f2b33d]">This browser cannot talk to a board.</strong> Web Serial needs Chrome or Edge on a computer. Firefox and Safari do not have it. You can still try the simulator below.</p>
+        )}
+      </section>
+
+      {ready === null && (
+        <section aria-label="Connect" className="flex flex-col gap-3">
+          <button type="button" className={primary} disabled={support !== "yes" || link.kind === "connecting"} onClick={connectBoard}>
+            {link.kind === "connecting" && link.via === "board" ? "Connecting…" : "Connect my board"}
+          </button>
+          <button type="button" className={secondary} disabled={link.kind === "connecting"} onClick={connectSim}>
+            {link.kind === "connecting" && link.via === "sim" ? "Starting the simulator…" : "No board: use the simulator"}
+          </button>
+          {link.kind === "problem" && (
+            <p role="alert" className="rounded-lg border border-[#e5604d] bg-[#2a1714] px-3 py-2.5 text-[15px] leading-snug text-[#ffd9d2]">{link.text}</p>
+          )}
+        </section>
+      )}
+
+      {ready !== null && (
+        <>
+          <section aria-label="Board" className={box}>
+            <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-[#9ba39c]">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#7fd18b]" aria-hidden />
+              {ready.via === "sim" ? "Connected to the simulator" : "Connected to your board"}
+            </p>
+            <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[16px]">
+              <dt className="text-[#9ba39c]">Firmware</dt>
+              <dd className="font-mono text-[#ebe7db]" style={{ fontFamily: "var(--font-plex-mono), monospace" }}>{ready.firmware}</dd>
+              <dt className="text-[#9ba39c]">Protocol</dt>
+              <dd className="font-mono text-[#ebe7db]" style={{ fontFamily: "var(--font-plex-mono), monospace" }}>{ready.proto}</dd>
+              <dt className="text-[#9ba39c]">Board</dt>
+              <dd className="font-mono text-[#ebe7db]" style={{ fontFamily: "var(--font-plex-mono), monospace" }}>{ready.board}</dd>
+            </dl>
+          </section>
+
+          <section aria-label="Prove the link" className="flex flex-col gap-3">
+            <button type="button" className={primary} disabled={busy} onClick={readStatus}>Read the board&apos;s status</button>
+            <button type="button" className={primary} disabled={busy || PINS === null} onClick={blink}>
+              Blink the LED{PINS !== null ? ` on ${PINS.led.label}` : ""}
+            </button>
+            <button type="button" className={primary} disabled={busy || PINS === null} onClick={readButton}>
+              Read the button{PINS !== null ? ` on ${PINS.button.label}` : ""}
+            </button>
+            <p className="text-sm text-[#9ba39c]">
+              These are the pins of the Blink + button build in the <Link className="underline" href="/build/preview">guided-build preview</Link>.
+            </p>
+          </section>
+
+          {ready.via === "sim" && PINS !== null && (
+            <section aria-label="Simulated parts" className={`${box} flex items-center gap-4`}>
+              <span
+                role="img"
+                aria-label={simLed ? "Simulated LED is on" : "Simulated LED is off"}
+                className={`h-8 w-8 shrink-0 rounded-full border-2 ${simLed ? "border-[#ff8a7a] bg-[#ff5a45] shadow-[0_0_18px_#ff5a45]" : "border-[#5c665f] bg-[#2a1714]"}`}
+              />
+              <label className="flex flex-1 items-center gap-3 text-[16px] text-[#ebe7db]">
+                <input
+                  type="checkbox"
+                  className="h-6 w-6 accent-[#f2b33d]"
+                  checked={simPressed}
+                  onChange={(e) => {
+                    setSimPressed(e.target.checked);
+                    if (e.target.checked) simRef.current?.pressButton(PINS.button.gpio);
+                    else simRef.current?.releaseButton(PINS.button.gpio);
+                  }}
+                />
+                Hold the virtual button down
+              </label>
+            </section>
+          )}
+
+          <button type="button" className={secondary} onClick={disconnect}>Disconnect</button>
+        </>
+      )}
+
+      {log.length > 0 && (
+        <section aria-label="Results" aria-live="polite" className="flex flex-col gap-2">
+          {log.map((l) => (
+            <p key={l.id} className={`rounded-lg border px-3 py-2.5 text-[15px] leading-snug ${l.tone === "ok" ? "border-[#2a322e] bg-[#151a18] text-[#ebe7db]" : "border-[#e5604d] bg-[#2a1714] text-[#ffd9d2]"}`}>
+              {l.text}
+            </p>
+          ))}
+        </section>
+      )}
+
+      <p className="mt-2 text-sm text-[#9ba39c]">Flashing the IGOR firmware onto a blank board comes later; for now the board needs IGOR firmware already on it.</p>
+    </main>
+  );
+}
