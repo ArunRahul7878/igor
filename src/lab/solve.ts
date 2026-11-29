@@ -9,8 +9,9 @@
  * unknown per remaining node except the reference and one per ideal voltage
  * source, solved by Gaussian elimination with partial pivoting
  * (`linsolve.ts`). Diodes are piecewise linear: `on` is the card's forward
- * voltage in series with `R_ON`, `off` is open. The diode states are iterated
- * to a consistent set within `MAX_ITERATIONS`; a repeated state set is a cycle.
+ * voltage in series with `R_ON`, `off` is open. Every diode starts `on`; each
+ * pass flips the one diode whose state is most wrong, until the set is
+ * consistent, within `MAX_ITERATIONS`; a repeated state set is a cycle.
  * A singular system, a cycle or a missing value is returned as a reason, never
  * thrown and never as a partial solution.
  */
@@ -27,6 +28,16 @@ export const MAX_ITERATIONS = 50;
  * to keep the equations well conditioned.
  */
 export const R_ON = 1;
+
+/**
+ * Numerical dead band, in volts, around a diode's forward voltage: an on diode
+ * turns off only when reverse-biased past vf by more than this, an off diode
+ * turns on only when forward-biased past vf by more than this. Float rounding
+ * only, not an electrical value; it keeps a diode at zero current from
+ * chattering. A diode left on with less than STATE_EPS_V / R_ON of current is
+ * reported `off` (it carries nothing).
+ */
+export const STATE_EPS_V = 1e-9;
 
 export type DiodeState = "on" | "off";
 
@@ -58,10 +69,21 @@ export interface Network {
   readonly vsources: readonly { readonly id: string; readonly plus: NodeId; readonly minus: NodeId; readonly v: number }[];
   /** Ideal current sources: `ma` flows from `from`, through the source, into `to`. */
   readonly isources: readonly { readonly id: string; readonly from: NodeId; readonly to: NodeId; readonly ma: number }[];
+  /**
+   * A meter's diode test: it pushes `ma` out of `plus` and back into `minus`, using
+   * at most `maxV` between them. Solved as a third piecewise-linear element: a
+   * current source while that needs no more than `maxV`, else a `maxV` source.
+   */
+  readonly meter?: { readonly id: string; readonly plus: NodeId; readonly minus: NodeId; readonly ma: number; readonly maxV: number };
+}
+
+export interface NetworkSolution extends Omit<Solution, "unknownPaths"> {
+  /** For a network with a meter: true when it ran out of voltage (it shows OL). */
+  readonly meterLimited: boolean;
 }
 
 export type NetworkResult =
-  | { ok: true; solution: Omit<Solution, "unknownPaths"> }
+  | { ok: true; solution: NetworkSolution }
   | { ok: false; reason: "SINGULAR" | "NO_CONVERGENCE" | "NO_REFERENCE" | "FLOATING_SOURCE"; detail: string };
 
 function compareText(a: string, b: string): number {
@@ -112,6 +134,7 @@ export function solveNetwork(
   for (const d of net.diodes) all.add(d.anode).add(d.cathode);
   for (const s of net.vsources) all.add(s.plus).add(s.minus);
   for (const s of net.isources) all.add(s.from).add(s.to);
+  if (net.meter !== undefined) all.add(net.meter.plus).add(net.meter.minus);
   const nodes = [...all].sort(compareText);
   for (const n of nodes) merge.find(n);
   for (const w of net.wires) merge.union(w.a, w.b);
@@ -120,11 +143,23 @@ export function solveNetwork(
 
   const diodes = [...net.diodes].sort((x, y) => compareText(x.id, y.id));
   let state = new Map<string, DiodeState>(diodes.map((d) => [d.id, "on"]));
+  const meter = net.meter;
+  // The meter starts at its voltage limit: every node then has a defined voltage.
+  let limited = meter !== undefined;
+  const keyOf = (s: ReadonlyMap<string, DiodeState>, lim: boolean) => diodes.map((d) => (s.get(d.id) === "on" ? "1" : "0")).join("") + (lim ? "v" : "i");
   const seen = new Set<string>();
+  const flip = (nextState: Map<string, DiodeState>, nextLimited: boolean): NetworkResult | null => {
+    if (seen.has(keyOf(nextState, nextLimited))) {
+      return { ok: false, reason: "NO_CONVERGENCE", detail: "The diode states cycle without settling." };
+    }
+    state = nextState;
+    limited = nextLimited;
+    return null;
+  };
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
-    const key = diodes.map((d) => (state.get(d.id) === "on" ? "1" : "0")).join("");
-    seen.add(key);
+    seen.add(keyOf(state, limited));
+    const vsrc = meter !== undefined && limited ? [...net.vsources, { id: meter.id, plus: meter.plus, minus: meter.minus, v: meter.maxV }] : net.vsources;
 
     // Reachability from the reference through the active elements.
     const adj = new Map<NodeId, NodeId[]>();
@@ -135,7 +170,7 @@ export function solveNetwork(
       (adj.get(rb) ?? adj.set(rb, []).get(rb)!).push(ra);
     };
     for (const r of net.resistors) link(r.a, r.b);
-    for (const s of net.vsources) link(s.plus, s.minus);
+    for (const s of vsrc) link(s.plus, s.minus);
     for (const d of diodes) if (state.get(d.id) === "on") link(d.anode, d.cathode);
     const reached = new Set<NodeId>([ref]);
     const queue = [ref];
@@ -153,11 +188,17 @@ export function solveNetwork(
         return { ok: false, reason: "FLOATING_SOURCE", detail: `Current source ${s.id} drives a node with no path back.` };
       }
     }
+    if (meter !== undefined && !limited && (!reached.has(root(meter.plus)) || !reached.has(root(meter.minus)))) {
+      // No path for the test current: the meter's voltage rises to its limit.
+      const r = flip(new Map(state), true);
+      if (r !== null) return r;
+      continue;
+    }
 
     // Unknown indexes: solved roots except the reference, then source currents.
     const roots = [...new Set(nodes.map(root))].filter((r) => r !== ref && reached.has(r)).sort(compareText);
     const index = new Map<NodeId, number>(roots.map((r, i) => [r, i]));
-    const sources = net.vsources.filter((s) => reached.has(root(s.plus)));
+    const sources = vsrc.filter((s) => reached.has(root(s.plus)));
     for (const s of sources) {
       if (root(s.plus) === root(s.minus)) {
         return { ok: false, reason: "SINGULAR", detail: `Voltage source ${s.id} is shorted by a wire.` };
@@ -193,6 +234,11 @@ export function solveNetwork(
       inject(s.to, s.ma / 1000);
       inject(s.from, -s.ma / 1000);
     }
+    if (meter !== undefined && !limited) {
+      // The test current leaves the meter at plus and returns at minus.
+      inject(meter.plus, meter.ma / 1000);
+      inject(meter.minus, -meter.ma / 1000);
+    }
     sources.forEach((s, k) => {
       const row = roots.length + k;
       const i = at(s.plus);
@@ -218,22 +264,35 @@ export function solveNetwork(
       return i < 0 ? 0 : solved.x[i];
     };
 
-    const next = new Map<string, DiodeState>();
+    // Flip only the most violated diode per pass (ties by id): flipping every violated
+    // diode at once overshoots, for example two diodes back to back both turning off.
+    let worst: { id: string; by: number } | null = null;
     for (const d of diodes) {
-      const s = state.get(d.id) as DiodeState;
       const live = reached.has(root(d.anode)) && reached.has(root(d.cathode));
-      if (!live) next.set(d.id, "off");
-      else if (s === "on") next.set(d.id, (v(d.anode) - v(d.cathode) - d.vf) / R_ON < 0 ? "off" : "on");
-      else next.set(d.id, v(d.anode) - v(d.cathode) > d.vf ? "on" : "off");
+      if (!live) continue;
+      const vd = v(d.anode) - v(d.cathode);
+      // Volts by which the state is wrong: an on diode carrying reverse current, an off diode
+      // forward-biased past vf. Inside the dead band of STATE_EPS_V either way the state is kept.
+      const by = state.get(d.id) === "on" ? d.vf - vd - STATE_EPS_V : vd - d.vf - STATE_EPS_V;
+      if (by > 0 && (worst === null || by > worst.by)) worst = { id: d.id, by };
     }
-    const changed = diodes.some((d) => next.get(d.id) !== state.get(d.id));
-    if (changed) {
-      const nextKey = diodes.map((d) => (next.get(d.id) === "on" ? "1" : "0")).join("");
-      if (seen.has(nextKey)) {
-        return { ok: false, reason: "NO_CONVERGENCE", detail: "The diode states cycle without settling." };
-      }
-      state = next;
+    if (worst !== null) {
+      const next = new Map(state);
+      next.set(worst.id, state.get(worst.id) === "on" ? "off" : "on");
+      const r = flip(next, limited);
+      if (r !== null) return r;
       continue;
+    }
+    if (meter !== undefined) {
+      const k = sources.findIndex((s) => s.id === meter.id);
+      const delivered = k < 0 ? 0 : -solved.x[roots.length + k] * 1000;
+      const across = v(meter.plus) - v(meter.minus);
+      const wrong = limited ? delivered > meter.ma : across > meter.maxV + STATE_EPS_V;
+      if (wrong) {
+        const r = flip(new Map(state), !limited);
+        if (r !== null) return r;
+        continue;
+      }
     }
 
     const voltages = new Map<NodeId, number>();
@@ -251,10 +310,18 @@ export function solveNetwork(
     }
     sources.forEach((s, k) => put(s.id, -solved.x[roots.length + k] * 1000));
     for (const s of net.isources) put(s.id, s.ma);
+    if (meter !== undefined && !limited) put(meter.id, meter.ma);
     const sortedCurrents = new Map([...currents].sort((x, y) => compareText(x[0], y[0])));
     return {
       ok: true,
-      solution: { voltages, floating, diodeState: new Map(diodes.map((d) => [d.id, state.get(d.id) as DiodeState])), branchCurrentsMa: sortedCurrents, iterations: iteration },
+      solution: {
+        voltages,
+        floating,
+        diodeState: new Map(diodes.map((d) => [d.id, state.get(d.id) === "on" && (currents.get(d.id) ?? 0) > (STATE_EPS_V / R_ON) * 1000 ? "on" : "off"])),
+        branchCurrentsMa: sortedCurrents,
+        iterations: iteration,
+        meterLimited: limited,
+      },
     };
   }
   return { ok: false, reason: "NO_CONVERGENCE", detail: `The diode states did not settle within ${maxIterations} iterations.` };
@@ -309,5 +376,9 @@ export function solveDC(circuit: Circuit): SolveResult {
   }
   const solved = new Set(result.solution.voltages.keys());
   const unknownPaths = unknown.filter((u) => solved.has(u.a) || solved.has(u.b)).map((u) => u.id);
-  return { ok: true, solution: { ...result.solution, unknownPaths } };
+  const s = result.solution;
+  return {
+    ok: true,
+    solution: { voltages: s.voltages, floating: s.floating, diodeState: s.diodeState, branchCurrentsMa: s.branchCurrentsMa, iterations: s.iterations, unknownPaths },
+  };
 }

@@ -25,6 +25,10 @@ export type { Fault as BenchFault, FaultTarget } from "./faults";
 // Circuit model and DC solver (task group 3).
 export { boardNode, circuitFromBench, elementEnds, partNode } from "./circuit";
 export type { BenchCircuitOptions, Circuit, CircuitBoard, CircuitResult, Element, MeterMode, MissingValue, NodeId, ValueRange } from "./circuit";
-export { MAX_ITERATIONS, R_ON, solveDC } from "./solve";
+export { MAX_ITERATIONS, R_ON, STATE_EPS_V, solveDC } from "./solve";
 export type { DiodeState, Solution, SolveReason, SolveResult } from "./solve";
 export { PIVOT_EPS } from "./linsolve";
+
+// Meter (task group 4).
+export { BEEP_OHM, BRACKET_REL_TOL, MAX_CORNER_ELEMENTS, METER_OPEN_V, METER_TEST_CURRENT_MA, measure, meetsReading } from "./meter";
+export type { GateExpect, Reading } from "./meter";

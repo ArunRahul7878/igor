@@ -56,9 +56,9 @@
         },
         {
           "a": ["left.VP", "left.VN", "left.D34", "left.D35", "left.D32", "left.D33", "left.D25", "left.D26", "left.D27", "left.D14", "left.D12", "left.D13", "right.D23", "right.D22", "right.D21", "right.D19", "right.D18", "right.D5", "right.TX2", "right.RX2", "right.D4", "right.D15"],
-          "b": ["left.GND", "right.GND", "right.3V3", "left.VIN", "left.EN"],
+          "b": ["left.GND", "right.GND", "right.3V3", "left.VIN", "left.EN", "right.TX0", "right.RX0", "right.D2"],
           "modes": ["continuity"],
-          "note": "A GPIO pin to GND, 3V3, VIN or EN crosses at least one junction: a few hundred millivolts at the continuity test current, far above the beep threshold. Resistance mode is not claimed here: a meter whose ohms test voltage reaches a junction's knee can show a value."
+          "note": "A GPIO pin to any other header pin (GND, 3V3, VIN, EN, and TX0, RX0, D2 with their on-board parts) crosses at least one junction: a few hundred millivolts at the continuity test current, far above the beep threshold. Resistance mode is not claimed here: a meter whose ohms test voltage reaches a junction's knee can show a value."
         }
       ],
       "regulator_path": null,
@@ -77,8 +77,8 @@
         },
         {
           "id": "internal-gpio-continuity",
-          "what": "A GPIO pin does not beep to another GPIO pin, GND, 3V3, VIN or EN while unpowered.",
-          "how": "USB unplugged, nothing wired to the board. Meter on continuity. Red probe on D26; touch the black probe to D27, D4, D23, left GND, 3V3, VIN and EN in turn. Swap the probes and repeat. Then do the same with D27 as the red pin.",
+          "what": "A GPIO pin does not beep to any other header pin while unpowered.",
+          "how": "USB unplugged, nothing wired to the board. Meter on continuity. Red probe on D26; touch the black probe to D27, D4, D23, left GND, 3V3, VIN, EN, TX0, RX0 and D2 in turn. Swap the probes and repeat. Then do the same with D27 as the red pin.",
           "expect": "No beep on any pair, either way round. Write down any pair that beeps.",
           "affects": ["power.internal_paths.isolated"],
           "safety": true,

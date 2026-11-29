@@ -99,7 +99,7 @@ Rules that apply to every task:
     - Commit: `feat(lab): circuitAt, solveDC and P7 Kirchhoff property [spec virtual-lab task 3]`
 
 - [ ] 4. Meter, missing values, P9-solver and L1
-  - [ ] 4.1 Build the meter
+  - [x] 4.1 Build the meter
     - File: `src/lab/meter.ts` (new), export from `src/lab/index.ts`.
     - Exports: `type MeterMode = "continuity" | "resistance" | "dc-voltage" | "diode"`, `type Reading` (every variant `simulated: true`; same mode names and shapes as gate `expect`), `const METER_TEST_CURRENT_MA`, `const BEEP_OHM`, `const MAX_CORNER_ELEMENTS`, `function measure(circuit: Circuit, red: NodeId, black: NodeId, mode: MeterMode): Reading`, `function meetsReading(reading: Reading, expect: GateExpect): boolean`.
     - Resistance is the interval from all-low and all-high corner solves, always with tolerance from the cards (series, single and parallel). Resistance mode removes board sources. Diode mode drives the test current and returns the forward drop or OL. `unknown` for solver reasons, floating nodes, missing values, `null` tolerance, a probe touching a board pin while `internal_paths` is absent or `null`, and corners above `MAX_CORNER_ELEMENTS`. `meetsReading` is false for `unknown`. Comparisons use `src/rules/interval.ts`.
@@ -118,7 +118,7 @@ Rules that apply to every task:
     - File: `tests/property/p09-gate-readings-solver.property.test.ts`. Header: `Feature: virtual-lab, Property 2: P9 gate readings, solver form`.
     - **Property 2: P9 gate readings, solver form.** For starter and example plans plus the Planner's arbitraries, every gate with an `expect` reads inside it on the correct as-built circuit via `circuitAt` then `measure`. Omitted gates (`NEEDS_SOLVER`) are reported as decided or `unknown` with a reason. A `null`-caused `unknown` counts as not passed and is listed. Extends, does not replace, the Planner's P9. Floats through `src/rules/interval.ts`. At least 500 runs with `fcParams()`.
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.6**
-  - [ ] 4.5 Write property test L1 (agreement)
+  - [x] 4.5 Write property test L1 (agreement)
     - File: `tests/property/l1-agreement.property.test.ts`. Header: `Feature: virtual-lab, Property 4: L1 Agreement`.
     - **Property 4: L1 Agreement.** Where `evaluateGate` (public `src/rules` entry, test only) is decided, the solver gives the same decided reading, using the mapping table in `design.md` (short with beep, ohms with resistance value, open with OL or no-beep). `undecided` is skipped. `connectivity.ts` `measureBench` is the same-net oracle. At least 500 runs.
     - **Validates: Requirements 6.3, 15.1, 15.2, 15.3**

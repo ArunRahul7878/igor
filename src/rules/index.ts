@@ -128,3 +128,6 @@ export { buildCircuit, buildFaults, gateClaims } from "./gates/coverage";
 export type { FaultCase } from "./gates/coverage";
 export { roundOutward, REPORT_DECIMALS } from "./interval";
 export type { GateCheck, GatePhase, Net, NetClass, Netlist } from "./types";
+// Interval helpers for the Virtual Lab's meter (spec 5, virtual-lab, requirement 5.6). Additive re-export only.
+export { contains, containsInterval, interval, withTolerance } from "./interval";
+export type { Interval } from "./interval";
