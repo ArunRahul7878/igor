@@ -76,7 +76,7 @@ describe("one parser only (Requirement 9.11)", () => {
         if (n === "node_modules" || n === ".next" || n.startsWith(".git")) continue;
         const f = path.join(dir, n);
         if (statSync(f).isDirectory()) walk(f);
-        else if (/\.(ts|tsx)$/.test(n) && /function\s+parsePinConstants\b/.test(readFileSync(f, "utf8"))) hits.push(path.relative(process.cwd(), f));
+        else if (/\.(ts|tsx)$/.test(n) && /function\s+parsePinConstants\b/.test(readFileSync(f, "utf8"))) hits.push(path.relative(process.cwd(), f).split(path.sep).join("/"));
       }
     };
     walk(path.resolve(__dirname, "../../src"));

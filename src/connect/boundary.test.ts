@@ -159,7 +159,7 @@ describe("src/connect boundary", () => {
       path.join(ROOT, "app/api/mcp/route.ts"),
       path.join(ROOT, "scripts/mcp-stdio.ts"),
     ];
-    const allowed = new Set([path.join(SRC, "connect"), path.join(SRC, "connect/server-wiring"), path.join(SRC, "connect/limiter"), SRC + "/parts"]);
+    const allowed = new Set([path.join(SRC, "connect"), path.join(SRC, "connect/server-wiring"), path.join(SRC, "connect/limiter"), path.join(SRC, "parts")]);
     for (const f of entries) {
       for (const spec of importSpecs(readFileSync(f, "utf8"))) {
         if (!spec.startsWith(".")) continue;

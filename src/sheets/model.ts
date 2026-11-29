@@ -1,0 +1,2101 @@
+/**
+ * Wiring sheets model (pure, no React, no I/O).
+ *
+ * Turns any checked IGOR plan into a printable sheet pack: overview metadata,
+ * parts (modules at the top, symbols below the board), board header pins,
+ * breadboard rails and five-hole columns, numbered wires in build order,
+ * per-step checks (BEFORE YOU POWER and CHECK IT WORKS), and a short text
+ * summary for coding AIs.
+ *
+ * Content comes strictly from IGOR's engine (`planVerdict`, `plannedBuild`,
+ * `resolvePlan`, `buildNetlist`, `groupModules`, `checkPlan`, part cards and
+ * board profile). Nothing invents electrical facts or pin numbers.
+ */
+import { parseValue } from "../parts";
+import type {
+  BoardPin,
+  GuideGate,
+  IGORBoardProfile,
+  IGORBuildGuide,
+  IGORPartCard,
+  IGORPlan,
+  Pin,
+  Variant,
+} from "../parts";
+import { SIGNAL_PALETTE, groupModules, shortName, wordsFor } from "../planner";
+import type { Words } from "../planner";
+import { buildNetlist, checkPlan, netOf, resolvePlan } from "../rules";
+import type { CheckResult, GateRequirement, Net, ResolvedPart, ResolvedPlan, RuleContext } from "../rules";
+import { planVerdict } from "../render/plan-verdict";
+import { deRef, plannedBuild } from "../render/planner-guide";
+
+// ---------------------------------------------------------------------------
+// Public types
+// ---------------------------------------------------------------------------
+
+export type SheetJumper = "F–M" | "F–F";
+export type SheetPartKind = "module" | "symbol";
+export type SheetSymbolKind = "resistor" | "led" | "capacitor" | "button" | "buzzer";
+
+export interface SheetPartPin {
+  id: string;
+  label: string;
+  used: boolean;
+  role: string;
+}
+
+export interface SheetPart {
+  ref: string;
+  partId: string;
+  variant?: string;
+  /** Short name shown on the drawing and in wire labels. */
+  name: string;
+  /** Short subtitle printed on a module block. */
+  subtitle: string;
+  /** Raw passive value from the plan, e.g. "220R". */
+  value?: string;
+  /** Formatted passive value for display, e.g. "220 Ω". */
+  valueLabel?: string;
+  kind: SheetPartKind;
+  symbolKind?: SheetSymbolKind;
+  /** True for display modules drawn with a dark glass inset. */
+  screen: boolean;
+  /** Rounded-rectangle fill hex for modules. */
+  bodyColor: string;
+  /** 1-based step index that introduces this part. */
+  step: number;
+  /** Pins in printed card / variant order. */
+  pins: SheetPartPin[];
+}
+
+export interface SheetBoardPin {
+  label: string;
+  header: "left" | "right";
+  /** 0-based position from antenna end (left) to USB end (right). */
+  index: number;
+  /** Top edge = board's right header; bottom edge = board's left header. */
+  side: "top" | "bottom";
+  gpio: number | null;
+  used: boolean;
+  /** Pins a plan must never use (marked red on the drawing). */
+  never: boolean;
+  /** True for VIN when no part in the plan uses 5 V. */
+  unusedVin: boolean;
+}
+
+export interface SheetRail {
+  id: string;
+  net: string;
+  polarity: "+" | "−";
+  /** Full label beside the rail strip, e.g. "+ rail · 3.3 V". */
+  label: string;
+  /** Short label in wire tables, e.g. "+ rail". */
+  shortLabel: string;
+  colour: string;
+  /** 0 for the primary rail pair, 1 for the second pair when both 3V3 and VIN rails exist. */
+  pairIndex: number;
+  used: boolean;
+}
+
+export interface SheetColumn {
+  id: string;
+  columnNumber: number;
+  net: string;
+  signalName: string;
+  /** Label in wire tables, e.g. "column 10 (SCL)". */
+  label: string;
+  /** Title beside the column on the drawing, e.g. "column 10 · SCL". */
+  displayTitle: string;
+  colour: string;
+  /** Board pin this column sits directly over, if any. */
+  boardPin: { side: "top" | "bottom"; label: string } | null;
+  /** Number of part wires ending on this column. */
+  partCount: number;
+}
+
+export type SheetEndpoint =
+  | { kind: "board"; side: "top" | "bottom"; label: string }
+  | { kind: "part"; ref: string; pinId: string }
+  | { kind: "rail"; railId: string }
+  | { kind: "column"; columnId: string; role: "board" | "part"; slot: number };
+
+export interface SheetWire {
+  /** 1..N in build order, without gaps. */
+  number: number;
+  /** 1-based step number. */
+  step: number;
+  /** Electrical net name from the netlist. */
+  net: string;
+  /** Planner wire colour name. */
+  colour: string;
+  /** Human-readable start label. */
+  from: string;
+  /** Human-readable end label. */
+  to: string;
+  fromEnd: SheetEndpoint;
+  toEnd: SheetEndpoint;
+  jumper: SheetJumper;
+}
+
+export interface SheetCheckItem {
+  text: string;
+  gateIds: string[];
+}
+
+export interface SheetStep {
+  /** 1-based step index. */
+  number: number;
+  stageId: string;
+  /** Stage title after the dash, e.g. "OLED", "LED + resistor". */
+  title: string;
+  /** Short summary line under the step title, including wire range. */
+  subLine: string;
+  partRefs: string[];
+  /** BEFORE YOU POWER lines (USB unplugged first, required checks first). */
+  before: string[];
+  beforeChecks: SheetCheckItem[];
+  /** CHECK IT WORKS lines (self-test statement, first if_fail, behaviour summary on last step). */
+  works: string[];
+}
+
+export interface SheetColourLegendItem {
+  colour: string;
+  label: string;
+}
+
+export interface SheetPack {
+  id: string;
+  title: string;
+  boardTitle: string;
+  boardId: string;
+  verdictLine: string;
+  plan: IGORPlan;
+  notes: string[];
+  parts: SheetPart[];
+  boardPins: SheetBoardPin[];
+  rails: SheetRail[];
+  columns: SheetColumn[];
+  wires: SheetWire[];
+  steps: SheetStep[];
+  colourLegend: SheetColourLegendItem[];
+  jumperCounts: { fm: number; ff: number };
+  rules: string[];
+  neverRules: string[];
+  aiText: string;
+}
+
+export type SheetPackResult =
+  | { ok: true; pack: SheetPack }
+  | { ok: false; code: string; message: string };
+
+// ---------------------------------------------------------------------------
+// Constants & small helpers
+// ---------------------------------------------------------------------------
+
+const FIXED_NET_COLOUR: Readonly<Record<string, string>> = {
+  "supply-5v": "red",
+  "supply-3v3": "orange",
+  ground: "black",
+  "i2c-sda": "blue",
+  "i2c-scl": "yellow",
+};
+
+const DEFAULT_MODULE_COLOR = "#2456a6";
+
+function cap(s: string): string {
+  return s.length === 0 ? s : s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function listWords(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+function prettyValue(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw.trim() === "") return undefined;
+  const parsed = parseValue(raw);
+  if (!parsed.ok) return raw;
+  const { value, unit } = parsed.value;
+  const fmt = (n: number) => String(Number(n.toPrecision(3)));
+  if (unit === "ohm") {
+    if (value >= 1e6) return `${fmt(value / 1e6)} MΩ`;
+    if (value >= 1e3) return `${fmt(value / 1e3)} kΩ`;
+    return `${fmt(value)} Ω`;
+  }
+  if (unit === "farad") {
+    if (value >= 1e-6) return `${fmt(value * 1e6)} µF`;
+    if (value >= 1e-9) return `${fmt(value * 1e9)} nF`;
+    return `${fmt(value * 1e12)} pF`;
+  }
+  return raw;
+}
+
+function firstSentence(text: string): string {
+  const trimmed = text.trim();
+  const match = /^(.+?[.!?])(?:\s|$)/.exec(trimmed);
+  return match !== null ? match[1] : trimmed;
+}
+
+function stripTrailingStop(s: string): string {
+  return s.replace(/[.\s]+$/, "");
+}
+
+function variantOfPart(card: IGORPartCard, variantId: string | undefined): Variant | undefined {
+  const variants = card.variants ?? [];
+  if (variantId !== undefined) {
+    const found = variants.find((v) => v.id === variantId);
+    if (found !== undefined) return found;
+  }
+  return variants.find((v) => v.default === true) ?? variants[0];
+}
+
+/** Pins of a part in printed card/variant order. */
+function orderedPinsOf(part: ResolvedPart): Pin[] {
+  const card = part.card;
+  if (card === null) return [...part.pins];
+  const variant = variantOfPart(card, part.entry.variant);
+  if (variant?.pins !== undefined) return [...variant.pins];
+  if (variant?.pin_order !== undefined) {
+    const byId = new Map(card.pins.map((p) => [p.id, p] as const));
+    const ordered = variant.pin_order
+      .map((id) => byId.get(id))
+      .filter((p): p is Pin => p !== undefined);
+    if (ordered.length === card.pins.length) return ordered;
+  }
+  return [...card.pins];
+}
+
+/** Symbol classification: parts without a header drawn as symbols below the board. */
+function symbolKindOf(card: IGORPartCard | null, pinCount: number): SheetSymbolKind | undefined {
+  if (card === null) return undefined;
+  const iface = card.interface;
+  if (iface.type === "passive") {
+    if (iface.passive_kind === "resistor") return "resistor";
+    if (iface.passive_kind === "capacitor") return "capacitor";
+  }
+  if (iface.type === "load") {
+    if (iface.load_kind === "led") return "led";
+    if (iface.load_kind === "buzzer" && pinCount === 2 && card.physical.connector === "legs") {
+      return "buzzer";
+    }
+  }
+  if (iface.type === "digital" && iface.output_type === "switch-to-gnd" && card.physical.connector === "legs") {
+    return "button";
+  }
+  return undefined;
+}
+
+function moduleBodyColor(card: IGORPartCard | null, variant: Variant | undefined): string {
+  if (card === null) return DEFAULT_MODULE_COLOR;
+  if (card.identity.category === "display") return "#22303f";
+  if (card.interface.type === "passive" && card.interface.passive_kind === "bridge") return "#4b5563";
+  const cue = `${variant?.name ?? ""} ${variant?.how_to_tell ?? ""} ${card.identity.summary}`.toLowerCase();
+  if (/\bpurple\b/.test(cue)) return "#5b3a8c";
+  if (/\bgreen board\b|\bgreen\b/.test(variant?.name.toLowerCase() ?? "") || /\bgreen board\b/.test(cue)) return "#236b3f";
+  if (/\bred board\b|\bred\b/.test(variant?.name.toLowerCase() ?? "")) return "#9b2c2c";
+  if (/\bblack board\b/.test(cue)) return "#242830";
+  return DEFAULT_MODULE_COLOR;
+}
+
+function moduleSubtitle(card: IGORPartCard | null, variant: Variant | undefined): string {
+  if (card === null) return "";
+  const id = card.id;
+  if (card.identity.category === "display") {
+    const parts = card.identity.name.split(",").map((s) => s.trim());
+    const chip = parts[0]?.split(/\s+/)[0] ?? "";
+    const size = parts.find((p) => /\binch\b/i.test(p))?.replace(/inch/i, "in") ?? "";
+    const bus = card.interface.type === "i2c" ? "I2C" : card.interface.type.toUpperCase();
+    return [chip, size, bus].filter(Boolean).join(" · ");
+  }
+  const silk = card.identity.markings.find((m) => m.where === "silkscreen" && m.text.length <= 16 && !/\s/.test(m.text))?.text;
+  if (card.interface.type === "i2c" && silk !== undefined) {
+    if (/motion|accel|gyro/i.test(card.identity.summary + " " + card.identity.name)) return `${silk} motion sensor`;
+    if (/temp|hum|press/i.test(card.identity.name)) return `${silk} · I2C`;
+    return `${silk} · I2C`;
+  }
+  if (card.interface.type === "pulse") return "5 V · ultrasonic";
+  if (card.interface.type === "analog") return "analog · 3.3 V";
+  if (card.interface.type === "pwm-in") return "5 V · micro servo";
+  if (card.interface.type === "load" && card.interface.load_kind === "buzzer") return "3-pin · active low";
+  if (card.interface.type === "digital" && card.interface.protocol === "hx711") return "load-cell amp";
+  if (card.interface.type === "passive" && card.interface.passive_kind === "potentiometer") return "10 kΩ linear";
+  if (card.interface.type === "passive" && card.interface.passive_kind === "bridge") return "4-wire bridge";
+  if (variant !== undefined && variant.name.length <= 26) return variant.name;
+  return id;
+}
+
+function displayPartName(part: ResolvedPart, sameCardCount: number): string {
+  const card = part.card;
+  const short = card?.identity.short_name ?? shortName(card?.identity.name ?? part.entry.name ?? part.ref);
+  if (sameCardCount <= 1) return short;
+  const val = prettyValue(part.entry.value);
+  if (card?.interface.type === "passive" && card.interface.passive_kind === "resistor" && val !== undefined) {
+    return `${val} resistor`;
+  }
+  return part.entry.name ?? `${short} ${part.ref}`;
+}
+
+function boardDisplayTitle(board: IGORBoardProfile): string {
+  const base = board.identity.name.replace(/\s*\(\d+-pin\)\s*$/i, "").trim();
+  return `${base} · ${board.physical.pin_count} pin`;
+}
+
+// ---------------------------------------------------------------------------
+// Stage grouping (from planner when available, or groupModules fallback)
+// ---------------------------------------------------------------------------
+
+interface StageInfo {
+  number: number;
+  stageId: string;
+  title: string;
+  partRefs: string[];
+  /** Planner stage ids belonging to this step (the module stage + any sub-stages). */
+  familyStageIds: string[];
+}
+
+function stageTitleAfterDash(rawTitle: string): string {
+  const dash = rawTitle.indexOf("—");
+  const tail = dash >= 0 ? rawTitle.slice(dash + 1).trim() : rawTitle.trim();
+  return cap(tail);
+}
+
+function buildStagesFromPlanner(pg: IGORBuildGuide): StageInfo[] {
+  const moduleStages = pg.stages.filter((s) => s.kind === "module");
+  return moduleStages.map((stage, idx) => {
+    const subs = pg.stages.filter((s) => s.parent === stage.id);
+    const family = [stage, ...subs];
+    const partRefs: string[] = [];
+    for (const s of family) {
+      for (const st of s.steps) {
+        if (st.kind === "place-part" && !partRefs.includes(st.ref)) {
+          partRefs.push(st.ref);
+        }
+      }
+    }
+    return {
+      number: idx + 1,
+      stageId: stage.id,
+      title: stageTitleAfterDash(stage.title),
+      partRefs,
+      familyStageIds: family.map((s) => s.id),
+    };
+  });
+}
+
+function buildStagesFromModules(resolved: ResolvedPlan, partNames: ReadonlyMap<string, string>): StageInfo[] {
+  const mods = groupModules(resolved);
+  return mods.map((m, idx) => {
+    const title = cap(m.refs.map((r) => partNames.get(r) ?? r).join(" + "));
+    return {
+      number: idx + 1,
+      stageId: `S${idx + 1}`,
+      title,
+      partRefs: [...m.refs],
+      familyStageIds: [`S${idx + 1}`],
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Net colour assignment
+// ---------------------------------------------------------------------------
+
+function buildNetColours(
+  resolved: ResolvedPlan,
+  nets: readonly Net[],
+  planner: IGORBuildGuide | null,
+): Map<string, string> {
+  const map = new Map<string, string>();
+  if (planner !== null) {
+    for (const w of planner.wires) {
+      if (!map.has(w.net)) map.set(w.net, w.colour);
+    }
+  }
+  const roleOf = (net: Net): string | null => {
+    if (net.klass !== "signal") return net.klass;
+    for (const m of net.members) {
+      if (!m.startsWith("part:")) continue;
+      const [ref, pinId] = m.slice(5).split(".");
+      const role = resolved.parts.find((p) => p.ref === ref)?.pins.find((p) => p.id === pinId)?.role;
+      if (role === "i2c-sda" || role === "i2c-scl") return role;
+    }
+    return null;
+  };
+  let nextIdx = 0;
+  for (const net of nets) {
+    if (map.has(net.name)) continue;
+    const role = roleOf(net);
+    if (role !== null && FIXED_NET_COLOUR[role] !== undefined) {
+      map.set(net.name, FIXED_NET_COLOUR[role]);
+    } else {
+      map.set(net.name, SIGNAL_PALETTE[nextIdx++ % SIGNAL_PALETTE.length]);
+    }
+  }
+  return map;
+}
+
+// ---------------------------------------------------------------------------
+// Formatting pin / probe labels
+// ---------------------------------------------------------------------------
+
+function formatPartPinLabel(part: SheetPart, pinId: string): string {
+  const pin = part.pins.find((p) => p.id === pinId);
+  const label = pin?.label ?? pinId;
+  if (part.symbolKind === "resistor") {
+    return `${part.name}, ${label}`;
+  }
+  if (part.symbolKind === "led") {
+    return `${part.name} ${label.replace("-", "−")}`;
+  }
+  if (part.symbolKind === "capacitor") {
+    return `${part.name} ${label.replace("-", "−")}`;
+  }
+  if (part.symbolKind === "button") {
+    return `${part.name}, ${label}`;
+  }
+  return `${part.name} ${label}`;
+}
+
+function boardPinLabel(
+  label: string,
+  side: "top" | "bottom",
+  hasDualGnd: boolean,
+): string {
+  if (label === "GND" && hasDualGnd) {
+    return side === "top" ? "Board GND (by 3V3)" : "Board GND (by VIN)";
+  }
+  return `Board ${label}`;
+}
+
+// ---------------------------------------------------------------------------
+// BEFORE YOU POWER and CHECK IT WORKS formatting
+// ---------------------------------------------------------------------------
+
+function shortProbeName(
+  node: string | null,
+  fallbackProbe: string,
+  partsByRef: ReadonlyMap<string, SheetPart>,
+  railsByNet: ReadonlyMap<string, SheetRail>,
+): string {
+  if (node !== null) {
+    if (node.startsWith("part:")) {
+      const [ref, pinId] = node.slice(5).split(".");
+      const part = partsByRef.get(ref);
+      if (part !== undefined) {
+        const pin = part.pins.find((p) => p.id === pinId);
+        const pLabel = (pin?.label ?? pinId).replace("-", "−");
+        if (part.symbolKind === "resistor") return `${part.name} ${pLabel}`;
+        return `${part.name} ${pLabel}`;
+      }
+      return `${ref} ${pinId}`;
+    }
+    if (node.startsWith("board:")) {
+      return `board ${node.slice(6)}`;
+    }
+    if (node.startsWith("rail:")) {
+      const net = node.slice(5);
+      if (net === "GND") return "board GND";
+      if (net === "5V") return "board VIN";
+      return `board ${net}`;
+    }
+  }
+  // Fallback for feeder rail holes or rule probe strings.
+  if (fallbackProbe.startsWith("board:")) {
+    const lbl = fallbackProbe.slice(6);
+    return `board ${lbl}`;
+  }
+  if (fallbackProbe.startsWith("ref:")) {
+    const [ref, pinId] = fallbackProbe.slice(4).split(".");
+    const part = partsByRef.get(ref);
+    if (part !== undefined) {
+      const pin = part.pins.find((p) => p.id === pinId);
+      return `${part.name} ${(pin?.label ?? pinId).replace("-", "−")}`;
+    }
+  }
+  const rail3 = railsByNet.get("3V3");
+  const rail5 = railsByNet.get("5V");
+  const railG = railsByNet.get("GND");
+  if (/3V3/i.test(fallbackProbe)) return rail3 !== undefined ? rail3.shortLabel : "board 3V3";
+  if (/5V|VIN/i.test(fallbackProbe)) return rail5 !== undefined ? rail5.shortLabel : "board VIN";
+  if (/GND|−|-/i.test(fallbackProbe)) return railG !== undefined ? railG.shortLabel : "board GND";
+  return fallbackProbe;
+}
+
+interface RawCheck {
+  gateId: string;
+  kind: "continuity" | "isolation" | "label" | "other";
+  required: boolean;
+  text: string;
+}
+
+function formatPlannerUnpoweredGate(
+  g: GuideGate,
+  partsByRef: ReadonlyMap<string, SheetPart>,
+  railsByNet: ReadonlyMap<string, SheetRail>,
+): RawCheck | null {
+  const required = g.required !== false;
+
+  if (g.kind === "label-confirm") {
+    const part = g.ref !== null ? partsByRef.get(g.ref) : undefined;
+    if (part === undefined) return null;
+    if (part.kind === "module") {
+      const pinsText = part.pins.map((p) => p.label).join(" ");
+      return {
+        gateId: g.id,
+        kind: "label",
+        required,
+        text: `Read the labels on your ${part.name}: ${pinsText}.`,
+      };
+    }
+    if (part.symbolKind === "led") {
+      return {
+        gateId: g.id,
+        kind: "label",
+        required,
+        text: `${part.name}: long leg (+) toward resistor, short leg (−) to GND.`,
+      };
+    }
+    if (part.symbolKind === "capacitor") {
+      return {
+        gateId: g.id,
+        kind: "label",
+        required,
+        text: `${part.name}${part.valueLabel ? ` (${part.valueLabel})` : ""}: stripe marks the − leg (to GND).`,
+      };
+    }
+    if (part.symbolKind === "resistor") {
+      return {
+        gateId: g.id,
+        kind: "label",
+        required,
+        text: `Check your ${part.name}${part.valueLabel && !part.name.includes(part.valueLabel) ? ` (${part.valueLabel})` : ""}.`,
+      };
+    }
+    if (part.symbolKind === "button") {
+      return {
+        gateId: g.id,
+        kind: "label",
+        required,
+        text: `Check your ${part.name}: legs sit in joined pairs across the body.`,
+      };
+    }
+    const pinsText = part.pins.map((p) => p.label).join(" ");
+    return {
+      gateId: g.id,
+      kind: "label",
+      required,
+      text: `Read the labels on your ${part.name}: ${pinsText}.`,
+    };
+  }
+
+  // Feeder checks (from S0)
+  if (g.id.startsWith("feeder:")) {
+    const isMinus = g.id.endsWith("-");
+    const is3v3 = g.red_node === "rail:3V3" || g.black_node === "rail:3V3";
+    const is5v = g.red_node === "rail:5V" || g.black_node === "rail:5V";
+    if (isMinus) {
+      const rail = railsByNet.get("GND");
+      return {
+        gateId: g.id,
+        kind: "continuity",
+        required,
+        text: `Beep: board GND ↔ ${rail?.shortLabel ?? "− rail"}.`,
+      };
+    }
+    if (is5v) {
+      const rail = railsByNet.get("5V");
+      return {
+        gateId: g.id,
+        kind: "continuity",
+        required,
+        text: `Beep: board VIN ↔ ${rail?.shortLabel ?? "+ rail (5 V)"}.`,
+      };
+    }
+    if (is3v3) {
+      const rail = railsByNet.get("3V3");
+      return {
+        gateId: g.id,
+        kind: "continuity",
+        required,
+        text: `Beep: board 3V3 ↔ ${rail?.shortLabel ?? "+ rail"}.`,
+      };
+    }
+  }
+
+  // Board-short isolation checks
+  if (g.id.startsWith("board-short:")) {
+    const is5v = g.id.includes(":5V");
+    const posRail = railsByNet.get(is5v ? "5V" : "3V3");
+    const gndRail = railsByNet.get("GND");
+    const a = posRail !== undefined ? posRail.shortLabel : is5v ? "board VIN" : "board 3V3";
+    const b = gndRail !== undefined ? gndRail.shortLabel : "board GND";
+    return {
+      gateId: g.id,
+      kind: "isolation",
+      required,
+      text: `Silent: ${a} ↔ ${b}.`,
+    };
+  }
+
+  const expect = g.expect as { state?: string; min?: number; max?: number; unit?: string } | null;
+  if (g.kind === "continuity" || expect?.state === "continuity") {
+    const a = shortProbeName(g.red_node, g.red_probe, partsByRef, railsByNet);
+    const b = shortProbeName(g.black_node, g.black_probe, partsByRef, railsByNet);
+    return {
+      gateId: g.id,
+      kind: "continuity",
+      required,
+      text: `Beep: ${a} ↔ ${b}.`,
+    };
+  }
+
+  if (g.kind === "isolation" || expect?.state === "no-continuity") {
+    const a = shortProbeName(g.red_node, g.red_probe, partsByRef, railsByNet);
+    const b = shortProbeName(g.black_node, g.black_probe, partsByRef, railsByNet);
+    return {
+      gateId: g.id,
+      kind: "isolation",
+      required,
+      text: `Silent: ${a} ↔ ${b}.`,
+    };
+  }
+
+  return null;
+}
+
+function formatRuleUnpoweredGate(
+  g: GateRequirement,
+  partsByRef: ReadonlyMap<string, SheetPart>,
+  railsByNet: ReadonlyMap<string, SheetRail>,
+): RawCheck | null {
+  const mode = g.check.mode;
+  const resolveNode = (probe: string): string | null => {
+    if (probe.startsWith("pin:") && g.ref !== null) return `part:${g.ref}.${probe.slice(4)}`;
+    if (probe.startsWith("ref:")) return `part:${probe.slice(4)}`;
+    if (probe.startsWith("board:")) {
+      const lbl = probe.slice(6);
+      if (lbl === "3V3" || lbl === "GND") return `rail:${lbl}`;
+      if (lbl === "VIN") return "rail:5V";
+      return `board:${lbl}`;
+    }
+    return null;
+  };
+  if (mode === "label-confirm") {
+    const part = g.ref !== null ? partsByRef.get(g.ref) : undefined;
+    if (part === undefined) return null;
+    if (part.kind === "module") {
+      return {
+        gateId: g.id,
+        kind: "label",
+        required: true,
+        text: `Read the labels on your ${part.name}: ${part.pins.map((p) => p.label).join(" ")}.`,
+      };
+    }
+    if (part.symbolKind === "capacitor") {
+      return {
+        gateId: g.id,
+        kind: "label",
+        required: true,
+        text: `${part.name}${part.valueLabel ? ` (${part.valueLabel})` : ""}: stripe marks the − leg (to GND).`,
+      };
+    }
+    return null;
+  }
+  const expect = g.check.expect as { state?: string } | undefined;
+  const essential =
+    g.id.startsWith("board-short:") ||
+    g.id.startsWith("rail-cont:") ||
+    g.id.startsWith("gnd-cont:");
+  if (g.id.startsWith("board-short:")) {
+    const is5v = g.id.includes(":5V");
+    const posRail = railsByNet.get(is5v ? "5V" : "3V3");
+    const gndRail = railsByNet.get("GND");
+    return {
+      gateId: g.id,
+      kind: "isolation",
+      required: true,
+      text: `Silent: ${posRail?.shortLabel ?? (is5v ? "board VIN" : "board 3V3")} ↔ ${gndRail?.shortLabel ?? "board GND"}.`,
+    };
+  }
+  if (mode === "continuity" && expect?.state === "continuity") {
+    const a = shortProbeName(resolveNode(g.check.red), g.check.red, partsByRef, railsByNet);
+    const b = shortProbeName(resolveNode(g.check.black), g.check.black, partsByRef, railsByNet);
+    return { gateId: g.id, kind: "continuity", required: essential, text: `Beep: ${a} ↔ ${b}.` };
+  }
+  if (mode === "continuity" && expect?.state === "no-continuity") {
+    const a = shortProbeName(resolveNode(g.check.red), g.check.red, partsByRef, railsByNet);
+    const b = shortProbeName(resolveNode(g.check.black), g.check.black, partsByRef, railsByNet);
+    return { gateId: g.id, kind: "isolation", required: essential, text: `Silent: ${a} ↔ ${b}.` };
+  }
+  return null;
+}
+
+/**
+ * Packs a step's BEFORE YOU POWER bullets:
+ * 1. "USB unplugged while you move wires." first.
+ * 2. Every required unpowered check MUST appear (pairing continuity checks two per bullet
+ *    when needed so the box stays within four concise lines).
+ * 3. Required label checks (combining passive pairs if needed to stay within four lines).
+ * 4. Optional helpful filler up to four lines (e.g. unused pins reminder or rail silence check).
+ */
+function buildBeforeLines(
+  requiredUnpowered: readonly RawCheck[],
+  requiredLabels: readonly RawCheck[],
+  optionalChecks: readonly RawCheck[],
+  stepParts: readonly SheetPart[],
+): SheetCheckItem[] {
+  const items: SheetCheckItem[] = [{ text: "USB unplugged while you move wires.", gateIds: [] }];
+
+  // Deduplicate by text while keeping all gateIds.
+  const dedup = (list: readonly RawCheck[]): { text: string; kind: RawCheck["kind"]; gateIds: string[] }[] => {
+    const out: { text: string; kind: RawCheck["kind"]; gateIds: string[] }[] = [];
+    for (const c of list) {
+      const existing = out.find((x) => x.text === c.text);
+      if (existing !== undefined) {
+        if (!existing.gateIds.includes(c.gateId)) existing.gateIds.push(c.gateId);
+      } else {
+        out.push({ text: c.text, kind: c.kind, gateIds: [c.gateId] });
+      }
+    }
+    return out;
+  };
+
+  const reqUnp = dedup(requiredUnpowered);
+  const reqIso = reqUnp.filter((c) => c.kind === "isolation");
+  const reqCont = reqUnp.filter((c) => c.kind !== "isolation");
+
+  // Prefer printed-header module label checks over generic passive reminders when space is tight.
+  const reqLab = dedup(requiredLabels);
+  const moduleLabels = reqLab.filter((c) => c.text.startsWith("Read the labels"));
+  const otherLabels = reqLab.filter((c) => !c.text.startsWith("Read the labels"));
+
+  // Build label line(s): keep lead module label intact; combine extra labels when needed to stay <= 4 lines.
+  const labelItems: SheetCheckItem[] = [];
+  if (moduleLabels.length === 1) {
+    labelItems.push({ text: moduleLabels[0].text, gateIds: moduleLabels[0].gateIds });
+  } else if (moduleLabels.length > 1) {
+    labelItems.push({
+      text: moduleLabels[0].text,
+      gateIds: moduleLabels.flatMap((c) => c.gateIds),
+    });
+  } else if (otherLabels.length > 0) {
+    // Combine passive label hints (e.g. LED + resistor) into one clean line.
+    const ledPart = stepParts.find((p) => p.symbolKind === "led");
+    const resPart = stepParts.find((p) => p.symbolKind === "resistor");
+    if (ledPart !== undefined && resPart !== undefined) {
+      labelItems.push({
+        text: `${ledPart.name}: long leg (+) toward ${resPart.valueLabel ? `${resPart.valueLabel} ` : ""}resistor, short leg (−) to GND.`,
+        gateIds: otherLabels.flatMap((c) => c.gateIds),
+      });
+    } else {
+      labelItems.push({
+        text: otherLabels[0].text,
+        gateIds: otherLabels.flatMap((c) => c.gateIds),
+      });
+    }
+  }
+
+  // Pack isolation checks if multiple exist and space is tight.
+  const isoItems: SheetCheckItem[] = [];
+  if (reqIso.length <= 1 || 1 + labelItems.length + reqIso.length + Math.ceil(reqCont.length / 2) <= 4) {
+    for (const iso of reqIso) isoItems.push({ text: iso.text, gateIds: iso.gateIds });
+  } else {
+    for (let i = 0; i < reqIso.length; i += 2) {
+      const pair = reqIso.slice(i, i + 2);
+      isoItems.push({
+        text: pair.map((p) => p.text).join(" "),
+        gateIds: pair.flatMap((p) => p.gateIds),
+      });
+    }
+  }
+
+  // Decide how many slots remain for continuity checks to fit in 4 lines total.
+  const usedBeforeCont = 1 + labelItems.length + isoItems.length;
+  const slotsForCont = Math.max(1, 4 - usedBeforeCont);
+
+  const contItems: SheetCheckItem[] = [];
+  if (reqCont.length <= slotsForCont) {
+    for (const c of reqCont) contItems.push({ text: c.text, gateIds: c.gateIds });
+  } else {
+    // Pack continuity checks evenly across remaining slots so every required check appears within 4 lines.
+    const perLine = Math.max(2, Math.ceil(reqCont.length / slotsForCont));
+    for (let i = 0; i < reqCont.length; i += perLine) {
+      const group = reqCont.slice(i, i + perLine);
+      contItems.push({
+        text: group.map((p) => p.text).join(" "),
+        gateIds: group.flatMap((p) => p.gateIds),
+      });
+    }
+  }
+
+  for (const l of labelItems) items.push(l);
+  for (const iso of isoItems) items.push(iso);
+  for (const cont of contItems) items.push(cont);
+
+  // If space remains (< 4 lines), add an unused-pins reminder for any module in this step.
+  if (items.length < 4) {
+    const unusedParts = stepParts
+      .filter((p) => p.kind === "module")
+      .map((p) => ({ name: p.name, pins: p.pins.filter((pin) => !pin.used).map((pin) => pin.label) }))
+      .filter((x) => x.pins.length > 0);
+    if (unusedParts.length > 0) {
+      const first = unusedParts[0];
+      items.push({
+        text: `${listWords(first.pins)} on ${first.name} stay empty.`,
+        gateIds: [],
+      });
+    }
+  }
+
+  // If space still remains (< 4 lines), add the first optional isolation check (e.g. + rail <-> - rail).
+  if (items.length < 4) {
+    const optIso = dedup(optionalChecks).find(
+      (c) => c.kind === "isolation" && !items.some((x) => x.text === c.text),
+    );
+    if (optIso !== undefined) {
+      items.push({ text: optIso.text, gateIds: optIso.gateIds });
+    }
+  }
+
+  return items;
+}
+
+/** Turns a self-test prompt question into a short plain statement. */
+function selfTestAsStatement(
+  prompt: string | null,
+  partName: string,
+  passObj: Record<string, unknown> | undefined,
+): string {
+  if (prompt !== null && prompt.trim() !== "") {
+    const q = prompt.trim();
+    const mSee = /^Do you see (.+?)\?$/i.exec(q);
+    if (mSee !== null) return `The ${partName} shows ${mSee[1]}.`;
+    const mHear = /^Did you hear (.+?)\?$/i.exec(q);
+    if (mHear !== null) return `You hear ${mHear[1]}.`;
+    const mBlink = /^Did the LED blink (.+?)\?$/i.exec(q);
+    if (mBlink !== null) return `The LED blinks ${mBlink[1]}.`;
+    const mSwing = /^Did the servo horn swing (.+?), and stop (.+?)\?$/i.exec(q);
+    if (mSwing !== null) return `The servo horn swings ${mSwing[1]}, and stops ${mSwing[2]}.`;
+    const mDid = /^Did (.+?)\?$/i.exec(q);
+    if (mDid !== null) return `${cap(mDid[1])}.`;
+    return q.endsWith(".") ? q : `${q.replace(/\?$/, "")}.`;
+  }
+  const idOneOf = Array.isArray(passObj?.id_one_of) ? passObj.id_one_of : null;
+  if (idOneOf !== null && idOneOf.length > 0) {
+    return `The ${partName} answers with ID ${String(idOneOf[0])}.`;
+  }
+  const foundOneOf = Array.isArray(passObj?.found_one_of) ? passObj.found_one_of : null;
+  if (foundOneOf !== null && foundOneOf.length > 0) {
+    return `The ${partName} answers at ${String(foundOneOf[0])}.`;
+  }
+  return `The ${partName} passes the self-test.`;
+}
+
+/** Splits behavior.summary into at most two concise lines. */
+function cutSummaryToTwoLines(summary: string | undefined): string[] {
+  if (summary === undefined || summary.trim() === "") return [];
+  const clean = summary.trim().replace(/\s+/g, " ");
+  const sentences = clean
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  if (sentences.length >= 2) {
+    return sentences.slice(0, 2).map((s) => (s.length > 100 ? `${s.slice(0, 97).replace(/\s+\S*$/, "")}…` : s));
+  }
+  if (clean.length <= 85) return [clean];
+  // Split a long single sentence at a clause boundary (preferring ", and <verb>" or "; ").
+  const clauseMatch = /, and (?=(?:turns|lights|logs|updates|beeps|moves|shows|sends|sounds|activates|signals|reads|blinks)\b)/i.exec(clean);
+  if (clauseMatch !== null && clauseMatch.index > 25 && clauseMatch.index < clean.length - 15) {
+    const left = `${clean.slice(0, clauseMatch.index).trim()}.`;
+    const rightRaw = clean.slice(clauseMatch.index + 6).trim();
+    const right = cap(rightRaw.endsWith(".") ? rightRaw : `${rightRaw}.`);
+    const trim = (s: string) => (s.length > 105 ? `${s.slice(0, 102).replace(/\s+\S*$/, "")}…` : s);
+    return [trim(left), trim(right)];
+  }
+  const mid = Math.floor(clean.length / 2);
+  let best = -1;
+  for (const sep of ["; ", ", "]) {
+    let idx = clean.indexOf(sep);
+    while (idx !== -1) {
+      if (idx > 25 && idx < clean.length - 20) {
+        if (best === -1 || Math.abs(idx - mid) < Math.abs(best - mid)) best = idx;
+      }
+      idx = clean.indexOf(sep, idx + 1);
+    }
+    if (best !== -1) {
+      const left = `${clean.slice(0, best).trim()}.`;
+      const rightRaw = clean.slice(best).replace(/^[,;]\s*/i, "").trim();
+      const right = cap(rightRaw.endsWith(".") ? rightRaw : `${rightRaw}.`);
+      return [left, right.length > 100 ? `${right.slice(0, 97).replace(/\s+\S*$/, "")}…` : right];
+    }
+  }
+  return [`${clean.slice(0, 97).replace(/\s+\S*$/, "")}…`];
+}
+
+function buildWorksLines(
+  step: StageInfo,
+  isLastStep: boolean,
+  planner: IGORBuildGuide | null,
+  resolved: ResolvedPlan,
+  partsByRef: ReadonlyMap<string, SheetPart>,
+  behaviorSummary: string | undefined,
+): string[] {
+  let statement: string | null = null;
+  let firstFail: { reading: string; likely: string } | null = null;
+
+  if (planner !== null) {
+    const familySet = new Set(step.familyStageIds);
+    const stageGates = planner.stages
+      .filter((s) => familySet.has(s.id))
+      .flatMap((s) => s.steps.filter((st): st is Extract<typeof st, { kind: "gate" }> => st.kind === "gate"))
+      .map((st) => planner.gates.find((g) => g.id === st.gate_id))
+      .filter((g): g is GuideGate => g !== undefined);
+    const selfTestGate = stageGates.find((g) => g.kind === "self-test");
+    if (selfTestGate !== undefined) {
+      const partName = (selfTestGate.ref !== null ? partsByRef.get(selfTestGate.ref)?.name : undefined) ?? step.title;
+      const passObj = selfTestGate.self_test?.pass as Record<string, unknown> | undefined;
+      statement = selfTestAsStatement(selfTestGate.user_action, partName, passObj);
+      if (selfTestGate.if_fail.length > 0) {
+        firstFail = { reading: selfTestGate.if_fail[0].reading, likely: selfTestGate.if_fail[0].likely };
+      }
+    }
+  } else {
+    // Fallback when planner skipped due to FOOTPRINT_UNKNOWN: read directly from the lead part's card.
+    for (const ref of step.partRefs) {
+      const rp = resolved.parts.find((p) => p.ref === ref);
+      const st = rp?.card?.checks.self_test;
+      if (st !== null && st !== undefined) {
+        const partName = partsByRef.get(ref)?.name ?? step.title;
+        statement = selfTestAsStatement(st.prompt ?? null, partName, st.pass as Record<string, unknown>);
+        if (st.if_fail.length > 0) {
+          firstFail = { reading: st.if_fail[0].reading, likely: st.if_fail[0].likely };
+        }
+        break;
+      }
+    }
+  }
+
+  const summaryLines = isLastStep ? cutSummaryToTwoLines(behaviorSummary) : [];
+  const lines: string[] = [];
+
+  if (isLastStep && summaryLines.length > 0) {
+    // Keep last step within 4 lines: combine "Plug in USB..." with self-test statement.
+    if (statement !== null) {
+      const lowered = /^[A-Z][a-z]/.test(statement) ? statement.charAt(0).toLowerCase() + statement.slice(1) : statement;
+      lines.push(`Plug in USB and run the self-test: ${lowered}`);
+    } else {
+      lines.push("Plug in USB and run the self-test.");
+    }
+    if (firstFail !== null) {
+      lines.push(`${stripTrailingStop(firstFail.reading)} = ${firstFail.likely}`);
+    }
+    for (const sl of summaryLines) {
+      if (lines.length < 4) lines.push(sl);
+    }
+  } else {
+    lines.push("Plug in USB and run the self-test.");
+    if (statement !== null) lines.push(statement);
+    if (firstFail !== null) {
+      lines.push(`${stripTrailingStop(firstFail.reading)} = ${firstFail.likely}`);
+    }
+  }
+
+  return lines.slice(0, 4);
+}
+
+// ---------------------------------------------------------------------------
+// FOR YOUR CODING AI text block (under 12 lines)
+// ---------------------------------------------------------------------------
+
+const OP_SYMBOL: Readonly<Record<string, string>> = {
+  lt: "<",
+  le: "<=",
+  gt: ">",
+  ge: ">=",
+  eq: "=",
+  ne: "!=",
+};
+
+function formatCondition(cond: unknown): string {
+  if (typeof cond !== "object" || cond === null) return "";
+  const c = cond as { reading?: string; op?: string; value?: number; for_ms?: number; all?: unknown[]; any?: unknown[] };
+  if (Array.isArray(c.all)) return c.all.map(formatCondition).join(" and ");
+  if (Array.isArray(c.any)) return c.any.map(formatCondition).join(" or ");
+  if (c.reading !== undefined && c.op !== undefined && c.value !== undefined) {
+    const dur = c.for_ms !== undefined ? ` for ${c.for_ms >= 1000 ? `${c.for_ms / 1000}s` : `${c.for_ms}ms`}` : "";
+    return `${c.reading} ${OP_SYMBOL[c.op] ?? c.op} ${c.value}${dur}`;
+  }
+  return "";
+}
+
+function formatCommands(cmds: readonly { target: string; action: string }[] | undefined): string {
+  if (cmds === undefined || cmds.length === 0) return "";
+  return cmds.map((c) => `${c.target} ${c.action}`).join(", ");
+}
+
+function buildAiText(
+  plan: IGORPlan,
+  resolved: ResolvedPlan,
+  parts: readonly SheetPart[],
+  netByNode: ReadonlyMap<string, Net>,
+  board: IGORBoardProfile,
+  uses5V: boolean,
+): string {
+  const gpioByLabel = new Map<string, string>();
+  for (const p of board.pins) {
+    if (p.gpio !== null) gpioByLabel.set(p.label, `GPIO${p.gpio}`);
+  }
+  const boardPinOnNet = (net: Net | undefined): string | null => {
+    if (net === undefined) return null;
+    if (net.klass === "supply-3v3") return "3.3V";
+    if (net.klass === "supply-5v") return "VIN(5V)";
+    if (net.klass === "ground") return "GND";
+    const bm = net.members.find((m) => m.startsWith("board:"));
+    if (bm === undefined) return null;
+    const lbl = bm.slice(6);
+    return gpioByLabel.get(lbl) ?? lbl;
+  };
+  const pinTarget = (ref: string, pinId: string): string | null => {
+    const net = netByNode.get(`part:${ref}.${pinId}`);
+    if (net === undefined) return null;
+    const bp = boardPinOnNet(net);
+    if (bp !== null) return bp;
+    const other = net.members.find((m) => m.startsWith("part:") && m !== `part:${ref}.${pinId}`);
+    return other !== undefined ? other.slice(5) : null;
+  };
+
+  const lines: string[] = [];
+  const powerWord =
+    plan.power?.source === "external-vin"
+      ? `external ${plan.power.external_v ?? "?"} V on VIN`
+      : "USB power";
+  const wifiWord = plan.wifi === true ? "Wi-Fi on" : "no Wi-Fi";
+  lines.push(`IGOR checked plan · ${board.identity.name} · ${powerWord} · ${wifiWord}`);
+
+  const resolvedByRef = new Map(resolved.parts.map((p) => [p.ref, p] as const));
+  const handledRefs = new Set<string>();
+
+  // 1. I2C bus section
+  const i2cParts = parts.filter((p) => resolvedByRef.get(p.ref)?.card?.interface.type === "i2c");
+  if (i2cParts.length > 0) {
+    let sdaPin = gpioByLabel.get(board.buses.i2c.sda) ?? board.buses.i2c.sda;
+    let sclPin = gpioByLabel.get(board.buses.i2c.scl) ?? board.buses.i2c.scl;
+    for (const ip of i2cParts) {
+      const rp = resolvedByRef.get(ip.ref);
+      const sda = rp?.pins.find((x) => x.role === "i2c-sda");
+      const scl = rp?.pins.find((x) => x.role === "i2c-scl");
+      if (sda !== undefined) sdaPin = pinTarget(ip.ref, sda.id) ?? sdaPin;
+      if (scl !== undefined) sclPin = pinTarget(ip.ref, scl.id) ?? sclPin;
+    }
+    lines.push(`I2C bus: SDA=${sdaPin} SCL=${sclPin}, 3.3 V`);
+    for (const ip of i2cParts) {
+      handledRefs.add(ip.ref);
+      const rp = resolvedByRef.get(ip.ref)!;
+      const iface = rp.card!.interface;
+      let addrNote = "";
+      if (iface.type === "i2c") {
+        let addr = iface.default_address;
+        let pinReason = "";
+        if (iface.address_pin !== undefined) {
+          const apNet = netByNode.get(`part:${ip.ref}.${iface.address_pin.pin}`);
+          if (apNet?.klass === "supply-3v3") {
+            addr = iface.address_pin.high;
+            pinReason = ` (${iface.address_pin.pin}=3V3)`;
+          } else if (apNet?.klass === "ground") {
+            addr = iface.address_pin.low;
+            pinReason = ` (${iface.address_pin.pin}=GND)`;
+          }
+        }
+        addrNote = `addr ${addr}${pinReason}`;
+      }
+      const headerNote =
+        (rp.card?.variants?.length ?? 0) > 1
+          ? `  header ${ip.pins.map((x) => x.label).join(" ")}`
+          : "";
+      lines.push(`  ${ip.ref} ${ip.name}  ${addrNote}${headerNote}`.trimEnd());
+    }
+  }
+
+  // 2. LEDs (with series resistors folded in)
+  for (const p of parts) {
+    if (handledRefs.has(p.ref) || p.symbolKind !== "led") continue;
+    const anodeNet = netByNode.get(`part:${p.ref}.A`);
+    const cathodeNet = netByNode.get(`part:${p.ref}.K`);
+    let gpio: string | null = boardPinOnNet(anodeNet);
+    let viaRes: string | null = null;
+    if (gpio === null && anodeNet !== undefined) {
+      const otherPart = anodeNet.members.find((m) => m.startsWith("part:") && !m.startsWith(`part:${p.ref}.`));
+      if (otherPart !== undefined) {
+        const [rRef, rPin] = otherPart.slice(5).split(".");
+        const rPart = parts.find((x) => x.ref === rRef && x.symbolKind === "resistor");
+        if (rPart !== undefined) {
+          const otherLeg = rPin === "1" ? "2" : "1";
+          gpio = boardPinOnNet(netByNode.get(`part:${rRef}.${otherLeg}`));
+          viaRes = rPart.value ?? rPart.valueLabel ?? "resistor";
+          handledRefs.add(rRef);
+        }
+      }
+    }
+    const colour = p.variant ?? "red";
+    const toGnd = cathodeNet?.klass === "ground" ? " to GND" : "";
+    const through = viaRes !== null ? ` through ${viaRes}` : "";
+    lines.push(`${p.ref} ${colour} LED, active high on ${gpio ?? "?"}${through}${toGnd}`);
+    handledRefs.add(p.ref);
+  }
+
+  // 3. Remaining parts (fold divider resistors into their sensor where applicable)
+  for (const p of parts) {
+    if (handledRefs.has(p.ref)) continue;
+    const rp = resolvedByRef.get(p.ref);
+    if (p.symbolKind === "resistor") continue; // listed below if still unhandled
+    handledRefs.add(p.ref);
+
+    if (p.symbolKind === "button") {
+      const sig = pinTarget(p.ref, "A") ?? pinTarget(p.ref, "B") ?? "?";
+      lines.push(`${p.ref} button on ${sig} to GND (internal pull-up, active low)`);
+      continue;
+    }
+    if (p.symbolKind === "capacitor") {
+      const pos = pinTarget(p.ref, "+") ?? "?";
+      const neg = pinTarget(p.ref, "-") ?? "?";
+      lines.push(`${p.ref} ${p.value ?? "capacitor"} across ${pos} and ${neg}`);
+      continue;
+    }
+
+    const railNet = p.pins
+      .map((pin) => netByNode.get(`part:${p.ref}.${pin.id}`))
+      .find((n) => n?.klass === "supply-3v3" || n?.klass === "supply-5v");
+    const railText = railNet?.klass === "supply-5v" ? "VIN(5V)" : railNet?.klass === "supply-3v3" ? "3.3V" : null;
+
+    const sigs: string[] = [];
+    for (const pin of p.pins) {
+      if (!pin.used || pin.role === "power" || pin.role === "ground") continue;
+      const direct = pinTarget(p.ref, pin.id);
+      // Detect two-resistor voltage divider on a signal output (e.g. HC-SR04 Echo).
+      const net = netByNode.get(`part:${p.ref}.${pin.id}`);
+      const rMember = net?.members.find((m) => {
+        if (!m.startsWith("part:") || m.startsWith(`part:${p.ref}.`)) return false;
+        const rRef = m.slice(5).split(".")[0];
+        return parts.some((x) => x.ref === rRef && x.symbolKind === "resistor");
+      });
+      if (rMember !== undefined) {
+        const [r1Ref, r1Pin] = rMember.slice(5).split(".");
+        const r1 = parts.find((x) => x.ref === r1Ref);
+        const r1Other = r1Pin === "1" ? "2" : "1";
+        const midNet = netByNode.get(`part:${r1Ref}.${r1Other}`);
+        const boardAtMid = boardPinOnNet(midNet);
+        const r2Member = midNet?.members.find((m) => {
+          if (!m.startsWith("part:") || m.startsWith(`part:${r1Ref}.`)) return false;
+          const rRef = m.slice(5).split(".")[0];
+          return parts.some((x) => x.ref === rRef && x.symbolKind === "resistor");
+        });
+        if (boardAtMid !== null && r1 !== undefined && r2Member !== undefined) {
+          const r2Ref = r2Member.slice(5).split(".")[0];
+          const r2 = parts.find((x) => x.ref === r2Ref);
+          handledRefs.add(r1Ref);
+          handledRefs.add(r2Ref);
+          sigs.push(`${pin.label}=${boardAtMid} (via ${r1.value ?? r1Ref}/${r2?.value ?? r2Ref} divider)`);
+          continue;
+        }
+      }
+      if (direct !== null) sigs.push(`${pin.label}=${direct}`);
+    }
+    const activeLow =
+      rp?.card?.interface.type === "load" && rp.card.interface.active_level === "low" ? ", active low" : "";
+    const meta = [railText, sigs.join(" ")].filter(Boolean).join(" · ");
+    lines.push(`${p.ref} ${p.name}${activeLow}${meta ? `: ${meta}` : ""}`);
+  }
+
+  // Any remaining standalone resistors
+  for (const p of parts) {
+    if (handledRefs.has(p.ref)) continue;
+    const a = pinTarget(p.ref, "1") ?? "?";
+    const b = pinTarget(p.ref, "2") ?? "?";
+    lines.push(`${p.ref} ${p.value ?? "resistor"} between ${a} and ${b}`);
+  }
+
+  // 4. Unused pins + VIN note on one line
+  const unusedNotes = parts
+    .filter((p) => p.kind === "module")
+    .map((p) => {
+      const u = p.pins.filter((x) => !x.used).map((x) => x.label);
+      return u.length > 0 ? `Unused on ${p.ref}: ${u.join(" ")}.` : null;
+    })
+    .filter((x): x is string => x !== null);
+  if (!uses5V) unusedNotes.push("Nothing on VIN.");
+  if (unusedNotes.length > 0) lines.push(unusedNotes.join("  "));
+
+  // 5. Behaviour rules
+  const beh = plan.behavior;
+  if (beh !== undefined) {
+    const sample = beh.sample_ms !== undefined ? `sample every ${beh.sample_ms} ms` : null;
+    const hasDisplay = (beh.display?.length ?? 0) > 0;
+    const hasRules = (beh.rules?.length ?? 0) > 0;
+    if (hasDisplay || hasRules) {
+      lines.push(`Behaviour: ${sample ?? beh.summary}`);
+      for (const d of beh.display ?? []) {
+        const cleaned = d.lines.map((l) => l.replace(/\{[^}]+\}/g, (m) => m.slice(1, -1).split(":")[0])).join(" / ");
+        lines.push(`  ${d.target} lines: ${cleaned}`);
+      }
+      for (const r of beh.rules ?? []) {
+        const when = formatCondition(r.when);
+        const thenText = formatCommands(r.then);
+        const elseText = formatCommands(r.otherwise);
+        lines.push(`  ${thenText} when ${when}${elseText ? `, else ${elseText}` : ""}.`);
+      }
+    } else if (beh.summary.trim() !== "") {
+      lines.push(`Behaviour: ${sample ? `${sample}; ` : ""}${beh.summary.trim()}`);
+    }
+  }
+
+  return lines.slice(0, 11).join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Main entry: sheetPack
+// ---------------------------------------------------------------------------
+
+/**
+ * Turns a plan into a complete wiring sheet pack. Pure, deterministic, no React.
+ * Runs `planVerdict` (fixing fixable mistakes) and `plannedBuild` (falling back
+ * cleanly to `resolvePlan` + `groupModules` + `checkPlan` only when the breadboard
+ * footprint of a part is unmeasured, since wiring sheets use jumper wires).
+ */
+export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext): SheetPackResult {
+  const verdict = planVerdict(inputPlan, context);
+  if (verdict.tone === "refused") {
+    return { ok: false, code: "REFUSED", message: verdict.headline };
+  }
+  if (verdict.open > 0) {
+    return { ok: false, code: "OPEN_BLOCKERS", message: verdict.headline };
+  }
+
+  const fixedPlan = verdict.plan;
+  const resolvedResult = resolvePlan(fixedPlan, context.library);
+  const resolved = resolvedResult.resolved;
+  if (resolved === null) {
+    return { ok: false, code: "RESOLVE_FAILED", message: "IGOR could not read the parts or board in this plan." };
+  }
+  const board = resolved.board;
+
+  const netlist = buildNetlist(resolved);
+  const netByNode = netOf(netlist);
+  const activeNets = netlist.nets.filter((n) => n.members.length >= 2);
+
+  // Check 4-part limit on non-power nets before calling the breadboard planner.
+  for (const net of activeNets) {
+    if (net.klass !== "signal") continue;
+    const boardMembers = net.members.filter((m) => m.startsWith("board:"));
+    const partMembers = net.members.filter((m) => m.startsWith("part:"));
+    const maxParts = boardMembers.length > 0 ? 4 : 5;
+    if (partMembers.length > maxParts) {
+      const lineName = boardMembers[0]?.slice(6) ?? net.name;
+      return {
+        ok: false,
+        code: "NET_TOO_WIDE",
+        message: `Too many parts (${partMembers.length}) share ${lineName}. A five-hole breadboard column holds at most four parts with the board wire.`,
+      };
+    }
+  }
+
+  const built = plannedBuild(id, fixedPlan, context);
+  let planner: IGORBuildGuide | null = null;
+  let ruleCheck: CheckResult | null = null;
+  if (built.ok) {
+    planner = built.build.planner;
+  } else if (built.codes.every((c) => c === "FOOTPRINT_UNKNOWN")) {
+    // Wiring sheets do not plug parts into breadboard holes, so unmeasured footprints still work.
+    ruleCheck = checkPlan(fixedPlan, context);
+  } else {
+    return {
+      ok: false,
+      code: built.codes[0] ?? "PLANNER_FAILED",
+      message: built.sentences[0] ?? "IGOR could not prepare wiring sheets for this plan.",
+    };
+  }
+
+  const netColours = buildNetColours(resolved, netlist.nets, planner);
+
+  // Count how many parts share each card id so names stay clear when a card repeats.
+  const cardCounts = new Map<string, number>();
+  for (const rp of resolved.parts) {
+    const cid = rp.card?.id ?? rp.ref;
+    cardCounts.set(cid, (cardCounts.get(cid) ?? 0) + 1);
+  }
+  const partNameMap = new Map<string, string>();
+  for (const rp of resolved.parts) {
+    partNameMap.set(rp.ref, displayPartName(rp, cardCounts.get(rp.card?.id ?? rp.ref) ?? 1));
+  }
+
+  // Stages (1-based steps)
+  const stageInfos =
+    planner !== null ? buildStagesFromPlanner(planner) : buildStagesFromModules(resolved, partNameMap);
+  const stepOfRef = new Map<string, number>();
+  for (const st of stageInfos) {
+    for (const ref of st.partRefs) stepOfRef.set(ref, st.number);
+  }
+  // Ensure every part in fixedPlan has a step.
+  for (const rp of resolved.parts) {
+    if (!stepOfRef.has(rp.ref)) {
+      const nextNum = stageInfos.length + 1;
+      stageInfos.push({
+        number: nextNum,
+        stageId: `S${nextNum}`,
+        title: cap(partNameMap.get(rp.ref) ?? rp.ref),
+        partRefs: [rp.ref],
+        familyStageIds: [`S${nextNum}`],
+      });
+      stepOfRef.set(rp.ref, nextNum);
+    }
+  }
+
+  // Build SheetParts (ordered by step, then module stage order)
+  const usedPartPins = new Set<string>();
+  for (const net of netlist.nets) {
+    if (net.members.length < 2) continue;
+    for (const m of net.members) {
+      if (m.startsWith("part:")) usedPartPins.add(m.slice(5));
+    }
+  }
+
+  const orderedRefs = stageInfos.flatMap((s) => s.partRefs);
+  const parts: SheetPart[] = [];
+  const partsByRef = new Map<string, SheetPart>();
+  for (const ref of orderedRefs) {
+    const rp = resolved.parts.find((p) => p.ref === ref);
+    if (rp === undefined) continue;
+    const card = rp.card;
+    const variant = card !== null ? variantOfPart(card, rp.entry.variant) : undefined;
+    const orderedPins = orderedPinsOf(rp);
+    const symKind = symbolKindOf(card, orderedPins.length);
+    const sp: SheetPart = {
+      ref: rp.ref,
+      partId: rp.entry.part,
+      ...(rp.entry.variant !== undefined ? { variant: rp.entry.variant } : {}),
+      name: partNameMap.get(rp.ref) ?? rp.ref,
+      subtitle: moduleSubtitle(card, variant),
+      ...(rp.entry.value !== undefined ? { value: rp.entry.value } : {}),
+      ...(rp.entry.value !== undefined ? { valueLabel: prettyValue(rp.entry.value) } : {}),
+      kind: symKind !== undefined ? "symbol" : "module",
+      ...(symKind !== undefined ? { symbolKind: symKind } : {}),
+      screen: card?.identity.category === "display",
+      bodyColor: moduleBodyColor(card, variant),
+      step: stepOfRef.get(rp.ref) ?? 1,
+      pins: orderedPins.map((pin) => ({
+        id: pin.id,
+        label: pin.label,
+        used: usedPartPins.has(`${rp.ref}.${pin.id}`),
+        role: pin.role,
+      })),
+    };
+    parts.push(sp);
+    partsByRef.set(sp.ref, sp);
+  }
+
+  // Board pin lookup (right header = top row, left header = bottom row)
+  const rightHeader = board.headers.find((h) => h.id === "right");
+  const leftHeader = board.headers.find((h) => h.id === "left");
+  const topLabels = rightHeader?.pins ?? [];
+  const botLabels = leftHeader?.pins ?? [];
+  const boardPinMeta = new Map<string, BoardPin>();
+  for (const bp of board.pins) {
+    boardPinMeta.set(`${bp.header}:${bp.label}`, bp);
+  }
+  const hasTopGnd = topLabels.includes("GND");
+  const hasBotGnd = botLabels.includes("GND");
+  const hasDualGnd = hasTopGnd && hasBotGnd;
+
+  const findBoardPin = (label: string, preferSide?: "top" | "bottom"): { side: "top" | "bottom"; label: string; index: number } => {
+    const ti = topLabels.indexOf(label);
+    const bi = botLabels.indexOf(label);
+    if (preferSide === "bottom" && bi >= 0) return { side: "bottom", label, index: bi };
+    if (preferSide === "top" && ti >= 0) return { side: "top", label, index: ti };
+    if (ti >= 0) return { side: "top", label, index: ti };
+    if (bi >= 0) return { side: "bottom", label, index: bi };
+    return { side: "top", label, index: 0 };
+  };
+
+  // Helper to resolve rail net -> board pin label
+  const railBoardLabel = (netClass: Net["klass"]): string => {
+    const provides = netClass === "supply-3v3" ? "3V3" : netClass === "supply-5v" ? "5V" : "GND";
+    return board.power.rails.find((r) => r.provides === provides)?.pin ?? provides;
+  };
+
+  // Parse part member keys (`part:<ref>.<pinId>`)
+  const parsePartMember = (m: string): { ref: string; pinId: string } => {
+    const dot = m.indexOf(".", 5);
+    return { ref: m.slice(5, dot), pinId: m.slice(dot + 1) };
+  };
+
+  // Decide power rails & dual-GND shortcut
+  const powerNetByClass = new Map<Net["klass"], Net>();
+  for (const net of activeNets) {
+    if (net.klass !== "signal") powerNetByClass.set(net.klass, net);
+  }
+  const partMembersOf = (net: Net | undefined) =>
+    net === undefined ? [] : net.members.filter((m) => m.startsWith("part:")).map(parsePartMember);
+
+  const p3v3 = partMembersOf(powerNetByClass.get("supply-3v3"));
+  const p5v = partMembersOf(powerNetByClass.get("supply-5v"));
+  const pGnd = partMembersOf(powerNetByClass.get("ground"));
+
+  const topGndPins = pGnd.filter((x) => partsByRef.get(x.ref)?.kind === "module");
+  const botGndPins = pGnd.filter((x) => partsByRef.get(x.ref)?.kind === "symbol");
+  // When top modules use the − rail and there is exactly one bottom symbol on GND,
+  // connect that symbol directly to the board's bottom GND pin (by VIN), matching reference/page1..5.
+  const directBotGndPin =
+    hasDualGnd && topGndPins.length >= 2 && botGndPins.length === 1 ? botGndPins[0] : null;
+  const gndRailPins =
+    directBotGndPin !== null
+      ? pGnd.filter((x) => !(x.ref === directBotGndPin.ref && x.pinId === directBotGndPin.pinId))
+      : pGnd;
+
+  const needs3v3Rail = p3v3.length >= 2;
+  const needs5vRail = p5v.length >= 2;
+  const needsGndRail = gndRailPins.length >= 2;
+  const usesBothRails = needs3v3Rail && needs5vRail;
+
+  const rails: SheetRail[] = [];
+  const railsByNet = new Map<string, SheetRail>();
+  if (needs3v3Rail) {
+    const r: SheetRail = {
+      id: "rail:3V3",
+      net: "3V3",
+      polarity: "+",
+      label: "+ rail · 3.3 V",
+      shortLabel: usesBothRails ? "+ rail (3.3 V)" : "+ rail",
+      colour: netColours.get("3V3") ?? "orange",
+      pairIndex: 0,
+      used: true,
+    };
+    rails.push(r);
+    railsByNet.set("3V3", r);
+  }
+  if (needsGndRail) {
+    const r: SheetRail = {
+      id: "rail:GND",
+      net: "GND",
+      polarity: "−",
+      label: "− rail · GND",
+      shortLabel: "− rail",
+      colour: netColours.get("GND") ?? "black",
+      pairIndex: 0,
+      used: true,
+    };
+    rails.push(r);
+    railsByNet.set("GND", r);
+  }
+  if (needs5vRail) {
+    const r: SheetRail = {
+      id: "rail:5V",
+      net: "5V",
+      polarity: "+",
+      label: "+ rail · 5 V (VIN)",
+      shortLabel: usesBothRails ? "+ rail (5 V)" : "+ rail",
+      colour: netColours.get("5V") ?? "red",
+      pairIndex: usesBothRails ? 1 : 0,
+      used: true,
+    };
+    rails.push(r);
+    railsByNet.set("5V", r);
+  }
+
+  // Decide five-hole columns for non-power nets with >= 3 total members (1 board + >=2 parts, or >=3 parts)
+  interface PendingColumn {
+    net: Net;
+    boardPin: { side: "top" | "bottom"; label: string; index: number } | null;
+    partMembers: { ref: string; pinId: string }[];
+    signalName: string;
+    colour: string;
+  }
+  const pendingCols: PendingColumn[] = [];
+  for (const net of activeNets) {
+    if (net.klass !== "signal") continue;
+    const boardMembers = net.members.filter((m) => m.startsWith("board:"));
+    const partMembers = net.members.filter((m) => m.startsWith("part:")).map(parsePartMember);
+    const needsCol =
+      (boardMembers.length === 1 && partMembers.length >= 2) ||
+      (boardMembers.length === 0 && partMembers.length >= 3) ||
+      boardMembers.length >= 2;
+    if (!needsCol) continue;
+    const bLabel = boardMembers[0]?.slice(6);
+    const bp = bLabel !== undefined ? findBoardPin(bLabel) : null;
+    let sigName = bLabel ?? net.name;
+    for (const pm of partMembers) {
+      const role = partsByRef.get(pm.ref)?.pins.find((x) => x.id === pm.pinId)?.role;
+      if (role === "i2c-scl") {
+        sigName = "SCL";
+        break;
+      }
+      if (role === "i2c-sda") {
+        sigName = "SDA";
+        break;
+      }
+    }
+    pendingCols.push({
+      net,
+      boardPin: bp,
+      partMembers,
+      signalName: sigName,
+      colour: netColours.get(net.name) ?? "green",
+    });
+  }
+  // Sort columns left-to-right by their board pin index so SCL (D22, idx 1) is column 10 and SDA (D21, idx 4) is column 12.
+  pendingCols.sort(
+    (a, b) =>
+      (a.boardPin?.index ?? 99) - (b.boardPin?.index ?? 99) ||
+      a.signalName.localeCompare(b.signalName),
+  );
+
+  const columns: SheetColumn[] = [];
+  const columnByNet = new Map<string, SheetColumn>();
+  for (let i = 0; i < pendingCols.length; i++) {
+    const pc = pendingCols[i];
+    const colNum = 10 + i * 2;
+    const col: SheetColumn = {
+      id: `col:${colNum}`,
+      columnNumber: colNum,
+      net: pc.net.name,
+      signalName: pc.signalName,
+      label: `column ${colNum} (${pc.signalName})`,
+      displayTitle: `column ${colNum} · ${pc.signalName}`,
+      colour: pc.colour,
+      boardPin: pc.boardPin !== null ? { side: pc.boardPin.side, label: pc.boardPin.label } : null,
+      partCount: pc.partMembers.length,
+    };
+    columns.push(col);
+    columnByNet.set(pc.net.name, col);
+  }
+
+  // Generate draft wires (before final build-order sorting and numbering)
+  interface DraftWire {
+    step: number;
+    /** Sort bucket inside a step: 0 = board->rail, 1 = board->column, 2 = board->part (non-GND), 3 = part wires / chains. */
+    bucket: number;
+    /** Secondary order inside bucket. */
+    orderA: number;
+    orderB: number;
+    net: string;
+    colour: string;
+    from: string;
+    to: string;
+    fromEnd: SheetEndpoint;
+    toEnd: SheetEndpoint;
+    jumper: SheetJumper;
+  }
+
+  const drafts: DraftWire[] = [];
+  const usedBoardKeys = new Set<string>(); // `${side}:${label}`
+  const markBoardUsed = (side: "top" | "bottom", label: string) => usedBoardKeys.add(`${side}:${label}`);
+
+  const partRank = new Map<string, number>();
+  parts.forEach((p, idx) => partRank.set(p.ref, idx));
+  const pinRank = (ref: string, pinId: string): number => {
+    const part = partsByRef.get(ref);
+    if (part === undefined) return 999;
+    const idx = part.pins.findIndex((x) => x.id === pinId);
+    return idx >= 0 ? idx : 999;
+  };
+
+  // Helper: earliest step among a set of part pins
+  const firstStepOf = (pms: readonly { ref: string; pinId: string }[]): number =>
+    Math.min(...pms.map((pm) => stepOfRef.get(pm.ref) ?? 1));
+
+  // 1. Power rail nets (3V3, 5V, GND)
+  const addPowerRail = (
+    rail: SheetRail,
+    pms: readonly { ref: string; pinId: string }[],
+    railOrder: number,
+  ) => {
+    const bpLabel = railBoardLabel(
+      rail.net === "3V3" ? "supply-3v3" : rail.net === "5V" ? "supply-5v" : "ground",
+    );
+    const bp = findBoardPin(bpLabel, "top");
+    markBoardUsed(bp.side, bp.label);
+    const feederStep = firstStepOf(pms);
+    drafts.push({
+      step: feederStep,
+      bucket: 0,
+      orderA: railOrder,
+      orderB: 0,
+      net: rail.net,
+      colour: rail.colour,
+      from: boardPinLabel(bp.label, bp.side, hasDualGnd),
+      to: rail.shortLabel,
+      fromEnd: { kind: "board", side: bp.side, label: bp.label },
+      toEnd: { kind: "rail", railId: rail.id },
+      jumper: "F–M",
+    });
+    for (const pm of pms) {
+      const part = partsByRef.get(pm.ref)!;
+      const isSymbolGnd = rail.net === "GND" && part.kind === "symbol";
+      drafts.push({
+        step: part.step,
+        bucket: isSymbolGnd ? 4 : 3,
+        orderA: partRank.get(pm.ref) ?? 99,
+        orderB: pinRank(pm.ref, pm.pinId),
+        net: rail.net,
+        colour: rail.colour,
+        from: formatPartPinLabel(part, pm.pinId),
+        to: rail.shortLabel,
+        fromEnd: { kind: "part", ref: pm.ref, pinId: pm.pinId },
+        toEnd: { kind: "rail", railId: rail.id },
+        jumper: "F–M",
+      });
+    }
+  };
+
+  const rail3 = railsByNet.get("3V3");
+  if (rail3 !== undefined) addPowerRail(rail3, p3v3, 0);
+  const rail5 = railsByNet.get("5V");
+  if (rail5 !== undefined) addPowerRail(rail5, p5v, 1);
+  const railG = railsByNet.get("GND");
+  if (railG !== undefined) addPowerRail(railG, gndRailPins, 2);
+
+  // Direct single-pin power nets (and directBotGndPin shortcut)
+  const addDirectBoardPart = (
+    netName: string,
+    colour: string,
+    bp: { side: "top" | "bottom"; label: string },
+    pm: { ref: string; pinId: string },
+    isGnd: boolean,
+  ) => {
+    markBoardUsed(bp.side, bp.label);
+    const part = partsByRef.get(pm.ref)!;
+    const bLabel = boardPinLabel(bp.label, bp.side, hasDualGnd);
+    const pLabel = formatPartPinLabel(part, pm.pinId);
+    if (isGnd) {
+      drafts.push({
+        step: part.step,
+        bucket: 4, // GND return at the end of a chain/step
+        orderA: partRank.get(pm.ref) ?? 99,
+        orderB: pinRank(pm.ref, pm.pinId),
+        net: netName,
+        colour,
+        from: pLabel,
+        to: bLabel,
+        fromEnd: { kind: "part", ref: pm.ref, pinId: pm.pinId },
+        toEnd: { kind: "board", side: bp.side, label: bp.label },
+        jumper: "F–F",
+      });
+    } else {
+      drafts.push({
+        step: part.step,
+        bucket: 2,
+        orderA: partRank.get(pm.ref) ?? 99,
+        orderB: pinRank(pm.ref, pm.pinId),
+        net: netName,
+        colour,
+        from: bLabel,
+        to: pLabel,
+        fromEnd: { kind: "board", side: bp.side, label: bp.label },
+        toEnd: { kind: "part", ref: pm.ref, pinId: pm.pinId },
+        jumper: "F–F",
+      });
+    }
+  };
+
+  if (!needs3v3Rail && p3v3.length === 1) {
+    addDirectBoardPart("3V3", netColours.get("3V3") ?? "orange", findBoardPin(railBoardLabel("supply-3v3"), "top"), p3v3[0], false);
+  }
+  if (!needs5vRail && p5v.length === 1) {
+    addDirectBoardPart("5V", netColours.get("5V") ?? "red", findBoardPin(railBoardLabel("supply-5v"), "bottom"), p5v[0], false);
+  }
+  if (!needsGndRail && gndRailPins.length === 1) {
+    const targetSide = partsByRef.get(gndRailPins[0].ref)?.kind === "symbol" && hasBotGnd ? "bottom" : "top";
+    addDirectBoardPart("GND", netColours.get("GND") ?? "black", findBoardPin("GND", targetSide), gndRailPins[0], true);
+  }
+  if (directBotGndPin !== null) {
+    addDirectBoardPart("GND", netColours.get("GND") ?? "black", findBoardPin("GND", "bottom"), directBotGndPin, true);
+  }
+
+  // 2. Column nets (signal nets with 1 board pin + >=2 parts, or >=3 parts)
+  for (let ci = 0; ci < pendingCols.length; ci++) {
+    const pc = pendingCols[ci];
+    const col = columnByNet.get(pc.net.name)!;
+    if (pc.boardPin !== null) {
+      markBoardUsed(pc.boardPin.side, pc.boardPin.label);
+      const feederStep = firstStepOf(pc.partMembers);
+      drafts.push({
+        step: feederStep,
+        bucket: 1,
+        orderA: ci,
+        orderB: 0,
+        net: pc.net.name,
+        colour: col.colour,
+        from: boardPinLabel(pc.boardPin.label, pc.boardPin.side, hasDualGnd),
+        to: col.label,
+        fromEnd: { kind: "board", side: pc.boardPin.side, label: pc.boardPin.label },
+        toEnd: { kind: "column", columnId: col.id, role: "board", slot: 0 },
+        jumper: "F–M",
+      });
+    }
+    // Sort part pins by step then part order so slots are deterministic.
+    const sortedPms = [...pc.partMembers].sort(
+      (a, b) =>
+        (stepOfRef.get(a.ref) ?? 1) - (stepOfRef.get(b.ref) ?? 1) ||
+        (partRank.get(a.ref) ?? 99) - (partRank.get(b.ref) ?? 99) ||
+        pinRank(a.ref, a.pinId) - pinRank(b.ref, b.pinId),
+    );
+    sortedPms.forEach((pm, slot) => {
+      const part = partsByRef.get(pm.ref)!;
+      drafts.push({
+        step: part.step,
+        bucket: 3,
+        orderA: partRank.get(pm.ref) ?? 99,
+        orderB: pinRank(pm.ref, pm.pinId),
+        net: pc.net.name,
+        colour: col.colour,
+        from: formatPartPinLabel(part, pm.pinId),
+        to: col.label,
+        fromEnd: { kind: "part", ref: pm.ref, pinId: pm.pinId },
+        toEnd: { kind: "column", columnId: col.id, role: "part", slot },
+        jumper: "F–M",
+      });
+    });
+  }
+
+  // 3. Direct signal nets (1 board + 1 part, or 2 parts)
+  for (const net of activeNets) {
+    if (net.klass !== "signal" || columnByNet.has(net.name)) continue;
+    const boardMembers = net.members.filter((m) => m.startsWith("board:"));
+    const partMembers = net.members.filter((m) => m.startsWith("part:")).map(parsePartMember);
+    const colour = netColours.get(net.name) ?? "green";
+    if (boardMembers.length === 1 && partMembers.length === 1) {
+      const bp = findBoardPin(boardMembers[0].slice(6));
+      addDirectBoardPart(net.name, colour, bp, partMembers[0], false);
+    } else if (boardMembers.length === 0 && partMembers.length === 2) {
+      // Order the pair sensibly: module before symbol, or resistor before LED, else by partRank.
+      const [a, b] = partMembers;
+      const pa = partsByRef.get(a.ref)!;
+      const pb = partsByRef.get(b.ref)!;
+      const swap =
+        (pa.kind === "symbol" && pb.kind === "module") ||
+        (pa.symbolKind === "led" && pb.symbolKind === "resistor") ||
+        (pa.kind === pb.kind &&
+          pa.symbolKind !== "resistor" &&
+          pb.symbolKind !== "led" &&
+          (partRank.get(a.ref) ?? 99) > (partRank.get(b.ref) ?? 99));
+      const [first, second] = swap ? [b, a] : [a, b];
+      const pFirst = partsByRef.get(first.ref)!;
+      const pSecond = partsByRef.get(second.ref)!;
+      drafts.push({
+        step: Math.max(pFirst.step, pSecond.step),
+        bucket: 3,
+        orderA: partRank.get(first.ref) ?? 99,
+        orderB: pinRank(first.ref, first.pinId),
+        net: net.name,
+        colour,
+        from: formatPartPinLabel(pFirst, first.pinId),
+        to: formatPartPinLabel(pSecond, second.pinId),
+        fromEnd: { kind: "part", ref: first.ref, pinId: first.pinId },
+        toEnd: { kind: "part", ref: second.ref, pinId: second.pinId },
+        jumper: "F–F",
+      });
+    }
+  }
+
+  // Sort drafts in build order and number 1..N
+  drafts.sort(
+    (a, b) =>
+      a.step - b.step ||
+      a.bucket - b.bucket ||
+      a.orderA - b.orderA ||
+      a.orderB - b.orderB ||
+      a.from.localeCompare(b.from) ||
+      a.to.localeCompare(b.to),
+  );
+
+  const wires: SheetWire[] = drafts.map((d, idx) => ({
+    number: idx + 1,
+    step: d.step,
+    net: d.net,
+    colour: d.colour,
+    from: d.from,
+    to: d.to,
+    fromEnd: d.fromEnd,
+    toEnd: d.toEnd,
+    jumper: d.jumper,
+  }));
+
+  // Build boardPins list (top row = right header, bottom row = left header)
+  const uses5V = p5v.length > 0;
+  const uses3V3 = p3v3.length > 0;
+  const boardPins: SheetBoardPin[] = [
+    ...topLabels.map((label, index) => {
+      const meta = boardPinMeta.get(`right:${label}`);
+      const used = usedBoardKeys.has(`top:${label}`);
+      const unusedVin = label === "VIN" && !uses5V;
+      return {
+        label,
+        header: "right" as const,
+        index,
+        side: "top" as const,
+        gpio: meta?.gpio ?? null,
+        used,
+        never: meta?.class === "never" || unusedVin,
+        unusedVin,
+      };
+    }),
+    ...botLabels.map((label, index) => {
+      const meta = boardPinMeta.get(`left:${label}`);
+      const used = usedBoardKeys.has(`bottom:${label}`);
+      const unusedVin = label === "VIN" && !uses5V;
+      return {
+        label,
+        header: "left" as const,
+        index,
+        side: "bottom" as const,
+        gpio: meta?.gpio ?? null,
+        used,
+        never: meta?.class === "never" || unusedVin,
+        unusedVin,
+      };
+    }),
+  ];
+
+  // Collect S0 (power stage) required unpowered checks and assign each to the first step that uses its rail
+  const first3v3Step = p3v3.length > 0 ? firstStepOf(p3v3) : 1;
+  const first5vStep = p5v.length > 0 ? firstStepOf(p5v) : 1;
+  const firstGndStep = pGnd.length > 0 ? firstStepOf(pGnd) : 1;
+  const s0ChecksByStep = new Map<number, RawCheck[]>();
+  const addS0Check = (stepNum: number, c: RawCheck) => {
+    const arr = s0ChecksByStep.get(stepNum) ?? [];
+    arr.push(c);
+    s0ChecksByStep.set(stepNum, arr);
+  };
+  if (planner !== null) {
+    const s0 = planner.stages.find((s) => s.kind === "power");
+    if (s0 !== undefined) {
+      const gateById = new Map(planner.gates.map((g) => [g.id, g] as const));
+      for (const st of s0.steps) {
+        if (st.kind !== "gate") continue;
+        const g = gateById.get(st.gate_id);
+        if (g === undefined || g.phase !== "unpowered" || g.required === false) continue;
+        const formatted = formatPlannerUnpoweredGate(g, partsByRef, railsByNet);
+        if (formatted === null) continue;
+        const targetStep =
+          g.id.includes(":5V") || g.red_node === "rail:5V"
+            ? first5vStep
+            : g.id.endsWith("-")
+              ? firstGndStep
+              : first3v3Step;
+        addS0Check(targetStep, formatted);
+      }
+    }
+  } else if (ruleCheck !== null) {
+    for (const g of ruleCheck.gates) {
+      if (g.phase !== "unpowered" || !g.id.startsWith("board-short:")) continue;
+      const formatted = formatRuleUnpoweredGate(g, partsByRef, railsByNet);
+      if (formatted === null) continue;
+      const targetStep = g.id.includes(":5V") ? first5vStep : first3v3Step;
+      addS0Check(targetStep, formatted);
+    }
+  }
+
+  // Build steps (BEFORE YOU POWER + CHECK IT WORKS + sub-line)
+  const gateById = planner !== null ? new Map(planner.gates.map((g) => [g.id, g] as const)) : null;
+  const steps: SheetStep[] = stageInfos.map((st, idx) => {
+    const isLast = idx === stageInfos.length - 1;
+    const stepWires = wires.filter((w) => w.step === st.number);
+    const stepParts = st.partRefs
+      .map((r) => partsByRef.get(r))
+      .filter((p): p is SheetPart => p !== undefined);
+
+    const requiredUnpowered: RawCheck[] = [...(s0ChecksByStep.get(st.number) ?? [])];
+    const requiredLabels: RawCheck[] = [];
+    const optionalChecks: RawCheck[] = [];
+
+    if (planner !== null && gateById !== null) {
+      const familySet = new Set(st.familyStageIds);
+      const seenGateIds = new Set<string>();
+      for (const stage of planner.stages) {
+        if (!familySet.has(stage.id)) continue;
+        for (const stepItem of stage.steps) {
+          if (stepItem.kind !== "gate" || seenGateIds.has(stepItem.gate_id)) continue;
+          seenGateIds.add(stepItem.gate_id);
+          const g = gateById.get(stepItem.gate_id);
+          if (g === undefined) continue;
+          if (g.phase !== "unpowered" && g.kind !== "label-confirm") continue;
+          const formatted = formatPlannerUnpoweredGate(g, partsByRef, railsByNet);
+          if (formatted === null) continue;
+          if (g.kind === "label-confirm") {
+            if (formatted.required) requiredLabels.push(formatted);
+            else optionalChecks.push(formatted);
+          } else if (g.phase === "unpowered") {
+            if (formatted.required) requiredUnpowered.push(formatted);
+            else optionalChecks.push(formatted);
+          }
+        }
+      }
+    } else if (ruleCheck !== null) {
+      const refSet = new Set(st.partRefs);
+      for (const g of ruleCheck.gates) {
+        if (g.ref === null || !refSet.has(g.ref)) continue;
+        if (g.phase !== "unpowered" && g.check.mode !== "label-confirm") continue;
+        const formatted = formatRuleUnpoweredGate(g, partsByRef, railsByNet);
+        if (formatted === null) continue;
+        if (g.check.mode === "label-confirm") requiredLabels.push(formatted);
+        else if (formatted.required) requiredUnpowered.push(formatted);
+        else optionalChecks.push(formatted);
+      }
+    }
+
+    const beforeChecks = buildBeforeLines(requiredUnpowered, requiredLabels, optionalChecks, stepParts);
+    const works = buildWorksLines(st, isLast, planner, resolved, partsByRef, fixedPlan.behavior?.summary);
+
+    // Step sub-line: mention rails/columns introduced in this step + wire range.
+    const wireRange =
+      stepWires.length === 0
+        ? ""
+        : stepWires.length === 1
+          ? `Wire ${stepWires[0].number}.`
+          : `Wires ${stepWires[0].number} to ${stepWires[stepWires.length - 1].number}.`;
+    const introBits: string[] = [];
+    const stepRailFeeders = stepWires.filter((w) => w.fromEnd.kind === "board" && w.toEnd.kind === "rail");
+    const stepColFeeders = stepWires.filter((w) => w.fromEnd.kind === "board" && w.toEnd.kind === "column");
+    if (stepRailFeeders.length > 0) introBits.push("power rails");
+    for (const cw of stepColFeeders) introBits.push(cw.to);
+    const subParts: string[] = [];
+    if (introBits.length > 0) {
+      subParts.push(`Sets up ${listWords(introBits)} and connects ${st.title}.`);
+    } else {
+      subParts.push(`Connects ${st.title}.`);
+    }
+    if (wireRange !== "") subParts.push(wireRange);
+
+    return {
+      number: st.number,
+      stageId: st.stageId,
+      title: st.title,
+      subLine: subParts.join(" "),
+      partRefs: [...st.partRefs],
+      before: beforeChecks.map((c) => c.text),
+      beforeChecks,
+      works,
+    };
+  });
+
+  // Notes & verdict line (using deRef so no raw refs like "U1" or "LED1" appear)
+  const rawNotes =
+    planner !== null
+      ? planner.notes
+      : (ruleCheck?.problems.filter((p) => p.severity !== "blocker").map((p) => p.message) ?? []);
+  const words: Pick<Words, "part"> =
+    planner !== null
+      ? wordsFor(resolved, planner.placements, planner.wires)
+      : { part: (ref: string) => `the ${partNameMap.get(ref) ?? ref}` };
+  const allRefs = resolved.parts.map((p) => p.ref);
+  const notes = rawNotes.map((n) => deRef(n, allRefs, words));
+
+  const verdictParts: string[] = [verdict.headline];
+  if (notes.length > 0) {
+    verdictParts.push(`Note: ${firstSentence(notes[0])}`);
+  }
+  const supplyTag =
+    uses3V3 && uses5V
+      ? "uses 3.3 V and VIN (5 V)"
+      : uses5V
+        ? "uses VIN (5 V)"
+        : uses3V3
+          ? "every part runs on 3.3 V"
+          : null;
+  if (supplyTag !== null && verdictParts.join(" · ").length < 95) {
+    verdictParts.push(supplyTag);
+  }
+  const verdictLine = verdictParts.join(" · ");
+
+  // Wire colour legend (one entry per colour actually used on the wires)
+  const colourLegend: SheetColourLegendItem[] = [];
+  const seenColours = new Set<string>();
+  const netLabelForLegend = (w: SheetWire): string => {
+    if (w.net === "3V3") return "3.3 V";
+    if (w.net === "5V") return "5 V (VIN)";
+    if (w.net === "GND") return "GND";
+    const col = columnByNet.get(w.net);
+    if (col !== undefined) {
+      if (col.signalName === "SCL") return "SCL (I2C clock)";
+      if (col.signalName === "SDA") return "SDA (I2C data)";
+      return col.signalName;
+    }
+    const shortEnd = (s: string) => s.replace(/^Board /, "").replace(/, either leg$/, "").replace(/, other leg$/, "");
+    return `${shortEnd(w.from)} to ${shortEnd(w.to)}`;
+  };
+  for (const w of wires) {
+    if (seenColours.has(w.colour)) continue;
+    seenColours.add(w.colour);
+    colourLegend.push({ colour: w.colour, label: netLabelForLegend(w) });
+  }
+
+  // Jumper counts
+  const fm = wires.filter((w) => w.jumper === "F–M").length;
+  const ff = wires.filter((w) => w.jumper === "F–F").length;
+
+  // Rules box (page 1)
+  const rules: string[] = [
+    "USB unplugged while you move wires.",
+    "One step at a time: wire it, check it, then the next.",
+    !uses5V
+      ? "Nothing goes to VIN. Every part here runs on 3.3 V."
+      : uses3V3
+        ? "Keep 3.3 V parts off VIN (5 V). Check the rail labels."
+        : "Only 5 V parts go to VIN. Signal pins are still 3.3 V.",
+  ];
+  const unusedByPart = parts
+    .filter((p) => p.kind === "module")
+    .map((p) => ({ name: p.name, pins: p.pins.filter((x) => !x.used).map((x) => x.label) }))
+    .filter((x) => x.pins.length > 0);
+  if (unusedByPart.length > 0) {
+    const u = unusedByPart[0];
+    rules.push(`${listWords(u.pins)} on the ${u.name} stay empty.`);
+  }
+  const hasUnverified =
+    !board.trust.verified || resolved.parts.some((p) => p.card !== null && !p.card.trust.verified);
+  if (hasUnverified) {
+    rules.push("Part data comes from datasheets and is not hand-checked yet, so read the labels on your own parts.");
+  }
+
+  // NEVER box (last page)
+  const usedSignalBoardPins = boardPins
+    .filter((bp) => bp.used && bp.gpio !== null)
+    .map((bp) => bp.label);
+  const neverRules: string[] = [
+    !uses5V
+      ? "VIN: never. It is 5 V."
+      : "Never connect a 3.3 V part or signal pin straight to VIN (5 V).",
+    usedSignalBoardPins.length > 0
+      ? `Only ${listWords(usedSignalBoardPins)} are used on the board; leave EN, TX0 and RX0 empty.`
+      : "Leave EN, TX0 and RX0 empty.",
+    rails.length > 0
+      ? "The + rail and the − rail must never touch: check with the meter before every power-up."
+      : "Never let a power wire touch GND: check with the meter before power-up.",
+    "If you move a part to another pin, paste the plan into IGOR again. These sheets only match this plan.",
+  ];
+
+  // FOR YOUR CODING AI text block
+  const aiText = buildAiText(fixedPlan, resolved, parts, netByNode, board, uses5V);
+
+  return {
+    ok: true,
+    pack: {
+      id,
+      title: fixedPlan.title,
+      boardTitle: boardDisplayTitle(board),
+      boardId: board.id,
+      verdictLine,
+      plan: fixedPlan,
+      notes,
+      parts,
+      boardPins,
+      rails,
+      columns,
+      wires,
+      steps,
+      colourLegend,
+      jumperCounts: { fm, ff },
+      rules,
+      neverRules,
+      aiText,
+    },
+  };
+}
