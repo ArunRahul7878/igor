@@ -82,7 +82,7 @@ function Card({ card }: { card: FindingCard }) {
   );
 }
 
-function Report({ view }: { view: CheckView }) {
+export function Report({ view }: { view: CheckView }) {
   return (
     <div className="space-y-4">
       <VerdictLine text={view.verdict.text} buildable={view.verdict.buildable} />
