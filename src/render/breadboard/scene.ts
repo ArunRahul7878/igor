@@ -137,8 +137,16 @@ export function guideWires(guide: BuildGuide): WirePlacement[] {
 }
 
 /** Hole a probe touches. */
-export function probeHole(probe: ProbeAt, pins: readonly PlacedPin[]): string | null {
+export function probeHole(
+  probe: ProbeAt,
+  pins: readonly PlacedPin[],
+  parts: readonly PartPlacement[] = [],
+): string | null {
   if ("hole" in probe) return parseHole(probe.hole) === null ? null : probe.hole;
+  if ("leg" in probe) {
+    const part = parts.find((p) => p.ref === probe.leg.ref);
+    return part?.legs.find((l) => l.pin === probe.leg.pin)?.hole ?? null;
+  }
   return pins.find((p) => p.id === probe.pin)?.hole ?? null;
 }
 
@@ -192,7 +200,7 @@ export function focusBox(
   if (item.type === "gate") {
     const pts: Point[] = [];
     for (const pr of [item.red, item.black]) {
-      const h = probeHole(pr, pins);
+      const h = probeHole(pr, pins, guideParts(guide));
       if (h !== null) pts.push(holeXY(h));
     }
     if (faultIndex !== null) {

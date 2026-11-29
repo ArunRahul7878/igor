@@ -23,17 +23,29 @@
  *   `A.20a-e`, `A.20f-j`, `B.R-` (a whole rail, assumed unbroken end to end).
  */
 
-export const PITCH = 10;
-export const ROWS = 63;
-export const LEFT_COLUMNS = ["a", "b", "c", "d", "e"] as const;
-export const RIGHT_COLUMNS = ["f", "g", "h", "i", "j"] as const;
-export const COLUMNS = [...LEFT_COLUMNS, ...RIGHT_COLUMNS] as const;
-export type Column = (typeof COLUMNS)[number];
+import {
+  BOARDS,
+  COLUMNS,
+  LEFT_COLUMNS,
+  RAIL_ROWS,
+  RAILS,
+  RIGHT_COLUMNS,
+  ROWS,
+  allHoles,
+  isHole,
+  parseHole,
+  railId,
+  stripOf,
+  terminalId,
+} from "../../lab/breadboard";
+import type { BoardId, Column, Hole, RailId } from "../../lab/breadboard";
 
-export type BoardId = "A" | "B";
-export const BOARDS: readonly BoardId[] = ["A", "B"];
-export type RailId = "L-" | "L+" | "R+" | "R-";
-export const RAILS: readonly RailId[] = ["L-", "L+", "R+", "R-"];
+// Topology (holes, strips) lives in src/lab/breadboard.ts so the virtual meter
+// and the drawing share one model. Re-exported here for the drawing code.
+export { BOARDS, COLUMNS, LEFT_COLUMNS, RAIL_ROWS, RAILS, RIGHT_COLUMNS, ROWS, allHoles, isHole, parseHole, railId, stripOf, terminalId };
+export type { BoardId, Column, Hole, RailId };
+
+export const PITCH = 10;
 
 /** Board width in pitches. Two touching boards: B starts 21 pitches right of A. */
 export const BOARD_WIDTH_PITCHES = 21;
@@ -61,18 +73,6 @@ export interface Box {
   w: number;
   h: number;
 }
-
-export type Hole =
-  | { id: string; board: BoardId; kind: "terminal"; row: number; column: Column }
-  | { id: string; board: BoardId; kind: "rail"; row: number; rail: RailId };
-
-/** Rows that carry a rail hole: ten groups of five, rows 3-7, 9-13, ..., 57-61. */
-export const RAIL_ROWS: readonly number[] = (() => {
-  const rows: number[] = [];
-  for (let g = 0; g < 10; g++) for (let i = 0; i < 5; i++) rows.push(3 + g * 6 + i);
-  return rows;
-})();
-const RAIL_ROW_SET = new Set(RAIL_ROWS);
 
 export function boardOriginX(board: BoardId): number {
   return (board === "A" ? 0 : BOARD_WIDTH_PITCHES) * PITCH;
@@ -105,65 +105,10 @@ export function sceneBox(): Box {
   return { x: 0, y: 0, w: 2 * a.w, h: a.h };
 }
 
-export function terminalId(board: BoardId, column: Column, row: number): string {
-  return `${board}.${column}${row}`;
-}
-
-export function railId(board: BoardId, rail: RailId, row: number): string {
-  return `${board}.${rail}${row}`;
-}
-
-/** Every hole of both boards, in a fixed order. */
-export function allHoles(): Hole[] {
-  const holes: Hole[] = [];
-  for (const board of BOARDS) {
-    for (let row = 1; row <= ROWS; row++) {
-      for (const column of COLUMNS) {
-        holes.push({ id: terminalId(board, column, row), board, kind: "terminal", row, column });
-      }
-    }
-    for (const rail of RAILS) {
-      for (const row of RAIL_ROWS) {
-        holes.push({ id: railId(board, rail, row), board, kind: "rail", row, rail });
-      }
-    }
-  }
-  return holes;
-}
-
-const HOLE_RE = /^([AB])\.(?:([a-j])(\d{1,2})|([LR][+-])(\d{1,2}))$/;
-
-/** Parse a hole id. Returns null when the id is not a real hole. */
-export function parseHole(id: string): Hole | null {
-  const m = HOLE_RE.exec(id);
-  if (m === null) return null;
-  const board = m[1] as BoardId;
-  if (m[2] !== undefined) {
-    const row = Number(m[3]);
-    if (row < 1 || row > ROWS) return null;
-    return { id, board, kind: "terminal", row, column: m[2] as Column };
-  }
-  const row = Number(m[5]);
-  if (!RAIL_ROW_SET.has(row)) return null;
-  return { id, board, kind: "rail", row, rail: m[4] as RailId };
-}
-
-export function isHole(id: string): boolean {
-  return parseHole(id) !== null;
-}
-
 function mustParse(id: string): Hole {
   const h = parseHole(id);
   if (h === null) throw new Error(`Not a breadboard hole: ${id}`);
   return h;
-}
-
-/** Id of the strip (set of electrically joined holes) a hole belongs to. */
-export function stripOf(id: string): string {
-  const h = mustParse(id);
-  if (h.kind === "rail") return `${h.board}.${h.rail}`;
-  const half = (LEFT_COLUMNS as readonly string[]).includes(h.column) ? "a-e" : "f-j";
-  return `${h.board}.${h.row}${half}`;
 }
 
 export function holeXY(id: string): Point {

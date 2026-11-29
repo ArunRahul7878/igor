@@ -110,8 +110,8 @@ describe("blink + button guide fixture", () => {
 
   it("gives every gate real probe holes, before power", () => {
     for (const g of allGates(guide)) {
-      const red = probeHole(g.red, pins);
-      const black = probeHole(g.black, pins);
+      const red = probeHole(g.red, pins, guideParts(guide));
+      const black = probeHole(g.black, pins, guideParts(guide));
       expect(red, `${g.id} red`).not.toBeNull();
       expect(black, `${g.id} black`).not.toBeNull();
       expect(isHole(red!)).toBe(true);
@@ -135,8 +135,8 @@ describe("blink + button guide fixture", () => {
       expect(rule, ruleId).toBeDefined();
       const want = new Set([keyNet(rule!.check.red, rule!.ref), keyNet(rule!.check.black, rule!.ref)]);
       const got = new Set([
-        netOfHole(guide, profile, probeHole(g.red, pins)!),
-        netOfHole(guide, profile, probeHole(g.black, pins)!),
+        netOfHole(guide, profile, probeHole(g.red, pins, guideParts(guide))!),
+        netOfHole(guide, profile, probeHole(g.black, pins, guideParts(guide))!),
       ]);
       expect(got, g.id).toEqual(want);
     }

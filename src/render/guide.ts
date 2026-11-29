@@ -98,7 +98,12 @@ export interface FaultSignature {
   shouldBe?: HoleId;
 }
 
-export type ProbeAt = { hole: HoleId } | { pin: string };
+/**
+ * Where a probe goes: a hole, a DevKit pin (`right.GND`), or a part's leg
+ * (`{ leg: { ref: "LED1", pin: "A" } }`: the person touches the leg itself,
+ * wherever it actually is, so a leg in the wrong hole shows up on the meter).
+ */
+export type ProbeAt = { hole: HoleId } | { pin: string } | { leg: { ref: string; pin: string } };
 
 export interface Gate {
   type: "gate";
@@ -121,6 +126,8 @@ export interface Gate {
   /** Part ref whose card gives the tolerance shown with a resistance reading. */
   toleranceFrom?: string;
   why: string;
+  /** Part ref the person holds down while reading (a push button). */
+  hold?: string;
   faults: FaultSignature[];
 }
 
@@ -144,4 +151,9 @@ export interface BuildGuide {
   stages: Stage[];
   /** Behaviour shown in the final "it's alive" moment. */
   alive: { blinkMs: number; buttonRef: string; ledRef: string; whilePressed: "on" };
+  /**
+   * The 30-second judge path: the screen it starts on (an item id) and the
+   * fault already injected, by its id from `src/lab/faults.ts`.
+   */
+  judgeDemo?: { startAt: string; faultId: string };
 }
