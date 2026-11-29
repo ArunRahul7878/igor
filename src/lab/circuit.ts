@@ -62,6 +62,11 @@ export type Element =
       readonly vf_v: ValueRange | null;
       readonly led: boolean;
     }
+  /**
+   * A capacitor, for DC: an open circuit once charged. A polarised one keeps which end is `plus`, so a
+   * reversed one is known (the run reports it as a harm condition; a meter across it climbs to open).
+   */
+  | { readonly kind: "capacitor"; readonly id: string; readonly ref: string; readonly plus: NodeId; readonly minus: NodeId; readonly polarised: boolean }
   /** Ideal voltage source (a board rail while USB is plugged in). */
   | { readonly kind: "vsource"; readonly id: string; readonly plus: NodeId; readonly minus: NodeId; readonly v: ValueRange | null }
   /**
@@ -239,7 +244,18 @@ function partElements(
     if (tolerance_pct === null) missing.push({ where, field: "interface.tolerance_pct" });
     return [{ kind: "resistor", id: part.ref, ref: part.ref, a: partNode(part.ref, a), b: partNode(part.ref, b), ohms, tolerance_pct }];
   }
-  const d = diodePins(pins);
+  const iface0 = interfaceOf(card, part.variant);
+  if (iface0.passive_kind === "capacitor" && pins.length === 2) {
+    const d = diodePins(pins);
+    const [a, b] = pins.map((p) => p.id);
+    return [
+      d !== null
+        ? { kind: "capacitor", id: part.ref, ref: part.ref, plus: partNode(part.ref, d.anode), minus: partNode(part.ref, d.cathode), polarised: true }
+        : { kind: "capacitor", id: part.ref, ref: part.ref, plus: partNode(part.ref, a), minus: partNode(part.ref, b), polarised: false },
+    ];
+  }
+  // Only an LED or a diode card is a diode. A bare buzzer coil also has an anode and a cathode but no forward voltage.
+  const d = iface0.load_kind === "led" || iface0.passive_kind === "diode" ? diodePins(pins) : null;
   if (d !== null) {
     const iface = interfaceOf(card, part.variant);
     const vf_v = rangeOf(iface.forward_voltage_v);
@@ -482,6 +498,6 @@ export function partAloneCircuit(part: BenchPart, library: Library, assume?: "he
 /** The two nodes an element joins, as [a, b] (anode first for a diode, plus first for a source). */
 export function elementEnds(e: Element): [NodeId, NodeId] {
   if (e.kind === "diode") return [e.anode, e.cathode];
-  if (e.kind === "vsource") return [e.plus, e.minus];
+  if (e.kind === "vsource" || e.kind === "capacitor") return [e.plus, e.minus];
   return [e.a, e.b];
 }

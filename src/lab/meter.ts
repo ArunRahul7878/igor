@@ -86,7 +86,7 @@ function compareText(a: string, b: string): number {
 function componentOf(elements: readonly Element[], starts: readonly NodeId[]): Set<NodeId> {
   const adj = new Map<NodeId, NodeId[]>();
   for (const e of elements) {
-    if (e.kind === "switch" && !e.closed) continue;
+    if ((e.kind === "switch" && !e.closed) || e.kind === "capacitor") continue;
     const [a, b] = elementEnds(e);
     (adj.get(a) ?? adj.set(a, []).get(a)!).push(b);
     (adj.get(b) ?? adj.set(b, []).get(b)!).push(a);
@@ -361,6 +361,9 @@ export function measure(circuit: Circuit, red: NodeId, black: NodeId, mode: Mete
       case "unknown-path":
         if (mode !== "dc-voltage" && e.open_in.includes(mode)) break;
         paths.push(e);
+        break;
+      case "capacitor":
+        // Charged: open to DC. A meter on it sees the charge current die away, then OL.
         break;
     }
   }

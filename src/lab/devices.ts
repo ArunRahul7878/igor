@@ -44,6 +44,39 @@ export interface UnknownGate {
   readonly missing: string;
 }
 
+/** Why the lab cannot simulate a build, typed so a screen can say it in words. `words` is plain language; no ids of the model. */
+export interface CannotSimulate {
+  readonly code: "missing-value" | "no-ground" | "supply-shorted" | "no-convergence" | "build-invalid";
+  /** The part the missing fact belongs to (a ref), or null when it belongs to the whole build or the board. */
+  readonly ref: string | null;
+  readonly card: string | null;
+  /** The missing fact, in a few words ("a value", "a forward voltage", "the board's GND pin"). */
+  readonly fact: string;
+  readonly words: string;
+}
+
+/** A condition that would hurt a part, found in the solved run (not in a gate). */
+export interface Harm {
+  readonly kind: "capacitor-reversed";
+  readonly ref: string;
+  readonly card: string;
+  readonly words: string;
+}
+
+/** A part in the plan whose behaviour the lab has no model of (the circuit still solves with it as an undescribed path). */
+export interface UnmodelledPart {
+  readonly ref: string;
+  readonly card: string;
+  /** What is missing, in a few words. */
+  readonly fact: string;
+}
+
+/**
+ * The most reverse voltage a polarised electrolytic is taken to stand, in volts. A model constant, not a card value
+ * (the card has no rating field): datasheets of aluminium electrolytics allow about one volt for a moment.
+ */
+export const REVERSE_TOLERATED_V = 1;
+
 export interface RunState {
   readonly simulated: true;
   /** False when the solver could not solve the powered circuit; then nothing below is claimed. */
@@ -67,6 +100,12 @@ export interface RunState {
   readonly assumed: readonly AssumedFact[];
   /** With `LabContext.unknown = "report"`: the gates the lab cannot decide, in step order; they do not stop `alive`. Always empty otherwise (they stop `alive` instead). */
   readonly unknownGates: readonly UnknownGate[];
+  /** Null when the circuit solved; else the typed reason the lab cannot simulate it (then `solved` is false and `reason` is its words). */
+  readonly cannot: CannotSimulate | null;
+  /** Harm conditions in the solved run (a polarised capacitor across the supply the wrong way round). Empty when it did not solve. */
+  readonly harms: readonly Harm[];
+  /** Parts of the plan with no device model: what the part does is not simulated. */
+  readonly unmodelled: readonly UnmodelledPart[];
 }
 
 function cardOf(ctx: Pick<LabContext, "plan" | "library">, ref: string) {
@@ -193,12 +232,58 @@ function driveFor(ctx: LabContext, held: ReadonlySet<string>, readings?: Reading
   return drive;
 }
 
-function solved(circuit: Circuit): { ok: true; solution: Solution } | { ok: false; reason: string } {
-  const r = solveDC(circuit);
-  return r.ok ? r : { ok: false, reason: r.detail };
+const FACT_WORDS: Record<string, string> = {
+  value: "a value",
+  "interface.forward_voltage_v": "a forward voltage",
+  voltage: "a voltage in the board profile",
+};
+
+function cannotOf(ctx: Pick<LabContext, "plan" | "library">, r: { reason: string; detail: string; ref?: string; field?: string }): CannotSimulate {
+  const found = r.ref === undefined ? undefined : cardOf(ctx, r.ref);
+  const card = found?.entry.part ?? null;
+  const name = found?.card?.identity.short_name ?? found?.card?.identity.name ?? card;
+  if (r.reason === "MISSING_VALUE") {
+    const fact = FACT_WORDS[r.field ?? ""] ?? "a value";
+    const who = found === undefined ? "a part" : `${r.ref} (${name})`;
+    return { code: "missing-value", ref: found === undefined ? null : (r.ref ?? null), card, fact, words: `The lab cannot simulate this build: ${who} has no ${fact.replace(/^a /, "")} on its card or in the plan.` };
+  }
+  if (r.reason === "NO_REFERENCE") {
+    return { code: "no-ground", ref: null, card: null, fact: "the board's GND pin on the bench", words: "The lab cannot simulate this build: the board's GND pin is not on the bench, so there is nothing to measure from." };
+  }
+  if (r.reason === "NO_CONVERGENCE") {
+    return { code: "no-convergence", ref: null, card: null, fact: "a steady state", words: "The lab cannot simulate this build: the diodes and LEDs in it never settle to a steady state." };
+  }
+  return { code: "supply-shorted", ref: null, card: null, fact: "a steady state", words: "The lab cannot simulate this build: a supply is joined straight to ground or to another supply, so there is no steady state to solve." };
 }
 
-/** The powered run of the finished build (or of `stepIndex`) with `held` buttons down. Never claims what the solver could not solve. */
+function buildInvalid(): CannotSimulate {
+  return { code: "build-invalid", ref: null, card: null, fact: "the build as drawn", words: "The lab cannot rebuild this guide on its bench, so it has nothing to simulate." };
+}
+
+/** Parts whose behaviour the lab does not model: what is left once LEDs, switches, passives, a buzzer with a trigger pin and an analog sensor are taken out. */
+function unmodelledOf(ctx: Pick<LabContext, "plan" | "library">, circuit: Circuit): UnmodelledPart[] {
+  const out: UnmodelledPart[] = [];
+  for (const p of ctx.plan.parts) {
+    const card = ctx.library.partCards.get(p.part)?.card;
+    if (card === undefined) continue;
+    const iface = interfaceOf(card, p.variant);
+    const hasPath = circuit.elements.some((e) => e.kind === "unknown-path" && e.id.startsWith(`${p.ref}:`));
+    const variant = card.variants?.find((v) => v.id === p.variant) ?? card.variants?.find((v) => v.default === true);
+    const pins = (variant as { pins?: readonly { role?: string }[] } | undefined)?.pins ?? card.pins;
+    const buzzerDriven = iface.load_kind === "buzzer" && pins.some((x) => x.role === "digital-in");
+    const analog = iface.type === "analog" && typeof iface.out_min_v === "number" && typeof iface.out_max_v === "number";
+    const servo = iface.type === "pwm-in";
+    const display = card.identity.category === "display";
+    if (buzzerDriven || analog || servo || display) continue;
+    if (hasPath) {
+      const what = card.identity.short_name ?? card.identity.name;
+      out.push({ ref: p.ref, card: card.id, fact: `what the ${what} does when it is powered` });
+    }
+  }
+  return out;
+}
+
+/** The powered run of the finished build (or of `stepIndex`) with `held` buttons down. Never throws, never claims what the solver could not solve. */
 export function runOf(
   ctx: LabContext,
   held: ReadonlySet<string>,
@@ -208,6 +293,22 @@ export function runOf(
   drive?: ReadonlyMap<string, "high" | "low">,
   /** Values of sensor readings (`REF.reading`), e.g. from a slider. */
   readings?: Readings,
+): Omit<RunState, "alive" | "unknownGates"> {
+  try {
+    return runOfUnguarded(ctx, held, fault, stepIndex, drive, readings);
+  } catch {
+    const cannot = buildInvalid();
+    return { simulated: true, solved: false, reason: cannot.words, leds: new Map(), buzzers: new Map(), soil: new Map(), servos: new Map(), displays: new Map(), rules: [], basis: "solved", assumed: [], cannot, harms: [], unmodelled: [] };
+  }
+}
+
+function runOfUnguarded(
+  ctx: LabContext,
+  held: ReadonlySet<string>,
+  fault: PlannerFault | null,
+  stepIndex: number | undefined,
+  drive: ReadonlyMap<string, "high" | "low"> | undefined,
+  readings: Readings | undefined,
 ): Omit<RunState, "alive" | "unknownGates"> {
   const last = stepIndex ?? flatSteps(ctx.guide).length - 1;
   const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: drive ?? driveFor(ctx, held, readings), ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
@@ -222,10 +323,19 @@ export function runOf(
     rules: evaluateRules(ctx.plan, held, readings ?? new Map()).fires,
     basis: assumed.length > 0 ? ("assumed-healthy" as const) : ("solved" as const),
     assumed,
+    harms: [] as Harm[],
+    unmodelled: [] as UnmodelledPart[],
   };
-  if (!built.ok) return { ...base, solved: false, reason: built.reasons.join(" ") };
-  const s = solved(built.circuit);
-  if (!s.ok) return { ...base, solved: false, reason: s.reason };
+  if (!built.ok) {
+    const cannot = buildInvalid();
+    return { ...base, solved: false, reason: cannot.words, cannot };
+  }
+  const sr = solveDC(built.circuit);
+  if (!sr.ok) {
+    const cannot = cannotOf(ctx, sr);
+    return { ...base, solved: false, reason: cannot.words, cannot, unmodelled: unmodelledOf(ctx, built.circuit) };
+  }
+  const s = { solution: sr.solution };
   const leds = new Map<string, { lit: boolean; current_ma: number }>();
   const buzzers = new Map<string, { sounding: boolean; pattern: { on_ms: number; off_ms: number } | null }>();
   const soil = new Map<string, { aout_v: number; driven: boolean }>();
@@ -260,7 +370,22 @@ export function runOf(
       if (shown?.lines !== undefined) displays.set(p.ref, { lines: displayLines(shown.lines, ctx.plan, held, readings ?? new Map()) });
     }
   }
-  return { ...base, simulated: true, solved: true, reason: "", leds, buzzers, soil, servos, displays };
+  const harms: Harm[] = [];
+  for (const e of built.circuit.elements) {
+    if (e.kind !== "capacitor" || !e.polarised) continue;
+    const vp = s.solution.voltages.get(e.plus);
+    const vm = s.solution.voltages.get(e.minus);
+    if (vp === undefined || vm === undefined || vp - vm >= -REVERSE_TOLERATED_V) continue;
+    const entry = ctx.plan.parts.find((x) => x.ref === e.ref);
+    const card = entry === undefined ? undefined : ctx.library.partCards.get(entry.part)?.card;
+    harms.push({
+      kind: "capacitor-reversed",
+      ref: e.ref,
+      card: entry?.part ?? "",
+      words: `${e.ref} (${card?.identity.short_name ?? card?.identity.name ?? "capacitor"}) is in the wrong way round: its stripe leg is on the higher voltage, and a reversed electrolytic can swell and burst.`,
+    });
+  }
+  return { ...base, simulated: true, solved: true, reason: "", cannot: null, leds, buzzers, soil, servos, displays, harms, unmodelled: unmodelledOf(ctx, built.circuit) };
 }
 
 function activeOf(run: Omit<RunState, "alive" | "unknownGates">, ref: string): boolean | null {
@@ -281,7 +406,7 @@ function aliveCheck(ctx: LabContext, fault: PlannerFault | null, gates: readonly
   const bad = gates.find((g) => g.pass === false && !(ctx.unknown === "report" && isUnknown(g)));
   if (bad !== undefined) return `Check ${bad.gateId} did not pass.${bad.note === "" ? "" : ` ${bad.note}`}`;
   const full = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, flatSteps(ctx.guide).length - 1, fault, { powered: true, ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
-  if (!full.ok) return full.reasons.join(" ");
+  if (!full.ok) return buildInvalid().words;
   for (const p of ctx.plan.parts) {
     const t = simulateSelfTest(ctx, p.ref, full.circuit);
     if (t.ok === false) return `The self-test of ${p.ref} did not pass: ${t.broken}.`;
@@ -290,7 +415,8 @@ function aliveCheck(ctx: LabContext, fault: PlannerFault | null, gates: readonly
   const scenarios: ReadonlySet<string>[] = [new Set<string>(), ...buttons.map((b) => new Set([b]))];
   for (const held of scenarios) {
     const run = runOf(ctx, held, fault);
-    if (!run.solved) return `The lab could not solve the powered circuit. ${run.reason}`;
+    if (!run.solved) return run.reason;
+    if (run.harms.length > 0) return run.harms[0].words;
     for (const [target, want] of expectedActive(ctx.plan, held)) {
       const got = activeOf(run, target);
       if (got !== null && got !== want) return `With ${held.size === 0 ? "no button" : [...held].join(" and ")} held, ${target} should be ${want ? "on" : "off"} and is not.`;

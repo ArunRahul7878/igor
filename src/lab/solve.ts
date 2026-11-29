@@ -56,7 +56,16 @@ export interface Solution {
 
 export type SolveReason = "SINGULAR" | "NO_CONVERGENCE" | "MISSING_VALUE" | "NO_REFERENCE";
 
-export type SolveResult = { ok: true; solution: Solution } | { ok: false; reason: SolveReason; detail: string };
+export type SolveResult =
+  | { ok: true; solution: Solution }
+  | {
+      ok: false;
+      reason: SolveReason;
+      detail: string;
+      /** For MISSING_VALUE: the part (or source id) and the value it lacks. */
+      ref?: string;
+      field?: string;
+    };
 
 // ---------------------------------------------------------------------------
 // Network level (also used by the meter, which adds its own test source)
@@ -352,20 +361,23 @@ export function solveDC(circuit: Circuit): SolveResult {
         if (e.closed) wires.push(e);
         break;
       case "resistor":
-        if (e.ohms === null) return { ok: false, reason: "MISSING_VALUE", detail: `${e.ref} has no value.` };
-        if (!(e.ohms > 0)) return { ok: false, reason: "MISSING_VALUE", detail: `${e.ref} has no positive resistance.` };
+        if (e.ohms === null) return { ok: false, reason: "MISSING_VALUE", detail: `${e.ref} has no value.`, ref: e.ref, field: "value" };
+        if (!(e.ohms > 0)) return { ok: false, reason: "MISSING_VALUE", detail: `${e.ref} has no positive resistance.`, ref: e.ref, field: "value" };
         resistors.push({ id: e.id, a: e.a, b: e.b, ohms: e.ohms });
         break;
       case "diode":
-        if (e.vf_v === null) return { ok: false, reason: "MISSING_VALUE", detail: `${e.ref} has no forward voltage.` };
+        if (e.vf_v === null) return { ok: false, reason: "MISSING_VALUE", detail: `${e.ref} has no forward voltage.`, ref: e.ref, field: "interface.forward_voltage_v" };
         diodes.push({ id: e.id, anode: e.anode, cathode: e.cathode, vf: e.vf_v.typ });
         break;
       case "vsource":
-        if (e.v === null) return { ok: false, reason: "MISSING_VALUE", detail: `${e.id} has no voltage.` };
+        if (e.v === null) return { ok: false, reason: "MISSING_VALUE", detail: `${e.id} has no voltage.`, ref: e.id, field: "voltage" };
         vsources.push({ id: e.id, plus: e.plus, minus: e.minus, v: e.v.typ });
         break;
       case "unknown-path":
         unknown.push(e);
+        break;
+      case "capacitor":
+        // Steady state: no DC current, no branch.
         break;
     }
   }

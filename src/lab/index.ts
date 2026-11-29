@@ -56,6 +56,7 @@ export type { BasedReading, Basis, GateRead, LabContext } from "./gate-read";
 export { applyFault, injectableFaults, injectableLegFaults, judgeFault, plannerFaults } from "./faults-planner";
 export type { Fault, InjectableFault, JudgeFault, PlannerFault } from "./faults-planner";
 export { notAlive, runOf, simulateRun, simulateSelfTest } from "./devices";
-export type { RunState, SelfTestResult, UnknownGate } from "./devices";
+export type { CannotSimulate, Harm, RunState, SelfTestResult, UnknownGate, UnmodelledPart } from "./devices";
+export { REVERSE_TOLERATED_V } from "./devices";
 export { displayLines, evaluateRules, readingValue } from "./rules-run";
 export type { Command, Readings, RuleFire } from "./rules-run";

@@ -22,7 +22,7 @@ function circuit(elements: Element[], extra: Partial<Circuit> = {}): Circuit {
   const nodes = new Set<string>(["gnd"]);
   for (const e of elements) {
     if (e.kind === "diode") nodes.add(e.anode).add(e.cathode);
-    else if (e.kind === "vsource") nodes.add(e.plus).add(e.minus);
+    else if (e.kind === "vsource" || e.kind === "capacitor") nodes.add(e.plus).add(e.minus);
     else nodes.add(e.a).add(e.b);
   }
   return { nodes: [...nodes].sort(), elements, missing: [], reference: "gnd", board: null, powered: false, ...extra };
