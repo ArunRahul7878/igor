@@ -1,5 +1,7 @@
 # IGOR kickoff pack
 
+> **Historical record, kept unchanged below this note.** This was `README-kickoff.md` at the repo root. It describes what was drafted with Claude before the first Kiro session (steering, schemas, part data, the spec 2 draft, the protocol contract) and is part of the evidence for `kiro-usage.md`. Counts in it (ten or eleven cards, three example plans, 18 requirements) are as of 28 Nov and are out of date; see the root `README.md` for the current state.
+
 Written 28 Nov 2026 from build plan v4. This folder is laid out as the repo root: open it in Kiro, or copy its contents into the new repo. It contains data, schemas, steering and documents only. No app code.
 
 ## What is here, in the order asked for

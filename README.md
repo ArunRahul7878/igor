@@ -1,51 +1,131 @@
 # IGOR
 
-IGOR turns a wiring plan into a verified, step-by-step physical build.
+IGOR checks a wiring plan that an AI chat wrote for an ESP32 project, fixes what would damage the board, and then walks you through the build one wire at a time. Before anything is powered, it has you test the circuit with a multimeter, so a wire one row off is caught while USB is still unplugged.
 
-You paste the wiring plan an AI gave you, or describe what you want. IGOR checks every pin against verified part data, fixes what is wrong, and then guides the build:
+- **30-second demo (no login, no hardware):** https://igor-arun-rahuls-projects.vercel.app/build/preview?demo=judge
+- Home, with "Bring your own plan": https://igor-arun-rahuls-projects.vercel.app
+- Full guided build (Blink + button): https://igor-arun-rahuls-projects.vercel.app/build/preview
+- Plan checker: https://igor-arun-rahuls-projects.vercel.app/check
+- Board link (Web Serial, Chrome or Edge on a computer): https://igor-arun-rahuls-projects.vercel.app/connect
 
-- one wire at a time;
-- a multimeter check after each stage, showing the reading you should see;
-- a board that tests its own wiring over USB;
-- a printable wiring pack.
+Built for Kiroween 2026, Frankenstein category. Rules decide; the AI only reads and talks. IGOR itself makes no AI call.
 
-When every check passes, IGOR says: **"It's alive!"**
+![The meter check catches a wire one row off before power](docs/img/meter-catch.png)
 
-*Other tools draw the circuit. IGOR makes sure the one on your desk works.*
+## The problem
 
-Rules decide. The AI only reads and talks.
+People now plan electronics projects by asking an AI chat. The answers look confident and are often wrong in ways a beginner cannot see: a 5 V sensor output wired straight into a 3.3 V pin, an LED with no resistor, a button on a pin that has no pull-up. On a breadboard, one more mistake is easy: the wire goes in the right column but one row off. The first sign of any of these is usually a dead board.
 
-Built for Kiroween 2026, category Frankenstein. Submitted under Nozzle & Vernier.
+## How it works
 
-## Run it
+1. **Paste a plan.** Copy the IGOR prompt into any AI chat, describe your project, and paste the answer back. IGOR finds the plan in it.
+2. **Rules check.** Every pin is checked against part data and the board profile: voltage levels, currents, boot pins, input-only pins, pull-ups, worst case across resistor and supply tolerances. You get one line ("IGOR found 1 mistake that could damage your board or stop it working, and fixed it") and the details behind a fold.
+3. **Guided build, one wire at a time.** A drawing of two breadboards with the DevKit across them shows the next wire, from which hole to which hole, with USB unplugged.
+4. **Meter gates before power.** After each stage IGOR tells you where to put the red and black probes and what the meter should read. A wrong reading walks you through the likely causes, marks the suspect wire on the drawing, and does not let you plug in until the checks pass.
+5. **Board self-test or Virtual Lab.** With hardware, IGOR firmware on the ESP32 answers over Web Serial and tests its own wiring. Without hardware, a virtual bench gives you a meter, lets you inject a realistic fault, and reads it the way a real meter would.
 
-Requires Node.js 20.9 or newer.
-
-```
-npm install
-npm run dev            # app at http://localhost:3000
-```
-
-| Command | What it does |
+| Check a pasted plan | Guided build ends at "It's alive!" |
 |---|---|
-| `npm run dev` | Start the app |
-| `npm run build` | Production build |
-| `npm run typecheck` | TypeScript, strict |
-| `npm run lint` | ESLint |
-| `npm test` | Vitest (unit and property tests) |
-| `npm run test:property` | Property tests only |
-| `npm run validate:data` | Check every file in `data/` against its schema in `data/schemas` |
+| ![One-line verdict on a pasted plan](docs/img/verdict.png) | ![It's alive](docs/img/alive.png) |
 
-## Layout
+## What is real today, and what is not yet
 
-See `.kiro/steering/structure.md`. Parts, boards and recipes are JSON in `data/`. Core logic is pure TypeScript in `src/`. `app/` holds routes and pages only.
+Real and running on the live site:
 
-## Built with Kiro
+- **Rules check** (`src/rules`) on any pasted plan, with fixes and "Revision A". Nine example plans in `data/plans/examples/`, eight of them on `/check`.
+- **One guided build: Blink + button.** It is the only plan with a step-by-step guide today. Its guide is a hand-written fixture (`src/render/fixtures/blink-button-guide.ts`) whose pins, resistor and gates come from the real rules check; the planner that will generate guides for any plan is partly built (see below). Other plans get the check and a link to this demo.
+- **Virtual bench** on that build: meter, probes you can move, "Inject a fault", likely-cause walk-through, and the 30-second judge path (7 taps from the last wire to "It's alive!").
+- **Board link page** (`/connect`): Web Serial connection, a firmware simulator, and "Install IGOR on my board" (esptool-js, with SHA-256 and read-back checks).
 
-*To be filled in as the project goes.* The day-by-day record is in [`docs/kiro-log.md`](docs/kiro-log.md).
+Not yet, stated plainly:
+
+- **No part card is verified.** All 14 part cards and the board profile are `trust.level: "imported"`, `verified: false`: drafted from datasheets by AI, with 95 hand checks on the part cards still open for Arun to do with a meter and a vernier.[^cards] The board profile has one hand check done (USB chip read as CP2102). The rules treat every card as unverified, which means more gates, not fewer.
+- **Nothing has run on a real board.** The IGOR firmware (`firmware/`) builds for the ESP32 and passes its native tests against a fake board, and the flasher is tested against a fake loader, but neither has been run against real hardware.[^fw] The breadboard hole positions in the guide are also unchecked on a real pair of breadboards.
+- **Planner:** task groups 1 to 5 of 7 are done (pins, layout, stages, gate placement, fault coverage). `planBuild`, which turns any checked plan into a guide, is task group 6 and not done.[^planner]
+- **Virtual Lab spec:** circuit model, DC solver and meter are in (`src/lab`); fault injection from planner guides, simulated devices and the `/lab` route are not.[^lab]
+- **Drawing and print spec** (`render-guide-print`): written by Kiro, no task started. There is no printable wiring pack yet.
+- **Not started:** the AI routes, IGOR's own MCP server, the Kiro Power and identification trees (specs 7 to 9 in `.kiro/steering/structure.md`).
+
+[^cards]: Counted from `trust.hand_checks` in `data/parts/*.json` on 2026-11-29: 14 cards, 95 checks, none done.
+[^fw]: `docs/kiro-log.md`, entries "IGOR firmware for the ESP32 DevKit V1" and "board link, phase 2".
+[^planner]: `.kiro/specs/planner/tasks.md`, groups 6 and 7 unticked.
+[^lab]: `.kiro/specs/virtual-lab/tasks.md`; group 2 done, groups 3 and 4 partly done, groups 1 and 5 to 8 open.
+
+## The property tests
+
+The fourteen properties come from `.kiro/steering/testing.md`. Each is a fast-check property with at least 500 runs and an oracle written separately from the code under test.
+
+| # | Guarantees | Where | Status |
+|---|---|---|---|
+| P1 | No breadboard strip ever holds two different nets. | `tests/property/p01-strip-single-net.property.test.ts` | Implemented on the planner's layout and wires; rerun on `planBuild` output when it exists |
+| P2 | Replaying the steps reproduces the planned netlist exactly. | planner task 6.6 | Not yet |
+| P3 | The rules check never passes a short, 5 V on a 3.3 V-only pin, or a current over a limit. | `p03a-shorts`, `p03b-overvoltage`, `p03c-currents` | Implemented |
+| P4 | Across all tolerance corners, no pin exceeds its absolute maximum, and no offered fix breaks a limit. | `p04-worst-case`, `p04-fix-safety` | Implemented |
+| P5 | No power-on gate comes before the continuity gates. | `p05-gate-phases` (rules), `p05-gate-order-power-after-continuity` (planner) | Implemented |
+| P6 | Every single fault that could damage a part is caught by a gate before power-on. | `p06-gate-coverage-guide` (planner) | Planner half implemented; Virtual Lab half not yet |
+| P7 | The DC solver satisfies Kirchhoff's current law on random resistor networks. | `p07-kirchhoff` | Implemented |
+| P8 | Strapping, input-only and flash pins never get the wrong role; no ADC2 with Wi-Fi on. | `p08-pin-legality` (rules), `p08-pin-assignment-legality` (planner) | Implemented |
+| P9 | Each gate's expected reading is fixed by the circuit as built at that step. | `p09-reading-determined` (planner) | Planner half implemented; solver half not yet |
+| P10 | A plan comes back unchanged after save, load, save. | `p10-plan-round-trip` | Implemented |
+| P11 | Every card passes its schema and survives save and reload unchanged. | `p11-card-round-trip` | Implemented |
+| P12 | An unverified card never gets fewer gates than the same part would as verified. | `p12-imported-gates` (rules) | Rules half implemented; guide half in planner task 6.6 |
+| P13 | A pasted plan and the same plan in IGOR format give the identical netlist. | AI spec (not written) | Not yet |
+| P14 | Pins in the firmware config always match the plan. | `bridge-pin-sync` (against the simulator), `tests/contract/firmware-pins-sync.test.ts` | Bridge half implemented; not run on a real board |
+
+All files above are in `tests/property/` unless a path is given. Ten shrunk counterexamples found by these properties are kept as regression tests in `tests/fixtures/counterexamples/` and written up in `docs/kiro-log.md`.
+
+## How this was built
+
+- **Kiro wrote every spec** in `.kiro/specs/` (requirements in EARS form, Analyze Requirements, design with correctness properties, task lists), and **fully implemented specs 1 and 2** (`parts-and-schemas`, `rules-and-recipes`): the part loader, schemas, value codec, the whole rules engine, and their property tests. Kiro's property tests found eight real counterexamples in spec 2 (seven bugs in the code, one in a test oracle), each fixed without weakening the property.
+- The first draft of the spec 2 requirements, the steering files, schemas and part data were drafted with Claude before the first Kiro session. Kiro analysed and corrected the spec 2 draft and owns it.
+- **When Kiro credits ran low, Claude agents implemented later specs from Kiro's task lists** (planner groups 1 to 5, Virtual Lab groups 2 to 4 in part) and built the pages, the virtual bench, the board link and the firmware from written briefs. Every one of those is logged as "Built by a Claude ... agent (not Kiro)".
+- **A director model** (Claude) wrote the briefs in `docs/briefs/` and reviewed each result on a clean clone.
+- **Arun** decided, approved every spec phase, answered Kiro's questions, and does all hardware and hand checks.
+
+The full record, including what went wrong, is [`docs/kiro-log.md`](docs/kiro-log.md). The Kiro write-up is [`docs/submission/kiro-usage.md`](docs/submission/kiro-usage.md).
+
+## Run it locally
+
+Node.js 20.9 or newer.
+
+```
+npm ci
+npm run dev            # http://localhost:3000
+```
+
+The gate every change must pass:
+
+```
+npm run validate:data  # every file in data/ against its JSON Schema
+npm run typecheck      # TypeScript, strict
+npm run lint
+npm test               # Vitest: unit, property, contract and component tests
+npm run build
+```
+
+Also: `npm run test:property` (property suite only), `npm run firmware:test` (firmware core against a fake board, needs g++), `npm run firmware:build` (ESP32 image, needs PlatformIO).
+
+## Repo map
+
+| Path | What |
+|---|---|
+| `.kiro/steering/` | Product, tech, structure, electrical safety, parts library, firmware protocol, testing, workflow |
+| `.kiro/specs/` | Five Kiro specs: `parts-and-schemas`, `rules-and-recipes`, `planner`, `render-guide-print`, `virtual-lab` |
+| `.kiro/hooks/`, `.kiro/settings/mcp.json` | Agent hooks; Context7 and Playwright MCP servers |
+| `app/` | Pages only: `/`, `/check`, `/build/preview`, `/connect` |
+| `src/parts` | Load and validate cards and board profiles; find parts and pins |
+| `src/rules` | Rules check, worst case, fixes, recipes, gate requirements |
+| `src/planner` | Pins, breadboard layout, stages, gate placement, fault coverage |
+| `src/lab` | Circuit model, DC solver, virtual meter, bench faults |
+| `src/render` | Breadboard drawing, guide fixture, view models for the pages |
+| `src/bridge` | Firmware protocol client, Web Serial, simulator, flasher |
+| `firmware/` | IGOR firmware for the ESP32 DevKit V1 (PlatformIO) |
+| `data/` | Schemas, board profile, part cards, recipes, example plans |
+| `docs/` | IGOR prompt, firmware protocol contract, briefs, Kiro log, submission write-ups |
+| `tests/` | Property, contract, component tests and counterexample fixtures |
 
 ## Licence
 
 MIT. See [LICENSE](LICENSE).
 
-Third-party data keeps its own licence and lives in `data/third-party/` with its licence file.
+Third-party code: esptool-js (Apache-2.0), loaded on `/connect` only when you install the firmware; ArduinoJson (MIT) in the firmware. [CHECK: licence notice for the Arduino-ESP32 core and ESP-IDF bootloader images in `public/firmware/`.] Part cards link to manufacturer datasheets; no datasheet content is copied into the repo.
