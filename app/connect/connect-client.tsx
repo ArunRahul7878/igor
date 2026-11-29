@@ -12,6 +12,7 @@ import { SIM_BOARD_PROFILE, SimFirmware } from "../../src/bridge/sim-firmware";
 import { emptyWorld } from "../../src/bridge/sim-world";
 import { WebSerialTransport, requestBoardPort, webSerialSupported } from "../../src/bridge/web-serial-transport";
 import { BLINK_BUTTON_GUIDE } from "../../src/render/fixtures/blink-button-guide";
+import InstallPanel from "./install-panel";
 
 // The pins come from the Blink + button preview and the board profile; none is typed here.
 const PINS = blinkPins(BLINK_BUTTON_GUIDE.plan, SIM_BOARD_PROFILE, BLINK_BUTTON_GUIDE.alive.ledRef, BLINK_BUTTON_GUIDE.alive.buttonRef);
@@ -73,10 +74,10 @@ export default function ConnectClient() {
         setLink({ kind: "ready", via, firmware: `${h.fw} ${h.fw_version}`, proto: `${h.proto}.${h.proto_minor}`, board: h.board });
       } else if (outcome.status === "proto_mismatch") {
         void client.close();
-        setLink({ kind: "problem", text: `This board speaks protocol ${outcome.boardProto}; this IGOR speaks ${outcome.hostProto}. No tests were sent. The board needs new firmware (flashing comes later).` });
+        setLink({ kind: "problem", text: `This board speaks protocol ${outcome.boardProto}; this IGOR speaks ${outcome.hostProto}. No tests were sent. Use "Install IGOR on my board" below to give it the current firmware.` });
       } else {
         void client.close();
-        setLink({ kind: "problem", text: "Nothing on this port answered like IGOR firmware. Check you chose the ESP32's port. Flashing the IGOR firmware onto a blank board comes later." });
+        setLink({ kind: "problem", text: "Nothing on this port answered like IGOR firmware. Check you chose the ESP32's port. If the board does not have IGOR yet, use \"Install IGOR on my board\" below." });
       }
     },
     [],
@@ -265,6 +266,9 @@ export default function ConnectClient() {
         </>
       )}
 
+      {ready === null && <InstallPanel supported={support === "yes"} blocked={link.kind === "connecting" ? "Wait for the connection attempt to finish." : null} />}
+      {ready !== null && ready.via === "board" && <p className="text-sm text-[#9ba39c]">To install or update IGOR on this board, disconnect first.</p>}
+
       {log.length > 0 && (
         <section aria-label="Results" aria-live="polite" className="flex flex-col gap-2">
           {log.map((l) => (
@@ -275,7 +279,6 @@ export default function ConnectClient() {
         </section>
       )}
 
-      <p className="mt-2 text-sm text-[#9ba39c]">Flashing the IGOR firmware onto a blank board comes later; for now the board needs IGOR firmware already on it.</p>
     </main>
   );
 }

@@ -14,7 +14,7 @@ describe("/connect page", () => {
     expect(screen.getByText(/This browser cannot talk to a board/)).toBeTruthy();
     expect((screen.getByRole("button", { name: "Connect my board" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "No board: use the simulator" }) as HTMLButtonElement).disabled).toBe(false);
-    expect(screen.getByText(/Flashing the IGOR firmware onto a blank board comes later/)).toBeTruthy();
+    expect(screen.getByText(/Installing needs Chrome or Edge on a computer/)).toBeTruthy();
   });
 
   it("simulator: hello, status, blink, button", async () => {

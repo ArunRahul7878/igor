@@ -18,3 +18,7 @@ export type { PinTie, SimWorld, SimI2cDevice } from "./sim-world";
 export { checkConfig, CONFIG_STORE_MAX_BYTES } from "./sim-config";
 export { i2cGenericOpts } from "./card-runtime";
 export type { CardRuntimeResult } from "./card-runtime";
+export { installIgor, loadFirmware, INSTALL_FAILURE_TEXT } from "./flash";
+export type { FlashLoader, IgorProbe, InstallDeps, InstallFailure, InstallProgress, InstallResult, InstallStage } from "./flash";
+export { parseManifest, sha256Hex } from "./firmware-manifest";
+export type { FirmwareManifest, ManifestFile } from "./firmware-manifest";
