@@ -241,11 +241,11 @@ Conventions that apply to every task:
     - _Requirements: 15.13, 15.14, 16.7_
 
 - [ ] 8. Final gate
-  - [ ] 8.1 Checkpoint: run the full gate
+  - [x] 8.1 Checkpoint: run the full gate
     - Run `npm ci`, `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:property`, `npm run build`. Confirm the P14 tool-half and C1 suites ran at least 500 cases, C2 and C3 and C4 at least 100, and the boundary scan passed. Fix any failure in the module that caused it, and for a property counterexample open a bugfix spec instead of patching around it. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 3.8, 9.10, 10.4, 1.7_
 
-  - [ ] 8.2 Final traceability check and log entry
+  - [x] 8.2 Final traceability check and log entry
     - Files: `src/connect/traceability.test.ts`, `docs/kiro-log.md`.
     - The test lists every requirement id in `.kiro/specs/connect/requirements.md` that the tasks cover; it reads `tasks.md` and fails if any criterion of Requirements 1 to 19 that is not marked "a person's step" is absent from every `_Requirements:_` line. Then append the final spec entry to `docs/kiro-log.md`: tasks done, Kiro features used, one thing Kiro did well, one thing sent back, commit hashes.
     - _Requirements: 1.7, 15.14, 16.7, 19.2_
