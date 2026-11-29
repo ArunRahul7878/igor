@@ -95,7 +95,7 @@ export type { Moment } from "./gates/timeline";
 export { FAULT_RANK, applyFault, enumerateFaults, rotated } from "./faults/enumerate";
 export type { Fault, FaultChange, FaultKind, StageEnd, WireEnd } from "./faults/enumerate";
 export { FaultBench, buildSignatures, catches, signatureOf } from "./faults/signature";
-export { changesNets, checkGuideCoverage, damage, protects } from "./faults/coverage";
+export { changesNets, checkGuideCoverage, damage, damages, protects } from "./faults/coverage";
 export type { CoverageContext } from "./faults/coverage";
 export { draftsOfGuide, faultsOfGuide } from "./faults/guide-faults";
 export { chooseEssential, damagePairs, effort, markEssential } from "./faults/essential";

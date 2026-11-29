@@ -75,13 +75,53 @@ function company(c: MeteredCircuit, keys: readonly string[], node: string, skip:
 
 const subset = (a: readonly string[], b: readonly string[]) => a.every((x) => b.includes(x));
 
-/** Why a fault is damaging (11.1), or null when it is not. */
+/** Why a fault is damaging (11.1), or null when it is not: the first harm `damages` finds. */
 export function damage(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pick<CoverageContext, "resolved" | "elements">): string | null {
+  return harms(asBuilt, faulted, ctx, false)[0] ?? null;
+}
+
+/**
+ * Every harm of a fault (11.1), in a fixed order: two rails joined; a part's power or ground pin,
+ * a board GPIO pin or a part signal pin reaching a rail it should not; a polarised part reversed;
+ * a resistor no longer reaching its net. `damage` is its first element. Built for a bench with
+ * several things wrong at once (the Workbench): a reversed diode is told apart from another part
+ * that moved, whose pins are left out of the comparison as a resistor's already are.
+ */
+export function damages(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pick<CoverageContext, "resolved" | "elements">): string[] {
+  return harms(asBuilt, faulted, ctx, true);
+}
+
+/** Strip each part pin sits on, from a circuit's pin-to-strip edges. */
+function pinStrips(c: MeteredCircuit): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const e of c.circuit.edges) {
+    if (e.a.startsWith("part:") && e.b.startsWith("strip:")) out.set(e.a, e.b);
+    else if (e.b.startsWith("part:") && e.a.startsWith("strip:")) out.set(e.b, e.a);
+  }
+  return out;
+}
+
+/** Refs of parts with a leg in a different strip in the faulted circuit (a part moved or turned). */
+function movedRefs(asBuilt: MeteredCircuit, faulted: MeteredCircuit): Set<string> {
+  const before = pinStrips(asBuilt);
+  const after = pinStrips(faulted);
+  const out = new Set<string>();
+  for (const [pin, strip] of before) if (after.get(pin) !== strip) out.add(pin.slice("part:".length, pin.indexOf(".")));
+  for (const pin of after.keys()) if (!before.has(pin)) out.add(pin.slice("part:".length, pin.indexOf(".")));
+  return out;
+}
+
+function harms(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pick<CoverageContext, "resolved" | "elements">, all: boolean): string[] {
+  const out: string[] = [];
+  const found = (why: string): boolean => {
+    out.push(why);
+    return !all;
+  };
   const rails = railNodes(ctx.resolved);
   for (let i = 0; i < rails.length; i++) {
     for (let j = i + 1; j < rails.length; j++) {
       const [a, b] = [rails[i], rails[j]];
-      if (faulted.nets.root(a) === faulted.nets.root(b) && asBuilt.nets.root(a) !== asBuilt.nets.root(b)) return `${a} joined to ${b}`;
+      if (faulted.nets.root(a) === faulted.nets.root(b) && asBuilt.nets.root(a) !== asBuilt.nets.root(b)) if (found(`${a} joined to ${b}`)) return out;
     }
   }
   const keys = nodeKeys(asBuilt);
@@ -98,24 +138,27 @@ export function damage(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pi
     const role = roleOf(n);
     if (role === "power" || role === "ground") {
       const extra = after.filter((r) => !before.includes(r));
-      if (extra.length > 0) return `${n} reaches ${extra.join(", ")}`;
+      if (extra.length > 0 && found(`${n} reaches ${extra.join(", ")}`)) return out;
       continue;
     }
     const supplyBefore = asBuilt.nets.supplyRailsAt(n);
     const supplyAfter = faulted.nets.supplyRailsAt(n);
     const extra = supplyAfter.filter((r) => !supplyBefore.includes(r));
-    if (extra.length > 0) return `${n} reaches ${extra.join(", ")}`;
+    if (extra.length > 0 && found(`${n} reaches ${extra.join(", ")}`)) return out;
   }
   const placed = new Set(keys.map(partOfNode).filter((r): r is string => r !== null));
+  // A diode's ends are compared by what else is on their nets, leaving out the pins of any other part
+  // that moved (with one planner fault, only the diode itself can have moved, so nothing changes there).
+  const moved = movedRefs(asBuilt, faulted);
   for (const d of ctx.elements.diodes) {
     if (!placed.has(d.ref)) continue;
-    const own = new Set([d.ref]);
-    const aA = company(asBuilt, keys, d.anode, own);
-    const aC = company(asBuilt, keys, d.cathode, own);
-    const fA = company(faulted, keys, d.anode, own);
-    const fC = company(faulted, keys, d.cathode, own);
+    const skip = new Set([d.ref, ...[...moved].filter((r) => r !== d.ref)]);
+    const aA = company(asBuilt, keys, d.anode, skip);
+    const aC = company(asBuilt, keys, d.cathode, skip);
+    const fA = company(faulted, keys, d.anode, skip);
+    const fC = company(faulted, keys, d.cathode, skip);
     const differ = aA.join("|") !== aC.join("|");
-    if (differ && aC.length + aA.length > 0 && fA.join("|") === aC.join("|") && fC.join("|") === aA.join("|")) return `${d.ref} reversed`;
+    if (differ && aC.length + aA.length > 0 && fA.join("|") === aC.join("|") && fC.join("|") === aA.join("|")) if (found(`${d.ref} reversed`)) return out;
   }
   // Resistor legs are compared by what else is on their nets, resistors aside: a resistor turned
   // end for end, or two resistors of a divider swapping ends, still join the same nets.
@@ -128,9 +171,9 @@ export function damage(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pi
     const fb = company(faulted, keys, r.b, resistorRefs);
     const straight = subset(a, fa) && subset(b, fb);
     const turned = subset(a, fb) && subset(b, fa);
-    if (!straight && !turned) return `${r.ref} no longer reaches its net`;
+    if (!straight && !turned && found(`${r.ref} no longer reaches its net`)) return out;
   }
-  return null;
+  return out;
 }
 
 /** True when the fault changes which node keys are joined (it can matter before power). */
