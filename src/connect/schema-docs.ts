@@ -154,7 +154,7 @@ export function publishedSchema(schema: Schema): Schema {
   }
   const defs = Object.entries(embedded)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([url, doc]) => [url.slice(url.lastIndexOf("/") + 1), doc] as const);
+    .map(([url, doc]) => [url.slice(url.indexOf("/igor/schemas/") + "/igor/schemas/".length), doc] as const);
   if (defs.length === 0) return schema;
   const existing = (schema.$defs ?? {}) as Record<string, unknown>;
   return { ...schema, $defs: { ...existing, ...Object.fromEntries(defs) } };

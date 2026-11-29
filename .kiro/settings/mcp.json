@@ -11,6 +11,12 @@
       "args": ["-y", "@playwright/mcp@latest"],
       "disabled": false,
       "autoApprove": []
+    },
+    "igor": {
+      "command": "npx",
+      "args": ["tsx", "scripts/mcp-stdio.ts"],
+      "disabled": false,
+      "autoApprove": []
     }
   }
 }

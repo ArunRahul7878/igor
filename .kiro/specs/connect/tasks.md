@@ -166,42 +166,42 @@ Conventions that apply to every task:
     - _Requirements: 3.8, 10.4_
 
 - [ ] 6. Transports, request limits, route test, transport parity, boundary scan
-  - [ ] 6.1 Implement the token-bucket limiter and body-size guard
+  - [x] 6.1 Implement the token-bucket limiter and body-size guard
     - Files: `src/connect/limiter.ts`, `src/connect/limiter.test.ts`.
     - Exports: `class TokenBucketLimiter { constructor(opts: { capacity: number; refillPerSec: number; maxBuckets: number }); take(ip: string, nowMs: number): { allowed: true } | { allowed: false; retryAfterSec: number } }`; `MAX_BODY_BYTES = 65_536`; `DEFAULT_LIMITS = { capacity: 20, refillPerSec: 1 / 3, maxBuckets: 10_000 }`. Time is an argument; the class calls no clock. Least-recently-used eviction at `maxBuckets` using Map re-insertion.
     - Tests: burst of 20 allowed and the 21st refused with the right `retryAfterSec`; refill over time; per-IP isolation; LRU eviction at the limit with a small `maxBuckets`; `retryAfterSec` is a positive integer. Put the per-instance caveat (each instance keeps its own buckets, a restart empties them, the limit grows with instance count) in a doc comment.
     - _Requirements: 12.2, 12.3, 12.4, 12.5, 12.7_
 
-  - [ ] 6.2 Implement the shared server wiring and the HTTP route
+  - [x] 6.2 Implement the shared server wiring and the HTTP route
     - Files: `src/connect/server-wiring.ts` (exports `registerAll(server, deps)` that registers each registered tool with the SDK's native schema publishing, `fromJsonSchema` per the design, and returns `{ content: [{ type: "text", text }], structuredContent: envelope }`; this file is the one place that imports the MCP SDK from `src/connect`, so the boundary scan (6.6) allows it by name), `app/api/mcp/route.ts`, `src/connect/data-loader.ts` is not allowed (file access), so the loader lives in `app/api/mcp/load-library.ts` and uses the loader entry points of `src/parts`.
     - Route: export `GET`/`POST` (and `DELETE` if `mcp-handler` needs it) through `createMcpHandler`. Before the MCP handler runs: reject a body over 65 536 bytes with 413 (check `Content-Length`, and count bytes when streaming), then `limiter.take(ip, Date.now())` and reject with 429 and `Retry-After`. Neither case calls a handler or parses the body. No login, cookie or key. No AI call. The route holds no electrical logic. Pass `igor_version` from `package.json` through the transport. Compute `dataHash` once at start-up and pass it in `ConnectContext`.
     - Tests: `app/api/mcp/route.test.ts` covers 413 (body of 65 537 bytes, handler not called), 429 with `Retry-After` (inject the limiter and a fixed clock), invalid JSON giving the SDK protocol error and no handler call, and an unknown tool name giving a protocol error.
     - _Requirements: 1.6, 3.4, 3.10, 3.11, 11.4, 11.5, 11.6, 11.7, 12.1, 12.3, 12.6, 13.1, 13.2, 13.5, 2.3_
 
-  - [ ] 6.3 Implement the stdio transport and add the `igor` server to Kiro settings
+  - [x] 6.3 Implement the stdio transport and add the `igor` server to Kiro settings
     - Files: `scripts/mcp-stdio.ts`, `.kiro/settings/mcp.json`.
     - The script loads `data/` the same way the route does (share the loader through `src/parts` loader entry points), builds the same registry through `registerAll`, connects the SDK's stdio transport, and applies no rate limit.
     - Edit `.kiro/settings/mcp.json` by adding one `igor` server (`npx` with `tsx scripts/mcp-stdio.ts`) and changing nothing else. Edit nothing else in `.kiro/` in this task.
     - Tests: `scripts/mcp-stdio.test.ts` spawns nothing; it imports the script's exported `buildServer()` and lists tools in-process. A separate test reads `.kiro/settings/mcp.json` and asserts `context7` and `playwright` entries are byte-for-byte as in the last commit (compare to a literal copy in the test) and `igor` exists.
     - _Requirements: 1.6, 12.8, 13.3, 13.4, 13.5, 13.7_
 
-  - [ ] 6.4 Write the in-process route test
+  - [x] 6.4 Write the in-process route test
     - File: `app/api/mcp/route.integration.test.ts` (Vitest, in-process, no network).
     - Send MCP JSON-RPC `initialize`, `tools/list`, then `tools/call` `check_plan` on `data/plans/examples/ultrasonic-no-divider.igor.json`, then `tools/call` `apply_fixes`. Assert the listed tools equal the registered set exactly, `check_plan` returns a blocker, and the revised plan contains the voltage divider on the echo wire and no remaining blocker. Assert each tool in the list carries input and output schemas, and that none of `identify_part`, `import_part`, `get_build` is listed.
     - _Requirements: 13.2, 13.6, 5.5, 18.5, 18.6, 18.7, 3.4_
 
-  - [ ] 6.5 Write the transport parity half of the C2 property
+  - [x] 6.5 Write the transport parity half of the C2 property
     - File: `tests/property/c2-deterministic-transport-parity.property.test.ts` (extend the file from 5.4).
     - **Property 3: Deterministic and transport-independent**
     - For every registered tool and example and generated inputs, the `structuredContent` from the in-process HTTP route equals the one from the stdio server's in-process handler path (`buildServer()` from 6.3) with the same library. At least 100 cases per tool.
     - **Validates: Requirements 10.3, 10.4**
 
-  - [ ] 6.6 Write the boundary scan (C5)
+  - [x] 6.6 Write the boundary scan (C5)
     - File: `src/connect/boundary.test.ts`, in the style of `src/lab/boundary.test.ts`.
     - Deterministic scan (not `fast-check`): imports from `src/` in `src/connect/**` resolve only to `src/parts/index.ts`, `src/rules/index.ts`, `src/planner/index.ts`; no file in `src/parts`, `src/rules`, `src/planner`, `src/lab` imports `src/connect`; no `src/lab`, `src/render`, `src/bridge`, `src/ai`, `app/` import in `src/connect`; no `fetch`, `Date`, `performance`, `Math.random`, `crypto.randomUUID`, `process`, `fs` in `src/connect/tools/**`, `envelope.ts`, `pin-sync.ts`, `igor-prompt.ts`; no trust write (`verified: true` literal assignment, `resetToUnverified` call) in `src/connect`; no call to an AI service. `app/api/mcp/route.ts` and `scripts/mcp-stdio.ts` import from `src/` only `src/connect` and the named `src/parts` and `src/planner` loader entry points. The MCP SDK import is allowed only in `server-wiring.ts`. Include a negative self-test: scan a small in-memory violating source string and assert the scanner reports it.
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 1.8**
 
-  - [ ] 6.7 Append the `docs/kiro-log.md` entry for group 6
+  - [x] 6.7 Append the `docs/kiro-log.md` entry for group 6
     - File: `docs/kiro-log.md`. Record the SDK schema-publishing result checked through Context7, and the limiter numbers.
     - _Requirements: 3.4, 12.2_
 
