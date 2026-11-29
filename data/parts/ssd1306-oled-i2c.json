@@ -62,7 +62,33 @@
         "GND",
         "SCL",
         "SDA"
-      ]
+      ],
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "VCC",
+        "pins": [
+          {
+            "pin_id": "VCC",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "GND",
+            "d_column": 1,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "SCL",
+            "d_column": 2,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "SDA",
+            "d_column": 3,
+            "d_half": "same"
+          }
+        ]
+      }
     }
   ],
   "pins": [
@@ -166,7 +192,33 @@
       "l": 27,
       "w": 27
     },
-    "note": "Header is pre-soldered on most modules. The module stands upright in the breadboard."
+    "note": "Header is pre-soldered on most modules. The module stands upright in the breadboard.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "GND",
+      "pins": [
+        {
+          "pin_id": "GND",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "VCC",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "SCL",
+          "d_column": 2,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "SDA",
+          "d_column": 3,
+          "d_half": "same"
+        }
+      ]
+    }
   },
   "checks": {
     "meter": [
@@ -346,6 +398,19 @@
         "affects": [
           "electrical.supply"
         ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. The four header pins are 2.54 mm apart in printed order, one column each, all in one half. The VCC-first variant has its own footprint.",
+        "expect": "Matches physical.footprint.pins and each variant's footprint.",
+        "affects": [
+          "physical.footprint",
+          "variants[vcc-gnd-scl-sda].footprint"
+        ],
+        "safety": false,
         "done": false,
         "result": null
       }

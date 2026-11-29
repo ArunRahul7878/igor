@@ -290,7 +290,67 @@
           "properties": {
             "fits_single": { "type": "boolean" },
             "breadboards_needed": { "type": "integer" },
-            "note": { "type": "string" }
+            "note": { "type": "string" },
+            "grid": {
+              "description": "Hole grid of the breadboards this board is built on. Null until known: the planner then refuses to lay out (BOARD_GRID_UNKNOWN). Added by spec 3 (planner).",
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["origin", "columns_per_breadboard", "header_first_column", "rail_rows"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "origin": { "enum": ["ai-draft", "measured"] },
+                    "columns_per_breadboard": { "type": "integer", "minimum": 1 },
+                    "header_first_column": {
+                      "description": "Column of each header's first pin in reading order (antenna end).",
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "rail_rows": {
+                      "description": "Polarity of the rails on each long side of a breadboard, from the terminal field outward. Each side has one rail per entry.",
+                      "type": "array",
+                      "items": { "enum": ["+", "-"] }
+                    },
+                    "rail_hole_columns": {
+                      "description": "Numbers of the terminal columns that have a rail hole beside them.",
+                      "type": "array",
+                      "items": { "type": "integer", "minimum": 1 }
+                    },
+                    "width_mm": { "description": "Width of one breadboard across its rows, rails included.", "type": "number" },
+                    "gap_mm": { "description": "Centre gap, from row e to row f.", "type": "number" }
+                  }
+                }
+              ]
+            },
+            "mount": {
+              "description": "How the board sits on the breadboards: which breadboard and row each header goes in. Null until known. Added by spec 3 (planner).",
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": ["origin", "headers"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "origin": { "enum": ["ai-draft", "measured"] },
+                    "headers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["header", "breadboard", "row"],
+                        "additionalProperties": false,
+                        "properties": {
+                          "header": { "type": "string" },
+                          "breadboard": { "enum": ["A", "B"] },
+                          "row": { "enum": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"] }
+                        }
+                      }
+                    },
+                    "note": { "type": "string" }
+                  }
+                }
+              ]
+            }
           }
         }
       }

@@ -77,7 +77,33 @@
           "typ_v": 3.3
         }
       },
-      "notes": "Powered from 3V3 its Echo is 3.3 V, so no divider is needed."
+      "notes": "Powered from 3V3 its Echo is 3.3 V, so no divider is needed.",
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "VCC",
+        "pins": [
+          {
+            "pin_id": "VCC",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "Trig",
+            "d_column": 1,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "Echo",
+            "d_column": 2,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "GND",
+            "d_column": 3,
+            "d_half": "same"
+          }
+        ]
+      }
     }
   ],
   "pins": [
@@ -180,7 +206,33 @@
       "w": 20,
       "h": 15
     },
-    "note": "Right-angle header. The module stands at the edge of the breadboard facing outward."
+    "note": "Right-angle header. The module stands at the edge of the breadboard facing outward.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "VCC",
+      "pins": [
+        {
+          "pin_id": "VCC",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "Trig",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "Echo",
+          "d_column": 2,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "GND",
+          "d_column": 3,
+          "d_half": "same"
+        }
+      ]
+    }
   },
   "checks": {
     "meter": [
@@ -394,6 +446,19 @@
         "affects": [
           "interface.timeout_us"
         ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. The four header pins are 2.54 mm apart in printed order, one column each, all in one half.",
+        "expect": "Matches physical.footprint.pins and each variant's footprint.",
+        "affects": [
+          "physical.footprint",
+          "variants[hc-sr04p-3v3].footprint"
+        ],
+        "safety": false,
         "done": false,
         "result": null
       }

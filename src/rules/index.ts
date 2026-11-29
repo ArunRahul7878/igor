@@ -105,3 +105,26 @@ export function acceptFixes(
 
 export { validateRecipes } from "./recipes/validate";
 export { runRecipeTests } from "./recipes/tests";
+
+// Planner support API (spec 3, planner task 1.5). Additive re-exports only: nothing
+// above changes. The planner reuses these instead of writing a second implementation.
+export { resolvePlan } from "./resolve";
+export type { ResolvedPlan, ResolvedPart, ResolvedConnection, ResolvedEndpoint, NodeKey } from "./resolve";
+export { buildNetlist, netOf } from "./netlist";
+export { chooseBoardPin } from "./fixes/chooser";
+export type { ChooserInput } from "./fixes/chooser";
+export { pinLegalityFor } from "./rules/pins";
+export {
+  Nets,
+  evaluateGate,
+  probeNode,
+  labelNode,
+  readingMatches,
+  readingDisjoint,
+  readProbes,
+} from "./gates/evaluate";
+export type { Circuit, CircuitResistor, CircuitDiode, Edge, Reading } from "./gates/evaluate";
+export { buildCircuit, buildFaults, gateClaims } from "./gates/coverage";
+export type { FaultCase } from "./gates/coverage";
+export { roundOutward, REPORT_DECIMALS } from "./interval";
+export type { GateCheck, GatePhase, Net, NetClass, Netlist } from "./types";

@@ -103,7 +103,28 @@
       "recipes": [
         "buzzer-module-low-trigger"
       ],
-      "notes": "The on-board transistor is PNP. If the module is powered from 5 V, a 3.3 V high on I/O cannot switch it fully off, so it must be powered from 3V3."
+      "notes": "The on-board transistor is PNP. If the module is powered from 5 V, a 3.3 V high on I/O cannot switch it fully off, so it must be powered from 3V3.",
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "VCC",
+        "pins": [
+          {
+            "pin_id": "VCC",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "IO",
+            "d_column": 1,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "GND",
+            "d_column": 2,
+            "d_half": "same"
+          }
+        ]
+      }
     }
   ],
   "pins": [
@@ -205,7 +226,23 @@
       "w": 12,
       "h": 9.5
     },
-    "note": "The legs are 7.6 mm apart: three breadboard holes."
+    "note": "The legs are 7.6 mm apart: three breadboard holes.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "POS",
+      "pins": [
+        {
+          "pin_id": "POS",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "NEG",
+          "d_column": 3,
+          "d_half": "same"
+        }
+      ]
+    }
   },
   "checks": {
     "meter": [
@@ -378,6 +415,19 @@
         "affects": [
           "variants[module-low-trigger].electrical"
         ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. Bare buzzer: legs 7.6 mm apart, three columns (card note). Module: three header pins at 2.54 mm, in the printed order VCC, I/O, GND.",
+        "expect": "Matches physical.footprint.pins and each variant's footprint.",
+        "affects": [
+          "physical.footprint",
+          "variants[module-low-trigger].footprint"
+        ],
+        "safety": false,
         "done": false,
         "result": null
       }

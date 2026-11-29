@@ -24,6 +24,7 @@ const ROOT_KEYS: Record<DocKind, string[]> = {
   "board-profile": schemaRootKeys("board-profile"),
   recipe: schemaRootKeys("recipe"),
   "igor-plan": schemaRootKeys("igor-plan"),
+  "build-guide": schemaRootKeys("build-guide"),
 };
 
 /** Rebuilds a value with the keys of every object in a seed-driven order. */

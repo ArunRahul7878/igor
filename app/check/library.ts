@@ -11,6 +11,7 @@ import partCardSchema from "../../data/schemas/part-card.schema.json";
 import boardProfileSchema from "../../data/schemas/board-profile.schema.json";
 import recipeSchema from "../../data/schemas/recipe.schema.json";
 import igorPlanSchema from "../../data/schemas/igor-plan.schema.json";
+import buildGuideSchema from "../../data/schemas/build-guide.schema.json";
 
 import esp32 from "../../data/boards/esp32-devkit-v1-30pin.json";
 
@@ -37,6 +38,7 @@ const schemas: SchemaSources = {
   boardProfile: boardProfileSchema,
   recipe: recipeSchema,
   igorPlan: igorPlanSchema,
+  buildGuide: buildGuideSchema,
 };
 
 const loaded = loadLibrary({

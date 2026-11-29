@@ -66,6 +66,22 @@
           "min": 1.9,
           "typ": 2.1
         }
+      },
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "A",
+        "pins": [
+          {
+            "pin_id": "A",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "K",
+            "d_column": 1,
+            "d_half": "same"
+          }
+        ]
       }
     },
     {
@@ -82,6 +98,22 @@
           "min": 1.9,
           "typ": 2.2
         }
+      },
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "A",
+        "pins": [
+          {
+            "pin_id": "A",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "K",
+            "d_column": 1,
+            "d_half": "same"
+          }
+        ]
       }
     },
     {
@@ -99,7 +131,23 @@
           "typ": 3.1
         }
       },
-      "notes": "Forward voltage is close to 3.3 V, so on a 3.3 V pin it lights dimly or not at all. IGOR warns and suggests red, yellow or green."
+      "notes": "Forward voltage is close to 3.3 V, so on a 3.3 V pin it lights dimly or not at all. IGOR warns and suggests red, yellow or green.",
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "A",
+        "pins": [
+          {
+            "pin_id": "A",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "K",
+            "d_column": 1,
+            "d_half": "same"
+          }
+        ]
+      }
     }
   ],
   "pins": [
@@ -193,7 +241,23 @@
       "w": 5,
       "h": 8.6
     },
-    "note": "Legs go in two different rows."
+    "note": "Legs go in two different rows.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "A",
+      "pins": [
+        {
+          "pin_id": "A",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "K",
+          "d_column": 1,
+          "d_half": "same"
+        }
+      ]
+    }
   },
   "checks": {
     "meter": [
@@ -352,6 +416,21 @@
         "affects": [
           "variants[blue-white].notes"
         ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. The legs are 2.54 mm apart (card pitch), so they sit in two neighbouring columns of one half.",
+        "expect": "Matches physical.footprint.pins and each variant's footprint.",
+        "affects": [
+          "physical.footprint",
+          "variants[yellow].footprint",
+          "variants[green].footprint",
+          "variants[blue-white].footprint"
+        ],
+        "safety": false,
         "done": false,
         "result": null
       }

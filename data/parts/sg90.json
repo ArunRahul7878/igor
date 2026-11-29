@@ -155,7 +155,8 @@
       "w": 11.8,
       "h": 31
     },
-    "note": "The lead ends in a 3-way socket. Use three male-to-male jumpers, or a 3-pin header strip, to reach the breadboard."
+    "note": "The lead ends in a 3-way socket. Use three male-to-male jumpers, or a 3-pin header strip, to reach the breadboard.",
+    "footprint": null
   },
   "checks": {
     "meter": [

@@ -78,3 +78,22 @@ export type {
   Condition as PlanCondition,
 } from "./generated/igor-plan";
 export type { IGORCommonDefinitions } from "./generated/common";
+
+// Build guide (spec 3, planner): the planner's output, generated from build-guide.schema.json.
+export type {
+  BodyProbe,
+  FaultEntry,
+  Gate as GuideGate,
+  Hole,
+  IGORBuildGuide,
+  MainHole,
+  Placement,
+  PlacementHole,
+  Probe,
+  RailHole,
+  SelfTest as GuideSelfTest,
+  Stage as GuideStage,
+  Step as GuideStep,
+  Suspect,
+  Wire,
+} from "./generated/build-guide";

@@ -282,6 +282,45 @@ breadboard: {
 fits_single: boolean
 breadboards_needed: number
 note?: string
+/**
+ * Hole grid of the breadboards this board is built on. Null until known: the planner then refuses to lay out (BOARD_GRID_UNKNOWN). Added by spec 3 (planner).
+ */
+grid?: (null | {
+origin: ("ai-draft" | "measured")
+columns_per_breadboard: number
+/**
+ * Column of each header's first pin in reading order (antenna end).
+ */
+header_first_column: number
+/**
+ * Polarity of the rails on each long side of a breadboard, from the terminal field outward. Each side has one rail per entry.
+ */
+rail_rows: ("+" | "-")[]
+/**
+ * Numbers of the terminal columns that have a rail hole beside them.
+ */
+rail_hole_columns?: number[]
+/**
+ * Width of one breadboard across its rows, rails included.
+ */
+width_mm?: number
+/**
+ * Centre gap, from row e to row f.
+ */
+gap_mm?: number
+})
+/**
+ * How the board sits on the breadboards: which breadboard and row each header goes in. Null until known. Added by spec 3 (planner).
+ */
+mount?: (null | {
+origin: ("ai-draft" | "measured")
+headers: {
+header: string
+breadboard: ("A" | "B")
+row: ("a" | "b" | "c" | "d" | "e" | "f" | "g" | "h" | "i" | "j")
+}[]
+note?: string
+})
 }
 }
 trust: Trust

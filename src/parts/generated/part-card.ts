@@ -323,6 +323,27 @@ w: number
 h?: number
 } | null)
 note?: string
+/**
+ * Breadboard holes of the default variant's pins, relative to the anchor pin. Added by spec 3 (planner).
+ */
+footprint?: (null | {
+origin: ("ai-draft" | "measured")
+anchor_pin: string
+/**
+ * One entry per leg, the anchor's own leg included (d_column 0, d_half same). A pin with several legs repeats its pin_id.
+ */
+pins: {
+pin_id: string
+/**
+ * Columns from the anchor's column, at rotation 0.
+ */
+d_column: number
+/**
+ * same: the anchor's half. t or b: that half, with the anchor in half t at rotation 0.
+ */
+d_half: ("t" | "b" | "same")
+}[]
+})
 }
 checks: {
 /**
@@ -396,6 +417,27 @@ interface?: {
  */
 recipes?: string[]
 notes?: string
+/**
+ * Breadboard holes of this variant's pins. The card's physical.footprint describes the default variant only. Added by spec 3 (planner).
+ */
+footprint?: (null | {
+origin: ("ai-draft" | "measured")
+anchor_pin: string
+/**
+ * One entry per leg, the anchor's own leg included (d_column 0, d_half same). A pin with several legs repeats its pin_id.
+ */
+pins: {
+pin_id: string
+/**
+ * Columns from the anchor's column, at rotation 0.
+ */
+d_column: number
+/**
+ * same: the anchor's half. t or b: that half, with the anchor in half t at rotation 0.
+ */
+d_half: ("t" | "b" | "same")
+}[]
+})
 }
 export interface Pin {
 /**

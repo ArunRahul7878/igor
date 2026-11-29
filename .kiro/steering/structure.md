@@ -74,7 +74,8 @@ bridge, ai, connect  ->  may import parts, rules, planner; never the reverse
 - `parts` imports nothing from `src/`.
 - `rules` imports only `parts`.
 - `planner` imports `parts` and `rules`.
-- `render` and `lab` import `parts`, `rules`, `planner`.
+- `lab` imports `parts`, `rules`, `planner`.
+- `render` imports `parts`, `rules`, `planner`, `lab` (module order: parts → rules → planner → lab → render; director decision, 2026-11-29). The breadboard model (holes, strips, rails) lives in `planner` and `lab` and `render` use it.
 - Nothing in `parts`, `rules`, `planner`, `lab` imports from `bridge`, `ai`, `connect` or `app`.
 - `app/` wires things together and holds no electrical logic. If a page needs a number, it asks a module.
 

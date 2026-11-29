@@ -12,7 +12,7 @@
  * Pure data: no file access at runtime. Update these tables when a schema changes.
  */
 
-export type DocKind = "part-card" | "board-profile" | "recipe" | "igor-plan";
+export type DocKind = "part-card" | "board-profile" | "recipe" | "igor-plan" | "build-guide";
 
 export interface ObjectShape {
   /** Keys in schema order. */
@@ -203,9 +203,97 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
   },
   "part-card/variant": {
     object: {
-      keys: ["id", "name", "how_to_tell", "default", "pin_order", "pins", "electrical", "interface", "recipes", "notes"],
+      keys: ["id", "name", "how_to_tell", "default", "pin_order", "pins", "electrical", "interface", "recipes", "notes", "footprint"],
       props: {
         pins: { array: { ref: "part-card/pin" } },
+        footprint: { ref: "part-card/footprint" },
+      },
+    },
+  },
+  "part-card/footprint": {
+    object: {
+      keys: ["origin", "anchor_pin", "pins"],
+      props: {
+        pins: { array: { object: { keys: ["pin_id", "d_column", "d_half"] } } },
+      },
+    },
+  },
+  "build-guide/mainHole": {
+    object: { keys: ["breadboard", "column", "half", "row"] },
+  },
+  "build-guide/railHole": {
+    object: { keys: ["breadboard", "rail", "index"] },
+  },
+  "build-guide/hole": {
+    union: [{ ref: "build-guide/mainHole" }, { ref: "build-guide/railHole" }],
+  },
+  "build-guide/probe": {
+    union: [{ ref: "build-guide/mainHole" }, { ref: "build-guide/railHole" }, { object: { keys: ["body"] } }],
+  },
+  "build-guide/placement": {
+    object: {
+      keys: ["ref", "kind", "breadboard", "rotation", "holes"],
+      props: {
+        holes: { array: { object: { keys: ["pin_id", "hole", "net"], props: { hole: { ref: "build-guide/hole" } } } } },
+      },
+    },
+  },
+  "build-guide/wire": {
+    object: {
+      keys: ["id", "from", "to", "colour", "length_class", "connection_index", "stage_id", "net"],
+      props: {
+        from: { ref: "build-guide/hole" },
+        to: { ref: "build-guide/hole" },
+      },
+    },
+  },
+  "build-guide/step": {
+    union: [
+      { object: { keys: ["id", "kind", "text"], tags: { kind: "unplug" } } },
+      { object: { keys: ["id", "kind", "ref", "text", "gate_ids"], tags: { kind: "confirm-labels" } } },
+      { object: { keys: ["id", "kind", "ref", "text", "hint"], tags: { kind: "place-part" } } },
+      { object: { keys: ["id", "kind", "wire_id", "text", "hint"], tags: { kind: "place-wire" } } },
+      { object: { keys: ["id", "kind", "gate_id"], tags: { kind: "gate" } } },
+      { object: { keys: ["id", "kind", "text"], tags: { kind: "plug-in" } } },
+      { object: { keys: ["id", "kind", "text"], tags: { kind: "stage-done" } } },
+    ],
+  },
+  "build-guide/stage": {
+    object: {
+      keys: ["id", "kind", "title", "parent", "steps"],
+      props: {
+        steps: { array: { ref: "build-guide/step" } },
+      },
+    },
+  },
+  "build-guide/reading": {
+    union: [
+      { object: { keys: ["kind", "value"], tags: { kind: "continuity" } } },
+      { object: { keys: ["kind", "conducts"], tags: { kind: "diode" } } },
+      { object: { keys: ["kind", "min", "max"], tags: { kind: "resistance" } } },
+    ],
+  },
+  "build-guide/faultEntry": {
+    object: {
+      keys: ["rank", "id", "sentence", "fix", "kind", "suspect", "should_be", "moved_to", "faulted_reading"],
+      props: {
+        suspect: { union: [{ object: { keys: ["wire"] } }, { object: { keys: ["ref"] } }] },
+        should_be: { ref: "build-guide/hole" },
+        moved_to: { ref: "build-guide/hole" },
+        faulted_reading: { ref: "build-guide/reading" },
+      },
+    },
+  },
+  "build-guide/gate": {
+    object: {
+      keys: ["id", "ref", "phase", "kind", "source", "title", "red", "black", "red_probe", "black_probe", "red_node", "black_node", "expect", "user_action", "why", "requires_reading", "protects_against", "if_fail", "fault_signature", "self_test"],
+      props: {
+        red: { ref: "build-guide/probe" },
+        black: { ref: "build-guide/probe" },
+        expect: { ref: "common/expectation" },
+        if_fail: { array: { ref: "common/failureHint" } },
+        fault_signature: { array: { ref: "build-guide/faultEntry" } },
+        self_test: { object: { keys: ["command", "params", "pass", "via_host"] } },
       },
     },
   },
@@ -271,9 +359,10 @@ export const ROOT_SHAPES: Readonly<Record<DocKind, Shape>> = {
         },
         physical: {
           object: {
-            keys: ["mount", "connector", "pitch_mm", "body_mm", "note"],
+            keys: ["mount", "connector", "pitch_mm", "body_mm", "note", "footprint"],
             props: {
               body_mm: { object: { keys: ["l", "w", "h"] } },
+              footprint: { ref: "part-card/footprint" },
             },
           },
         },
@@ -367,7 +456,24 @@ export const ROOT_SHAPES: Readonly<Record<DocKind, Shape>> = {
             keys: ["pin_count", "pitch_mm", "row_spacing_mm", "body_mm", "breadboard"],
             props: {
               body_mm: { object: { keys: ["l", "w"] } },
-              breadboard: { object: { keys: ["fits_single", "breadboards_needed", "note"] } },
+              breadboard: {
+                object: {
+                  keys: ["fits_single", "breadboards_needed", "note", "grid", "mount"],
+                  props: {
+                    grid: {
+                      object: {
+                        keys: ["origin", "columns_per_breadboard", "header_first_column", "rail_rows", "rail_hole_columns", "width_mm", "gap_mm"],
+                      },
+                    },
+                    mount: {
+                      object: {
+                        keys: ["origin", "headers", "note"],
+                        props: { headers: { array: { object: { keys: ["header", "breadboard", "row"] } } } },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         },
@@ -400,6 +506,27 @@ export const ROOT_SHAPES: Readonly<Record<DocKind, Shape>> = {
           },
         },
         trust: { ref: "common/trust" },
+      },
+    },
+  },
+  "build-guide": {
+    object: {
+      keys: ["schema_version", "plan_title", "revision", "board", "breadboards", "placements", "wires", "stages", "gates", "omitted_gates", "unverified_facts", "notes"],
+      props: {
+        breadboards: {
+          array: {
+            object: {
+              keys: ["id", "columns", "rails"],
+              props: { rails: { array: { object: { keys: ["name", "holes"] } } } },
+            },
+          },
+        },
+        placements: { array: { ref: "build-guide/placement" } },
+        wires: { array: { ref: "build-guide/wire" } },
+        stages: { array: { ref: "build-guide/stage" } },
+        gates: { array: { ref: "build-guide/gate" } },
+        omitted_gates: { array: { object: { keys: ["id", "reason"] } } },
+        unverified_facts: { array: { object: { keys: ["source_id", "hand_check_ids"] } } },
       },
     },
   },

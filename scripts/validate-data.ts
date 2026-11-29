@@ -77,6 +77,7 @@ function loadSchemas(schemaDir: string): SchemaSources {
     boardProfile: get("board-profile"),
     recipe: get("recipe"),
     igorPlan: get("igor-plan"),
+    buildGuide: get("build-guide"),
   };
 }
 

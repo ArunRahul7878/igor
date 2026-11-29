@@ -45,6 +45,22 @@
       ],
       "interface": {
         "tolerance_pct": 1
+      },
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "1",
+        "pins": [
+          {
+            "pin_id": "1",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "2",
+            "d_column": 4,
+            "d_half": "same"
+          }
+        ]
       }
     }
   ],
@@ -108,7 +124,23 @@
       "l": 6.3,
       "w": 2.4
     },
-    "note": "Bend the legs and span at least three holes."
+    "note": "Bend the legs and span at least three holes.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "1",
+      "pins": [
+        {
+          "pin_id": "1",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "2",
+          "d_column": 4,
+          "d_half": "same"
+        }
+      ]
+    }
   },
   "checks": {
     "meter": [
@@ -183,6 +215,19 @@
         "affects": [
           "interface.power_rating_w"
         ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. The card says the bent legs span at least three holes; the draft assumes the usual 10.16 mm (four columns) bend of a 1/4 W resistor.",
+        "expect": "Matches physical.footprint.pins and each variant's footprint.",
+        "affects": [
+          "physical.footprint",
+          "variants[metal-1pct].footprint"
+        ],
+        "safety": false,
         "done": false,
         "result": null
       }

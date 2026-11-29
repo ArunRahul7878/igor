@@ -1,6 +1,6 @@
 /**
  * Schema validation with Ajv (draft 2020-12). Pure: the caller passes the five
- * schemas as already-parsed JSON; nothing is read from disk here.
+ * schemas (six with the optional build guide schema) as already-parsed JSON; nothing is read from disk here.
  */
 import Ajv2020 from "ajv/dist/2020";
 import addFormats from "ajv-formats";
@@ -8,7 +8,7 @@ import type { ValidateFunction } from "ajv/dist/2020";
 import { sortSchemaIssues } from "./issues";
 import type { SchemaIssue } from "./issues";
 
-export type DocKind = "part-card" | "board-profile" | "recipe" | "igor-plan";
+export type DocKind = "part-card" | "board-profile" | "recipe" | "igor-plan" | "build-guide";
 
 /** The five schema documents, parsed from data/schemas by the caller. */
 export interface SchemaSources {
@@ -17,6 +17,8 @@ export interface SchemaSources {
   boardProfile: object;
   recipe: object;
   igorPlan: object;
+  /** The build guide schema (spec 3). Optional: without it, "build-guide" documents cannot be validated. */
+  buildGuide?: object;
 }
 
 export interface SchemaValidationResult {
@@ -46,6 +48,9 @@ export function createSchemaValidator(schemas: SchemaSources): SchemaValidator {
     ["board-profile", "board-profile", schemas.boardProfile],
     ["recipe", "recipe", schemas.recipe],
     ["igor-plan", "igor-plan", schemas.igorPlan],
+    ...(schemas.buildGuide === undefined
+      ? []
+      : [["build-guide", "build-guide", schemas.buildGuide] as const]),
   ];
 
   for (const [name, , schema] of entries) {

@@ -19,8 +19,8 @@ Rules that apply to every task:
 
 ## Tasks
 
-- [ ] 1. Schema, generated types, and additive `src/rules`/`src/parts` exports
-  - [ ] 1.1 Write `data/schemas/build-guide.schema.json`
+- [x] 1. Schema, generated types, and additive `src/rules`/`src/parts` exports
+  - [x] 1.1 Write `data/schemas/build-guide.schema.json`
     - JSON Schema 2020-12, `$id` `https://nozzleandvernier.com/igor/schemas/build-guide.schema.json`, `additionalProperties: false` on every object, `$ref`s into `common.schema.json` for `failureHint` and `expectation`.
     - Top level: `schema_version` (`const: "1.0"`), `plan_title` (string), `revision` (string or null), `board` (`$ref` to `common.schema.json#/$defs/id`), `breadboards` (array of `{ id: "A"|"B", columns: integer, rails: array of { name: string, holes: integer } }`), `placements` (array), `wires` (array), `stages` (array), `gates` (array), `omitted_gates` (array of `{ id: string, reason: const "NEEDS_SOLVER" }`), `unverified_facts` (array of `{ source_id: id, hand_check_ids: array of id }`), `notes` (array of string). All required except `revision` (nullable, required) and `notes` (optional, default empty when absent is allowed only if not required — make it required, default `[]` at construction time).
     - Define `$defs/hole` as a `oneOf` of the main-row shape (`breadboard` enum `["A","B"]`, `column` integer, `half` enum `["t","b"]`, `row` enum of `["a","b","c","d","e","f","g","h","i","j"]`) and the rail shape (`breadboard`, `rail` string, `index` integer).
@@ -32,31 +32,31 @@ Rules that apply to every task:
     - Define `$defs/gate` (`id`, `ref` string-or-null, `phase` enum `["part-alone","unpowered","powered","self-test"]`, `kind` enum `["continuity","isolation","resistance","diode","rail-voltage","bound","self-test","label-confirm"]`, `title`, `red`/`black` `$ref hole` (or `{ body: string }` for `body:` probes — add a second `oneOf` branch), `expect` `$ref common.schema.json#/$defs/expectation` or null, `user_action` string-or-null, `why` string, `requires_reading` boolean, `protects_against` array-of-string-or-null, `if_fail` array of `$ref common.schema.json#/$defs/failureHint`, `fault_signature` array of `$ref faultEntry`, `self_test` object-or-null with `command`, `params`, `pass`, `via_host`).
     - _Requirements: 15.1, 15.2_
 
-  - [ ] 1.2 Add `build-guide` to the canonical serializer and schema validator plumbing
+  - [x] 1.2 Add `build-guide` to the canonical serializer and schema validator plumbing
     - In `src/parts/canonical/key-order.ts`: add `"build-guide"` to `DocKind`, add every nested shape used by the schema (`build-guide/placement`, `build-guide/wire`, `build-guide/stage`, `build-guide/step`, `build-guide/gate`, `build-guide/faultEntry`) to `SHAPE_DEFS`, and add the root shape to `ROOT_SHAPES` in schema key order.
     - Add a sub-task: run `npm run generate:types` and confirm `src/parts/generated/build-guide.ts` is written; add its exports (the root type and every nested type the Planner needs) to `src/parts/index.ts` under a new `// Build guide` comment block, alongside the other generated-type exports — additive only, nothing existing removed or reordered.
     - Write one unit test `src/parts/canonical/build-guide-shape.test.ts`: serialize a small hand-built, schema-valid `BuildGuide`-shaped object with `serializeDocument(doc, "build-guide")`, assert `ok: true`, and assert the key order of the top level and of one nested `gate` object matches the schema's `properties` order (same technique as `canonical-form.property.test.ts`'s `schemaRootKeys`).
     - _Requirements: 15.1, 15.2, 15.3_
 
-  - [ ] 1.3 Add the additive `footprint` and `grid` fields to the part-card and board-profile schemas
+  - [x] 1.3 Add the additive `footprint` and `grid` fields to the part-card and board-profile schemas
     - In `data/schemas/part-card.schema.json`: add optional `physical.footprint` (oneOf null / object with `origin` enum `["ai-draft","measured"]`, `anchor_pin` string, `pins` array of `{ pin_id: string, d_column: integer, d_half: enum ["t","b","same"] }`), and the matching optional `footprint` override inside `$defs/variant`.
     - In `data/schemas/board-profile.schema.json`: add optional `physical.breadboard.grid` (oneOf null / object with `origin` enum `["ai-draft","measured"]`, `columns_per_breadboard` integer, `header_first_column` integer, `rail_rows` array of enum `["+","-"]`).
     - Re-run `npm run generate:types` so the generated types pick up both new optional fields.
     - _Requirements: 3.1, 3.3, 3.4, 3.5, 15.4_
 
-  - [ ] 1.4 Add `ai-draft` footprint/grid data and hand checks to the ten starter cards and the board profile
+  - [x] 1.4 Add `ai-draft` footprint/grid data and hand checks to the ten starter cards and the board profile
     - For each of the ten cards in `data/parts/*.json`: add `physical.footprint` with `origin: "ai-draft"`, an `anchor_pin` (the first pin in `pins[]`), and one `{ pin_id, d_column, d_half }` entry per remaining pin, read off the part's `pitch_mm` and printed pin order (one column per pin step for `legs`/`male-header`/`female-socket` parts on `pitch_mm` 2.54; for `wire-leads` parts with `mount: "flying-leads"` or `"off-board"`, add `footprint: null` instead — task 4 allocates their holes as `lead-terminal` placements, not from a Footprint). Add one new `hand_checks[]` entry per card: `{ "id": "footprint-holes", "what": "Which breadboard hole each pin lands in relative to the first pin.", "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap.", "expect": "Matches physical.footprint.pins.", "affects": ["physical.footprint"], "safety": false, "done": false, "result": null }`.
     - In `data/boards/esp32-devkit-v1-30pin.json`: add `physical.breadboard.grid` with `origin: "ai-draft"`, `columns_per_breadboard: 63`, `header_first_column: 1`, `rail_rows: ["+","-"]`, and one new `hand_checks[]` entry `{ "id": "breadboard-grid", "what": "Breadboard column count and rail row order.", "how": "Count the columns of a standard 830-point breadboard and note which rail row is printed + and which is -.", "expect": "63 columns; see board note for rail order.", "affects": ["physical.breadboard.grid"], "safety": false, "done": false, "result": null }`.
     - Run `npm run validate:data` and fix any schema or integrity issue before moving on.
     - _Requirements: 3.1, 3.3, 3.4, 3.6, 3.7_
 
-  - [ ] 1.5 Add the additive `src/rules/index.ts` exports
+  - [x] 1.5 Add the additive `src/rules/index.ts` exports
     - Add, without changing any existing export: `resolvePlan` (from `./resolve`) with types `ResolvedPlan`, `ResolvedPart`, `ResolvedConnection`, `ResolvedEndpoint`, `NodeKey`; `buildNetlist`, `netOf` (from `./netlist`); `chooseBoardPin` with type `ChooserInput` (from `./fixes/chooser`); `pinLegalityFor` (from `./rules/pins`); `Nets`, `evaluateGate`, `probeNode`, `labelNode`, `readingMatches`, `readingDisjoint`, `readProbes` with types `Circuit`, `CircuitResistor`, `CircuitDiode`, `Edge`, `Reading` (from `./gates/evaluate`); `buildCircuit`, `buildFaults`, `gateClaims` with type `FaultCase` (from `./gates/coverage`); `roundOutward`, `REPORT_DECIMALS` (from `./interval`).
     - Write `src/rules/planner-exports.test.ts`: import every one of the names above and call each function once against the real library (`tests/property/helpers/real-library.ts`) or a tiny in-memory fixture, asserting it returns without throwing and gives a plausible shape (e.g. `buildNetlist` returns `{ nets: [...] }`). This guards against a signature typo in the additive exports.
     - Run `npx vitest run src/rules/index.test.ts` and confirm it still passes unchanged.
     - _Requirements: 15.5, 15.6, 15.8_
 
-  - [ ] 1.6 Checkpoint — gate, commit, push
+  - [x] 1.6 Checkpoint — gate, commit, push
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm test`. Fix anything failing. Commit `feat(planner): add build-guide schema, generated types, and additive data and rules exports [spec planner task 1]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 15.1 to 15.8_
 

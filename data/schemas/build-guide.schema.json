@@ -1,0 +1,908 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/build-guide.schema.json",
+  "title": "IGOR build guide",
+  "description": "Output of the planner (spec 3): pins, two-breadboard layout, wires, stages, steps, gates and fault signatures. Derived from a plan; never edited by hand.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "plan_title",
+    "revision",
+    "board",
+    "breadboards",
+    "placements",
+    "wires",
+    "stages",
+    "gates",
+    "omitted_gates",
+    "unverified_facts",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "plan_title": {
+      "type": "string"
+    },
+    "revision": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "board": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "breadboards": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "columns",
+          "rails"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "columns": {
+            "type": "integer"
+          },
+          "rails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "name",
+                "holes"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "holes": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "placements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/placement"
+      }
+    },
+    "wires": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/wire"
+      }
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/stage"
+      }
+    },
+    "gates": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/gate"
+      }
+    },
+    "omitted_gates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reason": {
+            "const": "NEEDS_SOLVER"
+          }
+        }
+      }
+    },
+    "unverified_facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "hand_check_ids"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source_id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "hand_check_ids": {
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/id"
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "mainHole": {
+      "description": "A socket in the terminal field.",
+      "type": "object",
+      "required": [
+        "breadboard",
+        "column",
+        "half",
+        "row"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "breadboard": {
+          "enum": [
+            "A",
+            "B"
+          ]
+        },
+        "column": {
+          "description": "Column number as printed on the breadboard, from 1.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "half": {
+          "description": "t for rows a to e, b for rows f to j.",
+          "enum": [
+            "t",
+            "b"
+          ]
+        },
+        "row": {
+          "description": "Row letter as printed.",
+          "enum": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j"
+          ]
+        }
+      }
+    },
+    "railHole": {
+      "description": "A socket in a power rail.",
+      "type": "object",
+      "required": [
+        "breadboard",
+        "rail",
+        "index"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "breadboard": {
+          "enum": [
+            "A",
+            "B"
+          ]
+        },
+        "rail": {
+          "description": "Rail name from the board profile's grid, for example L+ or R-.",
+          "type": "string"
+        },
+        "index": {
+          "description": "Number of the terminal column this rail hole sits beside.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "hole": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/mainHole"
+        },
+        {
+          "$ref": "#/$defs/railHole"
+        }
+      ]
+    },
+    "bodyProbe": {
+      "description": "A probe on the part's body or a named spot that is not a hole.",
+      "type": "object",
+      "required": [
+        "body"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "body": {
+          "type": "string"
+        }
+      }
+    },
+    "probe": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/hole"
+        },
+        {
+          "$ref": "#/$defs/bodyProbe"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "placementHole": {
+      "type": "object",
+      "required": [
+        "pin_id",
+        "hole",
+        "net"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "pin_id": {
+          "description": "Card pin id, or header.label for a board header pin. Repeats when one pin has several legs.",
+          "type": "string"
+        },
+        "hole": {
+          "$ref": "#/$defs/hole"
+        },
+        "net": {
+          "description": "Name of the Rule_Check net this pin is on, or null when it is on none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "placement": {
+      "type": "object",
+      "required": [
+        "ref",
+        "kind",
+        "breadboard",
+        "rotation",
+        "holes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "description": "Plan ref, or null for the board itself.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "board",
+            "footprint",
+            "lead-terminal"
+          ]
+        },
+        "breadboard": {
+          "enum": [
+            "A",
+            "B"
+          ]
+        },
+        "rotation": {
+          "enum": [
+            0,
+            180
+          ]
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/placementHole"
+          }
+        }
+      }
+    },
+    "wire": {
+      "type": "object",
+      "required": [
+        "id",
+        "from",
+        "to",
+        "colour",
+        "length_class",
+        "connection_index",
+        "stage_id",
+        "net"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^W[0-9]{2,}$"
+        },
+        "from": {
+          "$ref": "#/$defs/hole"
+        },
+        "to": {
+          "$ref": "#/$defs/hole"
+        },
+        "colour": {
+          "type": "string"
+        },
+        "length_class": {
+          "enum": [
+            "short",
+            "medium",
+            "long"
+          ]
+        },
+        "connection_index": {
+          "description": "Index of the plan connection this wire implements, or null for a Feeder_Wire.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "net": {
+          "description": "Name of the Rule_Check net the wire carries.",
+          "type": "string"
+        }
+      }
+    },
+    "step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "unplug"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
+            "ref",
+            "text",
+            "gate_ids"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "confirm-labels"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "gate_ids": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
+            "ref",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "place-part"
+            },
+            "ref": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "hint": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
+            "wire_id",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "place-wire"
+            },
+            "wire_id": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "hint": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
+            "gate_id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "gate"
+            },
+            "gate_id": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "plug-in"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
+            "text"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "stage-done"
+            },
+            "text": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "stage": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "parent",
+        "steps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "power",
+            "module",
+            "sub"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "reading": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "continuity"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "conducts"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "diode"
+            },
+            "conducts": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "min",
+            "max"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "resistance"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "suspect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "wire"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "wire": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "ref"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "ref": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "faultEntry": {
+      "type": "object",
+      "required": [
+        "rank",
+        "id",
+        "sentence",
+        "fix"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "rank": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "sentence": {
+          "type": "string"
+        },
+        "fix": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "missing-wire",
+            "one-column-off",
+            "across-gap",
+            "swapped-wires",
+            "wrong-rail",
+            "rotated-part"
+          ]
+        },
+        "suspect": {
+          "$ref": "#/$defs/suspect"
+        },
+        "should_be": {
+          "description": "The correct hole of the moved end, or null.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/hole"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "moved_to": {
+          "description": "Where the faulty end sits, or null.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/hole"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "faulted_reading": {
+          "description": "What the naive meter reads with this fault.",
+          "$ref": "#/$defs/reading"
+        }
+      }
+    },
+    "selfTest": {
+      "type": "object",
+      "required": [
+        "command",
+        "params",
+        "pass",
+        "via_host"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string"
+        },
+        "params": {
+          "type": "object"
+        },
+        "pass": {
+          "type": "object"
+        },
+        "via_host": {
+          "type": "boolean"
+        }
+      }
+    },
+    "gate": {
+      "type": "object",
+      "required": [
+        "id",
+        "ref",
+        "phase",
+        "kind",
+        "source",
+        "title",
+        "red",
+        "black",
+        "red_probe",
+        "black_probe",
+        "red_node",
+        "black_node",
+        "expect",
+        "user_action",
+        "why",
+        "requires_reading",
+        "protects_against",
+        "if_fail",
+        "fault_signature",
+        "self_test"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phase": {
+          "enum": [
+            "part-alone",
+            "unpowered",
+            "powered",
+            "self-test"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "continuity",
+            "isolation",
+            "resistance",
+            "diode",
+            "rail-voltage",
+            "bound",
+            "self-test",
+            "label-confirm"
+          ]
+        },
+        "source": {
+          "description": "Rule or recipe id that raised the gate, or planner-isolation.",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "red": {
+          "$ref": "#/$defs/probe"
+        },
+        "black": {
+          "$ref": "#/$defs/probe"
+        },
+        "red_probe": {
+          "description": "Probe text exactly as the rules wrote it.",
+          "type": "string"
+        },
+        "black_probe": {
+          "type": "string"
+        },
+        "red_node": {
+          "description": "Netlist node key the red probe touches (part:<ref>.<pin> means the part's leg), or null.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "black_node": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "expect": {
+          "oneOf": [
+            {
+              "$ref": "common.schema.json#/$defs/expectation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "user_action": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "why": {
+          "type": "string"
+        },
+        "requires_reading": {
+          "type": "boolean"
+        },
+        "protects_against": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "if_fail": {
+          "type": "array",
+          "items": {
+            "$ref": "common.schema.json#/$defs/failureHint"
+          }
+        },
+        "fault_signature": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/faultEntry"
+          }
+        },
+        "self_test": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/selfTest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

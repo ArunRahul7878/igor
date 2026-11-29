@@ -137,7 +137,11 @@
             "h": { "type": "number" }
           }
         },
-        "note": { "type": "string" }
+        "note": { "type": "string" },
+        "footprint": {
+          "description": "Breadboard holes of the default variant's pins, relative to the anchor pin. Added by spec 3 (planner).",
+          "$ref": "#/$defs/footprint"
+        }
       }
     },
     "checks": {
@@ -267,8 +271,44 @@
         "electrical": { "description": "Partial override of the card's electrical block.", "type": "object" },
         "interface": { "description": "Partial override of the card's interface block.", "type": "object" },
         "recipes": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/id" } },
-        "notes": { "type": "string" }
+        "notes": { "type": "string" },
+        "footprint": {
+          "description": "Breadboard holes of this variant's pins. The card's physical.footprint describes the default variant only. Added by spec 3 (planner).",
+          "$ref": "#/$defs/footprint"
+        }
       }
+    },
+    "footprint": {
+      "description": "Which breadboard hole each pin occupies, relative to the anchor pin's hole; the planner places a part by translating it. Null until known.",
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": ["origin", "anchor_pin", "pins"],
+          "additionalProperties": false,
+          "properties": {
+            "origin": { "enum": ["ai-draft", "measured"] },
+            "anchor_pin": { "type": "string" },
+            "pins": {
+              "description": "One entry per leg, the anchor's own leg included (d_column 0, d_half same). A pin with several legs repeats its pin_id.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["pin_id", "d_column", "d_half"],
+                "additionalProperties": false,
+                "properties": {
+                  "pin_id": { "type": "string" },
+                  "d_column": { "description": "Columns from the anchor's column, at rotation 0.", "type": "integer" },
+                  "d_half": {
+                    "description": "same: the anchor's half. t or b: that half, with the anchor in half t at rotation 0.",
+                    "enum": ["t", "b", "same"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
     },
     "electrical": {
       "type": "object",

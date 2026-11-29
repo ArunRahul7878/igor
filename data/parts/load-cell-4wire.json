@@ -163,7 +163,8 @@
       "w": 12.7,
       "h": 12.7
     },
-    "note": "Thin stranded leads. They do not hold in a breadboard: solder them to header pins or use the amplifier's screw or solder pads. Fix one end of the bar only."
+    "note": "Thin stranded leads. They do not hold in a breadboard: solder them to header pins or use the amplifier's screw or solder pads. Fix one end of the bar only.",
+    "footprint": null
   },
   "checks": {
     "meter": [

@@ -94,7 +94,33 @@
           "typ_v": 3.3
         }
       },
-      "notes": "Accepts 5 V, but IGOR still powers it from 3V3 so the I2C pull-ups cannot sit above 3.3 V."
+      "notes": "Accepts 5 V, but IGOR still powers it from 3V3 so the I2C pull-ups cannot sit above 3.3 V.",
+      "footprint": {
+        "origin": "ai-draft",
+        "anchor_pin": "VCC",
+        "pins": [
+          {
+            "pin_id": "VCC",
+            "d_column": 0,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "GND",
+            "d_column": 1,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "SCL",
+            "d_column": 2,
+            "d_half": "same"
+          },
+          {
+            "pin_id": "SDA",
+            "d_column": 3,
+            "d_half": "same"
+          }
+        ]
+      }
     }
   ],
   "pins": [
@@ -244,7 +270,43 @@
       "l": 15,
       "w": 11.5
     },
-    "note": "Header usually supplied loose and must be soldered."
+    "note": "Header usually supplied loose and must be soldered.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "VCC",
+      "pins": [
+        {
+          "pin_id": "VCC",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "GND",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "SCL",
+          "d_column": 2,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "SDA",
+          "d_column": 3,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "CSB",
+          "d_column": 4,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "SDO",
+          "d_column": 5,
+          "d_half": "same"
+        }
+      ]
+    }
   },
   "checks": {
     "meter": [
@@ -444,6 +506,19 @@
         "affects": [
           "physical.body_mm"
         ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. The header pins are 2.54 mm apart in printed order, one column each, all in one half.",
+        "expect": "Matches physical.footprint.pins and each variant's footprint.",
+        "affects": [
+          "physical.footprint",
+          "variants[gy-4pin-5v].footprint"
+        ],
+        "safety": false,
         "done": false,
         "result": null
       }

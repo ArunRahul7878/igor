@@ -130,7 +130,33 @@
       "w": 6,
       "h": 5
     },
-    "note": "Press it firmly into the breadboard; the bent legs resist at first."
+    "note": "Press it firmly into the breadboard; the bent legs resist at first.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "A",
+      "pins": [
+        {
+          "pin_id": "A",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "A",
+          "d_column": 0,
+          "d_half": "b"
+        },
+        {
+          "pin_id": "B",
+          "d_column": 2,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "B",
+          "d_column": 2,
+          "d_half": "b"
+        }
+      ]
+    }
   },
   "checks": {
     "meter": [
@@ -267,6 +293,18 @@
         "affects": [
           "interface.debounce_ms"
         ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. The draft has the four-leg button across the centre gap, the two legs of pin A in one column (one each side of the gap) and the two legs of pin B two columns along. Check with the leg-pairs hand check that the legs facing each other across the gap are the joined pair.",
+        "expect": "Matches physical.footprint.pins.",
+        "affects": [
+          "physical.footprint"
+        ],
+        "safety": false,
         "done": false,
         "result": null
       }

@@ -37,6 +37,7 @@ export function loadRealLibrary(): RealLibrary {
     boardProfile: schema("board-profile"),
     recipe: schema("recipe"),
     igorPlan: schema("igor-plan"),
+    buildGuide: schema("build-guide"),
   };
   const result = loadLibrary({
     schemas,

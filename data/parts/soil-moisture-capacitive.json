@@ -144,7 +144,8 @@
       "l": 98,
       "w": 23
     },
-    "note": "Comes with a 3-wire JST PH lead. The loose ends are female or bare; add male jumper pins to reach the breadboard. Insert in soil only up to the white line; the electronics above it are not sealed."
+    "note": "Comes with a 3-wire JST PH lead. The loose ends are female or bare; add male jumper pins to reach the breadboard. Insert in soil only up to the white line; the electronics above it are not sealed.",
+    "footprint": null
   },
   "checks": {
     "meter": [
