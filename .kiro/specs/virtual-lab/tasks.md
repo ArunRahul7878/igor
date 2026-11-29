@@ -98,23 +98,23 @@ Rules that apply to every task:
   - [x] 3.7 Group commit
     - Commit: `feat(lab): circuitAt, solveDC and P7 Kirchhoff property [spec virtual-lab task 3]`
 
-- [ ] 4. Meter, missing values, P9-solver and L1
+- [x] 4. Meter, missing values, P9-solver and L1
   - [x] 4.1 Build the meter
     - File: `src/lab/meter.ts` (new), export from `src/lab/index.ts`.
     - Exports: `type MeterMode = "continuity" | "resistance" | "dc-voltage" | "diode"`, `type Reading` (every variant `simulated: true`; same mode names and shapes as gate `expect`), `const METER_TEST_CURRENT_MA`, `const BEEP_OHM`, `const MAX_CORNER_ELEMENTS`, `function measure(circuit: Circuit, red: NodeId, black: NodeId, mode: MeterMode): Reading`, `function meetsReading(reading: Reading, expect: GateExpect): boolean`.
     - Resistance is the interval from all-low and all-high corner solves, always with tolerance from the cards (series, single and parallel). Resistance mode removes board sources. Diode mode drives the test current and returns the forward drop or OL. `unknown` for solver reasons, floating nodes, missing values, `null` tolerance, a probe touching a board pin while `internal_paths` is absent or `null`, and corners above `MAX_CORNER_ELEMENTS`. `meetsReading` is false for `unknown`. Comparisons use `src/rules/interval.ts`.
     - _Requirements: 3.3, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 11.1, 11.6_
-  - [ ] 4.2 Audit judge-build gates against `internal_paths: null`
+  - [x] 4.2 Audit judge-build gates against `internal_paths: null`
     - File: `src/lab/judge-gates-audit.test.ts` (new example test).
     - For `blink-button` and `plant-alarm`, list every unpowered gate whose probe touches a board pin. Assert the list, and fail the test with the list if any such gate exists while the board profile has `internal_paths: null`. If any exist, stop and report to Arun (design open item 3). Do not draft `internal_paths` numbers and do not tick a hand check.
     - _Requirements: 3.3, 3.4, 9.1_
-  - [ ] 4.3 Write property tests for meter and missing values
+  - [x] 4.3 Write property tests for meter and missing values
     - Files: `src/lab/meter.test.ts`, `src/lab/missing.test.ts`.
     - **Property 11: Parallel resistance and interval.** Nominal equals `1 / Σ(1/Ri)` within a named relative tolerance; interval equals all-low and all-high corner values. At least 100 runs.
     - **Property 9: Missing values never pass.** Generated `null` fields give `unknown` for exactly the probes found by a test-local reachability check; `meetsReading` false; board probes `unknown` while `internal_paths` is absent or `null`. At least 100 runs.
     - Example tests: LED resistor on `plant-alarm` reads inside the band derived from the resistor card tolerance around 220 Ω (band computed from the card, not hard-coded); diode mode on the LED shows the card forward drop; both carry `simulated: true`.
     - **Validates: Requirements 2.7, 3.3, 5.3, 5.6, 9.10, 11.6**
-  - [ ] 4.4 Write property test P9-solver
+  - [x] 4.4 Write property test P9-solver
     - File: `tests/property/p09-gate-readings-solver.property.test.ts`. Header: `Feature: virtual-lab, Property 2: P9 gate readings, solver form`.
     - **Property 2: P9 gate readings, solver form.** For starter and example plans plus the Planner's arbitraries, every gate with an `expect` reads inside it on the correct as-built circuit via `circuitAt` then `measure`. Omitted gates (`NEEDS_SOLVER`) are reported as decided or `unknown` with a reason. A `null`-caused `unknown` counts as not passed and is listed. Extends, does not replace, the Planner's P9. Floats through `src/rules/interval.ts`. At least 500 runs with `fcParams()`.
     - **Validates: Requirements 13.1, 13.2, 13.3, 13.4, 13.5, 13.6**
@@ -122,9 +122,9 @@ Rules that apply to every task:
     - File: `tests/property/l1-agreement.property.test.ts`. Header: `Feature: virtual-lab, Property 4: L1 Agreement`.
     - **Property 4: L1 Agreement.** Where `evaluateGate` (public `src/rules` entry, test only) is decided, the solver gives the same decided reading, using the mapping table in `design.md` (short with beep, ohms with resistance value, open with OL or no-beep). `undecided` is skipped. `connectivity.ts` `measureBench` is the same-net oracle. At least 500 runs.
     - **Validates: Requirements 6.3, 15.1, 15.2, 15.3**
-  - [ ] 4.6 Checkpoint
+  - [x] 4.6 Checkpoint
     - Ensure all tests pass, ask the user if questions arise.
-  - [ ] 4.7 Group commit
+  - [x] 4.7 Group commit
     - Commit: `feat(lab): meter with four modes, P9-solver and L1 [spec virtual-lab task 4]`
 
 - [ ] 5. Faults, simulated devices, P6-lab, L2, L3
