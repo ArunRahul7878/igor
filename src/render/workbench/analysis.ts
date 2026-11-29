@@ -17,8 +17,8 @@
  *     would harm a part once powered. Nothing here is written for one build.
  */
 import type { Hole, IGORBuildGuide } from "../../parts";
-import { circuitOf, damages, netMembers, parseHoleId, replayGuide, stripOfId } from "../../planner";
-import type { Build, MeteredCircuit, PlacedLeg } from "../../planner";
+import { circuitOf, consequenceOf, harmsOf, netMembers, parseHoleId, replayGuide, stripOfId } from "../../planner";
+import type { Build, Harm, MeteredCircuit, PlacedLeg } from "../../planner";
 import { Nets } from "../../rules";
 import type { Netlist } from "../../rules";
 import type { BenchSpec, Item } from "./spec";
@@ -131,42 +131,43 @@ export function meteredOf(spec: BenchSpec, placed: PlacedMap): MeteredCircuit {
 }
 
 /**
- * Why `actual` would harm a part once powered compared with the plan for the same
- * items (the planner's `damage`), or null. `planned` defaults to the same items at
- * their planned holes.
+ * The first harm `actual` would put on a part once powered compared with the plan for the same items (the
+ * planner's `harmsOf`), or null. `planned` defaults to the same items at their planned holes.
  */
-export function damageOf(spec: BenchSpec, actual: PlacedMap, planned?: PlacedMap): string | null {
+export function damageOf(spec: BenchSpec, actual: PlacedMap, planned?: PlacedMap): Harm | null {
   const reference = planned ?? Object.fromEntries(Object.keys(actual).flatMap((id) => {
     const item = itemOf(spec, id);
     return item === undefined ? [] : [[id, plannedPlacement(item)] as const];
   }));
-  return mostDirect(damages(meteredOf(spec, reference), meteredOf(spec, actual), { resolved: spec.resolved, elements: spec.elements }));
+  return harmsOf(meteredOf(spec, reference), meteredOf(spec, actual), { resolved: spec.resolved, elements: spec.elements }, false)[0] ?? null;
 }
 
 /**
- * The harms the bench says out loud. The planner's `damages()` lists a part that "no longer reaches its net" and a
- * polarised part "reversed", but an open circuit and a reverse-biased LED at 3.3 V through a resistor harm nothing.
- * Until the planner classifies harm by the as-built circuit's real over-stress, only the harms that are electrical
- * facts regardless of the rest of the build are shown: two rails joined, and a pin reaching a rail it should not.
- * Everything else is the neutral "Harmless, but the build will not work like this."
+ * What a part put in backwards does, by the planner's classification: "harm" when `harmsOf` finds a harm for it
+ * reversed (a polarised capacitor across a supply), else "will-not-work" (an LED or diode reversed is not harm).
  */
-export function trueHarms(harms: readonly string[]): string[] {
-  return harms.filter((h) => !/ no longer reaches its net$/.test(h) && !/ reversed$/.test(h));
+export function reversedOutcome(spec: BenchSpec, ref: string): "harm" | "will-not-work" {
+  const item = spec.items.find((i) => i.kind === "part" && i.ref === ref);
+  const planned = plannedAll(spec);
+  const at = item === undefined ? undefined : planned[item.id];
+  if (item === undefined || at === undefined || isWirePlaced(at) || at.legs.length < 2) return "will-not-work";
+  const holes = at.legs.map((l) => l.hole);
+  const turned = { ...at, legs: at.legs.map((l, i) => ({ ...l, hole: holes[(i + 1) % holes.length] })) };
+  const harm = harmsOf(meteredOf(spec, planned), meteredOf(spec, { ...planned, [item.id]: turned }), { resolved: spec.resolved, elements: spec.elements }, false);
+  return harm.some((h) => h.ref === ref || h.ref === null) ? "harm" : "will-not-work";
 }
 
-/** The most direct of several harms, or null when none is a real harm. */
-export function mostDirect(harms: readonly string[]): string | null {
-  return trueHarms(harms)[0] ?? null;
-}
-
-/** A Damaging_Fault reason (`rail:3V3 joined to rail:GND`, `part:LED1.A reaches rail:5V`, `LED1 reversed`) in plain words. */
-export function damageWords(spec: BenchSpec, why: string): string {
-  const node = (k: string) => nodeName(spec, k);
-  let m = /^(\S+) joined to (\S+)$/.exec(why);
-  if (m !== null) return `it shorts ${railName(spec, m[1])} straight to ${railName(spec, m[2])}`;
-  m = /^(\S+) reaches (.+)$/.exec(why);
-  if (m !== null) return `${node(m[1])} would get ${m[2].split(", ").map((r) => railName(spec, r)).join(" and ")} with nothing to limit it`;
-  return why;
+/** A planner harm in plain words ("it shorts the 3V3 supply straight to GND"), from its structured kind and the nodes in its text. */
+export function damageWords(spec: BenchSpec, harm: Harm): string {
+  if (harm.kind === "rail-short") {
+    const m = /^(\S+) joined to (\S+?):/.exec(harm.text);
+    if (m !== null) return `it shorts ${railName(spec, m[1])} straight to ${railName(spec, m[2])}`;
+  }
+  const refs = new Set(spec.plan.parts.map((p) => p.ref));
+  const said = harm.text
+    .replace(/\b(?:part:[A-Za-z0-9_]+\.[A-Za-z0-9_]+|board:[A-Za-z0-9_]+|rail:[A-Za-z0-9_.]+)/g, (k) => railName(spec, k))
+    .replace(/\b([A-Z]+\d+)(?:'s)?\b/g, (m, r: string) => (refs.has(r) ? (m.endsWith("'s") ? `${spec.words.part(r)}'s` : spec.words.part(r)) : m));
+  return said;
 }
 
 function railName(spec: BenchSpec, key: string): string {
@@ -289,9 +290,14 @@ export function reactionOf(spec: BenchSpec, id: string, at: Placed): Reaction {
     const parts = split[0];
     sentence = `This leaves ${groupName(spec, parts[0], prefer)} cut off from ${groupName(spec, parts[1], prefer)}.`;
   } else sentence = "This changes what the circuit joins.";
-  const why = mostDirect(damages(meteredOf(spec, plannedAll(spec)), meteredOf(spec, ctx), { resolved: spec.resolved, elements: spec.elements }));
+  const asBuilt = meteredOf(spec, plannedAll(spec));
+  const faulted = meteredOf(spec, ctx);
+  const dctx = { resolved: spec.resolved, elements: spec.elements };
+  const harm = harmsOf(asBuilt, faulted, dctx, false)[0] ?? null;
+  const why = harm === null ? null : damageWords(spec, harm);
+  const outcome = harm === null ? consequenceOf(asBuilt, faulted, dctx, spec.plan) : null;
   const consequence =
-    why !== null ? `Once powered, ${damageWords(spec, why)}. Move it before power.` : "Harmless, but the build will not work like this.";
+    why !== null ? `Once powered, ${why}. Move it before power.` : `Harmless. ${outcome ?? "The build would not work like this."}`;
   return {
     ...base,
     tone: why !== null ? "damaging" : "harmless",

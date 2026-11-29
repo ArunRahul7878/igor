@@ -878,3 +878,11 @@ Built by a Claude Opus 5.5 agent (not Kiro).
 - **New export `consequenceOf`** for a wrong placement that harms nothing: "The LED would not light.", "The push button would do nothing.", from the plan's run rules; else "The build would not work.".
 - **Counts, before -> after (damaging faults / required checks per page):** plant-alarm 46 -> 18, 1/4/5/2/5/2 -> 1/4/3/2/5/2; blink-button 25 -> 2, 0/5/2 -> 0/3/2; ultrasonic-distance and ultrasonic-no-divider 136 -> 27, 1/5/10 -> 1/3/7; dual-mpu6050 46 -> 24, 1/4/7 -> 1/4/6; weather-station (variant set) 34 -> 22, unchanged 1/5/4. Every fault that matters is still caught by some gate (plant-alarm 95/95, blink-button 46/46); checks no longer needed against damage stay in the guide as troubleshooting checks.
 - **Tests:** `tests/property/p-open-loop-harmless.property.test.ts` (H, 500 runs: a part moved one or two holes or turned round so that a pin is alone on its net is never damaging); the P6 oracle (`tests/property/helpers/p6-oracle.ts`) rewritten to the corrected definition, independently; `src/planner/faults/damages.test.ts` for the review's cases (LED one hole along, resistor one hole along, LED turned round: no harm, each with its consequence; a ground wire onto the 3V3 strip: a rail short; the LED's anode straight on D26: no series limit).
+
+## 2026-11-29 - workbench 6: the planner's truth on the bench
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- The interim `trueHarms()` filter is gone. `damageOf` returns the planner's structured `Harm` from `harmsOf`, and `damageWords` words it by `kind` (a rail short names the two rails; the others replace node keys and refs with the plan's words). A wrong placement that harms nothing shows "Harmless." plus the planner's `consequenceOf` ("The LED would not light."), else "The build would not work like this."
+- Real parts: the rules' blanket "A part in backwards can be damaged." is replaced per part by what the planner says for that part reversed (`reversedOutcome`): "can be damaged" for a harm, "will not work; it is not harmed" otherwise.
+- Tests use the real exports on the example builds: LED at e17, resistor at e20, LED turned round (each harmless with its consequence line), GND wire onto the 3V3 strip and the resistor bypassed (both harm).

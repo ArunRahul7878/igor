@@ -4,7 +4,7 @@
  * wrong reading on the as-built bench always blocks power, even when it is harmless.
  */
 import { describe, expect, it } from "vitest";
-import { benchSpec, connectionLines, meterRead, meterText, mostDirect, reactionOf, emptyState, isWirePlaced, occupant, plannedAll, powerCheck, runBench, stripHoles } from "../../src/render/workbench";
+import { benchSpec, connectionLines, meterRead, meterText, reactionOf, emptyState, isWirePlaced, occupant, plannedAll, powerCheck, runBench, stripHoles } from "../../src/render/workbench";
 import type { BenchState, Placed } from "../../src/render/workbench";
 import { exampleRigs } from "../helpers/lab-rig";
 import { realContext } from "../property/helpers/example-plans";
@@ -120,11 +120,11 @@ describe("Workbench: only a real harm is called a harm", () => {
     return i;
   };
   const NO_HARM = /harm|left out|nothing limits|wrong way round|damage/i;
-  const check = (id: string, at: Placed) => {
+  const check = (id: string, at: Placed, consequence: string) => {
     const r = reactionOf(spec, id, at);
     expect(r.tone).toBe("harmless");
     expect(r.damage).toBeNull();
-    expect(r.consequence).toBe("Harmless, but the build will not work like this.");
+    expect(r.consequence).toBe(`Harmless. ${consequence}`);
     const pc = powerCheck(spec, stateOf({ ...all, [id]: at }));
     expect(pc.canPower).toBe(false);
     expect(pc.damage).toBeNull();
@@ -133,22 +133,38 @@ describe("Workbench: only a real harm is called a harm", () => {
 
   it("an LED one hole over (its long leg in the GND strip) is an open circuit: will not work, harms nothing", () => {
     const led = part("LED1");
-    check(led.id, { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[1].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }] });
+    check(led.id, { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[1].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }] }, "The LED would not light.");
   });
 
   it("a resistor one hole over (touching neither strip) is an open circuit: will not work, harms nothing", () => {
     const r = part("R1");
-    check(r.id, { legs: [{ pin: r.legs[0].pin, hole: r.legs[0].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }, { pin: r.legs[1].pin, hole: r.legs[1].hole }] });
+    check(r.id, { legs: [{ pin: r.legs[0].pin, hole: r.legs[0].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }, { pin: r.legs[1].pin, hole: r.legs[1].hole }] }, "The LED would not light.");
   });
 
   it("an LED turned round does not conduct: will not work, harms nothing at 3.3 V through a resistor", () => {
     const led = part("LED1");
-    check(led.id, { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[0].hole }] });
+    check(led.id, { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[0].hole }] }, "The LED would not light.");
   });
 
-  it("mostDirect ignores the planner's open-circuit and reversal entries and keeps a rail short", () => {
-    expect(mostDirect(["R1 no longer reaches its net", "LED1 reversed"])).toBeNull();
-    expect(mostDirect(["LED1 reversed", "rail:3V3 joined to rail:GND"])).toBe("rail:3V3 joined to rail:GND");
+  it("a GND wire onto the 3V3 strip is a harm: it shorts the supply", () => {
+    const plant = specs.find((x) => x.id === "plant-alarm")!;
+    const pall = plannedAll(plant);
+    const wire = plant.items.find((i) => i.kind === "wire" && i.net === "GND" && isWirePlaced(pall[i.id]) && /^A\.L-/.test((pall[i.id] as { to: string }).to));
+    if (wire === undefined) throw new Error("no GND wire");
+    const at = pall[wire.id] as { from: string; to: string };
+    const r = reactionOf(plant, wire.id, { from: at.from, to: at.to.replace("L-", "L+") });
+    expect(r.tone).toBe("damaging");
+    expect(r.consequence).toMatch(/shorts/);
+  });
+
+  it("the resistor bypassed so the LED has no limit in its loop is a harm", () => {
+    const wire = spec.items.find((i) => i.kind === "wire" && i.id === "wire:W04");
+    const led = part("LED1");
+    if (wire === undefined || wire.kind !== "wire") throw new Error("no W04");
+    const at = all[wire.id] as { from: string; to: string };
+    const r = reactionOf(spec, wire.id, { from: at.from, to: led.legs[0].hole });
+    expect(r.tone).toBe("damaging");
+    expect(r.consequence).toMatch(/no resistor/);
   });
 });
 
@@ -171,5 +187,15 @@ describe("Workbench: what connects to what, in words, with no hole names", () =>
         for (const l of lines) expect(l.replace(/the board's \S+ pin/gi, "")).not.toMatch(/\b[a-j]\d{1,2}\b|\bhole\b|column \d/i);
       }
     }
+  });
+});
+
+describe("Workbench: real parts says what a part in backwards really does", () => {
+  it("an LED in backwards will not work and is not harmed; the rules' blanket line is never shown", () => {
+    const spec = specs.find((x) => x.id === "blink-button")!;
+    const pc = powerCheck(spec, { ...emptyState(), mode: "real", placed: plannedAll(spec) });
+    const row = pc.rows.find((r) => r.gateId === "polarity:LED1");
+    expect(row?.why).toMatch(/will not work; it is not harmed/);
+    for (const r of pc.rows) expect(r.why).not.toMatch(/A part in backwards can be damaged/);
   });
 });

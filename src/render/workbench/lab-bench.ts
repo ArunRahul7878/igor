@@ -12,7 +12,7 @@ import { flatSteps, modeOf, readGateAt, readProbes, runState } from "../../lab";
 import type { LabContext, MeterMode, Reading, RunState } from "../../lab";
 import { expectWords } from "../../planner";
 import { deRef } from "../planner-guide";
-import { asBuiltGuide, damageOf, damageWords, isComplete, nodeName, remaining, wrongItems } from "./analysis";
+import { asBuiltGuide, damageOf, damageWords, isComplete, nodeName, remaining, reversedOutcome, wrongItems } from "./analysis";
 import type { Reaction } from "./analysis";
 import { holeNames } from "./words";
 import type { BenchSpec } from "./spec";
@@ -227,8 +227,8 @@ function gateTitle(spec: BenchSpec, g: GuideGate): string {
  */
 export function powerBlock(spec: BenchSpec, state: BenchState): string | null {
   if (state.mode !== "real") {
-    const why = damageOf(spec, state.placed);
-    if (why !== null) return `Not yet: ${damageWords(spec, why)}.`;
+    const harm = damageOf(spec, state.placed);
+    if (harm !== null) return `Not yet: ${damageWords(spec, harm)}.`;
     const wrong = wrongItems(spec, state);
     if (wrong.length > 0) {
       const first = wrong[0];
@@ -248,9 +248,11 @@ export function powerBlock(spec: BenchSpec, state: BenchState): string | null {
  * `answers` by gate id). Power is refused while the planner's Damaging_Fault
  * test finds harm or anything is not on the bench yet.
  */
-/** The rules' wording for a reversed part is "can be damaged"; at the supply a bench runs at that is not always so. */
-function truthfully(why: string): string {
-  return why.replace(/A part in backwards can be damaged\./g, "A part in backwards will not work, and some parts can be damaged.");
+/** The rules say "A part in backwards can be damaged."; the planner says per part whether that is so (a polarised capacitor) or it just will not work (an LED). */
+function truthfully(spec: BenchSpec, gateId: string, why: string): string {
+  const ref = gateId.startsWith("polarity:") ? gateId.slice(9) : null;
+  const said = ref === null ? "A part in backwards will not work." : reversedOutcome(spec, ref) === "harm" ? "Put in backwards, this part can be damaged." : "Put in backwards, this part will not work; it is not harmed.";
+  return why.replace(/A part in backwards can be damaged\./g, said);
 }
 
 export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly<Record<string, boolean>> = {}): PowerCheck {
@@ -259,7 +261,7 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
   const missing = remaining(spec, state).map((i) => i.id);
   const all: CheckRow[] = benchGates(spec).map((g) => {
     const holes = [probeHole(spec, placed, g, "red"), probeHole(spec, placed, g, "black")].filter((h): h is string => h !== null);
-    const base = { gateId: g.id, title: gateTitle(spec, g), expect: expectWords(g), holes, why: truthfully(plainWords(spec, g.why)), gate: g };
+    const base = { gateId: g.id, title: gateTitle(spec, g), expect: expectWords(g), holes, why: truthfully(spec, g.id, plainWords(spec, g.why)), gate: g };
     if (real) {
       const a = answers[g.id];
       return { ...base, pass: a === undefined ? null : a, basis: "asked" as const, missing: "", reading: a === undefined ? "" : a ? "As expected" : "Not what I see", note: "" };
@@ -285,8 +287,8 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
   // Wrong readings first, then the ones IGOR cannot simulate, then passes.
   const rank = (r: CheckRow) => (r.pass === false ? 0 : r.pass === null ? 1 : 2);
   rows.sort((a, b) => rank(a) - rank(b));
-  const why = real ? null : damageOf(spec, state.placed);
-  const damage = why === null ? null : damageWords(spec, why);
+  const harm = real ? null : damageOf(spec, state.placed);
+  const damage = harm === null ? null : damageWords(spec, harm);
   const wrong = real ? [] : wrongItems(spec, state);
   // Virtual: a wrong reading always blocks; a check IGOR cannot simulate does not. Real: every check is the person's.
   const wrongReads = rows.filter((r) => r.pass === false).length;
