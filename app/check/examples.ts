@@ -6,6 +6,10 @@ import plantAlarm from "../../data/plans/examples/plant-alarm.igor.json";
 import weatherStation from "../../data/plans/examples/weather-station.igor.json";
 import ultrasonic from "../../data/plans/examples/ultrasonic-distance.igor.json";
 import ultrasonicNoDivider from "../../data/plans/examples/ultrasonic-no-divider.igor.json";
+import blinkButton from "../../data/plans/examples/blink-button.igor.json";
+import servoPot from "../../data/plans/examples/servo-pot.igor.json";
+import loadcellScale from "../../data/plans/examples/loadcell-scale.igor.json";
+import dualMpu6050 from "../../data/plans/examples/dual-mpu6050.igor.json";
 
 export interface ExamplePlan {
   id: string;
@@ -38,5 +42,29 @@ export const EXAMPLES: readonly ExamplePlan[] = [
     title: "Ultrasonic, no divider",
     description: "Same build with ECHO wired straight to the board. Watch IGOR catch it.",
     plan: ultrasonicNoDivider,
+  },
+  {
+    id: "blink-button",
+    title: "Blink with a button",
+    description: "An LED that lights while you hold a push button. The LED has no resistor.",
+    plan: blinkButton,
+  },
+  {
+    id: "servo-pot",
+    title: "Servo on a knob",
+    description: "An SG90 servo that follows a 10k potentiometer, powered from the 5 V pin with no capacitor.",
+    plan: servoPot,
+  },
+  {
+    id: "loadcell-scale",
+    title: "Kitchen scale",
+    description: "A load cell and HX711 weigh up to 5 kg and show the result on an OLED.",
+    plan: loadcellScale,
+  },
+  {
+    id: "dual-mpu6050",
+    title: "Two motion sensors",
+    description: "Two GY-521 boards on one I2C bus, both at the same address.",
+    plan: dualMpu6050,
   },
 ];

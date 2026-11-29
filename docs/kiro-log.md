@@ -268,3 +268,13 @@ What each example shows (real `checkPlan` output, nothing hard-coded):
 Built by a Claude Sonnet agent (not Kiro): variant chooser (`src/render/variant-choice.ts`, written to `parts[].variant` and re-checked), plain-language text per problem code (`src/render/problem-text.ts`, with a test that fails when a code has no entry), a calmer unverified banner with the part list behind a fold, and click-through component tests (`tests/component/`, Vitest + jsdom + Testing Library, dev dependencies only). `src/rules` and `src/parts` untouched.
 
 Weather station after choosing either display variant: 0 Blockers, 0 Warnings, 0 Notes, buildable. The variants reorder header pins only and the plan wires by pin label, so the check cannot tell a wrong guess from a right one.
+
+## 2026-11-29 - brief data, wider part library and four starter plans
+
+Built by a Claude Sonnet agent (not Kiro): three part cards and four example plans, all draft data for a person to verify. Cards: `potentiometer-10k`, `capacitor-electrolytic`, `mpu6050-gy521`, each `origin: "ai-draft"`, `level: "imported"`, `verified: false`, with datasheet links and open hand checks (7, 7 and 11). Plans: `blink-button`, `servo-pot`, `loadcell-scale`, `dual-mpu6050`, added to `app/check/examples.ts`. Test: `tests/contract/example-plans.test.ts` (every example plan resolves; real `checkPlan` codes for the four new plans).
+
+Gaps found, no change made to `src/rules`:
+- `I2C_ADDRESS_CLASH` fires, but the fix is `set-param address 0x69`, not a wire from AD0 to 3V3 (`src/rules/rules/i2c.ts`, `checkAddresses`).
+- A potentiometer across VIN into an ADC pin raises no `ANALOG_OVER_RANGE`: the pot is a passive card and `analog.ts` only reads analog-interface cards.
+- A reversed electrolytic capacitor raises nothing at plan level; only the polarity gate covers it (`src/rules/rules/loads.ts`).
+- A plan that says `470uF` still raises `BULK_CAP_MISSING`, because the card's 20 % tolerance counts it as 376 uF against the servo's 470 uF minimum. The fix offers 590uF.
