@@ -45,15 +45,15 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Commit: `test(contract): verify CT and C coverage, add conformance table [spec firmware-and-bridge task 1]`. Push.
     - _Requirements: 26.7_
 
-- [ ] 2. Config from the plan: plan hash, pin map, run config
-  - [ ] 2.1 Implement `planHashOf` and a pure SHA-256
+- [x] 2. Config from the plan: plan hash, pin map, run config
+  - [x] 2.1 Implement `planHashOf` and a pure SHA-256
     - Files: `src/bridge/sha256.ts`, `src/bridge/plan-hash.ts`, `src/bridge/plan-hash.test.ts`.
     - Signatures: `export function sha256Hex(bytes: Uint8Array): string;` and `export type PlanHashResult = { ok: true; hash: string } | { ok: false; problem: BridgeProblem }; export function planHashOf(plan: IGORPlan): PlanHashResult;` The hash is `"sha256:" + 64 lower-case hex` of `serializeDocument(plan, "plan")` as UTF-8.
     - Check whether `sha256Hex` in `src/bridge/firmware-manifest.ts` is pure (no `crypto.subtle`, no Node API). If it is, reuse it and have the manifest file import `sha256.ts`; do not keep two implementations.
     - A `serializeDocument` failure returns `PLAN_HASH_UNSERIALIZABLE`.
     - Unit tests: FIPS 180-4 vectors (empty, `abc`, the 448-bit message, one million `a`); an unserializable plan.
     - _Requirements: 7.1, 7.2, 7.3, 7.5, 16.1_
-  - [ ] 2.2 Implement `BridgeProblem`, `pinMapOf` and `runtimePinKeys`
+  - [x] 2.2 Implement `BridgeProblem`, `pinMapOf` and `runtimePinKeys`
     - Files: `src/bridge/problems.ts`, `src/bridge/pin-map.ts`, `src/bridge/value-keys.ts`, with `*.test.ts` beside each.
     - Signatures: `export interface BridgeProblem { code: string; ref?: string; pin?: string; card?: string; field?: string; limit?: "devices"|"rules"|"displays"|"line_bytes"|"stored_bytes"; sentence: string }`; `export interface PinMapEntry { ref: string; pin_id: string; role: string; label: string; gpio: number; header: string }`; `export function pinMapOf(guide: BuildGuide, plan: IGORPlan, library: PartLibrary, profile: IGORBoardProfile): PinMapResult`; `export function runtimePinKeys(card: IGORPartCard): { ok: true; keys: Record<string, string> } | { ok: false; problems: BridgeProblem[] }`.
     - `pinMapOf` walks the guide's placements and wires with the planner's breadboard helpers (`holesOfStrip`, `stripOf`, `sameHole`), passing through two-terminal passives. It returns `PIN_MAP_MISSING` or `PIN_MAP_AMBIGUOUS` and never guesses (design planner gap 4).
@@ -61,7 +61,7 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Check each proposed problem code against codes already in `src/rules` and `src/planner` before using it.
     - Unit tests: a divider on the HC-SR04 echo line, a series LED resistor, a missing wire, two board pins on one net, an ambiguous card.
     - _Requirements: 6.2, 6.8, 6.9, 16.1, 16.5_
-  - [ ] 2.3 Implement `runConfigFor`
+  - [x] 2.3 Implement `runConfigFor`
     - Files: `src/bridge/run-config.ts`, `src/bridge/run-config.test.ts`.
     - Signature: `export function runConfigFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrary, profile: IGORBoardProfile): { ok: true; config: RunConfig; expected: ExpectedBuild } | { ok: false; problems: BridgeProblem[] }`.
     - Driver, readings and `opts` come from the card's `runtime`; pins from `pinMapOf`; `i2c-generic` uses `i2cGenericOpts(card, address)`; `rules` and `display` are copied from `behavior` (contract section 10, C-13); `plan_hash` is `planHashOf(plan)`; `expected.pins` is built from the same `PinEcho[]` as `config.devices[].pins`, in the same order.
@@ -70,14 +70,14 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Do not touch `src/bridge/plan-pins.ts` or its tests (`blinkPins` stays, Req 6.11).
     - Unit tests: one passing config for each example plan in `data/plans/examples/`; each limit alone; all limits at once; each missing `opts`; each unusable pin; deep-equal output on repeat calls.
     - _Requirements: 6.1-6.9, 6.11, 6.12, 16.1, 16.5_
-  - [ ] 2.4 Write property test for plan hash
+  - [x] 2.4 Write property test for plan hash
     - File: `tests/property/bridge-plan-hash.property.test.ts`.
     - **Property 10: Plan hash is stable and correct.** Oracle: Node `crypto.createHash("sha256")` in the test file only, and the FIPS vectors. Includes save, load, save equality (P10).
     - **Validates: Requirements 7.1, 7.3, 7.4**
-  - [ ] 2.5 Write unit tests for the existing client-side plan helpers touched by 2.1
+  - [x] 2.5 Write unit tests for the existing client-side plan helpers touched by 2.1
     - File: `src/bridge/firmware-manifest.test.ts` (extend). Confirms the manifest still hashes images identically after the `sha256Hex` reuse in 2.1.
     - _Requirements: 7.2, 17.5_
-  - [ ] 2.6 Log and commit group 2
+  - [x] 2.6 Log and commit group 2
     - Append the group 2 entry to `docs/kiro-log.md`.
     - Commit: `feat(bridge): run config, pin map and plan hash from the plan [spec firmware-and-bridge task 2]`. Push.
     - _Requirements: 26.7_

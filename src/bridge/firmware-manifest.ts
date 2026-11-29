@@ -2,6 +2,7 @@
  * The firmware manifest (public/firmware/manifest.json, written by
  * scripts/firmware-build.ts) and its checks. Pure.
  */
+import { sha256Hex as pureSha256Hex } from "./sha256";
 
 export interface ManifestFile {
   /** Relative to the manifest's folder. */
@@ -61,8 +62,11 @@ export function hex(bytes: ArrayBuffer | Uint8Array): string {
   return s;
 }
 
-/** SHA-256 with Web Crypto (browser and Node 20+). */
+/**
+ * SHA-256 of an image, in the asynchronous shape the installer's dependencies use.
+ * One implementation: it is the pure `sha256Hex` of `./sha256` (spec
+ * firmware-and-bridge task 2.1), no Web Crypto.
+ */
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const copy = new Uint8Array(bytes);
-  return hex(await globalThis.crypto.subtle.digest("SHA-256", copy.buffer));
+  return pureSha256Hex(bytes);
 }

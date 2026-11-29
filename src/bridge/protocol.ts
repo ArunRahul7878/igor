@@ -28,6 +28,10 @@ export const MAX_BOARD_LINE_BYTES = 4_096;
  */
 export const MAX_BOARD_LINE_ACCEPTED_BYTES = MAX_BOARD_LINE_BYTES;
 /** Contract section 3 and 5. */
+/** Run-mode config limits (contract section 10): devices, rules and displays per config. */
+export const MAX_RUN_DEVICES = 12;
+export const MAX_RUN_RULES = 8;
+export const MAX_RUN_DISPLAYS = 2;
 export const BOOT_WAIT_MS = 3_000;
 export const HELLO_WAIT_MS = 1_000;
 export const TIMEOUT_MARGIN_MS = 1_000;
