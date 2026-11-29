@@ -9,8 +9,10 @@ import { GUIDE_PLAN_KEY, buildLink, plannerGuideFor } from "../../src/render/bui
 import { checkPicture } from "../../src/render/check-picture";
 import { fillPromptUrl } from "../../src/render/igor-prompt";
 import { planVerdict, readPastedPlan } from "../../src/render/plan-verdict";
+import { CopyAiButton } from "../../src/render/sheets/copy-ai-button";
 import { variantQuestions, withVariant } from "../../src/render/variant-choice";
 import type { VariantQuestion } from "../../src/render/variant-choice";
+import { sheetPack } from "../../src/sheets/model";
 import { Report } from "./check-client";
 import { EXAMPLES } from "./examples";
 import { FixedPicture } from "./fixed-picture";
@@ -225,6 +227,12 @@ function Result({ text }: { text: string }) {
     }
   }, [text, picks]);
 
+  const aiText = useMemo(() => {
+    if (out.kind !== "done") return null;
+    const res = sheetPack("plan", out.verdict.plan, context);
+    return res.ok ? res.pack.aiText : null;
+  }, [out]);
+
   if (out.kind === "unreadable") {
     const r = out.read;
     if (r.ok) return null;
@@ -323,6 +331,14 @@ function Result({ text }: { text: string }) {
             <div className="space-y-2">
               <Link href="/sheets/plan" onClick={handOver} className={btnPrimary}>Get the wiring sheets</Link>
               <Link href="/bench/plan" onClick={handOver} className={btnQuiet}>Build it on screen</Link>
+              {aiText !== null && (
+                <CopyAiButton
+                  text={aiText}
+                  label="Copy for your coding AI"
+                  copiedLabel="Copied for your coding AI"
+                  className={`${btnQuiet} cursor-pointer`}
+                />
+              )}
             </div>
           )}
           {picture.build.state === "cannot" && (
@@ -331,6 +347,14 @@ function Result({ text }: { text: string }) {
               {note}
               <p className="text-[15px] leading-snug text-[#c9c5b9]">Next: have that part measured, or build the rest of your idea from parts IGOR can already place.</p>
               <Link href="/make" className={btnPrimary}>Build the rest from parts</Link>
+              {aiText !== null && (
+                <CopyAiButton
+                  text={aiText}
+                  label="Copy for your coding AI"
+                  copiedLabel="Copied for your coding AI"
+                  className={`${btnQuiet} cursor-pointer`}
+                />
+              )}
             </div>
           )}
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-[#9ba39c]">

@@ -5,6 +5,7 @@
 import type { ReactNode } from "react";
 import type { SheetLayout } from "../../sheets/layout";
 import type { SheetPack, SheetStep, SheetWire } from "../../sheets/model";
+import { CopyAiButton } from "./copy-ai-button";
 import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
 import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
 import "./sheets.css";
@@ -604,7 +605,14 @@ function WireListSheet({
                 <h3 className="sheet-box-title">
                   {`FOR YOUR CODING AI · THE SAME PLAN IN ${aiLines} LINES`}
                 </h3>
-                {aiAction}
+                {aiAction ?? (
+                  <CopyAiButton
+                    text={pack.aiText}
+                    label="Copy"
+                    copiedLabel="Copied"
+                    className="sheet-no-print cursor-pointer rounded border border-[#c9ccd3] bg-[#ffffff] px-2.5 py-0.5 text-[10px] font-semibold text-[#1d1d1f] hover:bg-[#f3f4f6]"
+                  />
+                )}
               </div>
               <p
                 style={{

@@ -50,4 +50,16 @@
 - **Decisions:**
   1. Kept `/check`'s unmeasured-part path (`picture.build.state === "cannot"`) intact so unmeasured plans still show the existing guidance and `"Build the rest from parts"` without weakening any test.
 - **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in changed files), `test:fast -- --maxWorkers=4` (179/179 files, 1641/1641 tests), and `build` (39/39 static pages) all green.
-- **Next:** Phase 5: For your coding AI (Copy button on the last sheet + `"Copy for your coding AI"` button on `/check`).
+
+## Phase 5: For your coding AI — Done
+
+- **Files added / changed:**
+  - `src/render/sheets/copy-ai-button.tsx` (reusable client button with `navigator.clipboard.writeText` + textarea fallback and `"Copied"` confirmation)
+  - `src/render/sheets/sheet-pack.tsx` & `src/render/sheets/index.ts` (added print-hidden `"Copy"` button directly inside the `FOR YOUR CODING AI` card on the last sheet)
+  - `app/check/paste-flow.tsx` (added `"Copy for your coding AI"` button on `/check` results copying the checked plan's `aiText`)
+  - `tests/component/sheets-page.test.tsx` & `tests/component/paste-flow.test.tsx` (added clipboard tests verifying both copy buttons write the concise coding-AI summary)
+- **Decisions:**
+  1. Rendered `"Copy"` on the Wire list's `FOR YOUR CODING AI` box with `sheet-no-print` so printed PDFs stay uncluttered like `reference/page5.png` while on-screen readers can copy in one click.
+  2. Offered `"Copy for your coding AI"` on `/check` for any checked plan that `sheetPack` accepts (including plans whose parts lack breadboard footprint measurements), since firmware authors still benefit from the verified pin map.
+- **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in changed files), `test:fast -- --maxWorkers=4` (179/179 files, 1643/1643 tests), and `build` (39/39 static pages) all green.
+- **Next:** Phase 6: Prompt line (`src/connect/igor-prompt-text.ts` + regenerate `docs/igor-prompt.md`) and final `docs/kiro-log.md` entry.

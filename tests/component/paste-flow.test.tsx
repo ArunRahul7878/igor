@@ -66,6 +66,19 @@ describe("paste door", () => {
     expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
   });
 
+  it("copies a concise coding-AI plan summary from the /check result", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={prompt} />);
+    await user.click(screen.getByRole("button", { name: "Ultrasonic distance" }));
+    const copyAi = screen.getByRole("button", { name: "Copy for your coding AI" });
+    await user.click(copyAi);
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain("IGOR checked plan");
+    expect(copied).toContain("GPIO");
+    expect(copied.split("\n").length).toBeLessThanOrEqual(12);
+    expect(copyAi.textContent).toBe("Copied for your coding AI");
+  });
+
   it("offers only examples the bench can set out, so no chip leads to a dead end", () => {
     render(<PasteFlow prompt={prompt} />);
     const chips = within(screen.getByRole("heading", { name: /Try an example answer/ }).parentElement!).getAllByRole("button").map((b) => b.textContent);

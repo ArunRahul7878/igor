@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { EXAMPLES } from "../../app/check/examples";
 import SheetsPage from "../../app/sheets/sheets-page";
 import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
@@ -76,6 +77,25 @@ describe("wiring sheets page (/sheets/[id])", () => {
     const wireList = container.querySelector('[data-sheet="wire-list"]')!;
     expect(wireList.textContent).toContain("The same 16 wires as the drawings, in build order.");
     expect(wireList.textContent).toContain("0x68");
+  });
+
+  it("copies the coding-AI text block from the last sheet to the clipboard", async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem(GUIDE_PLAN_KEY, REF_PLAN_TEXT);
+    const { container } = render(<SheetsPage id="plan" />);
+
+    const aiBox = container.querySelector('[data-box="for-your-coding-ai"]') as HTMLElement;
+    expect(aiBox).toBeTruthy();
+    const copyBtn = within(aiBox).getByRole("button", { name: "Copy" });
+    await user.click(copyBtn);
+
+    const copied = await navigator.clipboard.readText();
+    expect(copied).toContain("IGOR checked plan");
+    expect(copied).toContain("GPIO21");
+    expect(copied).toContain("GPIO22");
+    expect(copied).toContain("0x68");
+    expect(copied.split("\n").length).toBeLessThanOrEqual(12);
+    expect(copyBtn.textContent).toBe("Copied");
   });
 
   it("asks the variant question first on weather-station, then renders the sheets once picked", () => {
