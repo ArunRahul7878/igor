@@ -17,12 +17,14 @@ import type { BuildGuide, PartPlacement, WirePlacement } from "../../src/render/
 import { BreadboardView, devkitBounds } from "../../src/render/breadboard/breadboard-view";
 import { holeNames } from "../../src/render/workbench/words";
 import { tapFrame } from "../../src/render/workbench/frame";
-import { boundsOf, cameraFrame, holeShortLabel, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
+import { boardBox, boundsOf, cameraFrame, holeShortLabel, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
 import type { Box, Point } from "../../src/render/breadboard/geometry";
 import type { SceneState } from "../../src/render/breadboard/scene";
 import {
   buttonRefs,
+  controlsOf,
   decodeState,
+  initialReadings,
   emptyState,
   encodeState,
   footprintAt,
@@ -44,12 +46,15 @@ import {
   readingText,
   reduce,
   remaining,
+  ruleViews,
   runBench,
   stripHoles,
   tapHole,
   turnedRound,
   wrongItems,
 } from "../../src/render/workbench";
+import type { Control, RuleView } from "../../src/render/workbench";
+import { OutputMarks, useBeat, useTone } from "./outputs";
 import type { Action, BenchReading, BenchSpec, BenchState, CheckRow, Hit, Inspection, Item, Placed, Reaction } from "../../src/render/workbench";
 import { context } from "../check/library";
 
@@ -182,7 +187,14 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
   const complete = useMemo(() => (real ? left.length === 0 : isComplete(spec, state)), [real, left.length, spec, state]);
   const wrong = useMemo(() => (real ? [] : wrongItems(spec, state)), [real, spec, state]);
   const check = useMemo(() => (sheet || powered ? powerCheck(spec, state, answers) : null), [sheet, powered, spec, state, answers]);
-  const run = useMemo(() => (powered ? runBench(spec, runPlaced, held) : null), [powered, spec, runPlaced, held]);
+  // Inputs you can move once it is powered: one control per reading the plan's rules read, from the part cards.
+  const controls = useMemo(() => controlsOf(spec), [spec]);
+  const [readings, setReadings] = useState<ReadonlyMap<string, number>>(() => initialReadings(controlsOf(spec)));
+  const [muted, setMuted] = useState(false);
+  const run = useMemo(() => (powered ? runBench(spec, runPlaced, held, readings) : null), [powered, spec, runPlaced, held, readings]);
+  const sounder = run === null ? undefined : [...run.buzzers.values()].find((b) => b.sounding);
+  const beat = useBeat(sounder?.pattern ?? null);
+  const tone = useTone(sounder !== undefined && beat, muted);
   const buttons = useMemo(() => buttonRefs(spec), [spec]);
   const reading: BenchReading | null = useMemo(() => {
     if (tool !== "meter" || meter.red === null || meter.black === null) return null;
@@ -216,9 +228,15 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
   const wholeBox: Box = useMemo(() => {
     const dk = devkitBounds(screenGuide, profile, scene);
     const b = boundsOf([...spec.boardPins.map((p) => p.hole), ...spec.items.flatMap((i) => holesOf(plannedAll(spec)[i.id])), ...Object.values(state.placed).flatMap(holesOf)].map(holeXY), 1.5 * PITCH, sceneBox(spec.grid));
-    if (dk === null) return b;
-    const x0 = Math.min(b.x, dk.x - PITCH), y0 = Math.min(b.y, dk.y - PITCH);
-    const x1 = Math.max(b.x + b.w, dk.x + dk.w + PITCH), y1 = Math.max(b.y + b.h, dk.y + dk.h + PITCH);
+    let x0 = dk === null ? b.x : Math.min(b.x, dk.x - PITCH), y0 = dk === null ? b.y : Math.min(b.y, dk.y - PITCH);
+    let x1 = dk === null ? b.x + b.w : Math.max(b.x + b.w, dk.x + dk.w + PITCH);
+    const y1 = dk === null ? b.y + b.h : Math.max(b.y + b.h, dk.y + dk.h + PITCH);
+    // Every breadboard the build touches is shown whole across, so no board looks cut in half.
+    for (const id of spec.grid.breadboards) {
+      const bb = boardBox(spec.grid, id);
+      if (bb.x < x1 && bb.x + bb.w > x0) { x0 = Math.min(x0, bb.x); x1 = Math.max(x1, bb.x + bb.w); }
+    }
+    if (y0 > y1) y0 = y1;
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }, [spec, state.placed, screenGuide, profile, scene]);
   const wholeFrame: Box = useMemo(() => {
@@ -431,6 +449,12 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
       done={real ? state.done.flatMap((id) => holesOf(plannedAll(spec)[id]).slice(0, 1)) : []}
     />
   );
+  const marks = (
+    <>
+      {extra}
+      {powered && run !== null && <OutputMarks parts={scene.parts} guide={screenGuide} library={context.library} run={run} beat={beat} />}
+    </>
+  );
   const probes =
     tool === "meter"
       ? { red: meter.red, black: meter.black }
@@ -453,6 +477,12 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
         buttons={buttons}
         held={held}
         setHeld={setHeld}
+        controls={controls}
+        readings={readings}
+        setReading={(key, v) => setReadings((m) => new Map(m).set(key, v))}
+        muted={muted}
+        setMuted={setMuted}
+        armed={tone.armed}
         allPass={check === null ? null : !check.rows.some((r) => r.pass === false)}
       />
     );
@@ -573,7 +603,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
             camera={camera}
             frame={size}
             title={`Workbench for ${title}`}
-            extra={extra}
+            extra={marks}
           />
           </div>
           <div className="pointer-events-none absolute left-2 top-2 flex gap-1.5">
@@ -582,7 +612,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
         </div>
       </div>
       <div className="flex min-h-0 shrink-0 flex-col lg:w-[26rem] lg:shrink-0 lg:justify-start lg:pt-12">
-        <div key={sheet ? "sheet" : "panel"} className={`${sheet ? "max-h-[30dvh]" : "max-h-[24dvh]"} overflow-y-auto px-3 pt-2 lg:max-h-none`}>{sheet && check !== null ? (
+        <div key={sheet ? "sheet" : "panel"} className={`${sheet ? "max-h-[30dvh]" : powered ? "max-h-[34dvh]" : "max-h-[24dvh]"} overflow-y-auto px-3 pt-2 lg:max-h-none`}>{sheet && check !== null ? (
           <PowerSheet
             check={check}
             real={real}
@@ -1084,19 +1114,45 @@ function CheckLine({ row, real, open, onOpen, answer, setAnswer, spec }: { row: 
   );
 }
 
-function AlivePanel({ spec, run, buttons, held, setHeld, allPass }: {
+function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, readings, setReading, muted, setMuted, armed }: {
   spec: BenchSpec; run: ReturnType<typeof runBench>; buttons: string[]; held: ReadonlySet<string>; setHeld: (s: ReadonlySet<string>) => void; allPass: boolean | null;
+  controls: Control[]; readings: ReadonlyMap<string, number>; setReading: (key: string, v: number) => void; muted: boolean; setMuted: (m: boolean) => void; armed: boolean;
 }) {
   const lines: string[] = [];
   for (const [ref, l] of run.leds) lines.push(`${cap(spec.words.part(ref).replace(/^the /, ""))}: ${l.lit ? `lit (${Number(l.current_ma.toPrecision(2))} mA)` : "off"}`);
-  for (const [ref, b] of run.buzzers) lines.push(`${cap(spec.words.part(ref).replace(/^the /, ""))}: ${b.sounding ? "beeping" : "quiet"}`);
-  for (const [ref, s] of run.soil) lines.push(`${cap(spec.words.part(ref).replace(/^the /, ""))}: ${Number(s.aout_v.toPrecision(2))} V out`);
+  for (const [ref, b] of run.buzzers) lines.push(`${cap(spec.words.part(ref).replace(/^the /, ""))}: ${b.sounding ? "sounding" : "quiet"}`);
+  for (const [ref, sv] of run.servos) lines.push(`${cap(spec.words.part(ref).replace(/^the /, ""))}: ${sv.angle_deg === null ? "no angle commanded" : `at ${Number(sv.angle_deg.toFixed(0))} degrees`}`);
   const summary = (spec.plan.behavior as { summary?: string } | undefined)?.summary ?? "";
+  const views: RuleView[] = ruleViews(spec, run.rules);
+  const waits = views.find((v) => v.holdMs > 0);
+  const anySound = [...run.buzzers.values()].length > 0;
   return (
     <Panel tone={allPass === false ? "warn" : "ok"} title={allPass === false ? "Powered, but a check failed (simulated)" : "It's alive! (simulated)"}>
-      <p className="text-[15px] leading-snug text-[#ebe7db]">{summary}</p>
+      {views.length === 0 ? <p className="text-[15px] leading-snug text-[#ebe7db]">{summary}</p> : (
+        <ul className="space-y-1.5" data-testid="rules">
+          {views.map((v) => (
+            <li key={v.index} className="text-[15px] leading-snug text-[#ebe7db]" data-testid={`rule-${v.index}`} data-active={v.active ?? "none"}>
+              <span>When {v.condition}</span>
+              {v.live !== null && <span className="ml-1.5 inline-block whitespace-nowrap rounded-md bg-[#0f1311] px-1.5 py-0.5 text-[13px] font-bold text-[#f6d48a]" data-testid={`live-${v.index}`}>now {v.live}</span>}
+              <span className="block pl-2">
+                <span data-half="then" className={v.active === "then" ? "rounded bg-[#2d4a26] px-1 font-bold text-[#c8f2b8]" : "text-[#9ba39c]"}>then {v.then}</span>
+                {v.otherwise !== null && <>
+                  {", "}
+                  <span data-half="otherwise" className={v.active === "otherwise" ? "rounded bg-[#2d4a26] px-1 font-bold text-[#c8f2b8]" : "text-[#9ba39c]"}>otherwise {v.otherwise}</span>
+                </>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {waits !== undefined && <p className="mt-0.5 text-[12px] text-[#9ba39c]">The plan waits {Number((waits.holdMs / 1000).toFixed(1))} s before acting; this shows it as if it already has.</p>}
       {!run.solved && <p className="text-[14px] text-[#f6d48a]">The lab could not solve this circuit: {run.reason}</p>}
       <ul className="mt-1 text-[14px] font-semibold text-[#9fe08c]" data-testid="run-state">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      {controls.length > 0 && (
+        <ul className="mt-1.5 space-y-1" data-testid="controls">
+          {controls.map((c) => <ControlRow key={c.key} c={c} value={readings.get(c.key) ?? c.initial} run={run} onChange={(v) => setReading(c.key, v)} />)}
+        </ul>
+      )}
       <Buttons>
         {buttons.map((b) => (
           <button
@@ -1114,8 +1170,48 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass }: {
             {held.has(b) ? `Holding ${spec.words.part(b).replace(/^the /, "")}` : `Hold ${spec.words.part(b).replace(/^the /, "")}`}
           </button>
         ))}
+        {anySound && (
+          <button type="button" className="min-h-12 rounded-lg border border-[#3a443f] px-3 text-[15px] font-bold text-[#ebe7db]" aria-pressed={muted} onClick={() => setMuted(!muted)} data-testid="mute">
+            {muted ? "Sound off" : armed ? "Sound on" : "Sound on after a tap"}
+          </button>
+        )}
       </Buttons>
     </Panel>
+  );
+}
+
+/** One input: a slider across the card's range, or the disabled line when the lab has nothing honest to drive. */
+function ControlRow({ c, value, run, onChange }: { c: Control; value: number; run: ReturnType<typeof runBench>; onChange: (v: number) => void }) {
+  const unit = c.unitText === "" ? "" : c.unitText === "%" || c.unitText === "°C" ? c.unitText : ` ${c.unitText}`;
+  const volts = run.soil.get(c.ref);
+  return (
+    <li className={`rounded-lg border px-2.5 py-1.5 ${c.simulated ? "border-[#3a443f]" : "border-[#2a322e] opacity-70"}`} data-testid={`control-${c.key}`}>
+      <label className="flex flex-wrap items-baseline justify-between gap-x-2 text-[14px] font-semibold text-[#ebe7db]">
+        <span>{c.label}</span>
+        {c.simulated && <span className="font-mono text-[14px] text-[#f6d48a]" data-testid={`value-${c.key}`}>{Number(value.toFixed(c.step >= 1 ? 0 : 1))}{unit}</span>}
+        <input
+          type="range"
+          aria-label={`${c.label} (${c.unitText})`}
+          className="mt-1 block h-9 w-full touch-pan-y accent-[#f2b33d] disabled:opacity-40"
+         
+          min={c.min}
+          max={c.max}
+          step={c.step}
+          value={value}
+          disabled={!c.simulated}
+          onChange={(e) => onChange(Number(e.target.value))}
+        />
+      </label>
+      {c.simulated ? (
+        <p className="flex justify-between text-[12px] text-[#9ba39c]">
+          <span>{c.ends === null ? `${c.min}${unit}` : c.ends[0]}</span>
+          {volts?.driven === true && <span className="font-semibold text-[#9fe08c]" data-testid={`volts-${c.ref}`}>gives {Number(volts.aout_v.toFixed(2))} V</span>}
+          <span>{c.ends === null ? `${c.max}${unit}` : c.ends[1]}</span>
+        </p>
+      ) : (
+        <p className="text-[13px] text-[#f6d48a]" data-testid={`cannot-${c.key}`}>{c.why}</p>
+      )}
+    </li>
   );
 }
 

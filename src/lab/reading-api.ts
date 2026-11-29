@@ -36,6 +36,8 @@ export interface BenchState {
   readonly fault?: PlannerFault | null;
   /** Force USB in or out; default follows the guide's plug-in and unplug steps up to `step`. */
   readonly powered?: boolean;
+  /** Values of sensor readings (`REF.reading`) for `runState`: what the plan's rules see. */
+  readonly readings?: ReadonlyMap<string, number>;
 }
 
 export type Verdict = "pass" | "fail" | "unknown";
@@ -115,8 +117,8 @@ export function readProbes(ctx: LabContext, red: string, black: string, mode: Me
 }
 
 /** The simulated run of the finished build with `held` buttons down and `fault` injected: LEDs, buzzers, sensor, `alive`, and the basis. */
-export function runState(ctx: LabContext, state: Pick<BenchState, "held" | "fault"> = {}): RunState {
-  return simulateRun(ctx, state.held ?? new Set(), state.fault ?? null);
+export function runState(ctx: LabContext, state: Pick<BenchState, "held" | "fault" | "readings"> = {}): RunState {
+  return simulateRun(ctx, state.held ?? new Set(), state.fault ?? null, state.readings);
 }
 
 /** The step index of a gate, or -1 (a convenience for choosing `BenchState.step`). */

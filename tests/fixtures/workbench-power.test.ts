@@ -126,4 +126,20 @@ describe("Workbench: the most direct harm", () => {
     if (r.damage !== null && /reversed$/.test(r.damage)) expect(r.consequence).toMatch(/wrong way round/);
     expect(mostDirect(["R1 no longer reaches its net", "LED1 reversed"])).toBe("LED1 reversed");
   });
+
+  it("an LED moved so its long leg sits in the GND column is told it is not where it goes; the resistor is not said to be left out", () => {
+    const spec = specs.find((s) => s.id === "blink-button")!;
+    const led = spec.items.find((i) => i.kind === "part" && i.ref === "LED1");
+    if (led === undefined || led.kind !== "part") throw new Error("no LED");
+    const shifted = { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[1].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }] };
+    const r = reactionOf(spec, led.id, shifted);
+    // The planner lists "R1 no longer reaches its net" (the resistor lost its LED); the bench says which part moved.
+    expect(r.damage).toBe("R1 no longer reaches its net");
+    expect(r.consequence).not.toMatch(/resistor is left out/);
+    expect(r.consequence).toMatch(/LED/);
+    const pc = powerCheck(spec, stateOf({ ...plannedAll(spec), [led.id]: shifted }));
+    expect(pc.canPower).toBe(false);
+    expect(pc.summary).not.toMatch(/resistor is left out/);
+    expect(pc.summary).toMatch(/LED/);
+  });
 });

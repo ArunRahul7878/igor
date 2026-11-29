@@ -23,6 +23,8 @@ import { interfaceOf } from "./circuit";
 import type { PlannerFault } from "./fault-apply";
 import { nodeOfKey, readAllGates } from "./gate-read";
 import type { GateRead, LabContext } from "./gate-read";
+import { displayLines, evaluateRules } from "./rules-run";
+import type { Command, Readings, RuleFire } from "./rules-run";
 import { measure } from "./meter";
 import { solveDC } from "./solve";
 import type { Solution } from "./solve";
@@ -48,8 +50,16 @@ export interface RunState {
   readonly solved: boolean;
   readonly reason: string;
   readonly leds: ReadonlyMap<string, { readonly lit: boolean; readonly current_ma: number }>;
-  readonly buzzers: ReadonlyMap<string, { readonly sounding: boolean }>;
-  readonly soil: ReadonlyMap<string, { readonly aout_v: number }>;
+  /** `pattern` is the beep the plan commands (on and off times), null for a steady tone. */
+  readonly buzzers: ReadonlyMap<string, { readonly sounding: boolean; readonly pattern: { readonly on_ms: number; readonly off_ms: number } | null }>;
+  /** `driven` is true when the output is the value a caller set for the sensor; false is the middle of the card's range. */
+  readonly soil: ReadonlyMap<string, { readonly aout_v: number; readonly driven: boolean }>;
+  /** Servos (a card with a pulse-width input) whose signal reaches a board pin: the angle the plan commands, null when it commands none. */
+  readonly servos: ReadonlyMap<string, { readonly angle_deg: number | null }>;
+  /** Displays (card category display) wired to the board: the plan's lines with the readings filled in. */
+  readonly displays: ReadonlyMap<string, { readonly lines: readonly string[] }>;
+  /** What each rule of the plan did at this moment (rules with no reading value are listed with `holds: null`). */
+  readonly rules: readonly RuleFire[];
   readonly alive: boolean;
   /** `assumed-healthy` when `LabContext.assume` was set and the powered circuit used a card's stated healthy reading; else `solved`. */
   readonly basis: "solved" | "assumed-healthy";
@@ -128,16 +138,12 @@ function buttonRules(plan: IGORPlan): { button: string; rule: Rule }[] {
   return out;
 }
 
-/** What each target should do while `held` buttons are down, from the button rules: true = active, false = inactive. */
-function expectedActive(plan: IGORPlan, held: ReadonlySet<string>): Map<string, boolean> {
+/** What each target should do while `held` buttons are down and `readings` are as given, from the rules: true = active, false = inactive. Without `readings` only button rules speak. */
+function expectedActive(plan: IGORPlan, held: ReadonlySet<string>, readings: Readings = new Map()): Map<string, boolean> {
   const out = new Map<string, boolean>();
-  for (const { button, rule } of buttonRules(plan)) {
-    const acts = held.has(button) ? (rule.then ?? []) : (rule.otherwise ?? []);
-    for (const a of acts) {
-      if (a.target === undefined) continue;
-      if (a.action === "on" || a.action === "beep") out.set(a.target, true);
-      else if (a.action === "off" || a.action === "mute") out.set(a.target, false);
-    }
+  for (const [target, c] of evaluateRules(plan, held, readings).commands) {
+    if (c.action === "on" || c.action === "beep") out.set(target, true);
+    else if (c.action === "off" || c.action === "mute") out.set(target, false);
   }
   return out;
 }
@@ -176,9 +182,9 @@ function activeLevel(ctx: Pick<LabContext, "plan" | "library">, ref: string): "h
   return level === "low" ? "low" : level === "high" ? "high" : null;
 }
 
-function driveFor(ctx: LabContext, held: ReadonlySet<string>): Map<string, "high" | "low"> {
+function driveFor(ctx: LabContext, held: ReadonlySet<string>, readings?: Readings): Map<string, "high" | "low"> {
   const drive = new Map<string, "high" | "low">();
-  for (const [target, active] of expectedActive(ctx.plan, held)) {
+  for (const [target, active] of expectedActive(ctx.plan, held, readings)) {
     const level = activeLevel(ctx, target);
     const pin = drivingPin(ctx.plan, ctx.library, ctx.profile, target);
     if (level === null || pin === null) continue;
@@ -200,15 +206,20 @@ export function runOf(
   stepIndex?: number,
   /** Output pin levels to use instead of the ones the plan's behaviour gives (tests, and what-if). */
   drive?: ReadonlyMap<string, "high" | "low">,
+  /** Values of sensor readings (`REF.reading`), e.g. from a slider. */
+  readings?: Readings,
 ): Omit<RunState, "alive" | "unknownGates"> {
   const last = stepIndex ?? flatSteps(ctx.guide).length - 1;
-  const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: drive ?? driveFor(ctx, held), ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
+  const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: drive ?? driveFor(ctx, held, readings), ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
   const assumed: readonly AssumedFact[] = ctx.assume === "healthy" && built.ok ? (built.circuit.assumed ?? []) : [];
   const base = {
     simulated: true as const,
     leds: new Map(),
     buzzers: new Map(),
     soil: new Map(),
+    servos: new Map(),
+    displays: new Map(),
+    rules: evaluateRules(ctx.plan, held, readings ?? new Map()).fires,
     basis: assumed.length > 0 ? ("assumed-healthy" as const) : ("solved" as const),
     assumed,
   };
@@ -216,8 +227,11 @@ export function runOf(
   const s = solved(built.circuit);
   if (!s.ok) return { ...base, solved: false, reason: s.reason };
   const leds = new Map<string, { lit: boolean; current_ma: number }>();
-  const buzzers = new Map<string, { sounding: boolean }>();
-  const soil = new Map<string, { aout_v: number }>();
+  const buzzers = new Map<string, { sounding: boolean; pattern: { on_ms: number; off_ms: number } | null }>();
+  const soil = new Map<string, { aout_v: number; driven: boolean }>();
+  const servos = new Map<string, { angle_deg: number | null }>();
+  const displays = new Map<string, { lines: readonly string[] }>();
+  const evaluated = evaluateRules(ctx.plan, held, readings ?? new Map());
   const g = ctx.profile.gpio_electrical;
   for (const p of ctx.plan.parts) {
     const card = ctx.library.partCards.get(p.part)?.card;
@@ -233,12 +247,20 @@ export function runOf(
       const v = node === undefined ? undefined : s.solution.voltages.get(node);
       const level = iface.active_level;
       const sounding = v !== undefined && (level === "low" ? v <= g.vil_max_v : level === "high" ? v >= g.vih_min_v : false);
-      buzzers.set(p.ref, { sounding });
+      const cmd: Command | undefined = evaluated.commands.get(p.ref);
+      buzzers.set(p.ref, { sounding, pattern: sounding && cmd?.action === "beep" && typeof cmd.params.on_ms === "number" && typeof cmd.params.off_ms === "number" ? { on_ms: cmd.params.on_ms, off_ms: cmd.params.off_ms } : null });
     } else if (iface.type === "analog" && typeof iface.out_min_v === "number" && typeof iface.out_max_v === "number") {
-      soil.set(p.ref, { aout_v: (iface.out_min_v + iface.out_max_v) / 2 });
+      const volts = (card.runtime.readings ?? []).filter((r) => r.unit === "mV").map((r) => readings?.get(`${p.ref}.${r.id}`)).find((v): v is number => v !== undefined && Number.isFinite(v));
+      soil.set(p.ref, volts === undefined ? { aout_v: (iface.out_min_v + iface.out_max_v) / 2, driven: false } : { aout_v: volts / 1000, driven: true });
+    } else if (iface.type === "pwm-in" && drivingPin(ctx.plan, ctx.library, ctx.profile, p.ref) !== null) {
+      const cmd = evaluated.commands.get(p.ref);
+      servos.set(p.ref, { angle_deg: cmd?.action === "set_angle" && typeof cmd.params.deg === "number" ? Math.min(180, Math.max(0, cmd.params.deg)) : null });
+    } else if (card.identity.category === "display" && drivingPin(ctx.plan, ctx.library, ctx.profile, p.ref) !== null) {
+      const shown = (ctx.plan.behavior as { display?: { target?: string; lines?: string[] }[] } | undefined)?.display?.find((d) => d.target === p.ref);
+      if (shown?.lines !== undefined) displays.set(p.ref, { lines: displayLines(shown.lines, ctx.plan, held, readings ?? new Map()) });
     }
   }
-  return { ...base, simulated: true, solved: true, reason: "", leds, buzzers, soil };
+  return { ...base, simulated: true, solved: true, reason: "", leds, buzzers, soil, servos, displays };
 }
 
 function activeOf(run: Omit<RunState, "alive" | "unknownGates">, ref: string): boolean | null {
@@ -278,8 +300,8 @@ function aliveCheck(ctx: LabContext, fault: PlannerFault | null, gates: readonly
 }
 
 /** The run with `held` buttons down, with every value simulated and `alive` derived. */
-export function simulateRun(ctx: LabContext, held: ReadonlySet<string> = new Set(), fault: PlannerFault | null = null): RunState {
-  const run = runOf(ctx, held, fault);
+export function simulateRun(ctx: LabContext, held: ReadonlySet<string> = new Set(), fault: PlannerFault | null = null, readings?: Readings): RunState {
+  const run = runOf(ctx, held, fault, undefined, undefined, readings);
   const gates = readAllGates(ctx, fault);
   const unknownGates = ctx.unknown === "report" ? gates.filter(isUnknown).map((g) => ({ gateId: g.gateId, missing: g.missing ?? g.note })) : [];
   return { ...run, unknownGates, alive: aliveCheck(ctx, fault, gates) === null };

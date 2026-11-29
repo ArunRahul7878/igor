@@ -12,7 +12,7 @@ import { flatSteps, modeOf, readGateAt, readProbes, runState } from "../../lab";
 import type { LabContext, MeterMode, Reading, RunState } from "../../lab";
 import { expectWords } from "../../planner";
 import { deRef } from "../planner-guide";
-import { asBuiltGuide, damageOf, damageWords, isComplete, nodeName, remaining, wrongItems } from "./analysis";
+import { asBuiltGuide, damageOf, damageWords, isComplete, movedPart, nodeName, remaining, wrongItems } from "./analysis";
 import type { Reaction } from "./analysis";
 import { holeNames } from "./words";
 import type { BenchSpec } from "./spec";
@@ -201,7 +201,7 @@ function gateTitle(spec: BenchSpec, g: GuideGate): string {
 export function powerBlock(spec: BenchSpec, state: BenchState): string | null {
   if (state.mode !== "real") {
     const why = damageOf(spec, state.placed);
-    if (why !== null) return `Not yet: ${damageWords(spec, why)}.`;
+    if (why !== null) return `Not yet: ${damageWords(spec, why, movedPart(spec, state))}.`;
     const wrong = wrongItems(spec, state);
     if (wrong.length > 0) {
       const first = wrong[0];
@@ -246,7 +246,7 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
   const rank = (r: CheckRow) => (r.pass === false ? 0 : r.pass === null ? 1 : 2);
   rows.sort((a, b) => rank(a) - rank(b));
   const why = real ? null : damageOf(spec, state.placed);
-  const damage = why === null ? null : damageWords(spec, why);
+  const damage = why === null ? null : damageWords(spec, why, movedPart(spec, state));
   const wrong = real ? [] : wrongItems(spec, state);
   // Virtual: a wrong reading always blocks; a check IGOR cannot simulate does not. Real: every check is the person's.
   const wrongReads = rows.filter((r) => r.pass === false).length;
@@ -290,6 +290,6 @@ export function buttonRefs(spec: BenchSpec): string[] {
 }
 
 /** The lab's powered run of the bench as built, with `held` buttons down: LEDs, buzzers, sensor, `alive` and the checks it cannot decide. */
-export function runBench(spec: BenchSpec, placed: PlacedMap, held: ReadonlySet<string>): RunState {
-  return runState(labContext(spec, placed), { held });
+export function runBench(spec: BenchSpec, placed: PlacedMap, held: ReadonlySet<string>, readings?: ReadonlyMap<string, number>): RunState {
+  return runState(labContext(spec, placed), { held, ...(readings === undefined ? {} : { readings }) });
 }

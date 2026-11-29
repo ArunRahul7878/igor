@@ -144,12 +144,21 @@ export function damageOf(spec: BenchSpec, actual: PlacedMap, planned?: PlacedMap
 }
 
 /** The most direct of several harms: a part turned the wrong way round says so first, else the planner's first. */
+/** The ref of the first placed part that is not where the plan puts it, if any. */
+export function movedPart(spec: BenchSpec, state: Pick<BenchState, "placed">): string | undefined {
+  for (const r of wrongItems(spec, state)) {
+    const item = itemOf(spec, r.id);
+    if (item !== undefined && item.kind === "part") return item.ref;
+  }
+  return undefined;
+}
+
 export function mostDirect(harms: readonly string[]): string | null {
   return harms.find((h) => /reversed$/.test(h)) ?? harms[0] ?? null;
 }
 
 /** A Damaging_Fault reason (`rail:3V3 joined to rail:GND`, `part:LED1.A reaches rail:5V`, `LED1 reversed`) in plain words. */
-export function damageWords(spec: BenchSpec, why: string): string {
+export function damageWords(spec: BenchSpec, why: string, moved?: string): string {
   const node = (k: string) => nodeName(spec, k);
   let m = /^(\S+) joined to (\S+)$/.exec(why);
   if (m !== null) return `it shorts ${railName(spec, m[1])} straight to ${railName(spec, m[2])}`;
@@ -158,7 +167,11 @@ export function damageWords(spec: BenchSpec, why: string): string {
   m = /^(\S+) reversed$/.exec(why);
   if (m !== null) return `${spec.words.part(m[1])} would sit the wrong way round`;
   m = /^(\S+) no longer reaches its net$/.exec(why);
-  if (m !== null) return `${spec.words.part(m[1])} is left out of its path, so nothing limits the current through it`;
+  if (m !== null) {
+    // The planner says this part lost its net because another part moved off it: name the one that moved.
+    if (moved !== undefined && moved !== m[1]) return `${spec.words.part(moved)} is not where it goes, so ${spec.words.part(m[1])} no longer reaches it`;
+    return `${spec.words.part(m[1])} is left out of its path, so nothing limits the current through it`;
+  }
   return why;
 }
 
@@ -284,7 +297,7 @@ export function reactionOf(spec: BenchSpec, id: string, at: Placed): Reaction {
   } else sentence = "This changes what the circuit joins.";
   const why = mostDirect(damages(meteredOf(spec, plannedAll(spec)), meteredOf(spec, ctx), { resolved: spec.resolved, elements: spec.elements }));
   const consequence =
-    why !== null ? `Once powered, ${damageWords(spec, why)}. Move it before power.` : "Harmless, but the build will not work like this.";
+    why !== null ? `Once powered, ${damageWords(spec, why, item.kind === "part" ? item.ref : undefined)}. Move it before power.` : "Harmless, but the build will not work like this.";
   return {
     ...base,
     tone: why !== null ? "damaging" : "harmless",

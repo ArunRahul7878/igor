@@ -57,3 +57,5 @@ export { applyFault, injectableFaults, injectableLegFaults, judgeFault, plannerF
 export type { Fault, InjectableFault, JudgeFault, PlannerFault } from "./faults-planner";
 export { notAlive, runOf, simulateRun, simulateSelfTest } from "./devices";
 export type { RunState, SelfTestResult, UnknownGate } from "./devices";
+export { displayLines, evaluateRules, readingValue } from "./rules-run";
+export type { Command, Readings, RuleFire } from "./rules-run";
