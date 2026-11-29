@@ -180,10 +180,17 @@ function solved(circuit: Circuit): { ok: true; solution: Solution } | { ok: fals
 }
 
 /** The powered run of the finished build (or of `stepIndex`) with `held` buttons down. Never claims what the solver could not solve. */
-export function runOf(ctx: LabContext, held: ReadonlySet<string>, fault: PlannerFault | null, stepIndex?: number): Omit<RunState, "alive"> {
+export function runOf(
+  ctx: LabContext,
+  held: ReadonlySet<string>,
+  fault: PlannerFault | null,
+  stepIndex?: number,
+  /** Output pin levels to use instead of the ones the plan's behaviour gives (tests, and what-if). */
+  drive?: ReadonlyMap<string, "high" | "low">,
+): Omit<RunState, "alive"> {
   const last = stepIndex ?? flatSteps(ctx.guide).length - 1;
   const base = { simulated: true as const, leds: new Map(), buzzers: new Map(), soil: new Map() };
-  const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: driveFor(ctx, held) });
+  const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: drive ?? driveFor(ctx, held) });
   if (!built.ok) return { ...base, solved: false, reason: built.reasons.join(" ") };
   const s = solved(built.circuit);
   if (!s.ok) return { ...base, solved: false, reason: s.reason };

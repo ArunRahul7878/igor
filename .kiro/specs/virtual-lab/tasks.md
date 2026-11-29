@@ -127,36 +127,36 @@ Rules that apply to every task:
   - [x] 4.7 Group commit
     - Commit: `feat(lab): meter with four modes, P9-solver and L1 [spec virtual-lab task 4]`
 
-- [ ] 5. Faults, simulated devices, P6-lab, L2, L3
-  - [ ] 5.1 Build Planner-fault injection
+- [x] 5. Faults, simulated devices, P6-lab, L2, L3
+  - [x] 5.1 Build Planner-fault injection
     - File: `src/lab/faults-planner.ts` (new), export from `src/lab/index.ts`. Uses `src/lab/faults.ts` via `enumerateBenchFaults` (exists: kept, not rebuilt).
     - Exports: `interface InjectableFault { id; fault: Fault; words; damaging; rank }`, `function injectableFaults(guide: BuildGuide, stepIndex: number): InjectableFault[]` (Planner faults whose stage is at or before the step, rank order, holes outside the breadboard omitted), `function injectableLegFaults(...)` (the bench `leg-moved` extras, labelled extra), `function applyFault(circuit: Circuit, fault: Fault): Circuit` (returns a copy, input unchanged, sets `fault` on the copy only), `function judgeFault(guide, library, profile): { ok: true; fault: InjectableFault } | { ok: false; error: "NO_CATCHING_GATE"; guide: string }`.
     - `judgeFault` takes the first fault in rank order that an unpowered gate of the last module stage catches and that lists it in `fault_signature`. It reads no fixture; the `judgeDemo` fixture field is no longer read for fault choice. With no catching gate it selects nothing and returns the error.
     - Wire `circuitAt` to apply a non-null `fault` through this `applyFault`. Fault removal is `circuitAt(..., null)`; keep no inverse patch.
     - _Requirements: 2.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
-  - [ ] 5.2 Build simulated devices
+  - [x] 5.2 Build simulated devices
     - File: `src/lab/devices.ts` (new), export from `src/lab/index.ts`.
     - Exports: `type SelfTestResult`, `function simulateSelfTest(guide: BuildGuide, ref: string, circuit: Circuit): SelfTestResult`, `interface RunState`, `function simulateRun(guide: BuildGuide, circuit: Circuit, held?: ReadonlySet<string>): RunState`.
     - Self-test is generic: check supply, ground and signal pins by card `role` through the solved circuit; pass returns a value inside the card's `checks.self_test.pass`; a wrong pin returns the matching `if_fail`; no `self_test` returns `unknown`. Run state: LED lit from solved current; buzzer sounding when the trigger node is electrically LOW (`vil_max_v`), compared directly, no inversion; soil `aout_v` from the card's range; `held` rebuilds the circuit with the switch closed and solves again; `alive` is derived and replaces the fixture's hand-typed value. Every result has `simulated: true`. No `part.id ===`.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 8.10, 11.1_
-  - [ ] 5.3 Write unit tests for faults and devices
+  - [x] 5.3 Write unit tests for faults and devices
     - Files: `src/lab/faults-planner.test.ts`, `src/lab/devices.test.ts`.
     - Tests: each of the six Planner fault kinds can be injected and changes the circuit; a fault outside the breadboard is omitted; `applyFault` leaves the input deep-equal to a pre-call clone; `judgeFault` returns a fault for `blink-button` and `plant-alarm`; a guide with no catching gate returns `NO_CATCHING_GATE` and selects nothing; active-low buzzer sounds when LOW and is silent when HIGH; LED lit only with current; self-test pass value is inside the card `pass`; card without `self_test` gives `unknown`; a press re-solves.
     - _Requirements: 7.2, 7.3, 7.4, 7.6, 7.7, 7.8, 8.2, 8.3, 8.4, 8.6, 8.7, 8.9_
-  - [ ] 5.4 Write property test P6-lab (fault coverage)
+  - [x] 5.4 Write property test P6-lab (fault coverage)
     - File: `tests/property/p06-fault-coverage-lab.property.test.ts`. Header: `Feature: virtual-lab, Property 3: P6 fault coverage, lab half`.
     - **Property 3: P6 fault coverage, lab half.** For every Damaging_Fault from `enumerateFaults`, at least one unpowered gate of its stage or an earlier stage reads outside its expectation on the faulted circuit, and that gate lists the fault id in `fault_signature`. `connectivity.ts` is the same-net oracle (`terminalSignature`); a fault the oracle calls harmless must not fail a clean gate. At least 500 runs locally, 2 000 in CI (select by env var as the other CI-sized properties do). Counterexample handling as in the rules above.
     - **Validates: Requirements 7.1, 7.3, 14.1, 14.2, 14.3, 14.4, 14.5**
-  - [ ] 5.5 Write property tests L2 and L3
+  - [x] 5.5 Write property tests L2 and L3
     - Files: `tests/property/l2-fault-and-fix.property.test.ts`, `tests/property/l3-honest-simulation.property.test.ts`. Headers: `Feature: virtual-lab, Property 5: L2 Fault and fix`; `Feature: virtual-lab, Property 6: L3a Self-test honesty` and `Property 7: L3b Simulated flag and trust untouched`.
     - **Property 5: L2 Fault and fix.** For any guide, step and injectable fault, remove the fault by `circuitAt(..., null)`: every gate returns to its passing reading and the circuit is deep-equal to the original.
     - **Property 6: L3a Self-test honesty.** A fault on a part makes that part's `simulateSelfTest` not pass (faulted part set from the fault target, computed apart from the lab's wiring check); a fault-free circuit passes inside the card `pass` or gives `unknown` without `self_test`.
     - **Property 7: L3b Simulated flag and trust untouched.** Every `measure`, `simulateSelfTest` and `simulateRun` result has `simulated: true`; deep-frozen cards and profile are deep-equal to a pre-call clone afterwards.
     - Each at least 500 runs with `fcParams()`.
     - **Validates: Requirements 5.4, 7.4, 8.2, 8.3, 8.4, 8.5, 9.4, 11.1, 11.3, 16.1, 16.2, 16.3, 17.1, 17.2, 17.3, 17.4**
-  - [ ] 5.6 Checkpoint
+  - [x] 5.6 Checkpoint
     - Ensure all tests pass, including `npm run test:property`, ask the user if questions arise.
-  - [ ] 5.7 Group commit
+  - [x] 5.7 Group commit
     - Commit: `feat(lab): Planner fault injection, simulated devices, P6-lab L2 L3 [spec virtual-lab task 5]`
 
 - [ ] 6. URL state, lab route and UI glue
