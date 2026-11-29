@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { loadRealLibrary } from "../../../tests/property/helpers/real-library";
 import { checkPlan } from "../../rules";
 import { placeDevkit, pinNet } from "../breadboard/devkit";
-import { isHole, stripOf } from "../breadboard/geometry";
+import { gridOf } from "../../planner";
+import { holeOf, stripOfId } from "../breadboard/geometry";
 import {
   allGates,
   flattenGuide,
@@ -20,6 +21,9 @@ import { BLINK_BUTTON_GUIDE as guide } from "./blink-button-guide";
 const real = loadRealLibrary();
 const context = { library: real.library, validator: real.validator };
 const profile = real.library.boardProfiles.get(guide.plan.board)!.board;
+const grid = gridOf(profile);
+const isHole = (id: string): boolean => holeOf(grid, id) !== null;
+const stripOf = (id: string): string => stripOfId(grid, id);
 const dk = guideDevkit(guide)!;
 const pins = placeDevkit(profile, dk);
 const result = checkPlan(guide.plan, context);

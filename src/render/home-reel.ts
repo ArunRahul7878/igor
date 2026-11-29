@@ -8,7 +8,8 @@
  */
 import type { IGORBoardProfile, IGORPlan } from "../parts";
 import { placeDevkit } from "./breadboard/devkit";
-import { boundsOf, cameraFrame, holeXY, PITCH } from "./breadboard/geometry";
+import { gridOf } from "../planner";
+import { boundsOf, cameraFrame, holeXY, PITCH, sceneBox } from "./breadboard/geometry";
 import type { Box, Point } from "./breadboard/geometry";
 import { flattenGuide, probeHole, sceneAt } from "./breadboard/scene";
 import type { SceneState } from "./breadboard/scene";
@@ -141,6 +142,7 @@ export function buildReel(
     }
     for (const pin of placeDevkit(profile, last.devkit)) if (nets.has(pin.label)) pts.push(holeXY(pin.hole));
   }
-  const focus = pts.length > 0 ? boundsOf(pts, 3 * PITCH) : { x: 0, y: 0, w: 20 * PITCH, h: 20 * PITCH };
-  return { frames, camera: cameraFrame(focus, aspect, 26 * PITCH, 14 * PITCH), blinkMs: guide.alive.blinkMs };
+  const grid = gridOf(profile);
+  const focus = pts.length > 0 ? boundsOf(pts, 3 * PITCH, sceneBox(grid)) : { x: 0, y: 0, w: 20 * PITCH, h: 20 * PITCH };
+  return { frames, camera: cameraFrame(grid, focus, aspect, 26 * PITCH, 14 * PITCH), blinkMs: guide.alive.blinkMs };
 }

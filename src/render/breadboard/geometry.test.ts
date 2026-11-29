@@ -1,38 +1,44 @@
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { fcParams } from "../../../tests/property/helpers/fc-config";
+import { loadRealLibrary } from "../../../tests/property/helpers/real-library";
+import { allHoles, gridOf, holeId } from "../../planner";
 import {
-  allHoles,
-  BOARDS,
   cameraFrame,
-  columnX,
+  drawingMatchesGrid,
+  holeOf,
   holeXY,
-  parseHole,
   PITCH,
-  RAIL_ROWS,
+  rowX,
   sceneBox,
-  stripOf,
+  stripOfId,
 } from "./geometry";
 import { resistorBands } from "./resistor-bands";
 
 describe("breadboard geometry", () => {
-  const holes = allHoles();
+  const grid = gridOf(loadRealLibrary().boards[0]);
+  const holes = allHoles(grid).map((h) => ({ id: holeId(h), hole: h }));
 
   it("has 830 holes per board", () => {
-    expect(holes.length).toBe(830 * BOARDS.length);
-    expect(RAIL_ROWS.length).toBe(50);
+    expect(holes.length).toBe(830 * grid.breadboards.length);
+    expect(grid.railHoleColumns.length).toBe(50);
+  });
+
+  it("draws the grid's rails in the order the board profile gives them", () => {
+    expect(drawingMatchesGrid(grid)).toBe(true);
+    expect(drawingMatchesGrid({ ...grid, rails: grid.rails.map((r) => ({ ...r, order: 1 - r.order })) })).toBe(false);
   });
 
   it("gives every hole a unique id that parses back to itself", () => {
     const ids = holes.map((h) => h.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const h of holes) expect(parseHole(h.id)).toEqual(h);
+    for (const h of holes) expect(holeOf(grid, h.id)).toEqual(h.hole);
   });
 
   it("puts every hole in exactly one strip, with the standard strip sizes", () => {
     const sizes = new Map<string, number>();
-    for (const h of holes) sizes.set(stripOf(h.id), (sizes.get(stripOf(h.id)) ?? 0) + 1);
-    // 63 rows x 2 halves x 2 boards terminal strips of 5, 4 rails x 2 boards of 50.
+    for (const h of holes) sizes.set(stripOfId(grid, h.id), (sizes.get(stripOfId(grid, h.id)) ?? 0) + 1);
+    // 63 columns x 2 halves x 2 boards terminal strips of 5, 4 rails x 2 boards of 50.
     expect([...sizes.values()].filter((n) => n === 5).length).toBe(63 * 2 * 2);
     expect([...sizes.values()].filter((n) => n === 50).length).toBe(4 * 2);
     expect(sizes.size).toBe(63 * 2 * 2 + 8);
@@ -46,13 +52,13 @@ describe("breadboard geometry", () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it("spaces column j of the left board and column a of the right board one DevKit header apart (10 pitches)", () => {
-    expect(columnX("B", "a") - columnX("A", "j")).toBe(10 * PITCH);
+  it("spaces row j of the left board and row a of the right board one DevKit header apart (10 pitches)", () => {
+    expect(rowX("B", "a") - rowX("A", "j")).toBe(10 * PITCH);
   });
 
   it("rejects ids that are not holes", () => {
     for (const bad of ["A.k5", "A.a0", "A.a64", "C.a5", "A.R-8", "A.R-2", "B.Q+5", "B.e", ""]) {
-      expect(parseHole(bad)).toBeNull();
+      expect(holeOf(grid, bad)).toBeNull();
     }
   });
 
@@ -64,9 +70,9 @@ describe("breadboard geometry", () => {
         fc.integer({ min: 1, max: 200 }),
         fc.integer({ min: 1, max: 300 }),
         (x, y, w, h) => {
-          const f = cameraFrame({ x, y, w, h }, 0.8, 100, 120);
+          const f = cameraFrame(grid, { x, y, w, h }, 0.8, 100, 120);
           expect(f.w / f.h).toBeCloseTo(0.8, 6);
-          expect(f.w).toBeGreaterThanOrEqual(Math.min(w, sceneBox().w) - 1e-6);
+          expect(f.w).toBeGreaterThanOrEqual(Math.min(w, sceneBox(grid).w) - 1e-6);
         },
       ),
       fcParams(),

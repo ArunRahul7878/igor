@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
+import { gridOf } from "../../../src/planner";
 import { checkPlan } from "../../../src/rules";
 import { BreadboardView, devkitBounds } from "../../../src/render/breadboard/breadboard-view";
 import { placeDevkit } from "../../../src/render/breadboard/devkit";
-import { boundsOf, cameraFrame, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../../src/render/breadboard/geometry";
+import { boundsOf, cameraFrame, drawingMatchesGrid, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../../src/render/breadboard/geometry";
 import type { Point } from "../../../src/render/breadboard/geometry";
 import { flattenGuide, focusBox, probeHole, sceneAt, suspectPointsIn } from "../../../src/render/breadboard/scene";
 import { BLINK_BUTTON_GUIDE } from "../../../src/render/fixtures/blink-button-guide";
@@ -112,6 +113,10 @@ function Preview({ params }: { params: URLSearchParams }) {
     return <p className="p-6 text-lg">The board profile {guide.plan.board} is missing from the library.</p>;
   }
   const profile = profileEntry.board;
+  const grid = gridOf(profile);
+  if (!drawingMatchesGrid(grid)) {
+    return <p className="p-6 text-lg">The breadboard drawing does not match the rail layout of {profile.id} yet.</p>;
+  }
   const correctScene = sceneAt(screens, index);
   const sceneState = virtual ? applyFaultToScene(correctScene, fault, benchCtx) : correctScene;
   const pins = sceneState.devkit === null ? placeDevkit(profile, guideDevkitOrThrow()) : placeDevkit(profile, sceneState.devkit);
@@ -133,10 +138,10 @@ function Preview({ params }: { params: URLSearchParams }) {
   }
   const probesMoved = probes !== null && suggested !== null && (probes.red !== suggested.red || probes.black !== suggested.black);
 
-  let focus = focusBox(guide, screen, pins, faultIndex);
+  let focus = focusBox(grid, guide, screen, pins, faultIndex);
   if (isAlive) {
     const legs = sceneState.parts.flatMap((p) => p.legs.map((l) => l.hole));
-    focus = boundsOf(legs.map(holeXY), 4 * PITCH);
+    focus = boundsOf(legs.map(holeXY), 4 * PITCH, sceneBox(grid));
   } else if (item.type === "step" && item.action.kind === "devkit") {
     const b = devkitBounds(guide, profile, sceneState);
     focus = b === null ? focus : { x: b.x - 3 * PITCH, y: b.y - 2.5 * PITCH, w: b.w + 6 * PITCH, h: b.h + 6 * PITCH };
@@ -153,9 +158,9 @@ function Preview({ params }: { params: URLSearchParams }) {
       pts.push(...suspectPointsIn(shown.suspect, sceneState, guide, pins));
       if (shown.shouldBe !== undefined) pts.push(holeXY(shown.shouldBe));
     }
-    focus = boundsOf(pts, 2.5 * PITCH);
+    focus = boundsOf(pts, 2.5 * PITCH, sceneBox(grid));
   }
-  const camera = cameraFrame(focus, ASPECT, 16 * PITCH, 14 * PITCH);
+  const camera = cameraFrame(grid, focus, ASPECT, 16 * PITCH, 14 * PITCH);
 
   const overlayProbes =
     item.type === "gate"
@@ -328,15 +333,15 @@ function Preview({ params }: { params: URLSearchParams }) {
             />
           </div>
           <div className="pointer-events-none absolute bottom-2 right-2 w-[22%] min-w-16 max-w-28 overflow-hidden rounded-md border border-[#3a443f] shadow-lg shadow-black/40">
-            <div style={{ aspectRatio: `${sceneBox().w} / ${sceneBox().h}` }}>
+            <div style={{ aspectRatio: `${sceneBox(grid).w} / ${sceneBox(grid).h}` }}>
               <BreadboardView
                 guide={guide}
                 profile={profile}
                 library={context.library}
                 scene={{ ...sceneState, boards: true, current: null }}
                 callouts={[]}
-                camera={sceneBox()}
-                frame={{ w: sceneBox().w, h: sceneBox().h }}
+                camera={sceneBox(grid)}
+                frame={{ w: sceneBox(grid).w, h: sceneBox(grid).h }}
                 overview={{ camera }}
                 title="Whole layout, with the zoomed area marked"
               />

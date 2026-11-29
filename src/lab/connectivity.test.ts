@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { loadRealLibrary } from "../../tests/property/helpers/real-library";
+import { gridOf } from "./breadboard";
 import { measure, meetsExpect, terminalSignature } from "./connectivity";
 import type { Bench } from "./connectivity";
 
 const real = loadRealLibrary();
+const grid = gridOf(real.boards[0]);
 const ctx = { library: real.library };
 const r = (ref: string, a: string, b: string, value = "220R") => ({ ref, part: "resistor", value, legs: [{ pin: "1", hole: a }, { pin: "2", hole: b }] });
 
 describe("virtual meter readings", () => {
   it("reads one resistor with the card's tolerance band", () => {
-    const bench: Bench = { pins: [], wires: [], parts: [r("R1", "A.e5", "A.f5")] };
+    const bench: Bench = { grid, pins: [], wires: [], parts: [r("R1", "A.e5", "A.f5")] };
     const m = measure(bench, "A.a5", "A.j5", ctx);
     expect(m).toMatchObject({ kind: "ohms", nominal: 220, through: ["R1"] });
     if (m.kind !== "ohms") throw new Error();
@@ -21,7 +23,7 @@ describe("virtual meter readings", () => {
   });
 
   it("sums a series chain and gives up on parallel paths", () => {
-    const series: Bench = { pins: [], wires: [], parts: [r("R1", "A.e5", "A.f5"), r("R2", "A.g5", "A.g9", "1k")] };
+    const series: Bench = { grid, pins: [], wires: [], parts: [r("R1", "A.e5", "A.f5"), r("R2", "A.g5", "A.g9", "1k")] };
     expect(measure(series, "A.a5", "A.j9", ctx)).toMatchObject({ kind: "ohms", nominal: 1220 });
     const parallel: Bench = { ...series, parts: [r("R1", "A.e5", "A.f5"), r("R2", "A.d5", "A.h5")] };
     expect(measure(parallel, "A.a5", "A.j5", ctx).kind).toBe("unknown");
@@ -29,7 +31,7 @@ describe("virtual meter readings", () => {
   });
 
   it("treats an LED as open and joins a button only while held", () => {
-    const bench: Bench = {
+    const bench: Bench = { grid,
       pins: [],
       wires: [],
       parts: [
@@ -44,7 +46,7 @@ describe("virtual meter readings", () => {
   });
 
   it("joins DevKit pins that share a printed label", () => {
-    const bench: Bench = { pins: [{ id: "left.GND", label: "GND", hole: "A.j18" }, { id: "right.GND", label: "GND", hole: "B.a18" }], wires: [], parts: [] };
+    const bench: Bench = { grid, pins: [{ id: "left.GND", label: "GND", hole: "A.j18" }, { id: "right.GND", label: "GND", hole: "B.a18" }], wires: [], parts: [] };
     expect(measure(bench, "A.f18", "B.e18", ctx).kind).toBe("short");
     expect(terminalSignature(bench, ctx)).toBe("board.GND");
   });

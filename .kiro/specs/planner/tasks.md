@@ -91,12 +91,12 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(planner): add pin assignment, footprint reading, and property 8 [spec planner task 2]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 2.1 to 2.7, 3.1, 3.2, 3.6, 3.7_
 
-- [ ] 3. Breadboard model and layout
-  - [ ] 3.1 Implement `src/planner/layout/breadboard-model.ts`
+- [x] 3. Breadboard model and layout
+  - [x] 3.1 Implement `src/planner/layout/breadboard-model.ts`
     - `export interface BreadboardGrid { columns: number; headerFirstColumn: number; railRows: readonly ("+" | "-")[]; }`, `export function gridOf(board: IGORBoardProfile): BreadboardGrid` (throws a named error when `physical.breadboard.grid` is `null`, caught by the caller as `BOARD_GRID_UNKNOWN`), `export function stripOf(hole: Hole): string`, `export function neighbourColumns(hole: Hole): Hole[]`, `export function acrossGap(hole: Hole): Hole | null`.
     - _Requirements: 3.4, 3.5_
 
-  - [ ] 3.2 Implement `src/planner/layout/place.ts`
+  - [x] 3.2 Implement `src/planner/layout/place.ts`
     - `export function placeAll(resolved: ResolvedPlan, grid: BreadboardGrid, footprints: ReadonlyMap<string, Footprint>, moduleOrder: readonly Module[]): { placements: Placement[] } | { blocker: PlannerProblem }`.
     - Place the left header's pins in reading order at columns `1..N` of Breadboard A, row `e`, half `t`; the right header's pins the same way on Breadboard B (Requirement 4.1).
     - Place every other part in Module order (from task 4's `groupModules`, passed in as `moduleOrder`) at the lowest free column outside the header block, on the Breadboard holding the most Header_Pins the part connects to (Breadboard A breaking a tie), translating the part's `Footprint` from its anchor hole (Requirement 4.2).
@@ -104,23 +104,23 @@ Rules that apply to every task:
     - For a `flying-leads`/`off-board` part, allocate one free Hole per lead as a `lead-terminal` Placement with no footprint translation (Requirement 3.3).
     - _Requirements: 3.3, 4.1, 4.2, 4.3, 4.4_
 
-  - [ ] 3.3 Implement `src/planner/layout/wires.ts`
+  - [x] 3.3 Implement `src/planner/layout/wires.ts`
     - `export function buildWires(resolved: ResolvedPlan, placements: readonly Placement[], grid: BreadboardGrid): { wires: Wire[] } | { blocker: PlannerProblem }`.
     - For each plan connection, find a free Hole in each endpoint's Strip (main-row holes before rail holes, ascending row letter) and record one `Wire`; for a rail endpoint, add one `Feeder_Wire` per Breadboard that uses that rail (Requirement 4.5, 4.6). When a Strip has no free Hole, return `{ blocker }` with `LAYOUT_NO_FREE_HOLE` naming the Strip (Requirement 4.7).
     - Implement the colour table and length-class rule exactly as the design's "Wire colours and length classes" section states (fixed table by net role; palette by first use; `long` for any cross-breadboard wire, else a column-distance threshold table) (Requirement 5.2, 5.3). Carry the originating connection index or `null` for a Feeder_Wire (Requirement 5.4), and print pin labels exactly as the card prints them (Requirement 5.5, used later in `words.ts`).
     - _Requirements: 4.5, 4.6, 4.7, 5.1, 5.2, 5.3, 5.4, 5.5_
 
-  - [ ] 3.4 Write unit tests for layout and wires
+  - [x] 3.4 Write unit tests for layout and wires
     - `src/planner/layout/place.test.ts`: header placement for `plant-alarm.igor.json` on both Breadboards; a synthetic many-part plan forcing a collision fallback to the next column; a synthetic plan with more parts than columns forcing `LAYOUT_DOES_NOT_FIT`.
     - `src/planner/layout/wires.test.ts`: colour assignment for a plan with a 5 V rail, a 3V3 rail, ground, I2C SDA/SCL and one other signal (use `weather-station.igor.json` with DS1's variant set, from task 1's data); length class for a same-Breadboard short wire versus a cross-Breadboard wire; `LAYOUT_NO_FREE_HOLE` forced by a tiny synthetic grid.
     - _Requirements: 4.1 to 4.7, 5.1 to 5.5_
 
-  - [ ] 3.5 Write property test P1 (no Strip holds two nets)
+  - [x] 3.5 Write property test P1 (no Strip holds two nets)
     - File `tests/property/p01-strip-single-net.property.test.ts`. Generate plans with `arbRulePlan(library)`, run `planBuild`, and for every returned guide build a naive `(hole -> strip key) -> net` grouping directly from `guide.placements`/`guide.wires` (not from `src/planner`'s internal layout code), then check each Strip's pins/wire-ends map to exactly one net of `checkPlan(plan, context).netlist`.
     - **Property 1: No Strip holds two nets**
     - **Validates: Requirements 4.8**
 
-  - [ ] 3.6 Checkpoint — gate, commit, push
+  - [x] 3.6 Checkpoint — gate, commit, push
     - Run the full gate. Commit `feat(planner): add breadboard layout, wires, and property 1 [spec planner task 3]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 3.3, 3.4, 3.5, 4.1 to 4.8, 5.1 to 5.5_
 

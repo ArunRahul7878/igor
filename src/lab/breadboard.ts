@@ -1,133 +1,63 @@
 /**
  * Breadboard topology for the Virtual Lab. Pure: no React, no DOM, no I/O.
  *
- * The one source of truth for which holes exist and which holes one metal clip
- * joins (a "strip"). `src/render/breadboard/geometry.ts` re-uses these for the
- * drawing, so the drawing and the virtual meter can never disagree.
+ * The model itself (holes, strips, rails, the grid read from the board profile)
+ * lives in `src/planner` (reconciliation 003c, section 2): the planner, the lab
+ * and the drawing share one model and can never disagree. This file re-exports
+ * it and adds the string-id helpers the lab works with.
  *
- * Model: a standard 830-point solderless breadboard, rows 1 to 63, columns a-e
- * and f-j either side of the centre channel, and four rails (`L-`, `L+`, `R+`,
- * `R-`) with holes in ten groups of five rows. Two boards, `A` (left) and `B`
- * (right). A rail is assumed unbroken end to end (some boards split it; the
- * ground-rail gate has a fault signature for that).
- *
- * Hole ids: `A.c20` (board A, column c, row 20) and `B.R-18` (board B,
- * right-hand minus rail, beside row 18).
- * Strip ids: `A.20a-e`, `A.20f-j`, `B.R-`.
- *
- * There is no breadboard card in `data/` yet; the hole counts below are the
- * standard 830-point layout and carry no electrical value.
+ * Terms are the design's: `column` is the printed number, `row` the printed
+ * letter (a to j). Hole ids: `A.c20` (breadboard A, row c, column 20) and
+ * `B.R-18` (rail R- beside column 18). Strip keys: `A:20:t`, `A:20:b`, `B:R-`.
  */
+import { adjacentHoles, allHoles, holeId, holeOf, stripOfId } from "../planner";
+import type { BreadboardGrid } from "../planner";
 
-export const ROWS = 63;
-export const LEFT_COLUMNS = ["a", "b", "c", "d", "e"] as const;
-export const RIGHT_COLUMNS = ["f", "g", "h", "i", "j"] as const;
-export const COLUMNS = [...LEFT_COLUMNS, ...RIGHT_COLUMNS] as const;
-export type Column = (typeof COLUMNS)[number];
+export {
+  BREADBOARD_IDS,
+  ROWS,
+  ROWS_B,
+  ROWS_T,
+  acrossPositions,
+  gridOf,
+  holeId,
+  holeOf,
+  isHoleOf,
+  isRailHole,
+  mainHole,
+  parseHoleId,
+  railHole,
+  stripOf,
+  stripOfId,
+} from "../planner";
+export type { BreadboardGrid, BreadboardId, Half, Hole, RailSpec, RowLetter } from "../planner";
 
-export type BoardId = "A" | "B";
-export const BOARDS: readonly BoardId[] = ["A", "B"];
-export type RailId = "L-" | "L+" | "R+" | "R-";
-export const RAILS: readonly RailId[] = ["L-", "L+", "R+", "R-"];
-
-/** Rows that carry a rail hole: ten groups of five, rows 3-7, 9-13, ..., 57-61. */
-export const RAIL_ROWS: readonly number[] = (() => {
-  const rows: number[] = [];
-  for (let g = 0; g < 10; g++) for (let i = 0; i < 5; i++) rows.push(3 + g * 6 + i);
-  return rows;
-})();
-const RAIL_ROW_SET = new Set(RAIL_ROWS);
-
-export type Hole =
-  | { id: string; board: BoardId; kind: "terminal"; row: number; column: Column }
-  | { id: string; board: BoardId; kind: "rail"; row: number; rail: RailId };
-
-export function terminalId(board: BoardId, column: Column, row: number): string {
-  return `${board}.${column}${row}`;
+/** True when `id` is a hole of the grid. */
+export function isHoleId(grid: BreadboardGrid, id: string): boolean {
+  return holeOf(grid, id) !== null;
 }
 
-export function railId(board: BoardId, rail: RailId, row: number): string {
-  return `${board}.${rail}${row}`;
+/** Every hole id of every breadboard, in the model's fixed order. */
+export function allHoleIds(grid: BreadboardGrid): string[] {
+  return allHoles(grid).map(holeId);
 }
 
-const HOLE_RE = /^([AB])\.(?:([a-j])(\d{1,2})|([LR][+-])(\d{1,2}))$/;
-
-/** Parse a hole id. Returns null when the id is not a real hole. */
-export function parseHole(id: string): Hole | null {
-  const m = HOLE_RE.exec(id);
-  if (m === null) return null;
-  const board = m[1] as BoardId;
-  if (m[2] !== undefined) {
-    const row = Number(m[3]);
-    if (row < 1 || row > ROWS) return null;
-    return { id, board, kind: "terminal", row, column: m[2] as Column };
-  }
-  const row = Number(m[5]);
-  if (!RAIL_ROW_SET.has(row)) return null;
-  return { id, board, kind: "rail", row, rail: m[4] as RailId };
+/** Strip key of a hole id (throws when the id is not a hole of the grid). */
+export function stripOfHole(grid: BreadboardGrid, id: string): string {
+  return stripOfId(grid, id);
 }
 
-export function isHole(id: string): boolean {
-  return parseHole(id) !== null;
-}
-
-/** Every hole of both boards, in a fixed order. */
-export function allHoles(): Hole[] {
-  const holes: Hole[] = [];
-  for (const board of BOARDS) {
-    for (let row = 1; row <= ROWS; row++) {
-      for (const column of COLUMNS) {
-        holes.push({ id: terminalId(board, column, row), board, kind: "terminal", row, column });
-      }
-    }
-    for (const rail of RAILS) {
-      for (const row of RAIL_ROWS) {
-        holes.push({ id: railId(board, rail, row), board, kind: "rail", row, rail });
-      }
-    }
-  }
-  return holes;
-}
-
-/** Id of the strip (set of holes joined by one metal clip) a hole belongs to. */
-export function stripOf(id: string): string {
-  const h = parseHole(id);
-  if (h === null) throw new Error(`Not a breadboard hole: ${id}`);
-  if (h.kind === "rail") return `${h.board}.${h.rail}`;
-  const half = (LEFT_COLUMNS as readonly string[]).includes(h.column) ? "a-e" : "f-j";
-  return `${h.board}.${h.row}${half}`;
-}
+/** Drawing words for the four directions, as the bench shows them (columns run down the screen). */
+export type Direction = "up" | "down" | "left" | "right";
+const DIRECTION = { "prev-column": "up", "next-column": "down", "prev-row": "left", "next-row": "right" } as const;
 
 /**
- * Hole positions across one board, left to right, as a person counts "one
- * column over": the left rails, a to j (e and f are neighbours across the
- * channel), the right rails.
+ * The real holes one column or one row position away from `id`, in a fixed
+ * order: previous column (up), next column (down), previous row position (left),
+ * next row position (right). Empty when `id` is not a hole.
  */
-const ACROSS: readonly (Column | RailId)[] = ["L-", "L+", ...COLUMNS, "R+", "R-"];
-
-function holeAt(board: BoardId, across: Column | RailId, row: number): string | null {
-  const id = (RAILS as readonly string[]).includes(across)
-    ? railId(board, across as RailId, row)
-    : terminalId(board, across as Column, row);
-  return isHole(id) ? id : null;
-}
-
-/**
- * The real holes one row or one column away from `id` on the same board, in a
- * fixed order: row above, row below, column left, column right.
- */
-export function neighbourHoles(id: string): { direction: "up" | "down" | "left" | "right"; hole: string }[] {
-  const h = parseHole(id);
+export function neighbourHoles(grid: BreadboardGrid, id: string): { direction: Direction; hole: string }[] {
+  const h = holeOf(grid, id);
   if (h === null) return [];
-  const across = h.kind === "terminal" ? h.column : h.rail;
-  const i = ACROSS.indexOf(across);
-  const out: { direction: "up" | "down" | "left" | "right"; hole: string }[] = [];
-  const push = (direction: "up" | "down" | "left" | "right", hole: string | null) => {
-    if (hole !== null) out.push({ direction, hole });
-  };
-  push("up", holeAt(h.board, across, h.row - 1));
-  push("down", holeAt(h.board, across, h.row + 1));
-  push("left", i > 0 ? holeAt(h.board, ACROSS[i - 1], h.row) : null);
-  push("right", i < ACROSS.length - 1 ? holeAt(h.board, ACROSS[i + 1], h.row) : null);
-  return out;
+  return adjacentHoles(h, grid).map((n) => ({ direction: DIRECTION[n.direction], hole: holeId(n.hole) }));
 }

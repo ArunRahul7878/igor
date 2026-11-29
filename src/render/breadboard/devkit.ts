@@ -5,7 +5,7 @@
  */
 import type { IGORBoardProfile } from "../../parts";
 import type { DevkitPlacement } from "../guide";
-import { parseHole, terminalId } from "./geometry";
+import { holeId, isRailHole, mainHole, parseHoleId } from "../../planner";
 
 export interface PlacedPin {
   /** `header.label`, unique even though GND appears on both headers. */
@@ -22,8 +22,8 @@ export function placeDevkit(profile: IGORBoardProfile, placement: DevkitPlacemen
   for (const { header, firstHole } of placement.headers) {
     const h = profile.headers.find((x) => x.id === header);
     if (h === undefined) throw new Error(`Board ${profile.id} has no header ${header}`);
-    const start = parseHole(firstHole);
-    if (start === null || start.kind !== "terminal") throw new Error(`Bad header hole ${firstHole}`);
+    const start = parseHoleId(firstHole);
+    if (start === null || isRailHole(start)) throw new Error(`Bad header hole ${firstHole}`);
     const dir = placement.usbEnd === "bottom" ? 1 : -1;
     h.pins.forEach((label, i) => {
       pins.push({
@@ -31,7 +31,7 @@ export function placeDevkit(profile: IGORBoardProfile, placement: DevkitPlacemen
         header,
         label,
         position: i + 1,
-        hole: terminalId(start.board, start.column, start.row + dir * i),
+        hole: holeId(mainHole(start.breadboard, start.column + dir * i, start.row)),
       });
     });
   }

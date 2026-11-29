@@ -16,14 +16,14 @@ import type {
 } from "../guide";
 import { placeDevkit, pinNet } from "./devkit";
 import type { PlacedPin } from "./devkit";
+import { gridOf, parseHoleId, stripOfId } from "../../planner";
+import type { BreadboardGrid } from "../../planner";
 import {
   boundsOf,
   CHANNEL_X,
   holeXY,
   PITCH,
-  parseHole,
   sceneBox,
-  stripOf,
   boardOriginX,
 } from "./geometry";
 import type { Box, Point } from "./geometry";
@@ -142,7 +142,7 @@ export function probeHole(
   pins: readonly PlacedPin[],
   parts: readonly PartPlacement[] = [],
 ): string | null {
-  if ("hole" in probe) return parseHole(probe.hole) === null ? null : probe.hole;
+  if ("hole" in probe) return parseHoleId(probe.hole) === null ? null : probe.hole;
   if ("leg" in probe) {
     const part = parts.find((p) => p.ref === probe.leg.ref);
     return part?.legs.find((l) => l.pin === probe.leg.pin)?.hole ?? null;
@@ -155,8 +155,8 @@ export function wirePath(w: WirePlacement): Point[] {
   const a = holeXY(w.from);
   const b = holeXY(w.to);
   if (w.via !== "channel") return [a, b];
-  const ha = parseHole(w.from);
-  const board = ha === null ? "A" : ha.board;
+  const ha = parseHoleId(w.from);
+  const board = ha === null ? "A" : ha.breadboard;
   const cx = boardOriginX(board) + CHANNEL_X * PITCH;
   // Leave the channel a little before the far end's row, so the wire does not
   // run under a part that straddles the channel on that row.
@@ -212,6 +212,7 @@ export function suspectPointsIn(
 
 /** Box the camera should frame for a screen (and an optional fault being shown). */
 export function focusBox(
+  grid: BreadboardGrid,
   guide: BuildGuide,
   screen: Screen,
   pins: readonly PlacedPin[],
@@ -232,22 +233,22 @@ export function focusBox(
         if (f.shouldBe !== undefined) pts.push(holeXY(f.shouldBe));
       }
     }
-    return boundsOf(pts, pad);
+    return boundsOf(pts, pad, sceneBox(grid));
   }
   const a = item.action;
   switch (a.kind) {
     case "boards":
     case "devkit":
     case "alive":
-      return sceneBox();
+      return sceneBox(grid);
     case "plug-usb": {
       const pts = pins.map((p) => holeXY(p.hole));
-      return boundsOf(pts, 4 * PITCH);
+      return boundsOf(pts, 4 * PITCH, sceneBox(grid));
     }
     case "part":
-      return boundsOf([...a.part.legs.map((l) => holeXY(l.hole)), ...item.callouts.map(holeXY)], pad);
+      return boundsOf([...a.part.legs.map((l) => holeXY(l.hole)), ...item.callouts.map(holeXY)], pad, sceneBox(grid));
     case "wire":
-      return boundsOf(wirePath(a.wire), pad);
+      return boundsOf(wirePath(a.wire), pad, sceneBox(grid));
   }
 }
 
@@ -263,9 +264,10 @@ export interface StripUse {
 
 /** Every strip the guide touches and what sits in it. */
 export function stripUses(guide: BuildGuide, profile: IGORBoardProfile): StripUse[] {
+  const grid = gridOf(profile);
   const map = new Map<string, StripUse>();
   const add = (hole: string, what: string, net: string) => {
-    const strip = stripOf(hole);
+    const strip = stripOfId(grid, hole);
     let u = map.get(strip);
     if (u === undefined) {
       u = { strip, members: [] };
@@ -289,7 +291,7 @@ export function stripUses(guide: BuildGuide, profile: IGORBoardProfile): StripUs
 
 /** Net of a hole per the layout, or null when nothing sits in its strip. */
 export function netOfHole(guide: BuildGuide, profile: IGORBoardProfile, hole: string): string | null {
-  const strip = stripOf(hole);
+  const strip = stripOfId(gridOf(profile), hole);
   const u = stripUses(guide, profile).find((x) => x.strip === strip);
   return u === undefined || u.members.length === 0 ? null : u.members[0].net;
 }

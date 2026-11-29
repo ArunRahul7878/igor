@@ -12,26 +12,23 @@ import type { BuildGuide, PartPlacement, Suspect, WirePlacement } from "../guide
 import { resistorSpec } from "../guide-view";
 import { placeDevkit } from "./devkit";
 import type { PlacedPin } from "./devkit";
+import { gridOf, isRailHole, parseHoleId } from "../../planner";
+import type { BreadboardGrid } from "../../planner";
 import {
-  BOARDS,
-  COLUMNS,
+  COLUMN_NUMBER_X,
   PITCH,
-  RAIL_ROWS,
-  RAILS,
   ROWS,
-  ROW_NUMBER_X,
   boardBox,
   boardOriginX,
-  columnX,
+  columnY,
   holeShortLabel,
   holeXY,
   nearestHole,
-  parseHole,
   railX,
-  rowY,
+  rowX,
   sceneBox,
 } from "./geometry";
-import type { BoardId, Box, Point } from "./geometry";
+import type { BreadboardId, Box, Point } from "./geometry";
 import { BAND_HEX, resistorBands } from "./resistor-bands";
 import { suspectPointsIn, wirePath } from "./scene";
 import type { SceneState } from "./scene";
@@ -152,42 +149,43 @@ function centroid(points: Point[]): Point {
 // Breadboards
 // ---------------------------------------------------------------------------
 
-function Board({ board, usedHoles, detail }: { board: BoardId; usedHoles: Set<string>; detail: boolean }) {
-  const box = boardBox(board);
+function Board({ grid, board, usedHoles, detail }: { grid: BreadboardGrid; board: BreadboardId; usedHoles: Set<string>; detail: boolean }) {
+  const box = boardBox(grid, board);
   const ox = boardOriginX(board);
   const holes: ReactNode[] = [];
   const hs = 3.3;
-  for (let row = 1; row <= ROWS; row++) {
-    for (const c of COLUMNS) {
-      const id = `${board}.${c}${row}`;
-      const x = columnX(board, c);
-      const y = rowY(row);
+  const last = grid.columns;
+  for (let column = 1; column <= last; column++) {
+    for (const r of ROWS) {
+      const id = `${board}.${r}${column}`;
+      const x = rowX(board, r);
+      const y = columnY(column);
       holes.push(
         <rect key={id} x={x - hs / 2} y={y - hs / 2} width={hs} height={hs} rx={0.6}
           fill={usedHoles.has(id) ? INK.holeUsed : INK.hole} />,
       );
     }
   }
-  for (const r of RAILS) {
-    for (const row of RAIL_ROWS) {
-      const id = `${board}.${r}${row}`;
+  for (const { name: r } of grid.rails) {
+    for (const column of grid.railHoleColumns) {
+      const id = `${board}.${r}${column}`;
       holes.push(
-        <rect key={id} x={railX(board, r) - hs / 2} y={rowY(row) - hs / 2} width={hs} height={hs} rx={0.6}
+        <rect key={id} x={railX(board, r) - hs / 2} y={columnY(column) - hs / 2} width={hs} height={hs} rx={0.6}
           fill={usedHoles.has(id) ? INK.holeUsed : INK.hole} />,
       );
     }
   }
-  const top = rowY(1) - 1.6 * PITCH;
-  const bottom = rowY(ROWS) + 1.6 * PITCH;
+  const top = columnY(1) - 1.6 * PITCH;
+  const bottom = columnY(last) + 1.6 * PITCH;
   const railLine = (x: number, colour: string) => (
-    <line x1={ox + x * PITCH} x2={ox + x * PITCH} y1={rowY(2)} y2={rowY(62)} stroke={colour} strokeWidth={1.1} />
+    <line x1={ox + x * PITCH} x2={ox + x * PITCH} y1={columnY(2)} y2={columnY(last - 1)} stroke={colour} strokeWidth={1.1} />
   );
   return (
     <g>
       <rect x={box.x + 0.6} y={box.y + 0.6} width={box.w - 1.2} height={box.h - 1.2} rx={4}
         fill={INK.board} stroke={INK.boardEdge} strokeWidth={1.2} />
       {/* centre channel */}
-      <rect x={ox + 10 * PITCH - 3} y={rowY(1) - 6} width={PITCH + 6} height={rowY(ROWS) - rowY(1) + 12}
+      <rect x={ox + 10 * PITCH - 3} y={columnY(1) - 6} width={PITCH + 6} height={columnY(last) - columnY(1) + 12}
         rx={2} fill={INK.channel} />
       {railLine(1.35, INK.railBlue)}
       {railLine(3.65, INK.railRed)}
@@ -196,19 +194,19 @@ function Board({ board, usedHoles, detail }: { board: BoardId; usedHoles: Set<st
       {holes}
       {detail && (
         <g className="bb-print">
-          {COLUMNS.map((c) => (
-            <g key={c}>
-              <text x={columnX(board, c)} y={top + 2} className="bb-col">{c}</text>
-              <text x={columnX(board, c)} y={bottom + 1} className="bb-col">{c}</text>
+          {ROWS.map((r) => (
+            <g key={r}>
+              <text x={rowX(board, r)} y={top + 2} className="bb-col">{r}</text>
+              <text x={rowX(board, r)} y={bottom + 1} className="bb-col">{r}</text>
             </g>
           ))}
-          {Array.from({ length: ROWS }, (_, i) => i + 1).map((row) =>
-            ROW_NUMBER_X.map((nx) => (
-              <text key={`${row}-${nx}`} x={ox + nx * PITCH + (nx < 10 ? 3.6 : -3.6)} y={rowY(row) + 1.25}
-                className={row % 5 === 0 || row === 1 ? "bb-row bb-row5" : "bb-row"}>{row}</text>
+          {Array.from({ length: last }, (_, i) => i + 1).map((column) =>
+            COLUMN_NUMBER_X.map((nx) => (
+              <text key={`${column}-${nx}`} x={ox + nx * PITCH + (nx < 10 ? 3.6 : -3.6)} y={columnY(column) + 1.25}
+                className={column % 5 === 0 || column === 1 ? "bb-row bb-row5" : "bb-row"}>{column}</text>
             )),
           )}
-          {(["L-", "L+", "R+", "R-"] as const).map((r) => (
+          {grid.rails.map(({ name: r }) => (
             <g key={r}>
               <text x={railX(board, r)} y={top + 2.2} className="bb-rail"
                 fill={r.endsWith("+") ? INK.railRed : INK.railBlue}>{r.endsWith("+") ? "+" : "−"}</text>
@@ -544,10 +542,10 @@ function Probe({ hole, colour }: { hole: string; colour: "red" | "black" }) {
 
 function SuspectMark({ suspect, guide, pins, scene }: { suspect: Suspect; guide: BuildGuide; pins: PlacedPin[]; scene: SceneState }) {
   if (suspect.kind === "rail") {
-    const h = parseHole(suspect.hole);
-    if (h === null || h.kind !== "rail") return null;
-    const x = railX(h.board, h.rail);
-    const y = rowY(h.row);
+    const h = parseHoleId(suspect.hole);
+    if (h === null || !isRailHole(h)) return null;
+    const x = railX(h.breadboard, h.rail);
+    const y = columnY(h.index);
     return (
       <g className="bb-glow">
         <rect x={x - 6} y={y - 30} width={12} height={60} rx={4} fill="none" stroke={INK.accent} strokeWidth={1.8} strokeDasharray="4 3" />
@@ -571,14 +569,14 @@ function SuspectMark({ suspect, guide, pins, scene }: { suspect: Suspect; guide:
   );
 }
 
-/** Column letters pinned to the top of a zoomed view, so the column is always readable. */
-function StickyColumns({ camera }: { camera: Box }) {
-  if (camera.y < rowY(1) - 1.2 * PITCH) return null;
+/** Row letters pinned to the top of a zoomed view, so the row is always readable. */
+function StickyRows({ grid, camera }: { grid: BreadboardGrid; camera: Box }) {
+  if (camera.y < columnY(1) - 1.2 * PITCH) return null;
   const y = camera.y + 5.5;
   const items: ReactNode[] = [];
-  for (const board of BOARDS) {
-    for (const c of COLUMNS) {
-      const x = columnX(board, c);
+  for (const board of grid.breadboards) {
+    for (const c of ROWS) {
+      const x = rowX(board, c);
       if (x < camera.x + 2 || x > camera.x + camera.w - 2) continue;
       items.push(<text key={`${board}${c}`} x={x} y={y + 1.7} className="bb-sticky">{c}</text>);
     }
@@ -622,6 +620,7 @@ export function BreadboardView(props: BreadboardViewProps) {
   const uid = useId().replace(/:/g, "");
   const clipId = `bb-frame-${uid}`;
   const blurId = `bb-blur-${uid}`;
+  const grid = gridOf(profile);
   const pins = scene.devkit === null ? [] : placeDevkit(profile, scene.devkit);
   const used = new Set<string>([
     ...pins.map((p) => p.hole),
@@ -651,13 +650,13 @@ export function BreadboardView(props: BreadboardViewProps) {
 
   const content = (
     <>
-      {(scene.boards || overview !== undefined) && BOARDS.map((b) => (
+      {(scene.boards || overview !== undefined) && grid.breadboards.map((b) => (
         <g key={b} className={cur?.kind === "boards" ? "bb-glow-soft" : undefined}>
-          <Board board={b} usedHoles={used} detail={detail} />
+          <Board grid={grid} board={b} usedHoles={used} detail={detail} />
         </g>
       ))}
-      {cur?.kind === "boards" && BOARDS.map((b) => {
-        const box = boardBox(b);
+      {cur?.kind === "boards" && grid.breadboards.map((b) => {
+        const box = boardBox(grid, b);
         return <rect key={b} x={box.x + 2} y={box.y + 2} width={box.w - 4} height={box.h - 4} rx={4}
           fill="none" stroke={INK.accent} strokeWidth={2.4} className="bb-glow" />;
       })}
@@ -693,7 +692,7 @@ export function BreadboardView(props: BreadboardViewProps) {
           <OrientationTag x={devkitB.x + devkitB.w / 2} y={devkitB.y + devkitB.h + 28} text="USB end, toward you" />
         </>
       )}
-      {detail && camera.w < sceneBox().w * 0.8 && <StickyColumns camera={camera} />}
+      {detail && camera.w < sceneBox(grid).w * 0.8 && <StickyRows grid={grid} camera={camera} />}
       {overview !== undefined && (
         <rect x={overview.camera.x} y={overview.camera.y} width={overview.camera.w} height={overview.camera.h}
           fill={INK.accent} fillOpacity={0.12} stroke={INK.accent} strokeWidth={5} rx={4} />
@@ -718,7 +717,7 @@ export function BreadboardView(props: BreadboardViewProps) {
               const s = Math.min(r.width / frame.w, r.height / frame.h);
               const fx = (e.clientX - r.left - (r.width - frame.w * s) / 2) / s;
               const fy = (e.clientY - r.top - (r.height - frame.h * s) / 2) / s;
-              const hole = nearestHole({ x: camera.x + fx / scale, y: camera.y + fy / scale });
+              const hole = nearestHole(grid, { x: camera.x + fx / scale, y: camera.y + fy / scale });
               if (hole !== null) onHoleTap(hole);
             }
       }

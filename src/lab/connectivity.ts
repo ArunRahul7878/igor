@@ -22,7 +22,8 @@
  */
 import { parseValue } from "../parts";
 import type { IGORPartCard, Library } from "../parts";
-import { stripOf } from "./breadboard";
+import { stripOfHole } from "./breadboard";
+import type { BreadboardGrid } from "./breadboard";
 
 /** A DevKit pin sitting in a breadboard hole. `id` is unique (`left.GND`); `label` is as printed. */
 export interface BenchPin {
@@ -55,6 +56,8 @@ export interface BenchWire {
 
 /** The circuit as built: what sits in which hole. USB is never part of it. */
 export interface Bench {
+  /** The breadboard grid the holes are on (from the board profile, via `gridOf`). */
+  grid: BreadboardGrid;
   pins: BenchPin[];
   parts: BenchPart[];
   wires: BenchWire[];
@@ -168,18 +171,18 @@ function buildNet(bench: Bench, ctx: MeterContext): Net {
   // DevKit pins sit in their strips; pins with one printed label are one net.
   const byLabel = new Map<string, string>();
   for (const p of bench.pins) {
-    const s = stripOf(p.hole);
+    const s = stripOfHole(bench.grid, p.hole);
     uf.find(s);
     const first = byLabel.get(p.label);
     if (first === undefined) byLabel.set(p.label, s);
     else uf.union(first, s);
   }
-  for (const w of bench.wires) uf.union(stripOf(w.from), stripOf(w.to));
+  for (const w of bench.wires) uf.union(stripOfHole(bench.grid, w.from), stripOfHole(bench.grid, w.to));
   const resistors: ResistorModel[] = [];
   for (const part of bench.parts) {
     const card = cardOf(ctx.library, part);
     // Every leg of one pin is the same metal: join the leg's strip to the pin node.
-    for (const leg of part.legs) uf.union(pinNode(part.ref, leg.pin), stripOf(leg.hole));
+    for (const leg of part.legs) uf.union(pinNode(part.ref, leg.pin), stripOfHole(bench.grid, leg.hole));
     if (card === undefined) continue;
     if (isResistorCard(card)) resistors.push(resistorModel(part, card));
     if (ctx.held?.has(part.ref) === true) {
@@ -192,13 +195,13 @@ function buildNet(bench: Bench, ctx: MeterContext): Net {
 /** True when two holes are joined at zero ohms. */
 export function joined(bench: Bench, a: string, b: string, ctx: MeterContext): boolean {
   const { uf } = buildNet(bench, ctx);
-  return uf.find(stripOf(a)) === uf.find(stripOf(b));
+  return uf.find(stripOfHole(bench.grid, a)) === uf.find(stripOfHole(bench.grid, b));
 }
 
 /** Group label of every hole in `holes`: equal labels mean joined. */
 export function groupsOf(bench: Bench, holes: readonly string[], ctx: MeterContext): string[] {
   const { uf } = buildNet(bench, ctx);
-  return holes.map((h) => uf.find(stripOf(h)));
+  return holes.map((h) => uf.find(stripOfHole(bench.grid, h)));
 }
 
 /**
@@ -216,7 +219,7 @@ export function terminalSignature(bench: Bench, ctx: MeterContext): string {
     if (g === undefined) groups.set(r, [name]);
     else g.push(name);
   };
-  for (const p of bench.pins) add(`board.${p.label}`, stripOf(p.hole));
+  for (const p of bench.pins) add(`board.${p.label}`, stripOfHole(bench.grid, p.hole));
   for (const part of bench.parts) {
     for (const pin of [...new Set(part.legs.map((l) => l.pin))].sort()) add(`${part.ref}.${pin}`, pinNode(part.ref, pin));
   }
@@ -229,8 +232,8 @@ export function terminalSignature(bench: Bench, ctx: MeterContext): string {
 /** What the meter shows with the red probe in `red` and the black in `black`. */
 export function measure(bench: Bench, red: string, black: string, ctx: MeterContext): MeterReading {
   const { uf, resistors } = buildNet(bench, ctx);
-  const start = uf.find(stripOf(red));
-  const goal = uf.find(stripOf(black));
+  const start = uf.find(stripOfHole(bench.grid, red));
+  const goal = uf.find(stripOfHole(bench.grid, black));
   if (start === goal) return { kind: "short" };
   // Resistors as edges between joined groups; a resistor whose legs share a group is shorted out.
   const edges = resistors

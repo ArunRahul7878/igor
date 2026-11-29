@@ -39,3 +39,36 @@ export type {
 export { assignPins, headerPins, headerPinsOfNode, narrowAssignment } from "./pins/assign";
 export type { Assignment, HeaderPinRef } from "./pins/assign";
 export { collectBoardFacts, collectUnverifiedFacts, footprintOf, mergeFacts, requireFootprint } from "./footprint/read";
+
+// Breadboard model and layout (task group 3).
+export {
+  BREADBOARD_IDS,
+  BoardGridUnknownError,
+  ROWS,
+  ROWS_B,
+  ROWS_T,
+  acrossGap,
+  acrossPositions,
+  adjacentHoles,
+  allHoles,
+  coveredRails,
+  gridOf,
+  halfOf,
+  holeId,
+  holeOf,
+  holesOfStrip,
+  isHoleOf,
+  isRailHole,
+  mainHole,
+  neighbourColumns,
+  parseHoleId,
+  railHole,
+  sameHole,
+  stripOf,
+  stripOfId,
+  usableRails,
+} from "./layout/breadboard-model";
+export type { Adjacency, BreadboardGrid, BreadboardId, Half, HeaderMount, RailSpec, RowLetter } from "./layout/breadboard-model";
+export { placeAll } from "./layout/place";
+export type { Layout, RailUse } from "./layout/place";
+export { SIGNAL_PALETTE, buildWires, lengthClass } from "./layout/wires";

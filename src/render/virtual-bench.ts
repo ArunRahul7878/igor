@@ -7,6 +7,7 @@
  * readings come from `src/lab`, expected readings from the rule check.
  */
 import type { IGORBoardProfile, Library } from "../parts";
+import { gridOf } from "../planner";
 import type { GateRequirement } from "../rules";
 import { applyFault, enumerateFaults, faultApplies, faultMatters, faultTarget, measure, meetsExpect } from "../lab";
 import type { Bench, Fault, MeterExpect, MeterReading } from "../lab";
@@ -26,6 +27,7 @@ export interface BenchContext {
 export function benchFromScene(scene: SceneState, ctx: BenchContext): Bench {
   const pins = scene.devkit === null ? [] : placeDevkit(ctx.profile, scene.devkit);
   return {
+    grid: gridOf(ctx.profile),
     pins: pins.map((p) => ({ id: p.id, label: p.label, hole: p.hole })),
     parts: scene.parts.map((p) => {
       const entry = ctx.guide.plan.parts.find((x) => x.ref === p.ref);

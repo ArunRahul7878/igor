@@ -2,8 +2,8 @@
  * Single-fault model for the Virtual Bench. Pure.
  *
  * One fault is one mistake a person makes on a real bench:
- *   - a wire end one row or one column off (into a free hole);
- *   - a part leg one row or one column off (into a free hole);
+ *   - a wire end one column or one row position off (into a free hole);
+ *   - a part leg one column or one row position off (into a free hole);
  *   - a wire left out;
  *   - a polarised two-pin part put in the wrong way round (the card says
  *     `interface.polarized: true`, an LED).
@@ -15,10 +15,9 @@
  */
 import type { Library } from "../parts";
 import { neighbourHoles } from "./breadboard";
+import type { Direction } from "./breadboard";
 import type { Bench } from "./connectivity";
 import { terminalSignature } from "./connectivity";
-
-export type Direction = "up" | "down" | "left" | "right";
 
 export type Fault =
   | { id: string; kind: "wire-end-moved"; wire: string; end: "from" | "to"; from: string; to: string; direction: Direction }
@@ -47,7 +46,7 @@ export function enumerateFaults(bench: Bench, library: Library): Fault[] {
   const out: Fault[] = [];
   for (const w of bench.wires) {
     for (const end of ["from", "to"] as const) {
-      for (const n of neighbourHoles(w[end])) {
+      for (const n of neighbourHoles(bench.grid, w[end])) {
         if (used.has(n.hole)) continue;
         out.push({ id: `wire:${w.id}:${end}:${n.hole}`, kind: "wire-end-moved", wire: w.id, end, from: w[end], to: n.hole, direction: n.direction });
       }
@@ -56,7 +55,7 @@ export function enumerateFaults(bench: Bench, library: Library): Fault[] {
   }
   for (const part of bench.parts) {
     part.legs.forEach((leg, i) => {
-      for (const n of neighbourHoles(leg.hole)) {
+      for (const n of neighbourHoles(bench.grid, leg.hole)) {
         if (used.has(n.hole)) continue;
         out.push({ id: `leg:${part.ref}:${i}:${n.hole}`, kind: "leg-moved", ref: part.ref, leg: i, pin: leg.pin, from: leg.hole, to: n.hole, direction: n.direction });
       }

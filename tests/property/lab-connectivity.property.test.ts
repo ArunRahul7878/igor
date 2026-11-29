@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { allHoles, joined, measure, stripOf } from "../../src/lab";
+import { allHoleIds, gridOf, joined, measure, stripOfHole } from "../../src/lab";
 import type { Bench } from "../../src/lab";
 import { fcParams } from "./helpers/fc-config";
 import { loadRealLibrary } from "./helpers/real-library";
@@ -10,7 +10,9 @@ import { loadRealLibrary } from "./helpers/real-library";
 
 const real = loadRealLibrary();
 const ctx = { library: real.library };
-const HOLES = allHoles().map((h) => h.id);
+const grid = gridOf(real.boards[0]);
+const HOLES = allHoleIds(grid);
+const stripOf = (id: string): string => stripOfHole(grid, id);
 const arbHole = fc.constantFrom(...HOLES);
 
 const arbBench: fc.Arbitrary<Bench> = fc.record({
@@ -18,6 +20,7 @@ const arbBench: fc.Arbitrary<Bench> = fc.record({
   resistors: fc.array(fc.tuple(arbHole, arbHole), { maxLength: 3 }),
   buttons: fc.array(fc.tuple(arbHole, arbHole, arbHole, arbHole), { maxLength: 2 }),
 }).map(({ wires, resistors, buttons }) => ({
+  grid,
   pins: [],
   wires: wires.map(([from, to], i) => ({ id: `W${i + 1}`, from, to })),
   parts: [

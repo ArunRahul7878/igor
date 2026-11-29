@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { loadRealLibrary } from "../../tests/property/helpers/real-library";
-import { neighbourHoles } from "./breadboard";
+import { gridOf, neighbourHoles } from "./breadboard";
 import type { Bench } from "./connectivity";
 import { applyFault, enumerateFaults, faultMatters } from "./faults";
 
 const real = loadRealLibrary();
-const bench: Bench = {
+const grid = gridOf(real.boards[0]);
+const bench: Bench = { grid,
   pins: [{ id: "left.D26", label: "D26", hole: "A.j13" }, { id: "left.GND", label: "GND", hole: "A.j18" }],
   wires: [{ id: "W1", from: "A.a15", to: "A.L-15" }, { id: "W2", from: "A.f18", to: "A.L-18" }],
   parts: [
@@ -15,10 +16,10 @@ const bench: Bench = {
 };
 
 describe("single-fault model", () => {
-  it("finds row and column neighbours, e and f across the channel, rails beside a", () => {
-    expect(neighbourHoles("A.e13").map((n) => n.hole)).toEqual(["A.e12", "A.e14", "A.d13", "A.f13"]);
-    expect(neighbourHoles("A.a15").map((n) => n.hole)).toEqual(["A.a14", "A.a16", "A.L+15", "A.b15"]);
-    expect(neighbourHoles("A.L-14")).toEqual([]);
+  it("finds column and row neighbours, e and f across the channel, rails beside row a", () => {
+    expect(neighbourHoles(grid, "A.e13").map((n) => n.hole)).toEqual(["A.e12", "A.e14", "A.d13", "A.f13"]);
+    expect(neighbourHoles(grid, "A.a15").map((n) => n.hole)).toEqual(["A.a14", "A.a16", "A.L+15", "A.b15"]);
+    expect(neighbourHoles(grid, "A.L-14")).toEqual([]);
   });
 
   it("reverses only polarised parts, never moves into an occupied hole, never mutates", () => {
