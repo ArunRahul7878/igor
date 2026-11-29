@@ -1,0 +1,713 @@
+/**
+ * Printable A4 landscape wiring sheet pack (Overview + Step pages + Wire list).
+ * Target look: docs/briefs/sheets/reference/page1.png through page5.png.
+ */
+import type { ReactNode } from "react";
+import type { SheetLayout } from "../../sheets/layout";
+import type { SheetPack, SheetStep, SheetWire } from "../../sheets/model";
+import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
+import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
+import "./sheets.css";
+
+function jumperNeedLine(fm: number, ff: number): string {
+  if (fm > 0 && ff > 0) return `${fm} F–M and ${ff} F–F jumper wires`;
+  if (fm > 0) return `${fm} F–M jumper ${fm === 1 ? "wire" : "wires"}`;
+  if (ff > 0) return `${ff} F–F jumper ${ff === 1 ? "wire" : "wires"}`;
+  return "Jumper wires";
+}
+
+function SheetHeader({
+  packTitle,
+  title,
+  sub,
+  page,
+  totalPages,
+  step,
+  totalSteps,
+}: {
+  packTitle: string;
+  title: string;
+  sub: string;
+  page: number;
+  totalPages: number;
+  step?: number;
+  totalSteps?: number;
+}) {
+  return (
+    <header
+      style={{
+        height: 78,
+        flexShrink: 0,
+        fontFamily: SHEET_FONT_SANS,
+        boxSizing: "border-box",
+      }}
+    >
+      <div
+        style={{
+          height: 56,
+          padding: "0 32px",
+          display: "grid",
+          gridTemplateColumns: "1fr auto 1fr",
+          alignItems: "flex-end",
+          paddingBottom: 12,
+          borderBottom: `0.8px solid ${SHEET_INK}`,
+          marginLeft: 32,
+          marginRight: 32,
+          paddingLeft: 0,
+          paddingRight: 0,
+          gap: 12,
+        }}
+      >
+        <div
+          style={{
+            fontSize: 8.6,
+            fontWeight: 700,
+            letterSpacing: "1.3px",
+            color: "#4b5563",
+            textTransform: "uppercase",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            justifySelf: "start",
+            maxWidth: "100%",
+          }}
+        >
+          {`IGOR · ${packTitle.toUpperCase()} · WIRING SHEETS`}
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            justifySelf: "center",
+          }}
+        >
+          {step !== undefined && totalSteps !== undefined && (
+            <span
+              style={{
+                backgroundColor: SHEET_INK,
+                color: "#ffffff",
+                fontSize: 10,
+                fontWeight: 700,
+                padding: "3px 8px",
+                borderRadius: 5,
+                lineHeight: 1.2,
+                whiteSpace: "nowrap",
+              }}
+            >
+              {`STEP ${step}/${totalSteps}`}
+            </span>
+          )}
+          <h2
+            style={{
+              margin: 0,
+              fontSize: 17,
+              fontWeight: 700,
+              color: SHEET_INK,
+              lineHeight: 1.15,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {title}
+          </h2>
+        </div>
+
+        <div
+          style={{
+            fontSize: 8.6,
+            fontWeight: 400,
+            color: "#4b5563",
+            whiteSpace: "nowrap",
+            justifySelf: "end",
+          }}
+        >
+          {`IGOR · checked plan · page ${page}/${totalPages}`}
+        </div>
+      </div>
+
+      <p
+        style={{
+          margin: 0,
+          height: 22,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "0 32px",
+          fontSize: 10,
+          color: SHEET_SUB,
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }}
+      >
+        {sub}
+      </p>
+    </header>
+  );
+}
+
+function OverviewSheet({
+  pack,
+  layout,
+  totalPages,
+}: {
+  pack: SheetPack;
+  layout: SheetLayout;
+  totalPages: number;
+}) {
+  const usesBreadboard = layout.railStrips.length > 0 || layout.columns.length > 0;
+  const legendItems = pack.colourLegend.slice(0, 8);
+  const compactLegend = legendItems.length > 6;
+
+  return (
+    <article
+      className="sheet-page"
+      data-sheet="overview"
+      aria-label="Page 1: Everything on one page"
+      style={{ fontFamily: SHEET_FONT_SANS }}
+    >
+      <SheetHeader
+        packTitle={pack.title}
+        title="Everything on one page"
+        sub={pack.verdictLine}
+        page={1}
+        totalPages={totalPages}
+      />
+
+      <SheetDiagram
+        layout={layout}
+        activeStep={null}
+        ariaLabel={`${pack.title}: full wiring overview`}
+      />
+
+      <div
+        style={{
+          height: 168,
+          margin: "2px 32px 24px",
+          display: "grid",
+          gridTemplateColumns: "390px 318px 327px",
+          gap: 12,
+          flexShrink: 0,
+        }}
+      >
+        {/* Box 1: HOW TO READ IT */}
+        <section className="sheet-box">
+          <h3 className="sheet-box-title">HOW TO READ IT</h3>
+          <ul className="sheet-bullets">
+            <li>
+              <strong>Dot</strong> = the wire ends there.
+            </li>
+            <li>
+              A wire that crosses a rail or another wire <strong>without a dot</strong> is not
+              joined to it.
+            </li>
+            <li>
+              <strong>Numbers</strong> = build order, and the row in the wire list (last page).
+            </li>
+            {usesBreadboard && (
+              <li>
+                <strong>Rails and columns</strong> are pieces of your breadboard. Every hole along a
+                rail is joined; so are the five holes of a column.
+              </li>
+            )}
+            <li>
+              <strong>Yellow</strong> on step pages = the ends you wire in that step.
+            </li>
+            <li>
+              <strong>F–M / F–F</strong> = the jumper wire to use.
+            </li>
+          </ul>
+        </section>
+
+        {/* Box 2: WIRE COLOURS + YOU NEED */}
+        <section
+          className="sheet-box"
+          style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}
+        >
+          <div>
+            <h3 className="sheet-box-title">WIRE COLOURS</h3>
+            <div
+              style={{
+                marginTop: compactLegend ? 6 : 8,
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                columnGap: 10,
+                rowGap: compactLegend ? 3 : 6,
+              }}
+            >
+              {legendItems.map((item) => (
+                <div
+                  key={`${item.colour}-${item.label}`}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    fontSize: compactLegend ? 8.6 : 9.2,
+                    color: SHEET_INK,
+                    minWidth: 0,
+                  }}
+                >
+                  <WireSwatch colour={item.colour} width={22} height={6} />
+                  <span
+                    style={{
+                      whiteSpace: "nowrap",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                    }}
+                  >
+                    {item.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ marginTop: 6 }}>
+            <h3 className="sheet-box-title">YOU NEED</h3>
+            <ul className="sheet-bullets" style={{ marginTop: 4 }}>
+              <li>{jumperNeedLine(pack.jumperCounts.fm, pack.jumperCounts.ff)}</li>
+              <li>
+                {usesBreadboard
+                  ? "A breadboard, a multimeter, a USB cable"
+                  : "A multimeter, a USB cable"}
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        {/* Box 3: RULES */}
+        <section className="sheet-box">
+          <h3 className="sheet-box-title">RULES</h3>
+          <ul className="sheet-bullets">
+            {pack.rules.map((rule, i) => (
+              <li key={i}>{formatRuleLine(rule)}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </article>
+  );
+}
+
+function formatRuleLine(line: string): ReactNode {
+  const leadBold = [
+    "Nothing goes to VIN.",
+    "VIN:",
+    "USB unplugged",
+    "Beep:",
+    "Silent:",
+  ];
+  for (const prefix of leadBold) {
+    if (line.startsWith(prefix) && line.length > prefix.length) {
+      return (
+        <>
+          <strong>{prefix}</strong>
+          {line.slice(prefix.length)}
+        </>
+      );
+    }
+  }
+  return line;
+}
+
+function StepWireColumns({ wires }: { wires: readonly SheetWire[] }) {
+  const colCount = wires.length > 10 ? 3 : 2;
+  const perCol = Math.max(1, Math.ceil(wires.length / colCount));
+  const columns: SheetWire[][] = [];
+  for (let c = 0; c < colCount; c++) {
+    columns.push(wires.slice(c * perCol, (c + 1) * perCol));
+  }
+  const compact = perCol >= 5;
+
+  return (
+    <div
+      style={{
+        marginTop: compact ? 5 : 8,
+        display: "grid",
+        gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
+        columnGap: 14,
+      }}
+    >
+      {columns.map((col, ci) => (
+        <div key={ci} style={{ display: "flex", flexDirection: "column" }}>
+          {col.map((w, ri) => (
+            <div
+              key={w.number}
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                padding: compact ? "2.5px 0" : "4px 0",
+                borderBottom: ri < col.length - 1 ? "0.7px solid #e5e7eb" : "none",
+                minWidth: 0,
+              }}
+            >
+              <WireBadgeInline number={w.number} colour={w.colour} />
+              <span
+                style={{
+                  flex: 1,
+                  fontSize: compact ? 8.4 : 9.1,
+                  color: SHEET_INK,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                }}
+              >
+                {`${w.from} → ${w.to}`}
+              </span>
+              <WireSwatch colour={w.colour} width={16} height={5} />
+              <span
+                style={{
+                  fontFamily: SHEET_FONT_MONO,
+                  fontSize: 7.8,
+                  fontWeight: 600,
+                  color: SHEET_MUTED,
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {w.jumper}
+              </span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StepSheet({
+  pack,
+  layout,
+  step,
+  page,
+  totalPages,
+}: {
+  pack: SheetPack;
+  layout: SheetLayout;
+  step: SheetStep;
+  page: number;
+  totalPages: number;
+}) {
+  const stepWires = pack.wires.filter((w) => w.step === step.number);
+
+  return (
+    <article
+      className="sheet-page"
+      data-sheet={`step-${step.number}`}
+      aria-label={`Page ${page}: Step ${step.number} ${step.title}`}
+      style={{ fontFamily: SHEET_FONT_SANS }}
+    >
+      <SheetHeader
+        packTitle={pack.title}
+        title={step.title}
+        sub={step.subLine}
+        page={page}
+        totalPages={totalPages}
+        step={step.number}
+        totalSteps={pack.steps.length}
+      />
+
+      <SheetDiagram
+        layout={layout}
+        activeStep={step.number}
+        ariaLabel={`Step ${step.number}: ${step.title} wiring diagram`}
+      />
+
+      <div
+        style={{
+          height: 168,
+          margin: "2px 32px 24px",
+          display: "grid",
+          gridTemplateColumns: "548px 252px 235px",
+          gap: 12,
+          flexShrink: 0,
+        }}
+      >
+        <section className="sheet-box">
+          <h3 className="sheet-box-title">WIRES IN THIS STEP</h3>
+          <StepWireColumns wires={stepWires} />
+        </section>
+
+        <section className="sheet-box">
+          <h3 className="sheet-box-title">BEFORE YOU POWER</h3>
+          <ul className="sheet-bullets">
+            {step.before.map((line, i) => (
+              <li key={i}>{formatRuleLine(line)}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="sheet-box">
+          <h3 className="sheet-box-title">CHECK IT WORKS</h3>
+          <ul className="sheet-bullets">
+            {step.works.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
+    </article>
+  );
+}
+
+function WireListSheet({
+  pack,
+  wires,
+  page,
+  totalPages,
+  continued,
+  showSideCards,
+  aiAction,
+}: {
+  pack: SheetPack;
+  wires: readonly SheetWire[];
+  page: number;
+  totalPages: number;
+  continued: boolean;
+  showSideCards: boolean;
+  aiAction?: ReactNode;
+}) {
+  const aiLines = pack.aiText.split("\n").length;
+  const compactRows = wires.length > 18;
+
+  return (
+    <article
+      className="sheet-page"
+      data-sheet={continued ? "wire-list-continued" : "wire-list"}
+      aria-label={`Page ${page}: Wire list`}
+      style={{ fontFamily: SHEET_FONT_SANS }}
+    >
+      <SheetHeader
+        packTitle={pack.title}
+        title={
+          continued
+            ? "Wire list (continued) · tick each wire as you plug it in"
+            : "Wire list · tick each wire as you plug it in"
+        }
+        sub={`The same ${pack.wires.length} wires as the drawings, in build order.`}
+        page={page}
+        totalPages={totalPages}
+      />
+
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          padding: "16px 32px 24px",
+          display: "grid",
+          gridTemplateColumns: showSideCards ? "528px 1fr" : "1fr",
+          gap: 36,
+          boxSizing: "border-box",
+        }}
+      >
+        {/* Left: tick-off wire table */}
+        <div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "52px 176px 168px 66px 46px",
+              alignItems: "center",
+              paddingBottom: 6,
+              borderBottom: `0.8px solid ${SHEET_INK}`,
+              fontSize: 8,
+              fontWeight: 700,
+              letterSpacing: "1px",
+              color: SHEET_MUTED,
+            }}
+          >
+            <span>#</span>
+            <span>FROM</span>
+            <span>TO</span>
+            <span>JUMPER</span>
+            <span>STEP</span>
+          </div>
+
+          <div>
+            {wires.map((w) => (
+              <div
+                key={w.number}
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "52px 176px 168px 66px 46px",
+                  alignItems: "center",
+                  height: compactRows ? 22 : 25.5,
+                  borderBottom: "0.7px solid #e5e7eb",
+                  fontSize: compactRows ? 9.2 : 9.8,
+                  color: SHEET_INK,
+                }}
+              >
+                <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span
+                    aria-hidden
+                    style={{
+                      display: "inline-block",
+                      width: 12,
+                      height: 12,
+                      borderRadius: 2,
+                      border: `1.1px solid ${SHEET_INK}`,
+                      backgroundColor: "#ffffff",
+                      flexShrink: 0,
+                    }}
+                  />
+                  <WireBadgeInline number={w.number} colour={w.colour} />
+                </span>
+                <span
+                  style={{
+                    fontWeight: 600,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    paddingRight: 6,
+                  }}
+                >
+                  {w.from}
+                </span>
+                <span
+                  style={{
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    paddingRight: 6,
+                  }}
+                >
+                  {w.to}
+                </span>
+                <span
+                  style={{
+                    fontFamily: SHEET_FONT_MONO,
+                    fontSize: 8.8,
+                    fontWeight: 600,
+                    color: SHEET_MUTED,
+                  }}
+                >
+                  {w.jumper}
+                </span>
+                <span style={{ color: SHEET_MUTED, paddingLeft: 8 }}>{w.step}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Right: FOR YOUR CODING AI + NEVER */}
+        {showSideCards && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+            <section className="sheet-box" data-box="for-your-coding-ai">
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                }}
+              >
+                <h3 className="sheet-box-title">
+                  {`FOR YOUR CODING AI · THE SAME PLAN IN ${aiLines} LINES`}
+                </h3>
+                {aiAction}
+              </div>
+              <p
+                style={{
+                  margin: "6px 0 8px",
+                  fontSize: 9.2,
+                  color: SHEET_SUB,
+                }}
+              >
+                Paste this into Claude, Kiro or ChatGPT and ask for the firmware.
+              </p>
+              <pre
+                style={{
+                  margin: 0,
+                  padding: "9px 10px",
+                  borderRadius: 6,
+                  backgroundColor: "#f6f7f9",
+                  border: "1px solid #e1e4ea",
+                  fontFamily: SHEET_FONT_MONO,
+                  fontSize: 8.4,
+                  fontWeight: 500,
+                  lineHeight: "13.8px",
+                  color: SHEET_INK,
+                  whiteSpace: "pre-wrap",
+                  wordBreak: "break-word",
+                }}
+              >
+                {pack.aiText}
+              </pre>
+            </section>
+
+            <section className="sheet-box" data-box="never">
+              <h3 className="sheet-box-title">NEVER</h3>
+              <ul
+                className="sheet-bullets"
+                style={{ fontSize: 9.6, lineHeight: "13.4px", marginTop: 8 }}
+              >
+                {pack.neverRules.map((line, i) => (
+                  <li key={i}>{formatRuleLine(line)}</li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+/** Splits the wire list across sheets only when there are more than 22 wires. */
+function paginateWireList(wires: readonly SheetWire[]): SheetWire[][] {
+  if (wires.length <= 22) return [[...wires]];
+  const pages: SheetWire[][] = [];
+  for (let i = 0; i < wires.length; i += 20) {
+    pages.push(wires.slice(i, i + 20));
+  }
+  return pages;
+}
+
+export function sheetPageCount(pack: SheetPack): number {
+  return 1 + pack.steps.length + paginateWireList(pack.wires).length;
+}
+
+/** Full stack of printable A4 landscape sheets for a checked wiring plan. */
+export function SheetPackView({
+  pack,
+  layout,
+  aiAction,
+}: {
+  pack: SheetPack;
+  layout: SheetLayout;
+  /** Optional control rendered in the header of the "FOR YOUR CODING AI" card (e.g. Copy button). */
+  aiAction?: ReactNode;
+}) {
+  const wireListPages = paginateWireList(pack.wires);
+  const totalPages = 1 + pack.steps.length + wireListPages.length;
+
+  return (
+    <div className="sheets-stack flex flex-col items-center gap-6 px-4 py-6">
+      <OverviewSheet pack={pack} layout={layout} totalPages={totalPages} />
+
+      {pack.steps.map((step) => (
+        <StepSheet
+          key={step.stageId}
+          pack={pack}
+          layout={layout}
+          step={step}
+          page={step.number + 1}
+          totalPages={totalPages}
+        />
+      ))}
+
+      {wireListPages.map((chunk, idx) => (
+        <WireListSheet
+          key={`list-${idx}`}
+          pack={pack}
+          wires={chunk}
+          page={1 + pack.steps.length + idx + 1}
+          totalPages={totalPages}
+          continued={idx > 0}
+          showSideCards={idx === 0}
+          aiAction={idx === 0 ? aiAction : undefined}
+        />
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,111 @@
+// @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { EXAMPLES } from "../../app/check/examples";
+import SheetsPage from "../../app/sheets/sheets-page";
+import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
+
+const REF_PLAN_TEXT = readFileSync(
+  resolve(__dirname, "../../docs/briefs/sheets/reference/mpu-oled-led.igor.json"),
+  "utf8",
+);
+
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("wiring sheets page (/sheets/[id])", () => {
+  it("renders plant-alarm as overview + step sheets + wire list, prints on click, and uses plain words", () => {
+    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {});
+    const { container } = render(<SheetsPage id="plant-alarm" />);
+
+    expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
+    expect(container.querySelector('[data-sheet="wire-list"]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-sheet^="step-"]').length).toBeGreaterThanOrEqual(2);
+
+    expect(screen.getByText("Everything on one page")).toBeTruthy();
+    expect(screen.getByText("HOW TO READ IT")).toBeTruthy();
+    expect(screen.getByText("WIRE COLOURS")).toBeTruthy();
+    expect(screen.getByText("YOU NEED")).toBeTruthy();
+    expect(screen.getByText("RULES")).toBeTruthy();
+    expect(screen.getByText("NEVER")).toBeTruthy();
+    expect(screen.getByText(/FOR YOUR CODING AI/)).toBeTruthy();
+
+    const printBtn = screen.getByRole("button", { name: "Print / Save as PDF" });
+    fireEvent.click(printBtn);
+    expect(printSpy).toHaveBeenCalledTimes(1);
+
+    // No technical jargon or "cannot simulate" anywhere on screen.
+    expect(document.body.textContent).not.toMatch(/\b(fault|net|gate)s?\b/i);
+    expect(document.body.textContent).not.toMatch(/cannot simulate/i);
+  });
+
+  it("reads /sheets/plan from sessionStorage and matches the 5-page reference MPU-6050 layout", () => {
+    sessionStorage.setItem(GUIDE_PLAN_KEY, REF_PLAN_TEXT);
+    const { container } = render(<SheetsPage id="plan" />);
+
+    const pages = container.querySelectorAll("article.sheet-page");
+    expect(pages.length).toBe(5);
+    expect(screen.getByText(/page 1\/5/)).toBeTruthy();
+    expect(screen.getByText(/page 5\/5/)).toBeTruthy();
+
+    // Overview details match reference/page1.png
+    expect(screen.getByText("13 F–M and 3 F–F jumper wires")).toBeTruthy();
+    expect(container.textContent).toContain("column 10 · SCL");
+    expect(container.textContent).toContain("column 12 · SDA");
+    expect(container.textContent).toContain("VIN (5 V): nothing here");
+
+    // Step 1..3 sheets exist and include yellow end halos on active wires
+    for (let s = 1; s <= 3; s++) {
+      const sheet = container.querySelector(`[data-sheet="step-${s}"]`);
+      expect(sheet, `step-${s} sheet`).toBeTruthy();
+      expect(sheet!.querySelectorAll('circle[fill="#ffd43b"]').length).toBeGreaterThanOrEqual(2);
+    }
+
+    // All 16 numbered wire badges appear on overview
+    const overview = container.querySelector('[data-sheet="overview"]')!;
+    for (let n = 1; n <= 16; n++) {
+      expect(overview.querySelector(`[data-badge="${n}"]`), `overview badge ${n}`).toBeTruthy();
+    }
+
+    // Wire list page carries all 16 wires and the AI summary
+    const wireList = container.querySelector('[data-sheet="wire-list"]')!;
+    expect(wireList.textContent).toContain("The same 16 wires as the drawings, in build order.");
+    expect(wireList.textContent).toContain("0x68");
+  });
+
+  it("asks the variant question first on weather-station, then renders the sheets once picked", () => {
+    const { container } = render(<SheetsPage id="weather-station" />);
+    expect(container.querySelector('[data-sheet="overview"]')).toBeNull();
+    expect(document.body.textContent).toMatch(/which version/i);
+
+    const choice = screen.getByRole("radio", { name: /GND first/i });
+    fireEvent.click(choice);
+
+    expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
+    expect(container.querySelector('[data-sheet="wire-list"]')).toBeTruthy();
+  });
+
+  it("shows a plain empty-state message on /sheets/plan when no plan is in sessionStorage", () => {
+    render(<SheetsPage id="plan" />);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Check a plan" }).getAttribute("href")).toBe("/check");
+    expect(screen.getByRole("link", { name: "See an example" }).getAttribute("href")).toBe(
+      "/sheets/plant-alarm",
+    );
+  });
+
+  it("renders every non-variant-ambiguous example cleanly (including servo-pot and loadcell-scale)", () => {
+    for (const ex of EXAMPLES) {
+      if (ex.id === "weather-station") continue;
+      const { container } = render(<SheetsPage id={ex.id} />);
+      expect(container.querySelector('[data-sheet="overview"]'), `${ex.id} overview`).toBeTruthy();
+      expect(container.querySelector('[data-sheet="wire-list"]'), `${ex.id} wire list`).toBeTruthy();
+      cleanup();
+    }
+  });
+});

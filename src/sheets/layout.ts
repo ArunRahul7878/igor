@@ -1150,6 +1150,8 @@ function placeBadgeForWire(
 
   const otherPaths = allPaths.filter((x) => x.wireNum !== wire.number);
 
+  const interiorCorners = path.slice(1, -1);
+
   const check = (
     p: Point,
     minOtherWire: number,
@@ -1157,9 +1159,15 @@ function placeBadgeForWire(
     minEnd: number,
     minObs: number,
     avoidRails: boolean,
+    minCorner: number,
   ): boolean => {
     if (Math.hypot(p.x - pStart.x, p.y - pStart.y) < minEnd) return false;
     if (Math.hypot(p.x - pEnd.x, p.y - pEnd.y) < minEnd) return false;
+    if (minCorner > 0) {
+      for (const c of interiorCorners) {
+        if (Math.hypot(p.x - c.x, p.y - c.y) < minCorner) return false;
+      }
+    }
     for (const op of otherPaths) {
       if (distPointToPath(p, op.path) < minOtherWire) return false;
     }
@@ -1177,21 +1185,27 @@ function placeBadgeForWire(
     return true;
   };
 
-  // Pass 1: ideal clearance, outside rail strips
+  // Pass 1: ideal clearance, outside rail strips, clear of 90-degree corners
   for (const p of candidates) {
-    if (check(p, BADGE_RADIUS + 3.0, BADGE_RADIUS * 2 + 2.5, 16, BADGE_RADIUS + 1.0, true)) {
+    if (check(p, BADGE_RADIUS + 3.0, BADGE_RADIUS * 2 + 2.5, 16, BADGE_RADIUS + 1.0, true, 12)) {
+      return { x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)) };
+    }
+  }
+  // Pass 1b: ideal clearance, outside rail strips (allow near corners if needed)
+  for (const p of candidates) {
+    if (check(p, BADGE_RADIUS + 3.0, BADGE_RADIUS * 2 + 2.5, 16, BADGE_RADIUS + 1.0, true, 0)) {
       return { x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)) };
     }
   }
   // Pass 2: allow over rail strip (still clear of every other wire, badge, and obstacle)
   for (const p of candidates) {
-    if (check(p, BADGE_RADIUS + 2.0, BADGE_RADIUS * 2 + 1.5, 14, BADGE_RADIUS + 0.5, false)) {
+    if (check(p, BADGE_RADIUS + 2.0, BADGE_RADIUS * 2 + 1.5, 14, BADGE_RADIUS + 0.5, false, 0)) {
       return { x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)) };
     }
   }
   // Pass 3: tighter end clearance, strictly never on another wire
   for (const p of candidates) {
-    if (check(p, BADGE_RADIUS + 1.2, BADGE_RADIUS * 2 + 0.5, 10, BADGE_RADIUS - 0.5, false)) {
+    if (check(p, BADGE_RADIUS + 1.2, BADGE_RADIUS * 2 + 0.5, 10, BADGE_RADIUS - 0.5, false, 0)) {
       return { x: Number(p.x.toFixed(2)), y: Number(p.y.toFixed(2)) };
     }
   }
@@ -1552,13 +1566,22 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
       ) {
         path = [a, b];
       } else {
-        // Try clean L-shapes matching sample_layout.py wires 9 & 11 (vertical from board down to CH_Y, then horizontal)
-        const l1 = [a, { x: a.x, y: b.y }, b];
-        const l2 = [a, { x: b.x, y: a.y }, b];
-        if (!hasPathConflict(occ, l1, obs, 2.0)) {
-          path = l1;
-        } else if (!hasPathConflict(occ, l2, obs, 2.0)) {
-          path = l2;
+        // Try clean L-shapes matching sample_layout.py wires 9 & 11 (vertical out of the board pin,
+        // horizontal at symbol level — never hugging the board's bottom edge).
+        const boardAtA = w.fromEnd.kind === "board";
+        const boardAtB = w.toEnd.kind === "board";
+        const lPrefer =
+          boardAtB && !boardAtA
+            ? [a, { x: b.x, y: a.y }, b]
+            : [a, { x: a.x, y: b.y }, b];
+        const lAlt =
+          boardAtA || boardAtB
+            ? null
+            : [a, { x: b.x, y: a.y }, b];
+        if (!hasPathConflict(occ, lPrefer, obs, 2.0)) {
+          path = lPrefer;
+        } else if (lAlt !== null && !hasPathConflict(occ, lAlt, obs, 2.0)) {
+          path = lAlt;
         } else {
           // Route through a dedicated horizontal lane between BOARD_BOT and symbols
           const lowY = lowerLanes.next();

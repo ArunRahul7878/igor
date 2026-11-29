@@ -22,4 +22,21 @@
   4. Horizontal and vertical wire lanes are allocated strictly inside their bands with exact collision-free channel allocation (midpoint subdivision fallback when a band is dense) plus post-check deduplication so no two wires ever share a collinear segment.
   5. Wire badges are sampled along each wire's segments (biased near the part end and clear of corners, pads, other wires, other badges, and boxes) and verified against all four hard rules in `layout.test.ts`.
 - **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in `src/sheets/`), `test:fast -- --maxWorkers=4` (178/178 files, 1636/1636 tests), and `build` (29/29 static pages) all green.
-- **Next:** Phase 3: Pages (`src/render/sheets/` + `app/sheets/[id]/page.tsx`).
+
+## Phase 3: Pages — Done
+
+- **Files added:**
+  - `src/render/sheets/palette.ts` (wire colours matching `sample_layout.py`, LED dome palette, 5% resistor colour bands via `resistorBands`)
+  - `src/render/sheets/diagram.tsx` (pure React SVG renderer for breadboard rails, five-hole columns, top modules, ESP32 board, discrete symbols, dimmed/active wires with white knock-out strokes, yellow step-end halos, and numbered wire badges)
+  - `src/render/sheets/sheet-pack.tsx` (Overview sheet, per-step sheets with WIRES IN THIS STEP / BEFORE YOU POWER / CHECK IT WORKS, and Wire list sheet with tick boxes, FOR YOUR CODING AI text block, and NEVER box)
+  - `src/render/sheets/sheets.css` (`@page { size: A4 landscape; margin: 0 }`, one sheet per printed page, print-hidden toolbar, `print-color-adjust: exact`)
+  - `src/render/sheets/index.ts`
+  - `app/sheets/[id]/page.tsx` and `app/sheets/sheets-page.tsx` (`/sheets/<example id>` for all examples + `/sheets/plan` reading `GUIDE_PLAN_KEY` from `sessionStorage`, variant chooser before sheets, `Print / Save as PDF` button calling `window.print()`, quiet `"Build it on screen"` link)
+  - `tests/component/sheets-page.test.tsx` (5 component tests covering `plant-alarm`, 5-page reference MPU-6050 layout, `weather-station` variant chooser, empty `/sheets/plan`, and all remaining examples)
+- **Polish to `src/sheets/layout.ts`:** Updated below-board L-routing so symbol-to-board wires never run horizontally along the board's bottom edge, and added interior corner clearance to badge placement so reference wires 9 and 11 match `reference/page1.png`–`page5.png`.
+- **Decisions:**
+  1. Each A4 landscape sheet is a `1123 × 794` CSS px frame (`297mm × 209.5mm` in `@media print` to prevent sub-pixel blank spillover pages) combining an exact `viewBox="0 78 1123 522"` React SVG drawing with crisp HTML/CSS header and bottom cards so text wraps naturally and Phase 5's Copy button integrates cleanly.
+  2. Plans with more than 22 wires paginate cleanly across Wire list continuation pages so rows never clip.
+  3. Omitted the sample script's throwaway `"WHERE THIS SAMPLE CAME FROM"` disclaimer card from the production Wire list page.
+- **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in added files), `test:fast -- --maxWorkers=4` (179/179 files, 1641/1641 tests), and `build` (39/39 static pages including all `/sheets/[id]` paths) all green.
+- **Next:** Phase 4: Front doors (`/check`, `/make`, home page, and updated label tests).
