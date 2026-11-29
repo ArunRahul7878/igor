@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { loadRealLibrary } from "../../tests/property/helpers/real-library";
+import type { IGORPlan } from "../parts";
+import { EXAMPLES } from "../../app/check/examples";
+import { checkPicture } from "./check-picture";
+import { planVerdict } from "./plan-verdict";
+
+const real = loadRealLibrary();
+const context = { library: real.library, validator: real.validator };
+const BANNED = /\b(faults?|nets?|gates?)\b/i;
+
+describe("checkPicture on every example", () => {
+  for (const ex of EXAMPLES) {
+    it(`${ex.id}: one plain headline, marks tied to real parts`, () => {
+      const plan = ex.plan as IGORPlan;
+      const v = planVerdict(plan, context);
+      const pic = checkPicture(plan, v, context);
+      expect(pic.tone).toBe(v.tone);
+      expect(pic.headline).not.toMatch(BANNED);
+      expect(pic.headline.length).toBeLessThan(200);
+      if (v.tone === "safe") expect(pic.headline).toBe("This plan is safe as written.");
+      if (v.tone === "fixed") expect(pic.headline).toMatch(/IGOR fixed \d+ things?\.$/);
+      if (v.tone === "decide" || v.tone === "refused") expect(pic.build.state).toBe("none");
+      const refs = new Set(v.plan.parts.map((p) => p.ref));
+      for (const m of pic.marks) {
+        expect(m.refs.length).toBeGreaterThan(0);
+        for (const r of m.refs) expect(refs.has(r)).toBe(true);
+        expect(m.what.length).toBeGreaterThan(0);
+        expect(`${m.chip} ${m.what} ${m.why ?? ""}`).not.toMatch(BANNED);
+      }
+      if (v.tone === "fixed" && pic.build.state === "ready") expect(pic.marks.length).toBeGreaterThan(0);
+    });
+  }
+});

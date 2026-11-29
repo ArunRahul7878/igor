@@ -1,0 +1,257 @@
+/**
+ * The paste result as a picture. Pure.
+ *
+ * Reads what the rules found (`planVerdict`: the check of the plan as pasted and
+ * the plan after IGOR's fixes), replays the fix passes to learn which fix
+ * touched which part, and says the result as one headline, the fixed build for
+ * the drawing, and one marked item per fix with the rule's own reason.
+ *
+ * Nothing here knows a plan or a part id: every sentence comes from a finding,
+ * a fix summary, the problem text table or the plan's own part names.
+ */
+import type { IGORPlan, Library } from "../parts";
+import { applyFixes, checkPlan } from "../rules";
+import type { Fix, PatchOp, Problem, RuleContext } from "../rules";
+import { resolvePlan } from "../rules";
+import { wordsFor } from "../planner";
+import type { BuildGuide } from "./guide";
+import { deRef, plannedBuild } from "./planner-guide";
+import { problemText } from "./problem-text";
+import type { PlanVerdict } from "./plan-verdict";
+import { benchSpec } from "./workbench";
+
+/** One thing IGOR added or changed, drawn on the picture and explained in a sentence. */
+export interface PictureMark {
+  id: string;
+  /** `added`: a part IGOR put in. `changed`: wires or values IGOR moved on parts that were already there. */
+  kind: "added" | "changed";
+  /** The parts to outline on the drawing (the added parts, or the changed ones). */
+  refs: string[];
+  /** Short name for the tappable chip, for example `Added: 2 resistors`. */
+  chip: string;
+  /** The rule's fix, in the person's words. */
+  what: string;
+  /** Why, from the problem text table; null when the table has no entry. */
+  why: string | null;
+}
+
+export type PictureBuild =
+  | { state: "ready"; guide: BuildGuide; plan: IGORPlan }
+  /** The bench cannot set this plan out; one sentence says why. */
+  | { state: "cannot"; sentence: string }
+  /** No build is offered (the plan needs a decision, or it is refused). */
+  | { state: "none" };
+
+export interface CheckPicture {
+  tone: PlanVerdict["tone"];
+  /** One headline, plain words. */
+  headline: string;
+  /** What IGOR cannot fix and why, one sentence each (at most two). */
+  open: string[];
+  /** Further open items not listed. */
+  openMore: number;
+  marks: PictureMark[];
+  build: PictureBuild;
+  /** Warnings left in the plan IGOR would build. */
+  warnings: number;
+}
+
+const things = (n: number): string => (n === 1 ? "1 thing" : `${n} things`);
+
+/** Lower-cases the first letter of a title unless it starts with an acronym (IGOR, I2C, USB). */
+function lead(text: string): string {
+  if (/^[A-Z0-9]{2,}/.test(text)) return text;
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+const stripStop = (s: string): string => s.replace(/[.\s]+$/, "");
+/** A title as a closed sentence: a question keeps its question mark. */
+const sentence = (s: string): string => (/[?!]\s*$/.test(s) ? s.trim() : `${stripStop(s)}.`);
+
+function titleOf(p: Problem): string {
+  return problemText(p.code)?.title ?? "Something in the plan is not right";
+}
+
+const refOf = (endpoint: string): string | null => {
+  const ref = endpoint.split(".")[0];
+  return ref === "" || ref === "board" ? null : ref;
+};
+
+interface Pass {
+  before: IGORPlan;
+  problem: Problem;
+  fix: Fix;
+}
+
+/** Replays IGOR's fix passes (the same loop `acceptFixes` runs) so each fix is known with the plan it was computed for. */
+function replayFixes(plan: IGORPlan, context: RuleContext): Pass[] {
+  const out: Pass[] = [];
+  let current = plan;
+  for (let i = 0; i < 3; i++) {
+    const result = checkPlan(current, context);
+    const fixable = result.problems.filter((p) => p.fix !== null);
+    if (fixable.length === 0) break;
+    const next = applyFixes(current, result);
+    if (JSON.stringify(next) === JSON.stringify(current)) break;
+    const seen = new Set<string>();
+    for (const problem of fixable) {
+      const fix = problem.fix as Fix;
+      if (seen.has(fix.id)) continue;
+      seen.add(fix.id);
+      out.push({ before: current, problem, fix });
+    }
+    current = next;
+  }
+  return out;
+}
+
+/** A part IGOR added is named by its card ("Resistor"), since the plan's own name for it may be a role; others by the plan's name. */
+function nameOf(plan: IGORPlan, ref: string, library: Library, byCard: boolean): string {
+  const part = plan.parts.find((p) => p.ref === ref);
+  if (part === undefined) return "part";
+  const card = library.partCards.get(part.part)?.card.identity.name;
+  return byCard ? (card?.split(",")[0] ?? part.name ?? "part") : (part.name ?? card ?? "part");
+}
+
+function chipOf(kind: "added" | "changed", verb: string, refs: string[], plan: IGORPlan, library: Library): string {
+  const counts = new Map<string, number>();
+  for (const ref of refs) {
+    const n = nameOf(plan, ref, library, kind === "added");
+    counts.set(n, (counts.get(n) ?? 0) + 1);
+  }
+  const list = [...counts].map(([n, c]) => (c > 1 ? `${c} x ${n}` : n)).join(", ");
+  return `${kind === "added" ? "Added" : verb}: ${list}`;
+}
+
+/** The marks for a fixed plan: one per fix, tied to the parts it added or changed. */
+function marksOf(original: IGORPlan, fixed: IGORPlan, text: { part(ref: string): string }, context: RuleContext): PictureMark[] {
+  const library = context.library;
+  const present = new Set(fixed.parts.map((p) => p.ref));
+  const allRefs = fixed.parts.map((p) => p.ref);
+  const marks: PictureMark[] = [];
+  for (const { before, problem, fix } of replayFixes(original, context)) {
+    const added: string[] = [];
+    const touched: string[] = [];
+    let verb = "Changed";
+    for (const op of fix.ops as PatchOp[]) {
+      switch (op.op) {
+        case "add-part":
+          added.push(op.part.ref);
+          break;
+        case "add-connection":
+          for (const e of [op.from, op.to]) {
+            const r = refOf(e);
+            if (r !== null) touched.push(r);
+          }
+          if (verb === "Changed") verb = "Wire added";
+          break;
+        case "move-end": {
+          const c = before.connections[op.connection];
+          if (c !== undefined) {
+            for (const e of [c.from, c.to, op.to]) {
+              const r = refOf(e);
+              if (r !== null) touched.push(r);
+            }
+          }
+          verb = "Moved";
+          break;
+        }
+        case "remove-connection": {
+          const c = before.connections[op.connection];
+          if (c !== undefined) for (const e of [c.from, c.to]) { const r = refOf(e); if (r !== null) touched.push(r); }
+          break;
+        }
+        case "set-variant":
+        case "set-value":
+        case "set-param":
+          touched.push(op.ref);
+          break;
+      }
+    }
+    const kind = added.some((r) => present.has(r)) ? "added" : "changed";
+    const refs = [...new Set(kind === "added" ? added : touched)].filter((r) => present.has(r));
+    if (refs.length === 0) continue;
+    marks.push({
+      id: `${marks.length}:${fix.id}`,
+      kind,
+      refs,
+      chip: chipOf(kind, verb, refs, fixed, library),
+      what: deRef(fix.summary, allRefs, text),
+      why: problemText(problem.code)?.why ?? null,
+    });
+  }
+  // A part IGOR added that no replayed fix explains still gets a mark, so nothing IGOR put in goes unmarked.
+  const marked = new Set(marks.flatMap((m) => m.refs));
+  const unexplained = fixed.parts.filter((p) => !original.parts.some((o) => o.ref === p.ref) && !marked.has(p.ref)).map((p) => p.ref);
+  if (unexplained.length > 0) {
+    marks.push({
+      id: `${marks.length}:extra`,
+      kind: "added",
+      refs: unexplained,
+      chip: chipOf("added", "Added", unexplained, fixed, library),
+      what: "IGOR added this to make the plan safe.",
+      why: null,
+    });
+  }
+  return marks;
+}
+
+/** The headline and the picture's marks for a plan the person pasted, from the verdict's own check and fixes. */
+export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: RuleContext): CheckPicture {
+  const blockers = verdict.check.problems.filter((p) => p.severity === "blocker");
+  const base = { tone: verdict.tone, warnings: verdict.warnings, marks: [] as PictureMark[], open: [] as string[], openMore: 0 };
+
+  if (verdict.tone === "refused") {
+    const why = verdict.check.problems.find((p) => p.code.startsWith("REFUSED_"));
+    return {
+      ...base,
+      headline: "IGOR will not guide this build.",
+      open: why === undefined ? [] : [`${sentence(titleOf(why))} ${problemText(why.code)?.why ?? ""}`.trim()],
+      build: { state: "none" },
+    };
+  }
+
+  if (verdict.open > 0) {
+    const left = (verdict.accepted?.result ?? verdict.check).problems.filter((p) => p.severity === "blocker");
+    const lines = left.map((p) => `${sentence(titleOf(p))} ${problemText(p.code)?.why ?? ""}`.trim());
+    return {
+      ...base,
+      headline: verdict.fixed > 0 ? `IGOR fixed ${things(verdict.fixed)}, but cannot make this plan safe yet.` : "IGOR cannot make this plan safe yet.",
+      open: lines.slice(0, 2),
+      openMore: Math.max(0, lines.length - 2),
+      build: { state: "none" },
+    };
+  }
+
+  // Safe as written, or fixed: the build is the plan IGOR would build.
+  const fixedPlan = verdict.plan;
+  const built = plannedBuild("plan", fixedPlan, context);
+  let build: PictureBuild;
+  let marks: PictureMark[] = [];
+  if (!built.ok) {
+    const footprint = built.codes.includes("FOOTPRINT_UNKNOWN");
+    build = { state: "cannot", sentence: (footprint ? built.sentences[0] : built.sentences[0]) ?? "IGOR cannot set this plan out on a breadboard yet." };
+  } else {
+    const spec = benchSpec("plan", fixedPlan, built.build.planner, context);
+    if (!spec.ok) {
+      build = { state: "cannot", sentence: "IGOR cannot set this plan out on the on-screen bench yet." };
+    } else {
+      build = { state: "ready", guide: built.build.guide, plan: fixedPlan };
+      const resolved = resolvePlan(fixedPlan, context.library).resolved;
+      if (resolved !== null && verdict.tone === "fixed") {
+        marks = marksOf(original, fixedPlan, wordsFor(resolved, built.build.planner.placements, built.build.planner.wires), context);
+      }
+    }
+  }
+
+  if (verdict.tone === "safe") {
+    return { ...base, headline: "This plan is safe as written.", build, marks };
+  }
+  const titles = [...new Set(blockers.filter((p) => p.fix !== null).map(titleOf))];
+  const n = verdict.accepted?.plan.revision?.changes?.length ?? verdict.fixed;
+  const mistake =
+    titles.length <= 1
+      ? `The AI's plan had a mistake: ${lead(stripStop(titles[0] ?? "something in it was wrong"))}.`
+      : `The AI's plan had ${titles.length} mistakes, such as: ${lead(stripStop(titles[0]))}.`;
+  return { ...base, headline: `${mistake} IGOR fixed ${things(Math.max(1, n))}.`, build, marks };
+}
