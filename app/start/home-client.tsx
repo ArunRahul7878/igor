@@ -44,11 +44,11 @@ export default function HomeClient() {
 
       <h1 className="text-[21px] leading-[1.25] font-semibold tracking-tight text-[#ebe7db]">
         AI wiring advice can damage your board.{" "}
-        <span className="text-[#f2b33d]">IGOR checks it, fixes it, and walks you through the build.</span>
+        <span className="text-[#f2b33d]">IGOR checks it, fixes it, then lets you build it on screen before you touch a wire.</span>
       </h1>
 
       {reel !== null && profileEntry !== undefined && (
-        <HomeReel guide={guide} profile={profileEntry.board} library={context.library} reel={reel} frame={REEL_FRAME} />
+        <HomeReel guide={guide} profile={profileEntry.board} library={context.library} reel={reel} frame={REEL_FRAME} dots={false} />
       )}
 
       <nav aria-label="Ways in" className="grid gap-2">

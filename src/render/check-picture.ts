@@ -15,7 +15,8 @@ import type { Fix, PatchOp, Problem, RuleContext } from "../rules";
 import { resolvePlan } from "../rules";
 import { wordsFor } from "../planner";
 import type { BuildGuide } from "./guide";
-import { deRef, plannedBuild } from "./planner-guide";
+import { doneSentence } from "./fix-words";
+import { plannedBuild } from "./planner-guide";
 import { problemText } from "./problem-text";
 import type { PlanVerdict } from "./plan-verdict";
 import { benchSpec } from "./workbench";
@@ -127,7 +128,6 @@ function chipOf(kind: "added" | "changed", verb: string, refs: string[], plan: I
 function marksOf(original: IGORPlan, fixed: IGORPlan, text: { part(ref: string): string }, context: RuleContext): PictureMark[] {
   const library = context.library;
   const present = new Set(fixed.parts.map((p) => p.ref));
-  const allRefs = fixed.parts.map((p) => p.ref);
   const marks: PictureMark[] = [];
   for (const { before, problem, fix } of replayFixes(original, context)) {
     const added: string[] = [];
@@ -176,7 +176,7 @@ function marksOf(original: IGORPlan, fixed: IGORPlan, text: { part(ref: string):
       kind,
       refs,
       chip: chipOf(kind, verb, refs, fixed, library),
-      what: deRef(fix.summary, allRefs, text),
+      what: doneSentence(fix, before, fixed, library, text),
       why: problemText(problem.code)?.why ?? null,
     });
   }

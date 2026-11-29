@@ -58,6 +58,22 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const [problem, setProblem] = useState<string | null>(null);
+
+  /** Reads the text first: a text with no plan stays on this screen, text kept, with one sentence saying what to do. */
+  const submit = (t: string) => {
+    const read = readPastedPlan(t, context.validator);
+    if (read.ok) {
+      setProblem(null);
+      setSubmitted(t);
+      return;
+    }
+    setProblem(
+      read.headline.startsWith("IGOR could not find a plan")
+        ? "IGOR could not find a plan in that text: paste the AI's whole answer, or ask the AI again with the IGOR prompt."
+        : `${read.headline} ${read.issues[0] ?? ""}`.trim(),
+    );
+  };
 
   if (submitted !== null) {
     return (
@@ -86,13 +102,19 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
       <textarea
         id="paste-plan"
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          setProblem(null);
+        }}
         rows={5}
         spellCheck={false}
         placeholder="Paste the whole answer here. IGOR finds the plan in it."
         className="w-full rounded-lg border border-[#2a3033] bg-[#0b0d0e] p-3 font-mono text-[13px] text-[#ebe7db] placeholder:font-sans placeholder:text-[#6f7872]"
       />
-      <button type="button" onClick={() => setSubmitted(text)} className={btnPrimary}>Check it</button>
+      {problem !== null && (
+        <p className="rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3 text-[15px] leading-snug text-[#ffd9d2]" role="alert">{problem}</p>
+      )}
+      <button type="button" onClick={() => submit(text)} className={btnPrimary}>Check it</button>
       <p className="text-[13px] text-[#6f7872]">Nothing leaves your browser.</p>
       <section aria-labelledby="ex">
         <h2 id="ex" className="text-base font-semibold text-[#ebe7db]">No plan yet? Try an example answer</h2>
@@ -104,7 +126,7 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
                 onClick={() => {
                   const t = JSON.stringify(ex.plan, null, 2);
                   setText(t);
-                  setSubmitted(t);
+                  submit(t);
                 }}
                 className="min-h-11 rounded-full border border-[#3a443f] px-4 text-[15px] font-semibold text-[#ebe7db]"
               >
@@ -201,6 +223,9 @@ function Result({ text }: { text: string }) {
     }
   };
   const before = buildCheckView(out.plan, verdict.check, context.library);
+  // From the cards' own verification status (every card still waits for a person's hand check).
+  const unchecked = buildCheckView(plan, verdict.check, context.library).unverifiedBanner;
+  const note = unchecked === null ? null : <p className="text-[13px] leading-snug text-[#9ba39c]" data-testid="unchecked-note">{unchecked}</p>;
   const revision = verdict.accepted === null ? null : buildRevisionView(verdict.check, verdict.accepted, context.library);
 
   return (
@@ -217,6 +242,7 @@ function Result({ text }: { text: string }) {
       {picture.build.state === "ready" && (
         <>
           <FixedPicture guide={picture.build.guide} plan={plan} library={context.library} marks={marks} selected={selected?.id ?? null} onSelect={setPicked} />
+          {note}
           {marks.length > 0 && selected !== null && (
             <div className="space-y-2">
               <ul className="flex flex-wrap gap-2" aria-label="What IGOR added or changed">
@@ -245,6 +271,7 @@ function Result({ text }: { text: string }) {
       {picture.build.state === "cannot" && (
         <p className="rounded-lg border border-[#3a443f] bg-[#151a18] p-3 text-[15px] leading-snug text-[#ebe7db]" role="status">{picture.build.sentence}</p>
       )}
+      {picture.build.state === "cannot" && note}
 
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-[15px] text-[#9ba39c]">
         {link.ready && (

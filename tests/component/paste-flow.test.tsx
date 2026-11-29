@@ -35,7 +35,7 @@ describe("paste door", () => {
     expect(screen.getByRole("img", { name: /fixed build/ })).toBeTruthy();
     const chips = within(screen.getByRole("list", { name: "What IGOR added or changed" })).getAllByRole("button");
     expect(chips.length).toBeGreaterThan(0);
-    expect(screen.getByTestId("mark-reason").textContent).toMatch(/divider/);
+    expect(screen.getByTestId("mark-reason").textContent).toMatch(/^IGOR added two resistors \(2\.2 kΩ and 3\.3 kΩ\) between the HC-SR04's Echo pin and pin D19\./);
     expect(screen.getAllByRole("button", { name: /Added/ }).length).toBeGreaterThan(1); // the chip and the outlines on the drawing
 
     const build = screen.getByRole("link", { name: "Build it" });
@@ -50,6 +50,9 @@ describe("paste door", () => {
     expect(full.open).toBe(false);
     await user.click(screen.getByText(/Full findings/));
     expect(within(full).getAllByText("Blocker").length).toBeGreaterThan(0);
+    // The plain-language title and what could go wrong are on the cards.
+    expect(within(full).getAllByText(/What could go wrong/).length).toBeGreaterThan(0);
+    expect(within(full).getByText("A 5 V signal goes to a 3.3 V pin")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Step-by-step pages" }).getAttribute("href")).toBe("/build/ultrasonic-no-divider");
   });
 
@@ -79,6 +82,44 @@ describe("paste door", () => {
     expect(options).toHaveLength(2);
     await user.click(options[0]);
     expect(screen.getByRole("link", { name: "Build it" }).getAttribute("href")).toBe("/bench/plan");
+  });
+
+  it("says, without opening Full findings, that the part data has not been hand-checked, and names the parts behind a fold", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={prompt} />);
+    await user.click(screen.getByRole("button", { name: "Ultrasonic distance" }));
+    const note = screen.getByTestId("unchecked-note");
+    expect(note.textContent).toMatch(/has not been hand-checked yet/);
+    expect(note.closest("details")).toBeNull();
+    await user.click(screen.getByText(/Full findings/));
+    expect(screen.getByText("Which parts")).toBeTruthy();
+  });
+
+  it("the version question is one row and the check re-runs when the pick changes", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={prompt} />);
+    await user.click(screen.getByRole("button", { name: "Desk weather station" }));
+    const group = screen.getByRole("group", { name: /Which Display do you have/ });
+    const options = within(group).getAllByRole("button");
+    expect(within(group).getByText(/GND VCC SCL SDA/)).toBeTruthy();
+    expect(within(group).getByText(/VCC GND SCL SDA/)).toBeTruthy();
+    await user.click(options[1]);
+    const again = () => within(screen.getByRole("group", { name: /Which Display do you have/ })).getAllByRole("button");
+    expect(again()[1].getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("verdict-line").textContent).toBe("This plan is safe as written.");
+    await user.click(again()[0]);
+    expect(again()[0].getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("link", { name: "Build it" })).toBeTruthy();
+  });
+
+  it("text with no plan in it: one sentence, the text kept, still on the paste screen", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={prompt} />);
+    paste("Sure! Here is how I would wire it: connect the LED to pin 5.");
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(screen.getByRole("alert").textContent).toMatch(/could not find a plan in that text: paste the AI's whole answer/);
+    expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toMatch(/Sure! Here is how/);
+    expect(screen.queryByTestId("verdict-line")).toBeNull();
   });
 
   it("garbage: a friendly message, no crash", async () => {

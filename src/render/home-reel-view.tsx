@@ -18,6 +18,8 @@ export interface HomeReelProps {
   library: Library;
   reel: Reel;
   frame: { w: number; h: number };
+  /** The row of dots that steps through the frames by hand; the reel plays by itself without it. */
+  dots?: boolean;
 }
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
@@ -37,7 +39,7 @@ function useReducedMotion(): boolean {
   );
 }
 
-export function HomeReel({ guide, profile, library, reel, frame }: HomeReelProps) {
+export function HomeReel({ guide, profile, library, reel, frame, dots = true }: HomeReelProps) {
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -126,7 +128,7 @@ export function HomeReel({ guide, profile, library, reel, frame }: HomeReelProps
         )}
         <span className="text-[16px] font-semibold leading-snug text-[#ebe7db]">{f.caption}</span>
       </figcaption>
-      <div className="mt-1 flex items-center gap-1.5" role="group" aria-label="Animation frames">
+      {(dots || reduced) && <div className="mt-1 flex items-center gap-1.5" role="group" aria-label="Animation frames">
         {frames.map((fr, i) => (
           <button
             key={fr.id}
@@ -147,7 +149,7 @@ export function HomeReel({ guide, profile, library, reel, frame }: HomeReelProps
             Play
           </button>
         )}
-      </div>
+      </div>}
     </figure>
   );
 }

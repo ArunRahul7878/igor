@@ -817,3 +817,10 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - Run in headless Chrome at 390x844: /make, soil sensor + buzzer, "Build it", /bench/plan built by taps (11 items, every one "Right where it goes"), "Ready to power?", Plug in USB, reload (the build is kept). The title is the plan's own ("My project: soil sensor, buzzer"); nothing was refused.
 - The whole-build frame is centred on the build but slides back onto the drawing when centring would show bare background (the black band above a two-breadboard build is gone).
 - The "cannot simulate yet" text no longer names a part; it says in one line that IGOR has no model of some of these parts, they are not counted as passed and do not block power; the list is behind "Show the list".
+## 2026-11-29 - front door round 2: fixes said as done, honest unchecked note, whole-build framing
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- `src/render/fix-words.ts` (+ test): a fix said as done ("IGOR added two resistors (2.2 kΩ and 3.3 kΩ) between the HC-SR04's Echo pin and pin D19.") from the fix's operations, the plan it was computed for and the part cards, with values as on a kit bag. All seven patch operations are read; no rule or part ids.
+- Result screen: one quiet line under the drawing that the part data has not been hand-checked (from the cards' verification status); the drawing frames the whole build with a margin and is not zoomable; text with no plan stays on the paste screen with one sentence and the text kept.
+- Home: the reel's dot row is hidden unless reduced motion is on; the headline says the person builds it on screen. Component tests for the version question, the unchecked note, blocker cards and plain titles restored in `tests/component/paste-flow.test.tsx`.
