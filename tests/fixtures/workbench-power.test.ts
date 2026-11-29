@@ -4,7 +4,7 @@
  * wrong reading on the as-built bench always blocks power, even when it is harmless.
  */
 import { describe, expect, it } from "vitest";
-import { benchSpec, damageOf, mostDirect, reactionOf, emptyState, isWirePlaced, occupant, plannedAll, powerCheck, runBench, stripHoles } from "../../src/render/workbench";
+import { benchSpec, connectionLines, meterRead, meterText, mostDirect, reactionOf, emptyState, isWirePlaced, occupant, plannedAll, powerCheck, runBench, stripHoles } from "../../src/render/workbench";
 import type { BenchState, Placed } from "../../src/render/workbench";
 import { exampleRigs } from "../helpers/lab-rig";
 import { realContext } from "../property/helpers/example-plans";
@@ -98,48 +98,78 @@ describe("Workbench: plant alarm on the lab's reading API", () => {
     expect(run.unknownGates.length).toBeGreaterThan(0);
   });
 
-  it("built with a damaging mistake it refuses", () => {
-    const all = plannedAll(spec);
-    for (const item of spec.items) {
-      if (item.kind !== "part") continue;
-      const at = all[item.id];
-      if (isWirePlaced(at) || at.legs.length !== 2) continue;
-      const turned = { ...all, [item.id]: { legs: [{ pin: at.legs[0].pin, hole: at.legs[1].hole }, { pin: at.legs[1].pin, hole: at.legs[0].hole }] } };
-      if (damageOf(spec, turned) === null) continue;
-      const pc = powerCheck(spec, stateOf(turned));
-      expect(pc.canPower).toBe(false);
-      expect(pc.summary).toMatch(/^Not yet/);
-      return;
-    }
-    throw new Error("no two-legged part turned round was damaging");
+  it("built with a GND wire moved onto the + rail it refuses and says the rails would be shorted", () => {
+    const plant = specs.find((x) => x.id === "plant-alarm")!;
+    const all = plannedAll(plant);
+    const wire = plant.items.find((i) => i.kind === "wire" && i.net === "GND" && isWirePlaced(all[i.id]) && /^A\.L-/.test((all[i.id] as { to: string }).to));
+    if (wire === undefined) throw new Error("no GND wire to a - rail");
+    const at = all[wire.id] as { from: string; to: string };
+    const pc = powerCheck(plant, stateOf({ ...all, [wire.id]: { from: at.from, to: at.to.replace("L-", "L+") } }));
+    expect(pc.canPower).toBe(false);
+    expect(pc.summary).toMatch(/^Not yet/);
+    expect(pc.damage).not.toBeNull();
   });
 });
 
-describe("Workbench: the most direct harm", () => {
-  it("an LED with its long leg where the short leg goes says it sits the wrong way round, not that the resistor is left out", () => {
-    const spec = specs.find((s) => s.id === "blink-button")!;
-    const led = spec.items.find((i) => i.kind === "part" && i.ref === "LED1");
-    if (led === undefined || led.kind !== "part") throw new Error("no LED");
-    const r = reactionOf(spec, led.id, { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[1].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }] });
-    // Whatever the planner lists, a reversal is shown first.
-    expect(r.tone).not.toBe("ok");
-    if (r.damage !== null && /reversed$/.test(r.damage)) expect(r.consequence).toMatch(/wrong way round/);
-    expect(mostDirect(["R1 no longer reaches its net", "LED1 reversed"])).toBe("LED1 reversed");
+describe("Workbench: only a real harm is called a harm", () => {
+  const spec = specs.find((x) => x.id === "blink-button")!;
+  const all = plannedAll(spec);
+  const part = (ref: string) => {
+    const i = spec.items.find((x) => x.kind === "part" && x.ref === ref);
+    if (i === undefined || i.kind !== "part") throw new Error("no " + ref);
+    return i;
+  };
+  const NO_HARM = /harm|left out|nothing limits|wrong way round|damage/i;
+  const check = (id: string, at: Placed) => {
+    const r = reactionOf(spec, id, at);
+    expect(r.tone).toBe("harmless");
+    expect(r.damage).toBeNull();
+    expect(r.consequence).toBe("Harmless, but the build will not work like this.");
+    const pc = powerCheck(spec, stateOf({ ...all, [id]: at }));
+    expect(pc.canPower).toBe(false);
+    expect(pc.damage).toBeNull();
+    expect(pc.summary).not.toMatch(NO_HARM);
+  };
+
+  it("an LED one hole over (its long leg in the GND strip) is an open circuit: will not work, harms nothing", () => {
+    const led = part("LED1");
+    check(led.id, { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[1].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }] });
   });
 
-  it("an LED moved so its long leg sits in the GND column is told it is not where it goes; the resistor is not said to be left out", () => {
-    const spec = specs.find((s) => s.id === "blink-button")!;
-    const led = spec.items.find((i) => i.kind === "part" && i.ref === "LED1");
-    if (led === undefined || led.kind !== "part") throw new Error("no LED");
-    const shifted = { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[1].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }] };
-    const r = reactionOf(spec, led.id, shifted);
-    // The planner lists "R1 no longer reaches its net" (the resistor lost its LED); the bench says which part moved.
-    expect(r.damage).toBe("R1 no longer reaches its net");
-    expect(r.consequence).not.toMatch(/resistor is left out/);
-    expect(r.consequence).toMatch(/LED/);
-    const pc = powerCheck(spec, stateOf({ ...plannedAll(spec), [led.id]: shifted }));
-    expect(pc.canPower).toBe(false);
-    expect(pc.summary).not.toMatch(/resistor is left out/);
-    expect(pc.summary).toMatch(/LED/);
+  it("a resistor one hole over (touching neither strip) is an open circuit: will not work, harms nothing", () => {
+    const r = part("R1");
+    check(r.id, { legs: [{ pin: r.legs[0].pin, hole: r.legs[0].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }, { pin: r.legs[1].pin, hole: r.legs[1].hole }] });
+  });
+
+  it("an LED turned round does not conduct: will not work, harms nothing at 3.3 V through a resistor", () => {
+    const led = part("LED1");
+    check(led.id, { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[0].hole }] });
+  });
+
+  it("mostDirect ignores the planner's open-circuit and reversal entries and keeps a rail short", () => {
+    expect(mostDirect(["R1 no longer reaches its net", "LED1 reversed"])).toBeNull();
+    expect(mostDirect(["LED1 reversed", "rail:3V3 joined to rail:GND"])).toBe("rail:3V3 joined to rail:GND");
+  });
+});
+
+describe("Workbench: the meter shows what a meter shows", () => {
+  it("beep mode across a 220 ohm resistor shows the resistance and no beep, not OL", () => {
+    const spec = specs.find((x) => x.id === "blink-button")!;
+    const r = spec.items.find((i) => i.kind === "part" && i.ref === "R1");
+    if (r === undefined || r.kind !== "part") throw new Error("no R1");
+    const reading = meterRead(spec, plannedAll(spec), r.legs[0].hole, r.legs[1].hole, "continuity");
+    expect(meterText(reading)).toBe("220 Ω, no beep");
+  });
+});
+
+describe("Workbench: what connects to what, in words, with no hole names", () => {
+  it("says every part pin and wire join from the plan", () => {
+    for (const spec of specs) {
+      for (const item of spec.items) {
+        const lines = connectionLines(spec, item.id);
+        expect(lines.length).toBeGreaterThan(0);
+        for (const l of lines) expect(l.replace(/the board's \S+ pin/gi, "")).not.toMatch(/\b[a-j]\d{1,2}\b|\bhole\b|column \d/i);
+      }
+    }
   });
 });

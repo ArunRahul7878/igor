@@ -16,7 +16,7 @@ import type { MeterMode } from "../../src/lab";
 import type { BuildGuide, PartPlacement, WirePlacement } from "../../src/render/guide";
 import { BreadboardView, devkitBounds } from "../../src/render/breadboard/breadboard-view";
 import { holeNames } from "../../src/render/workbench/words";
-import { tapFrame } from "../../src/render/workbench/frame";
+import { MIN_HOLE_PX, pitchPx, tapFrame } from "../../src/render/workbench/frame";
 import { boardBox, boundsOf, cameraFrame, holeShortLabel, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
 import type { Box, Point } from "../../src/render/breadboard/geometry";
 import type { SceneState } from "../../src/render/breadboard/scene";
@@ -32,6 +32,7 @@ import {
   holesOf,
   inspectHole,
   inspectItem,
+  connectionLines,
   inspectPin,
   isComplete,
   isWirePlaced,
@@ -43,7 +44,8 @@ import {
   plannedAll,
   powerCheck,
   reactionOf,
-  readingText,
+  meterText,
+  unknownWhy,
   reduce,
   remaining,
   ruleViews,
@@ -84,7 +86,7 @@ function focusOf(param: string | null): Focus {
   return null;
 }
 
-export default function Workbench({ spec, screen, storageKey, params }: { spec: BenchSpec; screen: BuildGuide; storageKey: string; params: URLSearchParams | null }) {
+export default function Workbench({ spec, screen, storageKey, params, runner = runBench }: { spec: BenchSpec; screen: BuildGuide; storageKey: string; params: URLSearchParams | null; /** The lab's powered run; a test can hand in another. */ runner?: typeof runBench }) {
   const profile = spec.profile;
   const [state, setState] = useState<BenchState>(() => initialState(spec, params));
   const [tool, setTool] = useState<Tool>(() => (params?.get("meter") ? "meter" : "build"));
@@ -191,7 +193,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
   const controls = useMemo(() => controlsOf(spec), [spec]);
   const [readings, setReadings] = useState<ReadonlyMap<string, number>>(() => initialReadings(controlsOf(spec)));
   const [muted, setMuted] = useState(false);
-  const run = useMemo(() => (powered ? runBench(spec, runPlaced, held, readings) : null), [powered, spec, runPlaced, held, readings]);
+  const run = useMemo(() => (powered ? runner(spec, runPlaced, held, readings) : null), [powered, spec, runPlaced, held, readings, runner]);
   const sounder = run === null ? undefined : [...run.buzzers.values()].find((b) => b.sounding);
   const beat = useBeat(sounder?.pattern ?? null);
   const tone = useTone(sounder !== undefined && beat, muted);
@@ -348,8 +350,8 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
 
   const onTap = (p: Point) => {
     setWhole(false);
-    if (blind && zoomPoint === null) {
-      // The first tap only zooms to the spot; it never picks a hole.
+    if (blind && zoomPoint === null && pitchPx(camera, size.w) < MIN_HOLE_PX) {
+      // The first tap only zooms to the spot when the holes are too small to hit; a view already 32 px a hole picks at once.
       setZoomTap({ p, key: blindKey });
       return;
     }
@@ -483,6 +485,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
         muted={muted}
         setMuted={setMuted}
         armed={tone.armed}
+        onReal={() => { dispatch({ type: "mode", mode: "real" }); setSelected(null); setReaction(null); setFocus(null); setSheet(false); setPowered(false); }}
         allPass={check === null ? null : !check.rows.some((r) => r.pass === false)}
       />
     );
@@ -502,7 +505,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     // One line of instruction (with the hole names when the ghosts are on); the longer sentence is behind a tap.
     const target = state.hints || fixFor !== null;
     const short =
-      blind ? (zoomPoint === null ? "Tap near where it goes to zoom in." : "Now tap the hole.") :
+      blind ? (zoomPoint === null && pitchPx(camera, size.w) < MIN_HOLE_PX ? "Tap near where it goes to zoom in." : "Now tap the hole.") :
       selItem.kind === "part"
         ? target && holeNamesOf.length > 0 ? `Tap ${holeSay(holeNamesOf[0])}${holeNamesOf.length > 1 ? ` (then it covers ${holeNamesOf.slice(1).map(holeSay).join(", ")})` : ""}.` : "Tap the hole for its first leg."
         : target && holeNamesOf.length > 0 ? `Tap ${holeSay(holeNamesOf[0])}${pendingEnd === null ? " for one end" : " for the other end"}.` : pendingEnd === null ? "Tap a hole for one end." : "Now tap a hole for the other end.";
@@ -516,6 +519,11 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
           </div>
           <Btn onClick={() => select(null)}>Cancel</Btn>
         </div>
+        {!target && (
+          <ul className="mt-1 space-y-0.5" data-testid="connects">
+            {connectionLines(spec, selItem.id).map((c) => <li key={c} className="text-[14px] leading-snug text-[#d9d5c9]">{c}</li>)}
+          </ul>
+        )}
         {note !== null && <p className="mt-1 text-[14px] font-semibold text-[#f6d48a]" role="status">{note}</p>}
         <details className="mt-1">
           <summary className="cursor-pointer text-[13px] font-semibold text-[#9ba39c]">More</summary>
@@ -900,7 +908,7 @@ function MeterPanel({ meter, setMeter, reading, powered, real, spec, placed }: {
       </div>
       <div className="mt-2 flex items-center gap-3">
         <div className="min-w-[7.5rem] rounded-lg bg-[#0d100f] px-3 py-2 text-right font-mono text-[22px] font-bold text-[#9fe08c]" data-testid="meter-reading">
-          {reading === null ? "– – –" : reading.basis === "unknown" ? "?" : readingText(reading.reading)}
+          {reading === null ? "– – –" : meterText(reading)}
         </div>
         <div className="min-w-0 flex-1 text-[13px] leading-snug text-[#c9c5b9]">
           <p><span className="font-bold text-[#e5604d]">Red</span> {where(meter.red)}</p>
@@ -913,7 +921,7 @@ function MeterPanel({ meter, setMeter, reading, powered, real, spec, placed }: {
           : meter.black === null
             ? "Black probe: tap near a hole to zoom in, then tap the hole."
             : reading?.basis === "unknown"
-              ? "IGOR cannot simulate this reading yet."
+              ? `IGOR cannot simulate this reading yet: ${unknownWhy(spec, reading.missing)}.`
               : "Simulated on the circuit as it is built now. Tap again to move the probes."}
       </p>
       {reading?.basis === "assumed-healthy" && <p className="mt-0.5 text-[12.5px] font-semibold text-[#f6d48a]" data-testid="meter-basis">Assumed: part not measured yet.</p>}
@@ -1114,10 +1122,23 @@ function CheckLine({ row, real, open, onOpen, answer, setAnswer, spec }: { row: 
   );
 }
 
-function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, readings, setReading, muted, setMuted, armed }: {
+function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, readings, setReading, muted, setMuted, armed, onReal }: {
+  onReal: () => void;
   spec: BenchSpec; run: ReturnType<typeof runBench>; buttons: string[]; held: ReadonlySet<string>; setHeld: (s: ReadonlySet<string>) => void; allPass: boolean | null;
   controls: Control[]; readings: ReadonlyMap<string, number>; setReading: (key: string, v: number) => void; muted: boolean; setMuted: (m: boolean) => void; armed: boolean;
 }) {
+  // A run the lab could not solve is never "alive", and the solver's own words are not shown.
+  if (!run.solved) {
+    return (
+      <Panel tone="warn" title="Powered, but not simulated">
+        <p className="text-[16px] font-semibold leading-snug text-[#f6d48a]" data-testid="cannot-simulate-build">IGOR cannot simulate this build yet.</p>
+        <p className="mt-0.5 text-[14px] leading-snug text-[#d9d5c9]">One of its parts has no electrical model yet, so IGOR will not show it running. The wiring checks still hold; to see it work, build it with real parts.</p>
+        <Buttons>
+          <Btn primary onClick={onReal}>Switch to Real parts</Btn>
+        </Buttons>
+      </Panel>
+    );
+  }
   const lines: string[] = [];
   for (const [ref, l] of run.leds) lines.push(`${cap(spec.words.part(ref).replace(/^the /, ""))}: ${l.lit ? `lit (${Number(l.current_ma.toPrecision(2))} mA)` : "off"}`);
   for (const [ref, b] of run.buzzers) lines.push(`${cap(spec.words.part(ref).replace(/^the /, ""))}: ${b.sounding ? "sounding" : "quiet"}`);
@@ -1146,7 +1167,6 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
         </ul>
       )}
       {waits !== undefined && <p className="mt-0.5 text-[12px] text-[#9ba39c]">The plan waits {Number((waits.holdMs / 1000).toFixed(1))} s before acting; this shows it as if it already has.</p>}
-      {!run.solved && <p className="text-[14px] text-[#f6d48a]">The lab could not solve this circuit: {run.reason}</p>}
       <ul className="mt-1 text-[14px] font-semibold text-[#9fe08c]" data-testid="run-state">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
       {controls.length > 0 && (
         <ul className="mt-1.5 space-y-1" data-testid="controls">

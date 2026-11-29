@@ -91,7 +91,7 @@ describe("Workbench, Blink + button, 390 px", () => {
     }
     expect(screen.getByText("Everything is in, and it matches the plan")).toBeTruthy();
     tapButton("Ready to power?");
-    expect(screen.getByTestId("power-summary").textContent).toMatch(/Safe to power/);
+    expect(screen.getByTestId("power-summary").textContent).toMatch(/Built as planned/);
     tapButton("Plug in USB");
     expect(screen.getByText(/It's alive!/)).toBeTruthy();
     expect(screen.getByTestId("run-state").textContent).toMatch(/LED: off/);
@@ -171,7 +171,7 @@ describe("Workbench, Blink + button, 390 px", () => {
       tapHole(h);
       tapHole(h);
     }
-    expect(screen.getByTestId("meter-reading").textContent).toMatch(/No beep/);
+    expect(screen.getByTestId("meter-reading").textContent).toMatch(/220 Ω, no beep/);
     fireEvent.click(screen.getByRole("button", { name: "Ω" }));
     expect(screen.getByTestId("meter-reading").textContent).toBe("220 Ω");
     expect(screen.getByText(/Meter \(simulated\)/)).toBeTruthy();

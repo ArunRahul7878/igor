@@ -12,7 +12,7 @@ import { flatSteps, modeOf, readGateAt, readProbes, runState } from "../../lab";
 import type { LabContext, MeterMode, Reading, RunState } from "../../lab";
 import { expectWords } from "../../planner";
 import { deRef } from "../planner-guide";
-import { asBuiltGuide, damageOf, damageWords, isComplete, movedPart, nodeName, remaining, wrongItems } from "./analysis";
+import { asBuiltGuide, damageOf, damageWords, isComplete, nodeName, remaining, wrongItems } from "./analysis";
 import type { Reaction } from "./analysis";
 import { holeNames } from "./words";
 import type { BenchSpec } from "./spec";
@@ -58,13 +58,40 @@ export interface BenchReading {
   readonly basis: Basis;
   /** The fact the lab lacked, for `assumed-healthy` and `unknown`; empty when solved. */
   readonly missing: string;
+  /** Continuity with no beep across a real resistance: what a meter shows besides the silence. */
+  readonly ohm?: number;
 }
 
 /** The meter on two holes of the bench as built now. */
 export function meterRead(spec: BenchSpec, placed: PlacedMap, red: string, black: string, mode: MeterMode, options: CircuitOptions = {}): BenchReading {
   const r = readProbes(labContext(spec, placed), red, black, mode, { powered: options.powered ?? false, ...(options.held !== undefined ? { held: options.held } : {}) });
   if (r.reading.kind === "unknown") return { reading: r.reading, basis: "unknown", missing: r.missing ?? r.reading.reason };
-  return { reading: r.reading, basis: r.basis, missing: r.basis === "solved" ? "" : (r.missing ?? "") };
+  const out: BenchReading = { reading: r.reading, basis: r.basis, missing: r.basis === "solved" ? "" : (r.missing ?? "") };
+  if (mode === "continuity" && r.reading.kind === "continuity" && r.reading.state === "no-beep") {
+    // A meter on its beep range shows the resistance it measured as well as the silence.
+    const ohm = readProbes(labContext(spec, placed), red, black, "resistance", { powered: options.powered ?? false, ...(options.held !== undefined ? { held: options.held } : {}) }).reading;
+    if (ohm.kind === "resistance" && ohm.state === "value") return { ...out, ohm: ohm.nominal_ohm };
+  }
+  return out;
+}
+
+const ohms = (v: number): string => (v >= 1000 ? `${num(v / 1000)} kΩ` : `${num(v)} Ω`);
+
+/** The meter's display for a bench reading: a no-beep across a resistor shows its resistance, not OL. */
+export function meterText(r: BenchReading): string {
+  if (r.basis === "unknown") return "?";
+  if (r.reading.kind === "continuity" && r.reading.state === "no-beep" && r.ohm !== undefined) return `${ohms(r.ohm)}, no beep`;
+  return readingText(r.reading);
+}
+
+/** Why a reading is "?", in a few words, from the lab's missing fact. */
+export function unknownWhy(spec: BenchSpec, missing: string): string {
+  const m = /no electrical model of ([A-Za-z0-9_]+)/.exec(missing);
+  if (m !== null) return `${spec.words.part(m[1])} is not modelled yet`;
+  if (/board|esp32|devkit/i.test(missing)) return "the board's insides are not measured yet";
+  const first = missing.split(/(?<=\.)\s/)[0].replace(/\.$/, "");
+  const short = first.length > 70 ? `${first.slice(0, 67)}...` : first;
+  return short === "" ? "the lab lacks a fact about this part" : short.charAt(0).toLowerCase() + short.slice(1);
 }
 
 function num(v: number): string {
@@ -201,7 +228,7 @@ function gateTitle(spec: BenchSpec, g: GuideGate): string {
 export function powerBlock(spec: BenchSpec, state: BenchState): string | null {
   if (state.mode !== "real") {
     const why = damageOf(spec, state.placed);
-    if (why !== null) return `Not yet: ${damageWords(spec, why, movedPart(spec, state))}.`;
+    if (why !== null) return `Not yet: ${damageWords(spec, why)}.`;
     const wrong = wrongItems(spec, state);
     if (wrong.length > 0) {
       const first = wrong[0];
@@ -221,13 +248,18 @@ export function powerBlock(spec: BenchSpec, state: BenchState): string | null {
  * `answers` by gate id). Power is refused while the planner's Damaging_Fault
  * test finds harm or anything is not on the bench yet.
  */
+/** The rules' wording for a reversed part is "can be damaged"; at the supply a bench runs at that is not always so. */
+function truthfully(why: string): string {
+  return why.replace(/A part in backwards can be damaged\./g, "A part in backwards will not work, and some parts can be damaged.");
+}
+
 export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly<Record<string, boolean>> = {}): PowerCheck {
   const real = state.mode === "real";
   const placed = real ? plannedAll(spec) : state.placed;
   const missing = remaining(spec, state).map((i) => i.id);
-  const rows: CheckRow[] = benchGates(spec).map((g) => {
+  const all: CheckRow[] = benchGates(spec).map((g) => {
     const holes = [probeHole(spec, placed, g, "red"), probeHole(spec, placed, g, "black")].filter((h): h is string => h !== null);
-    const base = { gateId: g.id, title: gateTitle(spec, g), expect: expectWords(g), holes, why: plainWords(spec, g.why), gate: g };
+    const base = { gateId: g.id, title: gateTitle(spec, g), expect: expectWords(g), holes, why: truthfully(plainWords(spec, g.why)), gate: g };
     if (real) {
       const a = answers[g.id];
       return { ...base, pass: a === undefined ? null : a, basis: "asked" as const, missing: "", reading: a === undefined ? "" : a ? "As expected" : "Not what I see", note: "" };
@@ -242,11 +274,19 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
       note: r.basis === "unknown" ? "IGOR cannot simulate this check yet." : r.basis === "assumed-healthy" ? "Assumed: part not measured yet." : "",
     };
   });
+  // The same check said twice (a rail's "not shorted to ground" once per part) is listed once.
+  const seen = new Set<string>();
+  const rows = all.filter((r) => {
+    const key = `${r.title}|${r.expect}|${r.pass === false ? "wrong" : "ok"}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   // Wrong readings first, then the ones IGOR cannot simulate, then passes.
   const rank = (r: CheckRow) => (r.pass === false ? 0 : r.pass === null ? 1 : 2);
   rows.sort((a, b) => rank(a) - rank(b));
   const why = real ? null : damageOf(spec, state.placed);
-  const damage = why === null ? null : damageWords(spec, why, movedPart(spec, state));
+  const damage = why === null ? null : damageWords(spec, why);
   const wrong = real ? [] : wrongItems(spec, state);
   // Virtual: a wrong reading always blocks; a check IGOR cannot simulate does not. Real: every check is the person's.
   const wrongReads = rows.filter((r) => r.pass === false).length;
@@ -258,7 +298,7 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
   else if (wrongReads > 0 && real) summary = `Not yet: you marked ${wrongReads} ${wrongReads === 1 ? "check" : "checks"} "not what I see". Open ${wrongReads === 1 ? "it" : "each"} for the likely causes and fix ${wrongReads === 1 ? "that" : "those"} first.`;
   else if (wrongReads > 0) summary = `Not yet: ${wrongReads} ${wrongReads === 1 ? "check reads" : "checks read"} wrong on the bench as built.`;
   else if (real && open > 0) summary = `Do the ${open} meter ${open === 1 ? "check" : "checks"} below first.`;
-  else if (open > 0) summary = `Built as planned. Safe to power. ${open} ${open === 1 ? "check" : "checks"} IGOR cannot simulate yet.`;
+  else if (open > 0) summary = `Built as planned. ${open} ${open === 1 ? "check needs" : "checks need"} real parts to confirm.`;
   else summary = real ? "Every check passes on your bench. Safe to power." : "Built as planned. Every check passes. Safe to power.";
   return {
     rows,

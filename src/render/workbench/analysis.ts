@@ -143,35 +143,29 @@ export function damageOf(spec: BenchSpec, actual: PlacedMap, planned?: PlacedMap
   return mostDirect(damages(meteredOf(spec, reference), meteredOf(spec, actual), { resolved: spec.resolved, elements: spec.elements }));
 }
 
-/** The most direct of several harms: a part turned the wrong way round says so first, else the planner's first. */
-/** The ref of the first placed part that is not where the plan puts it, if any. */
-export function movedPart(spec: BenchSpec, state: Pick<BenchState, "placed">): string | undefined {
-  for (const r of wrongItems(spec, state)) {
-    const item = itemOf(spec, r.id);
-    if (item !== undefined && item.kind === "part") return item.ref;
-  }
-  return undefined;
+/**
+ * The harms the bench says out loud. The planner's `damages()` lists a part that "no longer reaches its net" and a
+ * polarised part "reversed", but an open circuit and a reverse-biased LED at 3.3 V through a resistor harm nothing.
+ * Until the planner classifies harm by the as-built circuit's real over-stress, only the harms that are electrical
+ * facts regardless of the rest of the build are shown: two rails joined, and a pin reaching a rail it should not.
+ * Everything else is the neutral "Harmless, but the build will not work like this."
+ */
+export function trueHarms(harms: readonly string[]): string[] {
+  return harms.filter((h) => !/ no longer reaches its net$/.test(h) && !/ reversed$/.test(h));
 }
 
+/** The most direct of several harms, or null when none is a real harm. */
 export function mostDirect(harms: readonly string[]): string | null {
-  return harms.find((h) => /reversed$/.test(h)) ?? harms[0] ?? null;
+  return trueHarms(harms)[0] ?? null;
 }
 
 /** A Damaging_Fault reason (`rail:3V3 joined to rail:GND`, `part:LED1.A reaches rail:5V`, `LED1 reversed`) in plain words. */
-export function damageWords(spec: BenchSpec, why: string, moved?: string): string {
+export function damageWords(spec: BenchSpec, why: string): string {
   const node = (k: string) => nodeName(spec, k);
   let m = /^(\S+) joined to (\S+)$/.exec(why);
   if (m !== null) return `it shorts ${railName(spec, m[1])} straight to ${railName(spec, m[2])}`;
   m = /^(\S+) reaches (.+)$/.exec(why);
   if (m !== null) return `${node(m[1])} would get ${m[2].split(", ").map((r) => railName(spec, r)).join(" and ")} with nothing to limit it`;
-  m = /^(\S+) reversed$/.exec(why);
-  if (m !== null) return `${spec.words.part(m[1])} would sit the wrong way round`;
-  m = /^(\S+) no longer reaches its net$/.exec(why);
-  if (m !== null) {
-    // The planner says this part lost its net because another part moved off it: name the one that moved.
-    if (moved !== undefined && moved !== m[1]) return `${spec.words.part(moved)} is not where it goes, so ${spec.words.part(m[1])} no longer reaches it`;
-    return `${spec.words.part(m[1])} is left out of its path, so nothing limits the current through it`;
-  }
   return why;
 }
 
@@ -297,7 +291,7 @@ export function reactionOf(spec: BenchSpec, id: string, at: Placed): Reaction {
   } else sentence = "This changes what the circuit joins.";
   const why = mostDirect(damages(meteredOf(spec, plannedAll(spec)), meteredOf(spec, ctx), { resolved: spec.resolved, elements: spec.elements }));
   const consequence =
-    why !== null ? `Once powered, ${damageWords(spec, why, item.kind === "part" ? item.ref : undefined)}. Move it before power.` : "Harmless, but the build will not work like this.";
+    why !== null ? `Once powered, ${damageWords(spec, why)}. Move it before power.` : "Harmless, but the build will not work like this.";
   return {
     ...base,
     tone: why !== null ? "damaging" : "harmless",

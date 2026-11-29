@@ -3,7 +3,7 @@ export * from "./spec";
 export * from "./state";
 export * from "./analysis";
 export * from "./lab-bench";
-export { inspectHole, inspectItem, inspectPin, stripContents } from "./inspect";
+export { connectionLines, inspectHole, inspectItem, inspectPin, stripContents } from "./inspect";
 export type { Inspection } from "./inspect";
 export * from "./hit";
 export { holeNames } from "./words";

@@ -59,6 +59,31 @@ function goesTo(spec: BenchSpec, key: string, skipRef: string | null): string {
   return others.map((k) => nodeName(spec, k)).join(", ");
 }
 
+/**
+ * What connects to what for one item, in the plan's words and with no hole names ("Place" card when "Show me where"
+ * is off): a part gives one line per pin, a wire gives the join the plan wants it to make.
+ */
+export function connectionLines(spec: BenchSpec, id: string): string[] {
+  const boardSay = (t: string) => t.replace(/\bpin ([A-Z]+\d+)\b/g, "the board's $1 pin");
+  return rawConnectionLines(spec, id).map(boardSay);
+}
+
+function rawConnectionLines(spec: BenchSpec, id: string): string[] {
+  const item = itemOf(spec, id);
+  if (item === undefined) return [];
+  if (item.kind === "part") {
+    const resolved = spec.resolved.parts.find((p) => p.ref === item.ref);
+    return (resolved?.pins ?? []).map((p) => `${cap(spec.words.pinWhat(item.ref, p.id))} → ${goesTo(spec, `part:${item.ref}.${p.id}`, item.ref)}`);
+  }
+  const conn = item.connectionIndex === null ? undefined : spec.plan.connections[item.connectionIndex];
+  if (conn === undefined) return [`Carries ${railWords(item.net, spec)} along the rail.`];
+  const say = (ep: string) => {
+    const w = endpointWords(spec, ep);
+    return w.startsWith("pin ") ? `the board's ${w.slice(4)} pin` : w;
+  };
+  return [`${cap(say(conn.from))} → ${say(conn.to)}`];
+}
+
 /** An endpoint of a plan connection (`board.D26`, `R1.1`) in words. */
 function endpointWords(spec: BenchSpec, ep: string): string {
   const dot = ep.indexOf(".");
