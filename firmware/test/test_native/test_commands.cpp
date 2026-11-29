@@ -131,7 +131,7 @@ TEST(i2c_scan_bus_states) {
   b.hal.pin[22].ext = 1;
   JsonDocument d = b.call(R"({"id":2,"cmd":"i2c_scan","sda":21,"scl":22})");
   CHECK(d["res"]["bus"] == "ok");
-  CHECK(d["res"]["found"][0] == "0x3C");
+  CHECK(d["res"]["found"][0] == "0x3c");
   CHECK(d["res"]["found"][1] == "0x68");
   b.hal.pin[21].ext = 0;
   JsonDocument s = b.call(R"({"id":3,"cmd":"i2c_scan","sda":21,"scl":22})");
@@ -179,7 +179,7 @@ TEST(oled_pattern_draws_on_the_first_answering_address) {
   b.hal.i2c.push_back(o);
   JsonDocument d = b.call(R"({"id":1,"cmd":"oled_pattern","sda":21,"scl":22,"addresses":["0x3C","0x3D"]})");
   CHECK(ok(d));
-  CHECK(d["res"]["address"] == "0x3D");
+  CHECK(d["res"]["address"] == "0x3d");
   CHECK(d["res"]["drawn"] == true);
   // 25 init commands + 6 window commands + 64 data chunks
   CHECK_EQ(b.hal.i2c[0].writes.size(), (size_t)(25 + 6 + 64));

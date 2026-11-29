@@ -28,22 +28,18 @@ const char* i2cBusCheck(Core& c, int sda, int scl) {
 }
 
 bool i2cOpen(Core& c, int sda, int scl, uint32_t khz, const char* bus) {
-  if (strcmp(bus, "no_pullups") == 0 && khz > 100) khz = 100;
+  (void)bus;  // probed at the requested speed; with only internal pull-ups a fast bus may not answer
   c.markPeripheral(sda);
   c.markPeripheral(scl);
   return c.hal().i2cBegin((uint8_t)sda, (uint8_t)scl, khz * 1000);
 }
 
 // sda, scl, optional khz. Returns false when the reply failed.
-static bool busArgs(Core& c, JsonObjectConst q, Reply& r, int* sda, int* scl, long* khz, bool withKhz) {
-  bool strap;
+static bool busArgs(Core& c, JsonObjectConst q, Reply& r, int* sda, int* scl, long* khz, bool withKhz, bool* strapOut) {
+  bool& strap = *strapOut;
   if (!argBool(r, q, "allow_strapping", false, &strap)) return false;
   if (!c.argPin(r, q, "sda", USE_OUT | USE_PULL, strap, sda)) return false;
   if (!c.argPin(r, q, "scl", USE_OUT | USE_PULL, strap, scl)) return false;
-  if (*sda == *scl) {
-    r.failParam("scl", "same_pin");
-    return false;
-  }
   *khz = 100;
   if (withKhz && !argInt(r, q, "khz", false, 10, 400, 100, khz)) return false;
   return true;
@@ -58,9 +54,11 @@ static void addrArray(JsonArray a, const std::vector<uint8_t>& v) {
 }
 
 void cmdI2cScan(Core& c, JsonObjectConst q, Reply& r) {
+  bool strap;
   int sda, scl;
   long khz;
-  if (!busArgs(c, q, r, &sda, &scl, &khz, true)) return;
+  if (!busArgs(c, q, r, &sda, &scl, &khz, true, &strap)) return;
+  if (!c.checkPins(r, strap)) return;
   const char* bus = i2cBusCheck(c, sda, scl);
   std::vector<uint8_t> found;
   if (strcmp(bus, "sda_low") != 0 && strcmp(bus, "scl_low") != 0) {
@@ -84,13 +82,15 @@ void cmdI2cScan(Core& c, JsonObjectConst q, Reply& r) {
 }
 
 void cmdI2cId(Core& c, JsonObjectConst q, Reply& r) {
+  bool strap;
   int sda, scl;
   long khz, reg, len;
   std::vector<uint8_t> addrs;
-  if (!busArgs(c, q, r, &sda, &scl, &khz, true)) return;
-  if (!argAddrList(r, q, "addresses", 8, &addrs)) return;
+  if (!busArgs(c, q, r, &sda, &scl, &khz, true, &strap)) return;
+  if (!argAddrList(r, q, "addresses", 16, &addrs)) return;
   if (!argHex(r, q, "reg", true, 0xFF, 0, &reg)) return;
   if (!argInt(r, q, "len", false, 1, 4, 1, &len)) return;
+  if (!c.checkPins(r, strap)) return;
   const char* bus = i2cBusCheck(c, sda, scl);
   std::vector<uint8_t> found;
   uint8_t data[4];
@@ -129,12 +129,14 @@ void cmdI2cId(Core& c, JsonObjectConst q, Reply& r) {
 }
 
 void cmdI2cRead(Core& c, JsonObjectConst q, Reply& r) {
+  bool strap;
   int sda, scl;
   long khz, addr, reg, len;
-  if (!busArgs(c, q, r, &sda, &scl, &khz, false)) return;
+  if (!busArgs(c, q, r, &sda, &scl, &khz, false, &strap)) return;
   if (!argHex(r, q, "address", true, 0x7F, 0, &addr)) return;
   if (!argHex(r, q, "reg", true, 0xFF, 0, &reg)) return;
   if (!argInt(r, q, "len", true, 1, 32, 1, &len)) return;
+  if (!c.checkPins(r, strap)) return;
   const char* bus = i2cBusCheck(c, sda, scl);
   uint8_t data[32];
   bool ok = false;
@@ -169,23 +171,20 @@ void oledBlank(Core& c, int sda, int scl, uint8_t addr) {
 
 void cmdOledPattern(Core& c, JsonObjectConst q, Reply& r) {
   static const char* const kPatterns[] = {"border-and-text", "checker", "blank"};
+  bool strap;
   int sda, scl, pattern;
   long khz, width, height, hold;
   std::vector<uint8_t> addrs;
-  if (!busArgs(c, q, r, &sda, &scl, &khz, false)) return;
-  if (!argAddrList(r, q, "addresses", 8, &addrs)) return;
-  if (!argInt(r, q, "width", false, 64, 128, 128, &width)) return;
-  if (width != 64 && width != 128) {
-    r.failParam("width", "value");
-    return;
-  }
-  if (!argInt(r, q, "height", false, 32, 64, 64, &height)) return;
-  if (height != 32 && height != 64) {
-    r.failParam("height", "value");
-    return;
-  }
+  if (!busArgs(c, q, r, &sda, &scl, &khz, false, &strap)) return;
+  if (!argAddrList(r, q, "addresses", 16, &addrs)) return;
+  // B-06: 1..256 accepted; the SSD1306 is driven as 128 or 64 wide and 64 or 32 high.
+  if (!argInt(r, q, "width", false, 1, 256, 128, &width)) return;
+  if (!argInt(r, q, "height", false, 1, 256, 64, &height)) return;
+  width = width > 64 ? 128 : 64;
+  height = height > 32 ? 64 : 32;
   if (!argEnum(r, q, "pattern", false, kPatterns, 3, 0, &pattern)) return;
   if (!argInt(r, q, "hold_ms", false, 0, 60000, 0, &hold)) return;
+  if (!c.checkPins(r, strap)) return;
   const char* bus = i2cBusCheck(c, sda, scl);
   std::vector<uint8_t> found;
   bool drawn = false;

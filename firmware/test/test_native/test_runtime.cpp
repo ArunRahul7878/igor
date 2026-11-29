@@ -1,20 +1,14 @@
 // Run mode: CT-21, rules, faults, i2c-generic wake (questions file Q1), BME280 maths.
 #include <math.h>
 
-#include "../../lib/igor_core/devices.h"
+#include "devices.h"
 #include "../harness.h"
 
 using namespace igt;
 
 extern const char* kPlantAlarm;
 
-static std::string minify(const std::string& json) {
-  JsonDocument d;
-  deserializeJson(d, json);
-  std::string s;
-  serializeJson(d, s);
-  return s;
-}
+static std::string minify(const std::string& json) { return igt::compact(json); }
 
 static void storeAndRun(Bench& b, const std::string& cfg) {
   JsonDocument d = b.call("{\"id\":90,\"cmd\":\"config_set\",\"autostart\":false,\"config\":" + minify(cfg) + "}");
@@ -91,7 +85,7 @@ TEST(run_mode_refuses_test_commands_and_serves_session_ones) {
   storeAndRun(b, kPlantAlarm);
   b.call(R"({"id":1,"cmd":"mode_set","mode":"run"})");
   const char* refused[] = {R"({"id":2,"cmd":"gpio_read","pin":21})", R"({"id":3,"cmd":"count_pulses","pin":21,"pull":"up"})",
-                           R"({"id":4,"cmd":"servo_write","pin":18,"us":1500})", R"({"id":5,"cmd":"release_all"})",
+                           R"({"id":4,"cmd":"servo_write","pin":18,"us":1500})", R"({"id":5,"cmd":"config_clear"})",
                            R"({"id":6,"cmd":"i2c_scan","sda":21,"scl":22})"};
   for (const char* r : refused) CHECK_EQ(code(b.call(r)), std::string("E_WRONG_MODE"));
   CHECK(b.call(R"({"id":7,"cmd":"hello"})")["res"]["mode"] == "run");
@@ -102,6 +96,22 @@ TEST(run_mode_refuses_test_commands_and_serves_session_ones) {
   // run-mode commands do not disturb the outputs
   CHECK_EQ(b.hal.pin[25].mode, 1);
   CHECK(ok(b.call(R"({"id":11,"cmd":"mode_set","mode":"test"})")));
+  CHECK(b.allSafe());
+  CHECK(code(b.call(R"({"id":12,"cmd":"gpio_read","pin":1,"pull":7})")) == "E_BAD_PARAM");
+}
+
+TEST(f04_release_all_in_run_mode_stops_run_mode) {
+  Bench b;
+  storeAndRun(b, kPlantAlarm);
+  b.call(R"({"id":1,"cmd":"mode_set","mode":"run"})");
+  b.run(50000);
+  CHECK(!b.allSafe());
+  JsonDocument r = b.call(R"({"id":2,"cmd":"release_all"})");
+  CHECK(ok(r));
+  CHECK(r["res"]["released"].as<int>() >= 2);
+  CHECK(b.allSafe());
+  CHECK(b.call(R"({"id":3,"cmd":"hello"})")["res"]["mode"] == "test");
+  b.run(3000000);
   CHECK(b.allSafe());
 }
 
@@ -225,7 +235,7 @@ TEST(ct21_device_silent_sends_one_fault_and_drives_dependent_outputs_inactive) {
       CHECK(e["code"] == "E_DEVICE_SILENT");
     }
     if (e["evt"] == "reading" && e["values"]["U1.accel_x_g"].isNull()) nullReading = true;
-    if (e["evt"] == "rule") CHECK(e["state"].isNull());
+    if (e["evt"] == "rule") CHECK(e["state"] == false && e["unknown"] == true);
   }
   CHECK_EQ(faults, 1);
   CHECK(nullReading);

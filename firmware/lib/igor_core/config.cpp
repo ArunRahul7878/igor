@@ -41,10 +41,15 @@ namespace {
 struct Ctx {
   std::string* path;
   std::string* reason;
+  int* pin;
   bool bad(const std::string& p, const char* why) {
     *path = p;
     *reason = why;
     return false;
+  }
+  bool badPin(const std::string& p, const char* why, int gpio) {
+    if (pin) *pin = gpio;
+    return bad(p, why);
   }
 };
 
@@ -457,8 +462,9 @@ struct Parser {
 
 }  // namespace
 
-bool parseConfig(JsonObjectConst cfg, RunConfig* out, std::string* path, std::string* reason) {
-  Ctx x{path, reason};
+bool parseConfig(JsonObjectConst cfg, RunConfig* out, std::string* path, std::string* reason, int* pin) {
+  if (pin) *pin = -1;
+  Ctx x{path, reason, pin};
   RunConfig c;
   if (cfg.isNull()) return x.bad("", "type");
   JsonVariantConst h = cfg["plan_hash"];
@@ -524,14 +530,15 @@ bool parseConfig(JsonObjectConst cfg, RunConfig* out, std::string* path, std::st
       JsonVariantConst g = kv.value();
       if (!g.is<long long>() || g.is<bool>()) return x.bad(pp, "type");
       long long gl = g.as<long long>();
-      int gi = (gl < 0 || gl > 255) ? -1 : (int)gl;
+      if (gl < 0) return x.bad(pp, "E_BAD_PARAM");
+      int gi = gl > 255 ? 255 : (int)gl;
       // Strapping pins are refused here with no override (contract 8.7).
       const char* code = pinPolicyError(gi, roles[ri].use, false);
-      if (code) return x.bad(pp, code);
-      if (d.driver == Driver::Adc && !pinHasAdc(gi)) return x.bad(pp, "no_adc");
+      if (code) return x.badPin(pp, code, gi);
+      if (d.driver == Driver::Adc && !pinHasAdc(gi)) return x.badPin(pp, "E_BAD_PARAM", gi);  // no ADC channel
       if (d.pin(role.c_str()) >= 0) return x.bad(pp, "duplicate");
       for (const PinEcho& e : d.pins)
-        if (e.gpio == gi) return x.bad(pp, "pin_in_use");
+        if (e.gpio == gi) return x.badPin(pp, "E_BAD_PARAM", gi);  // same GPIO twice
       d.pins.push_back(PinEcho{role, gi});
     }
     for (int k = 0; k < nr; k++)
@@ -543,7 +550,7 @@ bool parseConfig(JsonObjectConst cfg, RunConfig* out, std::string* path, std::st
       const Device& other = c.devices[(size_t)ow.dev];
       bool sameBus = driverIsI2c(d.driver) && driverIsI2c(other.driver) && ow.role == e.role &&
                      other.pin("sda") == d.pin("sda") && other.pin("scl") == d.pin("scl");
-      if (!sameBus) return x.bad(p + ".pins." + e.role, "pin_in_use");
+      if (!sameBus) return x.badPin(p + ".pins." + e.role, "E_BAD_PARAM", e.gpio);  // same GPIO twice
       if (other.address == d.address) return x.bad(p + ".opts.address", "address_in_use");
     }
     // readings
@@ -643,6 +650,71 @@ bool parseConfig(JsonObjectConst cfg, RunConfig* out, std::string* path, std::st
   }
   *out = c;
   return true;
+}
+
+// ---------------------------------------------------------------- raw member text
+bool rawMember(const char* s, size_t n, const char* key, std::string* out) {
+  size_t i = 0, klen = strlen(key);
+  int depth = 0;
+  bool expectKey = false;
+  while (i < n) {
+    char c = s[i];
+    if (c == '"') {
+      size_t start = ++i;
+      while (i < n && s[i] != '"') i += (s[i] == '\\') ? 2 : 1;
+      size_t end = i++;
+      if (depth == 1 && expectKey) {
+        size_t j = i;
+        while (j < n && (s[j] == ' ' || s[j] == '\t' || s[j] == '\r' || s[j] == '\n')) j++;
+        if (j < n && s[j] == ':') {
+          bool match = end - start == klen && memcmp(s + start, key, klen) == 0;
+          j++;
+          while (j < n && (s[j] == ' ' || s[j] == '\t' || s[j] == '\r' || s[j] == '\n')) j++;
+          if (match) {
+            size_t v = j;
+            int d = 0;
+            while (j < n) {
+              char ch = s[j];
+              if (ch == '"') {
+                j++;
+                while (j < n && s[j] != '"') j += (s[j] == '\\') ? 2 : 1;
+              } else if (ch == '{' || ch == '[') {
+                d++;
+              } else if (ch == '}' || ch == ']') {
+                if (d == 0) break;
+                d--;
+                if (d == 0) {
+                  j++;
+                  break;
+                }
+              } else if (ch == ',' && d == 0) {
+                break;
+              }
+              j++;
+            }
+            out->assign(s + v, j - v);
+            while (!out->empty() && (out->back() == ' ' || out->back() == '\n' || out->back() == '\r' || out->back() == '\t')) out->pop_back();
+            return true;
+          }
+          expectKey = false;
+          i = j;
+        }
+      }
+      continue;
+    }
+    if (c == '{') {
+      depth++;
+      if (depth == 1) expectKey = true;
+    } else if (c == '[') {
+      depth++;
+    } else if (c == '}' || c == ']') {
+      depth--;
+    } else if (c == ',' && depth == 1) {
+      expectKey = true;
+    }
+    i++;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------- storage
@@ -756,7 +828,7 @@ bool ConfigStore::load() {
   std::string path, reason;
   if (!parseConfig(d["config"].as<JsonObjectConst>(), &c, &path, &reason)) return false;
   cfg_ = c;
-  serializeJson(d["config"], json_);
+  if (!rawMember(bestPayload.data(), bestPayload.size(), "config", &json_)) serializeJson(d["config"], json_);
   autostart_ = d["autostart"] | false;
   for (JsonPairConst kv : d["cal"].as<JsonObjectConst>()) {
     Calibration cal;

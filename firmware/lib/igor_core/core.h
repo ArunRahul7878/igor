@@ -103,8 +103,14 @@ class Core {
   void send(JsonDocument& doc);  // one line, max kMaxLineOut
   long runningId() const { return runningId_; }
 
-  // Pin argument: reads the integer GPIO `name` from q and applies the policy. False = reply failed.
+  // Pin argument: reads the GPIO `name` (a non-negative integer) from q and queues it for checkPins.
+  // False = reply failed (E_BAD_PARAM). The pin policy is not applied yet.
   bool argPin(Reply& r, JsonObjectConst q, const char* name, uint8_t use, bool allowStrapping, int* out);
+  void queuePin(const char* name, int gpio, uint8_t use);
+  // Applies the pin policy to every queued pin, in the order of firmware-protocol-questions.md B-04:
+  // the same GPIO twice (E_BAD_PARAM), then E_PIN_FORBIDDEN, then E_PIN_INPUT_ONLY / E_NO_INTERNAL_PULL,
+  // then E_PIN_STRAPPING. Call after every other parameter has been validated.
+  bool checkPins(Reply& r, bool allowStrapping);
 
   // Guarded GPIO access (second lock: refuses anything the policy forbids, counts the attempt).
   bool gIn(int gpio, Pull pull);
@@ -133,6 +139,10 @@ class Core {
   Runtime& runtime() { return *runtime_; }
   bool hasConfig() const { return store_.hasConfig(); }
 
+  // The raw text of the request being dispatched (valid until the command first calls service()).
+  const char* rawLine() const { return rawLine_; }
+  size_t rawLen() const { return rawLen_; }
+
   // Test support
   uint32_t lastLineMs() const { return lastLineMs_; }
 
@@ -150,6 +160,10 @@ class Core {
   uint8_t rx_[256];
   size_t rxLen_ = 0, rxPos_ = 0;
   bool oledFiring_ = false;
+  const char* rawLine_ = nullptr;
+  size_t rawLen_ = 0;
+  struct PinArg { std::string name; int gpio; uint8_t use; };
+  std::vector<PinArg> pinArgs_;
   Mode mode_ = Mode::Test;
   bool running_ = false;
   long runningId_ = -1;

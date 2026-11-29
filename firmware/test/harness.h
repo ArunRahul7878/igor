@@ -10,8 +10,8 @@
 #include <string>
 #include <vector>
 
-#include "../lib/igor_core/core.h"
-#include "../lib/igor_core/runtime.h"
+#include "core.h"
+#include "runtime.h"
 #include "fake_hal.h"
 
 namespace igt {
@@ -152,6 +152,26 @@ struct Bench {
     return s;
   }
 };
+
+// Removes whitespace outside strings, keeping every number's digits as written.
+inline std::string compact(const std::string& s) {
+  std::string o;
+  bool inStr = false;
+  for (size_t i = 0; i < s.size(); i++) {
+    char c = s[i];
+    if (inStr) {
+      o += c;
+      if (c == '\\' && i + 1 < s.size()) o += s[++i];
+      else if (c == '"') inStr = false;
+    } else if (c == '"') {
+      inStr = true;
+      o += c;
+    } else if (c != ' ' && c != '\n' && c != '\r' && c != '\t') {
+      o += c;
+    }
+  }
+  return o;
+}
 
 inline std::string code(const JsonDocument& d) { return d["err"]["code"] | std::string(""); }
 inline bool ok(const JsonDocument& d) { return d["ok"] == true; }

@@ -34,10 +34,6 @@ void cmdHx711Read(Core& c, JsonObjectConst q, Reply& r) {
   if (!argBool(r, q, "allow_strapping", false, &strap)) return;
   if (!c.argPin(r, q, "dout", USE_IN, strap, &dout)) return;
   if (!c.argPin(r, q, "sck", USE_OUT, strap, &sck)) return;
-  if (dout == sck) {
-    r.failParam("sck", "same_pin");
-    return;
-  }
   if (!argInt(r, q, "samples", false, 1, 80, 10, &samples)) return;
   if (!argInt(r, q, "gain", false, 32, 128, 128, &gain)) return;
   if (gain != 128 && gain != 64 && gain != 32) {
@@ -45,6 +41,7 @@ void cmdHx711Read(Core& c, JsonObjectConst q, Reply& r) {
     return;
   }
   if (!argInt(r, q, "ready_timeout_ms", false, 100, 3000, 1000, &readyTimeout)) return;
+  if (!c.checkPins(r, strap)) return;
   int pulses = gain == 128 ? 25 : (gain == 32 ? 26 : 27);
   c.gOut(sck, 0);  // SCK idles low; high for > 60 us would power the HX711 down
   c.gIn(dout, Pull::None);
@@ -70,11 +67,11 @@ void cmdHx711Read(Core& c, JsonObjectConst q, Reply& r) {
   else o["ready_ms"] = nullptr;
   JsonArray a = o["samples"].to<JsonArray>();
   if (vals.empty()) {
-    o["mean"] = nullptr;
-    o["noise_pp"] = nullptr;
+    o["mean"] = 0;  // B-09: numbers, not null, so the host's shape check holds
+    o["noise_pp"] = 0;
     o["saturated"] = false;
     o["stuck"] = false;
-    o["samples_per_s"] = nullptr;
+    o["samples_per_s"] = 0;
     return;
   }
   int32_t mn = vals[0], mx = vals[0];
@@ -94,7 +91,7 @@ void cmdHx711Read(Core& c, JsonObjectConst q, Reply& r) {
   if (vals.size() >= 2 && times.back() > times.front())
     o["samples_per_s"] = round1((double)(vals.size() - 1) * 1e6 / (double)(times.back() - times.front()));
   else
-    o["samples_per_s"] = nullptr;
+    o["samples_per_s"] = 0;
 }
 
 // ================================================================ pulse_echo
@@ -105,14 +102,11 @@ void cmdPulseEcho(Core& c, JsonObjectConst q, Reply& r) {
   if (!argBool(r, q, "allow_strapping", false, &strap)) return;
   if (!c.argPin(r, q, "trig", USE_OUT, strap, &trig)) return;
   if (!c.argPin(r, q, "echo", USE_IN, strap, &echo)) return;
-  if (trig == echo) {
-    r.failParam("echo", "same_pin");
-    return;
-  }
   if (!argInt(r, q, "trig_us", false, 5, 1000, 10, &trigUs)) return;
   if (!argInt(r, q, "timeout_ms", false, 10, 200, 60, &timeout)) return;
   if (!argInt(r, q, "repeats", false, 1, 20, 5, &repeats)) return;
   if (!argInt(r, q, "gap_ms", false, 20, 500, 60, &gap)) return;
+  if (!c.checkPins(r, strap)) return;
   c.gOut(trig, 0);
   c.gIn(echo, Pull::None);
   c.hal().delayUs(kSettleUs);
@@ -184,6 +178,7 @@ void cmdCountPulses(Core& c, JsonObjectConst q, Reply& r) {
     return;
   }
   if (!argInt(r, q, "stop_after", false, 0, 1000000, 0, &stopAfter)) return;
+  if (!c.checkPins(r, strap)) return;
   EdgeMode mode = edge == 0 ? EdgeMode::Rising : (edge == 1 ? EdgeMode::Falling : EdgeMode::Both);
   c.gIn(pin, pull == 1 ? Pull::Up : (pull == 2 ? Pull::Down : Pull::None));
   c.hal().delayUs(kSettleUs);
@@ -305,6 +300,7 @@ void cmdServoWrite(Core& c, JsonObjectConst q, Reply& r) {
   if (!c.argPin(r, q, "pin", USE_OUT, strap, &pin)) return;
   if (!argInt(r, q, "us", true, 500, 2500, 1500, &us)) return;
   if (!argInt(r, q, "hold_ms", false, 100, 5000, 1000, &hold)) return;
+  if (!c.checkPins(r, strap)) return;
   c.dropHoldsOn(pin);
   if (!c.hal().servoStart((uint8_t)pin)) {
     r.fail("E_INTERNAL", "servo PWM failed to start")["reason"] = "pwm";
@@ -336,6 +332,7 @@ void cmdServoSweep(Core& c, JsonObjectConst q, Reply& r) {
     d["max_ms"] = 30000;
     return;
   }
+  if (!c.checkPins(r, strap)) return;
   c.dropHoldsOn(pin);
   if (!c.hal().servoStart((uint8_t)pin)) {
     r.fail("E_INTERNAL", "servo PWM failed to start")["reason"] = "pwm";

@@ -146,7 +146,7 @@ inline bool argAddrList(Reply& r, JsonObjectConst q, const char* name, int maxN,
 }
 
 inline void hexStr(char* buf, unsigned v) {
-  static const char* h = "0123456789ABCDEF";
+  static const char* h = "0123456789abcdef";  // lower case, as the bridge sends (B-06)
   buf[0] = '0';
   buf[1] = 'x';
   buf[2] = h[(v >> 4) & 15];

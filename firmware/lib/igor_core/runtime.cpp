@@ -136,7 +136,7 @@ double Runtime::calibrated(size_t i, double raw, bool* valid) {
       return 0;
     }
     *valid = true;
-    return (raw - (s.haveTare ? s.tare : cal->offset)) / cal->scale;
+    return (raw - (s.haveTare ? s.tare : cal->offset)) * cal->scale;  // B-11: scale is units per count
   }
   if (cal == nullptr || cal->kind != Calibration::TwoPoint) {
     *valid = false;
@@ -541,8 +541,8 @@ void Runtime::evaluateRules() {
     ev["evt"] = "rule";
     ev["t_ms"] = now;
     ev["index"] = (int)r;
-    if (st < 0) ev["state"] = nullptr;
-    else ev["state"] = st == 1;
+    ev["state"] = st == 1;  // the host's shape check wants a bool
+    if (st < 0) ev["unknown"] = true;  // a reading in the condition is null
     c_.send(ev);
   }
 }

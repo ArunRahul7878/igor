@@ -26,13 +26,7 @@ static std::string setReq(const std::string& cfg, long id = 1, const char* extra
   return "{\"id\":" + std::to_string(id) + ",\"cmd\":\"config_set\",\"config\":" + cfg + extra + "}";
 }
 
-static std::string minify(const char* json) {
-  JsonDocument d;
-  deserializeJson(d, json);
-  std::string s;
-  serializeJson(d, s);
-  return s;
-}
+static std::string minify(const std::string& json) { return igt::compact(json); }
 
 TEST(config_set_contract_example_stores_and_echoes_pins) {
   Bench b;
@@ -320,4 +314,22 @@ TEST(read_now_and_cal_set_without_config) {
   Bench b;
   CHECK(code(b.call(R"({"id":1,"cmd":"read_now"})")) == "E_NO_CONFIG");
   CHECK(code(b.call(R"({"id":2,"cmd":"cal_set","ref":"U1","kind":"two-point"})")) == "E_NO_CONFIG");
+}
+
+TEST(config_numbers_are_stored_exactly_as_sent) {
+  std::string raw;
+  const char* req = R"({"id":1,"cmd":"config_set","config":{"a":[1,{"b":"}"}],"s":0.00006103515625},"autostart":false})";
+  CHECK(igor::rawMember(req, strlen(req), "config", &raw));
+  CHECK_EQ(raw, std::string(R"({"a":[1,{"b":"}"}],"s":0.00006103515625})"));
+  CHECK(igor::rawMember(req, strlen(req), "autostart", &raw));
+  CHECK_EQ(raw, std::string("false"));
+  CHECK(!igor::rawMember(req, strlen(req), "b", &raw));  // only top-level members
+  Bench b;
+  std::string cfg = R"({"plan_hash":"p","devices":[{"ref":"U1","driver":"i2c-generic","pins":{"sda":21,"scl":22},"opts":{"address":"0x68","reads":[{"reading":"x","reg":"0x3B","scale":0.00006103515625}]},"readings":["x"]}]})";
+  CHECK(ok(b.call("{\"id\":1,\"cmd\":\"config_set\",\"autostart\":false,\"config\": " + cfg + " }")));
+  CHECK(b.core->store().json() == cfg);
+  b.call(R"({"id":2,"cmd":"cal_set","ref":"U1","kind":"two-point","raw_lo":0,"raw_hi":1,"out_lo":0,"out_hi":1})");
+  b.reboot();
+  CHECK(b.core->store().json() == cfg);
+  CHECK(b.core->store().config().devices[0].reads[0].scale == 0.00006103515625);
 }

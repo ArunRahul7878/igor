@@ -107,8 +107,9 @@ struct RunConfig {
   std::vector<PinEcho> pinsEcho(std::vector<std::string>* refs) const;
 };
 
-// Validates `cfg`. On failure fills *path and *reason and returns false (nothing changes).
-bool parseConfig(JsonObjectConst cfg, RunConfig* out, std::string* path, std::string* reason);
+// Validates `cfg`. On failure fills *path and *reason (and *pin for a pin problem, else -1) and
+// returns false (nothing changes). Pin problems use the pin error code as the reason (B-03).
+bool parseConfig(JsonObjectConst cfg, RunConfig* out, std::string* path, std::string* reason, int* pin = nullptr);
 
 // Writes pins_echo: [{ref, role, gpio}, ...]
 void writePinsEcho(const RunConfig& c, JsonArray arr);
@@ -117,6 +118,9 @@ void writePinsEcho(const RunConfig& c, JsonArray arr);
 // payload: {"autostart":bool,"config":{...},"cal":{"REF":{...}}}
 constexpr size_t kStoreMaxPayload = 6000;
 uint32_t crc32(const uint8_t* data, size_t len);
+// Finds the text of a top-level member's value in a JSON object, without parsing numbers (so its
+// bytes are stored exactly as the host sent them). Returns false if absent.
+bool rawMember(const char* json, size_t len, const char* key, std::string* out);
 
 class ConfigStore {
  public:

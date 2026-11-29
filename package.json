@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:property": "vitest run tests/property",
     "generate:types": "tsx scripts/generate-types.ts",
-    "validate:data": "tsx scripts/validate-data.ts"
+    "validate:data": "tsx scripts/validate-data.ts",
+    "firmware:pins": "tsx scripts/gen-firmware-pins.ts",
+    "firmware:test": "bash scripts/firmware-test.sh"
   },
   "dependencies": {
     "ajv": "8.20.0",

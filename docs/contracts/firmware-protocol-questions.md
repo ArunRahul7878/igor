@@ -41,3 +41,53 @@ Status words: **chosen** (implemented, waiting for a decision), **open** (needs 
 **B-17. "Link lost" after a timeout.** The host sends `cancel` at maximum + 1 000 ms. If the board answers `cancel` the link is alive: the original request rejects with `LinkError` kind `timeout`. If `cancel` gets no answer within 1 000 ms the link is lost and everything rejects with `link_lost`. A timeout of `ping` or `cancel` themselves is a lost link at once. Status: chosen.
 
 **B-18. Handshake.** After `boot` (or after `hello` if no `boot` came in 3 000 ms) the host always sends `hello` to read `caps`. A `proto` that differs from 1 in `boot` or `hello` blocks every command except `hello`, `ping`, `cancel`. Status: chosen.
+
+## Firmware side (2026-11-29, Claude Opus 5.5 firmware agent)
+
+Where the bridge already chose, the firmware follows: B-01, B-03 (detail `{path, reason, pin}`; a GPIO used twice or an ADC role on a pin with no ADC gives reason `"E_BAD_PARAM"`), B-04 (order of checks), B-05 (with F-04), B-06 (lower-case hex out, either case in; `addresses` 1 to 16; `width`/`height` 1 to 256), B-07, B-09, B-11 (formula), B-12, B-13, B-15. The entries below are new points, or the places where the firmware differs and why.
+
+**F-01. Proposal for the open point in section 15: I2C devices that need a register write before they answer (MPU6050 `PWR_MGMT_1`).** Smallest addition inside protocol v1: declarative steps in the `opts` of an `i2c-generic` device in the run-mode config. No general `i2c_write` command, and no write outside run mode or `read_now`.
+
+```json
+{"ref":"U1","driver":"i2c-generic","pins":{"sda":21,"scl":22},
+ "opts":{"address":"0x68",
+         "init":[{"reg":"0x6b","value":"0x00"}], "init_delay_ms":10,
+         "reads":[{"reading":"accel_x_g","reg":"0x3b","len":2,"signed":true,"scale":0.00006103515625},
+                  {"reading":"temperature_c","reg":"0x41","len":2,"signed":true,"scale":0.0029411764705882353,"offset":36.53}]},
+ "readings":["accel_x_g","temperature_c"]}
+```
+
+- `init`: at most 4 single-byte register writes, done once before the first read, and again after the device was silent and answers again (it may have been power-cycled). `init_delay_ms` 0 to 500 [0] after them.
+- `reads`: at most 8. `len` 1, 2 or 4 [2]; `signed` [true]; `big_endian` [true]; value = raw × `scale` + `offset`. Every reading of an `i2c-generic` device must be named in `reads`, else `E_CONFIG_INVALID` reason `unknown_reading`.
+- Every byte is validated by `config_set` before anything is stored, so the board writes only what the host showed it, and only to the address in `opts.address`.
+- Where the data comes from: a new optional, additive part-card field `runtime.i2c` with the same three keys, copied by the host into `opts`. For the MPU6050 card: `init` `[{reg 0x6b, value 0x00}]`; reads `0x3b`/`0x3d`/`0x3f` scale 1/16384 (g at ±2 g), `0x43`/`0x45`/`0x47` scale 1/131 (deg/s at ±250 deg/s), `0x41` scale 1/340 offset 36.53 (datasheet register map; to be checked against the card's datasheet links by a person).
+- Versioning: these are new fields inside `opts`, which v1 says to ignore when unknown, so `proto` stays 1. When the contract adopts it, `proto_minor` becomes 1; the firmware reports 0 until then.
+- Implemented and tested in the firmware (`q1_*` native tests). Status: open (needs the contract change and the card schema field; the director or Kiro decides).
+
+**F-02. `config_get` body (disagrees with B-02).** The contract caps board lines at 4 096 bytes, and a config may be 12 000. The firmware sends `config` as the config's identity, `{plan_hash, rev, title, sample_ms, bytes}`, never the body. The host's `verifyStoredConfig` uses only `config.plan_hash` and `pins_echo`, and the codec accepts any object, so the two interoperate. Proposal: the contract says `config_get.config` is that summary. Status: open.
+
+**F-03. `adc_read.clipped` at 0, 2.5 and 6 dB (differs from B-08).** The board profile gives a usable range only for 11 dB, and firmware values must come from the profile. At other attenuations the firmware reports `clipped` only for saturation (a raw sample of 0 or 4095). The simulator's full-scale table (1 100 / 1 500 / 2 200 / 3 900 mV) is a code constant. Proposal: add `gpio_electrical.adc.ranges` per attenuation to the board profile; `scripts/gen-firmware-pins.ts` then emits it and both sides agree. All card self-tests use 11 dB, where both already agree. Status: open.
+
+**F-04. `release_all` in run mode (B-05, detail).** Accepted in both modes. In run mode the rules would drive the outputs again at the next sample, so `release_all` also leaves run mode: the response is `{released, mode:"test"}` and the board is in test mode afterwards. Status: chosen.
+
+**F-05. `oled_pattern` holds (differs from B-10).** The firmware releases SDA and SCL to the safe state as soon as the picture is sent (the SSD1306 keeps its picture without the bus), so CT-10 holds with no exception. `hold_ms` > 0 sets a timer that sends display-off when it ends, or is dropped when another command uses either pin. While that timer runs it counts as held for the 10 s silence rule. `hold_ms` 0 leaves the picture and sets nothing. Difference the host can see: after `hold_ms` 0 and 10 s of silence the simulator sends `released`; the firmware does not. Status: chosen.
+
+**F-06. Which readings a calibration changes (B-11 scope).** `two-point` applies to `adc` readings whose id does not end in `_mv`; `tare-and-scale` to `hx711` readings other than `raw`, as `(raw - offset) * scale`. Raw readings stay raw. A calibrated reading with no stored calibration is `null` (fail closed), where the simulator derives `_pct` from 3 300 mV. `cal_set` with a kind that does not suit the driver is `E_BAD_PARAM` (`detail.param` `"kind"`). The run-mode `tare` action changes the offset in RAM only. Status: chosen.
+
+**F-07. I2C bus check and speed.** "Pull-ups off" is measured with the internal pull-down on, so a floating line cannot read high by chance. A bus with `no_pullups` is still probed (with the internal pull-ups) at the requested `khz`; whether devices answer is then a physical result. Status: chosen.
+
+**F-08. A rule whose reading is `null`.** The `rule` event's `state` must be a boolean for the host, so it is `false` with an extra `"unknown":true`; every output that rule drives goes to its inactive level (section 10, CT-21). Status: chosen.
+
+**F-09. Small result details.** `wait_edge.edge_count` includes the first edge (so it is at least 1 when `edge_seen`). `short_scan` reads input-only pins without a pull, never drives them, and never lists them as stuck. `count_pulses.stuck` is `null` when `count` is 0 but the level changed. An `i2c_read` adds `bus`. `oled_pattern` adds `drawn`. In `E_CONFIG_INVALID`, the non-pin `reason` words are the firmware's own (`missing`, `type`, `range`, `duplicate`, `unknown_device`, `unknown_reading`, `unknown_action`, ...), not the examples in B-03; the host reads only `err.code`. Status: chosen.
+
+**F-10. Holds and silence.** A new command that uses a held pin ends that hold first; holds survive commands on other pins. The 10 s silence rule runs only between commands and only in test mode: a host waiting on a 30 s `servo_sweep` is not silent, and run mode runs without a host. Status: chosen.
+
+**F-11. An `id` reused while still in flight** (for example a `ping` with the running command's id) gets `E_BAD_PARAM` with `id:null` and `detail {param:"id", reason:"in_flight", value}`, so the running request never sees two responses. After the response, the id may be used again. Status: chosen.
+
+**F-12. Storage size.** Records are written to NVS in two slots (`IGC1` header, sequence number, length, CRC-32), read back, and only then used; the newest valid slot wins at boot. The config is stored as the exact bytes the host sent (re-serializing would round numbers). The default NVS partition is 20 KB, so a stored record is limited to 6 000 bytes; a larger config is `E_CONFIG_INVALID` with `reason:"too_large"`. Real plans are about 1 to 2 KB. Status: open (the contract allows 12 000; a custom partition table would lift the cap).
+
+**F-13. Number precision.** ArduinoJson 7 keeps short decimals as 32-bit floats, so `value`, `scale`, `offset` and calibration numbers are exact to about 7 significant digits. Status: chosen.
+
+**F-14. Values the firmware will not invent.** `pulse-echo` readings not ending in `_us` need `opts.us_per_unit` (58 for cm, from the HC-SR04 card); `pwm-servo` needs `opts.min_us` and `opts.max_us` (from the card's `pulse_min_us` / `pulse_max_us`). Without them `config_set` answers `E_CONFIG_INVALID`. Status: chosen; the host's config builder must copy them.
+
+**F-15. `ping` latency in run mode.** A run-mode sample can block for up to about 300 ms (HX711 wait, echo timeout, BME280 conversion), so a `ping` that arrives then can answer later than the 100 ms in section 8.1 (still well inside the host's maximum + 1 000 ms). Status: open (a cooperative sampler would fix it).

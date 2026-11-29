@@ -111,7 +111,7 @@ static const char* policyMsg(const char* code) {
   return "strapping GPIO needs allow_strapping";
 }
 
-bool Core::argPin(Reply& r, JsonObjectConst q, const char* name, uint8_t use, bool allowStrapping, int* out) {
+bool Core::argPin(Reply& r, JsonObjectConst q, const char* name, uint8_t use, bool, int* out) {
   JsonVariantConst v = q[name];
   if (v.isNull()) {
     r.failParam(name, "missing");
@@ -122,15 +122,40 @@ bool Core::argPin(Reply& r, JsonObjectConst q, const char* name, uint8_t use, bo
     return false;
   }
   long long g = v.as<long long>();
-  int gi = (g < -1 || g > 255) ? -1 : (int)g;
-  const char* code = pinPolicyError(gi, use, allowStrapping);
-  if (code) {
-    JsonObject d = r.fail(code, policyMsg(code));
-    d["pin"] = g;
-    d["param"] = name;
+  if (g < 0) {  // B-01: negative is a bad parameter; any other off-header number is forbidden
+    r.failParam(name, "range");
     return false;
   }
+  int gi = g > 255 ? 255 : (int)g;
+  queuePin(name, gi, use);
   *out = gi;
+  return true;
+}
+
+void Core::queuePin(const char* name, int gpio, uint8_t use) { pinArgs_.push_back(PinArg{name, gpio, use}); }
+
+bool Core::checkPins(Reply& r, bool allowStrapping) {
+  std::vector<PinArg> args;
+  args.swap(pinArgs_);
+  for (size_t i = 0; i < args.size(); i++)
+    for (size_t j = 0; j < i; j++)
+      if (args[i].gpio == args[j].gpio) {
+        JsonObject d = r.failParam(args[i].name.c_str(), "same_pin");
+        d["pin"] = args[i].gpio;
+        return false;
+      }
+  const char* const stages[3][2] = {{"E_PIN_FORBIDDEN", nullptr}, {"E_PIN_INPUT_ONLY", "E_NO_INTERNAL_PULL"}, {"E_PIN_STRAPPING", nullptr}};
+  for (const auto& stage : stages) {
+    for (const PinArg& a : args) {
+      const char* code = pinPolicyError(a.gpio, a.use, allowStrapping);
+      if (code == nullptr) continue;
+      if (strcmp(code, stage[0]) != 0 && (stage[1] == nullptr || strcmp(code, stage[1]) != 0)) continue;
+      JsonObject d = r.fail(code, policyMsg(code));
+      d["pin"] = a.gpio;
+      d["param"] = a.name;
+      return false;
+    }
+  }
   return true;
 }
 
@@ -144,7 +169,7 @@ static const CmdDef kCommands[] = {
     {"hello", cmdHello, 0, [](JsonObjectConst) -> uint32_t { return 200; }},
     {"ping", cmdPing, 0, [](JsonObjectConst) -> uint32_t { return 100; }},
     {"cancel", cmdCancel, 0, [](JsonObjectConst) -> uint32_t { return 500; }},
-    {"release_all", cmdReleaseAll, F_TEST_ONLY, [](JsonObjectConst) -> uint32_t { return 200; }},
+    {"release_all", cmdReleaseAll, 0, [](JsonObjectConst) -> uint32_t { return 200; }},
     {"mode_set", cmdModeSet, 0, [](JsonObjectConst) -> uint32_t { return 1000; }},
     {"gpio_read", cmdGpioRead, F_TEST_ONLY | F_PINS, [](JsonObjectConst) -> uint32_t { return 100; }},
     {"gpio_write", cmdGpioWrite, F_TEST_ONLY | F_PINS, [](JsonObjectConst) -> uint32_t { return 100; }},
@@ -359,7 +384,11 @@ void Core::handleLine(const char* line, size_t len, bool busy) {
     }
     return;
   }
+  rawLine_ = line;
+  rawLen_ = len;
   dispatch(id, def, q);
+  rawLine_ = nullptr;
+  rawLen_ = 0;
 }
 
 void Core::dispatch(long id, const CmdDef* def, JsonObjectConst q) {
@@ -373,7 +402,9 @@ void Core::dispatch(long id, const CmdDef* def, JsonObjectConst q) {
   running_ = true;
   runningId_ = id;
   cancelReq_ = false;
+  pinArgs_.clear();
   def->fn(*this, q, r);
+  pinArgs_.clear();
   if (!r.failed) r.res();
   // Safe state before the response (contract section 6; count_pulses requirement).
   if (mode_ == Mode::Test && (def->flags & F_PINS)) releaseAll(true);
@@ -563,7 +594,20 @@ void cmdPing(Core& c, JsonObjectConst, Reply& r) { r.res()["uptime_ms"] = c.hal(
 
 void cmdCancel(Core&, JsonObjectConst, Reply& r) { r.res()["cancelled"] = false; }
 
-void cmdReleaseAll(Core& c, JsonObjectConst, Reply& r) { r.res()["released"] = c.releaseAll(false); }
+// Works in both modes (B-05). In run mode the rules would drive the outputs again, so release_all
+// also stops run mode: the board is in test mode afterwards (firmware-protocol-questions.md F-04).
+void cmdReleaseAll(Core& c, JsonObjectConst, Reply& r) {
+  int n = 0;
+  if (c.mode() == Mode::Run) {
+    for (int g = 0; g < igor_pins::kGpioCount; g++)
+      if (!c.pinIsSafe(g)) n++;
+    c.setMode(Mode::Test, r);
+    r.res()["released"] = n;
+    r.res()["mode"] = "test";
+    return;
+  }
+  r.res()["released"] = c.releaseAll(false);
+}
 
 void cmdModeSet(Core& c, JsonObjectConst q, Reply& r) {
   static const char* const kModes[] = {"test", "run"};

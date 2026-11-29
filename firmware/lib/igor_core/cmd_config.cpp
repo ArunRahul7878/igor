@@ -17,16 +17,25 @@ void cmdConfigSet(Core& c, JsonObjectConst q, Reply& r) {
   }
   bool autostart;
   if (!argBool(r, q, "autostart", true, &autostart)) return;
+  // Store the bytes the host sent: re-serializing would round some numbers (ArduinoJson keeps
+  // short decimals as 32-bit floats). The stored text is the text that is validated here.
+  std::string json;
+  if (c.rawLine() == nullptr || !rawMember(c.rawLine(), c.rawLen(), "config", &json)) serializeJson(cv, json);
+  JsonDocument doc;
+  if (deserializeJson(doc, json) || !doc.is<JsonObject>()) {
+    r.failParam("config", "type");
+    return;
+  }
   RunConfig cfg;
   std::string path, reason;
-  if (!parseConfig(cv.as<JsonObjectConst>(), &cfg, &path, &reason)) {
+  int pin = -1;
+  if (!parseConfig(doc.as<JsonObjectConst>(), &cfg, &path, &reason, &pin)) {
     JsonObject d = r.fail("E_CONFIG_INVALID", "config failed validation");
     d["path"] = path;
     d["reason"] = reason;
+    if (pin >= 0) d["pin"] = pin;
     return;
   }
-  std::string json;
-  serializeJson(cv, json);
   const char* code = nullptr;
   if (!c.store().save(cfg, json, autostart, &code)) {
     if (strcmp(code, "E_CONFIG_INVALID") == 0) {

@@ -30,6 +30,7 @@ void cmdGpioRead(Core& c, JsonObjectConst q, Reply& r) {
   if (!argBool(r, q, "allow_strapping", false, &strap)) return;
   if (!argEnum(r, q, "pull", false, kPulls, 3, 0, &pull)) return;
   if (!c.argPin(r, q, "pin", pull == 0 ? USE_IN : (USE_IN | USE_PULL), strap, &pin)) return;
+  if (!c.checkPins(r, strap)) return;
   c.gIn(pin, toPull(pull));
   c.hal().delayUs(kSettleUs);
   r.res()["level"] = c.gRead(pin);
@@ -43,6 +44,7 @@ void cmdGpioWrite(Core& c, JsonObjectConst q, Reply& r) {
   if (!c.argPin(r, q, "pin", USE_OUT, strap, &pin)) return;
   if (!argInt(r, q, "level", true, 0, 1, 0, &level)) return;
   if (!argInt(r, q, "hold_ms", false, 1, 5000, 1000, &hold)) return;
+  if (!c.checkPins(r, strap)) return;
   c.gOut(pin, (int)level);
   c.addHold(pin, Core::HOLD_GPIO, (uint32_t)hold);
   r.res()["level"] = level;
@@ -59,6 +61,7 @@ void cmdGpioPulse(Core& c, JsonObjectConst q, Reply& r) {
   if (!argInt(r, q, "on_ms", false, 1, 2000, 200, &onMs)) return;
   if (!argInt(r, q, "off_ms", false, 1, 2000, 200, &offMs)) return;
   if (!argInt(r, q, "count", false, 1, 20, 3, &count)) return;
+  if (!c.checkPins(r, strap)) return;
   int on = active == 0 ? 1 : 0;
   c.gOut(pin, !on);
   long done = 0;
@@ -80,6 +83,7 @@ void cmdLineProbe(Core& c, JsonObjectConst q, Reply& r) {
   int pin;
   if (!argBool(r, q, "allow_strapping", false, &strap)) return;
   if (!c.argPin(r, q, "pin", USE_IN | USE_PULL, strap, &pin)) return;
+  if (!c.checkPins(r, strap)) return;
   c.gIn(pin, Pull::Up);
   c.hal().delayUs(kSettleUs);
   int up = c.gRead(pin);
@@ -120,22 +124,15 @@ void cmdShortScan(Core& c, JsonObjectConst q, Reply& r) {
       return;
     }
     long long g = e.as<long long>();
-    int gi = (g < 0 || g > 255) ? -1 : (int)g;
-    const char* code = pinPolicyError(gi, USE_IN, strap);
-    if (code) {
-      JsonObject d = r.fail(code, "pin refused by the pin policy");
-      d["pin"] = g;
-      d["param"] = "pins";
+    if (g < 0) {
+      r.failParam("pins", "range");
       return;
     }
-    for (int i = 0; i < n; i++)
-      if (pins[i] == gi) {
-        JsonObject d = r.failParam("pins", "duplicate");
-        d["pin"] = gi;
-        return;
-      }
-    pins[n++] = gi;
+    pins[n] = g > 255 ? 255 : (int)g;
+    c.queuePin("pins", pins[n], USE_IN);
+    n++;
   }
+  if (!c.checkPins(r, strap)) return;
   auto pullFor = [](int g, Pull p) { return pinIsInputOnly(g) ? Pull::None : p; };
   // stuck lines
   int withUp[16], withDown[16];
@@ -189,11 +186,6 @@ void cmdAdcRead(Core& c, JsonObjectConst q, Reply& r) {
   long samples;
   if (!argBool(r, q, "allow_strapping", false, &strap)) return;
   if (!c.argPin(r, q, "pin", USE_IN, strap, &pin)) return;
-  if (!pinHasAdc(pin)) {
-    JsonObject d = r.failParam("pin", "no_adc");
-    d["pin"] = pin;
-    return;
-  }
   if (!argInt(r, q, "samples", false, 1, 256, 32, &samples)) return;
   int atten = 110;
   JsonVariantConst av = q["atten_db"];
@@ -209,6 +201,12 @@ void cmdAdcRead(Core& c, JsonObjectConst q, Reply& r) {
       return;
     }
     atten = t;
+  }
+  if (!c.checkPins(r, strap)) return;
+  if (!pinHasAdc(pin)) {
+    JsonObject d = r.failParam("pin", "no_adc");
+    d["pin"] = pin;
+    return;
   }
   c.gIn(pin, Pull::None);
   c.markPeripheral(pin);
@@ -253,6 +251,7 @@ void cmdWaitEdge(Core& c, JsonObjectConst q, Reply& r) {
   if (!argEnum(r, q, "edge", true, kEdges, 3, 0, &edge)) return;
   if (!argInt(r, q, "timeout_ms", false, 100, 30000, 10000, &timeout)) return;
   if (!argInt(r, q, "glitch_us", false, 0, 10000, 2000, &glitch)) return;
+  if (!c.checkPins(r, strap)) return;
   c.gIn(pin, toPull(pull));
   c.hal().delayUs(kSettleUs);
   int idle = c.gRead(pin);

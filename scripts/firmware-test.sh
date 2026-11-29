@@ -22,4 +22,4 @@ CXX="${CXX:-g++}"
   -I"$FW/lib/igor_core" -I"$AJ" \
   "$FW"/lib/igor_core/*.cpp "$FW"/test/test_native/*.cpp \
   -o "$OUT/igor_native_tests"
-"$OUT/igor_native_tests"
+IGOR_TRANSCRIPT_OUT="${IGOR_TRANSCRIPT_OUT-$FW/test/transcript.generated.json}" "$OUT/igor_native_tests"

@@ -61,7 +61,7 @@ TEST(generated_pin_table_matches_contract_section_6) {
 }
 
 TEST(ct07_forbidden_gpio_refused_by_every_command_and_no_pin_changes) {
-  const char* forbidden[] = {"0", "1", "3", "6", "7", "8", "9", "10", "11", "20", "24", "28", "31", "37", "38", "40", "41", "99", "255", "-1", "1000"};
+  const char* forbidden[] = {"0", "1", "3", "6", "7", "8", "9", "10", "11", "20", "24", "28", "31", "37", "38", "40", "41", "99", "255", "1000"};
   for (const char* tpl : kPinTemplates) {
     for (const char* g : forbidden) {
       for (int strap = 0; strap < 2; strap++) {
@@ -78,6 +78,53 @@ TEST(ct07_forbidden_gpio_refused_by_every_command_and_no_pin_changes) {
       }
     }
   }
+}
+
+TEST(b01_negative_or_non_integer_pins_are_bad_params) {
+  for (const char* tpl : kPinTemplates) {
+    for (const char* g : {"-1", "-40", "2.5", "\"21\"", "null", "[21]"}) {
+      Bench b;
+      std::string req = fill(tpl, g);
+      JsonDocument d = b.call(req);
+      if (code(d) != "E_BAD_PARAM") fail(__FILE__, __LINE__, req + " -> " + b.hal.out.back().text);
+      CHECK(b.allSafe());
+    }
+  }
+}
+
+// B-04: bad parameters, then the same GPIO twice, then forbidden, then input-only / pull, then strapping.
+TEST(b04_order_of_checks) {
+  struct C {
+    const char* req;
+    const char* code;
+    const char* param;
+  } cases[] = {
+      {R"({"id":1,"cmd":"i2c_scan","sda":1,"scl":1,"khz":999})", "E_BAD_PARAM", "khz"},
+      {R"({"id":1,"cmd":"i2c_scan","sda":1,"scl":1})", "E_BAD_PARAM", "scl"},
+      {R"({"id":1,"cmd":"i2c_scan","sda":12,"scl":1})", "E_PIN_FORBIDDEN", "scl"},
+      {R"({"id":1,"cmd":"i2c_scan","sda":12,"scl":34})", "E_PIN_INPUT_ONLY", "scl"},
+      {R"({"id":1,"cmd":"i2c_scan","sda":12,"scl":22})", "E_PIN_STRAPPING", "sda"},
+      {R"({"id":1,"cmd":"pulse_echo","trig":35,"echo":6,"repeats":0})", "E_BAD_PARAM", "repeats"},
+      {R"({"id":1,"cmd":"pulse_echo","trig":35,"echo":6})", "E_PIN_FORBIDDEN", "echo"},
+      {R"({"id":1,"cmd":"hx711_read","dout":2,"sck":36})", "E_PIN_INPUT_ONLY", "sck"},
+      {R"({"id":1,"cmd":"short_scan","pins":[5,1,1]})", "E_BAD_PARAM", "pins"},
+      {R"({"id":1,"cmd":"short_scan","pins":[5,1]})", "E_PIN_FORBIDDEN", "pins"},
+      {R"({"id":1,"cmd":"adc_read","pin":1,"samples":999})", "E_BAD_PARAM", "samples"},
+      {R"({"id":1,"cmd":"adc_read","pin":5})", "E_PIN_STRAPPING", "pin"},
+      {R"({"id":1,"cmd":"count_pulses","pin":36,"pull":"up","window_ms":5})", "E_BAD_PARAM", "window_ms"},
+      {R"({"id":1,"cmd":"count_pulses","pin":36,"pull":"up"})", "E_NO_INTERNAL_PULL", "pin"},
+  };
+  for (const C& c : cases) {
+    Bench b;
+    JsonDocument d = b.call(c.req);
+    if (code(d) != c.code || !(d["err"]["detail"]["param"] == c.param)) fail(__FILE__, __LINE__, std::string(c.req) + " -> " + b.hal.out.back().text);
+  }
+  // busy beats mode and parameters; mode beats parameters
+  Bench b;
+  b.hal.sendAt(b.hal.now + 50000, "{\"id\":3,\"cmd\":\"gpio_read\",\"pin\":1,\"pull\":7}\n");
+  size_t m = b.mark();
+  b.call(R"({"id":2,"cmd":"count_pulses","pin":27,"pull":"up","window_ms":200})");
+  CHECK_EQ(code(b.line((size_t)b.findResponse(3, m))), std::string("E_BUSY"));
 }
 
 TEST(ct08_input_only_pins_never_outputs_never_pulled) {
