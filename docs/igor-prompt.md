@@ -8,7 +8,7 @@ The prompt does not need the AI to be right. It needs the AI to answer in a shap
 
 ## How it is built
 
-- Everything between the `PARTS` and `END PARTS` markers is generated from `data/parts/*.json` by `src/connect` at build time: id, pins of the default variant, supply rail, readings, actions, and variants that change the pins. Do not edit that block by hand after v1.
+- Everything between the `PARTS` and `END PARTS` markers is generated from `data/parts/*.json` by `src/connect` at build time: id, pins of the default variant, supply rail, readings, actions, and variants that change the pins. Do not edit that block by hand after v1. `npm run generate:prompt` rewrites the whole prompt block from `igorPrompt` in `src/connect/igor-prompt.ts`, and a test fails when the committed file is stale.
 - The pin lists come from `data/boards/esp32-devkit-v1-30pin.json` (`planner.assignment_order`, `planner.analog_pins`, the `never` and `avoid` classes).
 - `{{IGOR_URL}}` is replaced with the deployed site address.
 - Keep the whole prompt under about 1 300 words so it fits comfortably in free chat tiers. When the library grows past what fits, list the 25 most common parts and tell the AI to use `"part": "unknown"` for the rest.
@@ -28,26 +28,29 @@ Then end with this line: Paste this plan into IGOR at {{IGOR_URL}}
 IF MY PROJECT NEEDS mains voltage, more than 12 V, bare lithium cells, or a motor bigger than a small hobby servo: say so in one sentence and do not write a plan.
 
 BOARD
-Always "board": "esp32-devkit-v1-30pin" (ESP32 DevKit V1, 30 pins). Its pins work at 3.3 V only.
+Always "board": "esp32-devkit-v1-30pin" (ESP32 DevKit V1 (30-pin)). Its pins work at 3.3 V only.
 Write board pins as board.<label>, with the label printed on the board:
 - Signal pins you may use: D4 D13 D14 D18 D19 D21 D22 D23 D25 D26 D27 D32 D33 TX2 RX2
 - Analog inputs only: D32 D33 D34 D35 VP VN   (D34 D35 VP VN are input-only)
 - I2C: SDA on D21, SCL on D22. Several I2C parts share these two pins.
 - Power: board.3V3 (3.3 V)   board.VIN (about 5 V from USB)   board.GND
-- Never use: TX0 RX0 EN D2 D5 D12 D15
+- Never use: EN TX0 RX0 D12 D5 D2 D15
 
 PARTS  (use the exact id and the exact pin names)
-bme280 — temperature, humidity, pressure (I2C). Pins: VCC GND SCL SDA. Power: 3V3 only. Readings: temperature_c humidity_pct pressure_hpa
-ssd1306-oled-i2c — 0.96 inch OLED display (I2C). Pins: GND VCC SCL SDA. Power: 3V3. Use it in "display".
-hc-sr04 — ultrasonic distance sensor. Pins: VCC Trig Echo GND. Power: VIN. Echo is a 5 V signal: see WIRING RULES. Readings: distance_cm
-soil-moisture-capacitive — soil moisture sensor (analog). Pins: GND VCC AOUT. Power: 3V3. AOUT goes to an analog input. Readings: moisture_pct moisture_mv
-hx711 — load-cell amplifier. Pins: GND DT SCK VCC E+ E- A- A+. Power: 3V3. Readings: weight_g raw. Actions: tare
-load-cell-4wire — 4-wire load cell. Pins: E+ E- A+ A-. Connect each to the hx711 pin with the same name.
-sg90 — micro servo. Pins: GND VCC SIG. Power: VIN. Actions: set_angle {"deg": 0..180}
-active-buzzer — beeper. Default variant "bare-5v": pins POS NEG (POS to a signal pin, NEG to GND). Variant "module-low-trigger" (3-pin board): pins VCC IO GND, power 3V3. Actions: on off beep {"on_ms","off_ms","count"} mute {"for_s"}
-push-button — pins A B. A to a signal pin, B to GND. Readings: pressed (1 or 0)
-led-5mm — LED. Pins: A (long leg, +) K (short leg, -). Variants: red yellow green blue-white. Actions: on off blink {"on_ms","off_ms","count"}
-resistor — pins 1 2. Must have "value", for example "220R", "2.2k", "4.7k".
+active-buzzer — Active buzzer. Pins: POS NEG. Power: 3V3. Actions: on off beep {"count","off_ms","on_ms"} mute {"for_s"}. Variant "module-low-trigger": pins VCC IO GND.
+bme280 — BME280 temperature, humidity and pressure sensor module. Pins: VCC GND SCL SDA CSB SDO. Power: 3V3. Readings: temperature_c humidity_pct pressure_hpa. Variant "gy-4pin-5v": pins VCC GND SCL SDA.
+capacitor-electrolytic — Capacitor, aluminium electrolytic, radial, polarised. Pins: + -. Must have "value", for example "220R", "4.7k" or "100uF".
+hc-sr04 — HC-SR04 ultrasonic distance sensor. Pins: VCC Trig Echo GND. Power: VIN. Readings: distance_cm.
+hx711 — HX711 load-cell amplifier module. Pins: GND DT SCK VCC E+ E- A- A+ B- B+. Power: 3V3. Readings: raw weight_g. Actions: tare. Variant "sparkfun-red": pins VDD VCC DT SCK GND E+ E- A- A+ SHIELD.
+led-5mm — LED, 5 mm (or 3 mm) through-hole. Pins: A K. Actions: on off blink {"count","off_ms","on_ms"}. Variants: red yellow green blue-white.
+load-cell-4wire — Load cell, 4-wire. Pins: E+ E- A+ A-.
+mpu6050-gy521 — MPU-6050 six-axis accelerometer and gyroscope, GY-521 breakout. Pins: VCC GND SCL SDA XDA XCL AD0 INT. Power: 3V3. Readings: accel_x_g accel_y_g accel_z_g gyro_x_dps gyro_y_dps gyro_z_dps temperature_c.
+potentiometer-10k — Potentiometer, 10 kilohm linear (B10K), three terminals. Pins: 1 2 3. Readings: position_mv position_pct.
+push-button — Push button (tactile switch, 6 mm). Pins: A B. Readings: pressed.
+resistor — Resistor, through-hole, 1/4 W. Pins: 1 2. Must have "value", for example "220R", "4.7k" or "100uF".
+sg90 — SG90 micro servo (9 g). Pins: GND VCC SIG. Power: VIN. Actions: set_angle {"deg"} release.
+soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC AOUT. Power: 3V3. Readings: moisture_mv moisture_pct.
+ssd1306-oled-i2c — SSD1306 OLED display, 0.96 inch, 128x64, I2C. Pins: GND VCC SCL SDA. Power: 3V3. Actions: show clear. Use it in "display".
 END PARTS
 
 If my project needs a part that is not in this list, still include it: use "part": "unknown" and add "unknown": {"description": "...", "markings": ["text printed on it"], "pins": ["its pin labels"]}. Do not leave it out and do not swap in a different part. IGOR will identify or import it.

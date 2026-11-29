@@ -1,0 +1,84 @@
+/**
+ * The IGOR prompt generator (spec connect, Requirement 14). Pure and deterministic:
+ * the same library and board profile give the same text. The fixed wording lives in
+ * `igor-prompt-text.ts`; this file writes the board pin lists and the part list from
+ * the data. `scripts/gen-igor-prompt.ts` writes the result into docs/igor-prompt.md.
+ */
+import type { IGORBoardProfile, IGORPartCard, Library } from "../parts";
+import { BOARD_RULES_TAIL, HEAD, PARTS_HEADER, POWER_LINE, TAIL } from "./igor-prompt-text";
+
+/** Natural order for labels: D4 before D13, plain names after, in profile order. */
+function labelOrder(labels: readonly string[], profileOrder: readonly string[]): string[] {
+  const num = (l: string): number => (/^D\d+$/.test(l) ? Number(l.slice(1)) : Number.POSITIVE_INFINITY);
+  const idx = (l: string): number => profileOrder.indexOf(l);
+  return [...labels].sort((a, b) => num(a) - num(b) || idx(a) - idx(b));
+}
+
+function boardLines(profile: IGORBoardProfile): string {
+  const order = profile.pins.map((p) => p.label);
+  const gpio = profile.pins.filter((p) => p.kind === "gpio" || p.gpio !== null);
+  const signal = labelOrder(gpio.filter((p) => p.class === "safe").map((p) => p.label), order);
+  const analog = labelOrder(profile.planner.analog_pins, order);
+  const inputOnly = labelOrder(
+    gpio.filter((p) => p.roles.length > 0 && !p.roles.includes("digital-out") && analog.includes(p.label)).map((p) => p.label),
+    order,
+  );
+  const sda = profile.pins.find((p) => p.roles.includes("i2c-sda"))?.label;
+  const scl = profile.pins.find((p) => p.roles.includes("i2c-scl"))?.label;
+  const never = profile.pins.filter((p) => p.class === "never").map((p) => p.label);
+  const avoid = profile.pins.filter((p) => p.class === "avoid").map((p) => p.label);
+  const lines = [
+    `Always "board": "${profile.id}" (${profile.identity.name}). Its pins work at 3.3 V only.`,
+    BOARD_RULES_TAIL.trimEnd(),
+    `- Signal pins you may use: ${signal.join(" ")}`,
+    `- Analog inputs only: ${analog.join(" ")}${inputOnly.length > 0 ? `   (${inputOnly.join(" ")} are input-only)` : ""}`,
+  ];
+  if (sda !== undefined && scl !== undefined) {
+    lines.push(`- I2C: SDA on ${sda}, SCL on ${scl}. Several I2C parts share these two pins.`);
+  }
+  lines.push(POWER_LINE.trimEnd(), `- Never use: ${[...never, ...avoid].join(" ")}`);
+  return lines.join("\n") + "\n\n";
+}
+
+function railWord(rail: string): string | null {
+  if (rail === "3V3") return "3V3";
+  if (rail === "5V") return "VIN";
+  return null;
+}
+
+function partLine(card: IGORPartCard): string {
+  const variants = card.variants ?? [];
+  const defaultVariant = variants.find((v) => v.default === true) ?? variants[0];
+  const pinIds = (v: { pin_order?: string[]; pins?: { id: string }[] } | undefined): string[] =>
+    v?.pins !== undefined ? v.pins.map((p) => p.id) : (v?.pin_order ?? card.pins.map((p) => p.id));
+  const parts: string[] = [`${card.id} — ${card.identity.name}.`];
+  parts.push(`Pins: ${pinIds(defaultVariant).join(" ")}.`);
+  const rail = card.electrical.supply === null ? null : railWord(card.electrical.supply.recommended_rail);
+  if (rail !== null) parts.push(`Power: ${rail}.`);
+  const readings = card.runtime.readings.map((r) => r.id);
+  if (readings.length > 0) parts.push(`Readings: ${readings.join(" ")}.`);
+  const actions = card.runtime.actions.map((a) => {
+    const params = a.params === undefined ? "" : ` {${Object.keys(a.params).map((k) => `"${k}"`).join(",")}}`;
+    return `${a.id}${params}`;
+  });
+  if (actions.length > 0) parts.push(`Actions: ${actions.join(" ")}.`);
+  const changed = variants.filter((v) => v !== defaultVariant && v.pins !== undefined);
+  for (const v of changed) parts.push(`Variant "${v.id}": pins ${pinIds(v).join(" ")}.`);
+  const plain = variants.filter((v) => v !== defaultVariant && v.pins === undefined);
+  if (plain.length > 1) parts.push(`Variants: ${[defaultVariant, ...plain].filter((v) => v !== undefined).map((v) => v.id).join(" ")}.`);
+  if (card.identity.category === "display") parts.push(`Use it in "display".`);
+  if (card.kind === "passive" && card.identity.category === "passive") parts.push(`Must have "value", for example "220R", "4.7k" or "100uF".`);
+  return parts.join(" ");
+}
+
+/** The whole prompt: the text inside the code block of docs/igor-prompt.md. */
+export function igorPrompt(library: Library, profile: IGORBoardProfile): string {
+  const ids = [...library.partCards.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const lines = ids.map((id) => partLine((library.partCards.get(id) as { card: IGORPartCard }).card));
+  return HEAD + boardLines(profile) + PARTS_HEADER + lines.join("\n") + "\n" + TAIL;
+}
+
+/** The word count the size test applies: whitespace-separated tokens. */
+export function wordCount(text: string): number {
+  return text.split(/\s+/).filter((w) => w !== "").length;
+}

@@ -136,32 +136,32 @@ Conventions that apply to every task:
     - _Requirements: 2.8_
 
 - [ ] 5. Tool registry, IGOR prompt generator, schema-valid and deterministic results
-  - [ ] 5.1 Implement the tool registry
+  - [x] 5.1 Implement the tool registry
     - Files: `src/connect/registry.ts`, `src/connect/registry.test.ts`.
     - Exports: `interface ToolDef { name: ToolName; description: string; input: object; output: object; handler(input: unknown, lib: Library, profile: IGORBoardProfile, ctx: ConnectContext): ResultEnvelope<unknown>; registered(): boolean }`; `TOOLS: readonly ToolDef[]` in a fixed order; `registeredTools(): ToolDef[]`. Each handler wraps its tool with `validateInput`, so none throws. `create_build.registered()` is `hasPlanBuild()`. The deferred tools are not in `TOOLS`. Descriptions are plain sentences.
     - Tests: names match the set `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build` (when available), `pin_sync_check`; none of `identify_part`, `import_part`, `get_build`; every `ToolDef` has input and output schemas; handler never throws on `undefined`.
     - _Requirements: 3.1, 8.1, 8.2, 11.3, 18.1, 18.2, 18.3, 18.5, 18.6, 18.7_
 
-  - [ ] 5.2 Implement `igorPrompt`, the rewrite script and the stale and size tests
+  - [x] 5.2 Implement `igorPrompt`, the rewrite script and the stale and size tests
     - Files: `src/connect/igor-prompt.ts`, `scripts/gen-igor-prompt.ts`, `src/connect/igor-prompt.test.ts`, and `docs/igor-prompt.md` (regenerated only if the generator output differs).
     - Read `docs/igor-prompt.md`, `src/render/igor-prompt.ts` and `app/start/prompt-source.ts` first; record in the log which file the home page reads. Do not change them unless the page does not read the committed file.
     - Export: `igorPrompt(library: Library, profile: IGORBoardProfile): string`, pure and deterministic, producing the text between the `PARTS` and `END PARTS` markers and the pin lists, and keeping the rest of the committed file as the template (a template constant or the committed text passed in as an argument; handlers and generator do no file I/O, only the script does).
     - Tests: same input gives the same text; committed `docs/igor-prompt.md` equals the generated text for the real `data/` (stale test); at most 1 300 words; `docs/igor-prompt.md` exists; `prompt-source.ts` still reads the committed file.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7_
 
-  - [ ] 5.3 Write property test for schema-valid results (Property 2, C1)
+  - [x] 5.3 Write property test for schema-valid results (Property 2, C1)
     - File: `tests/property/c1-schema-valid-results.property.test.ts`, with schema-shaped arbitraries in `tests/property/arbitraries/mcp-inputs.ts`.
     - **Property 2: Schema-valid results, on valid and on garbage input**
     - For every registered tool: inputs built from the tool's input shape (valid plans, cards, ids, queries, sources) and garbage (`fc.anything()` after a JSON round trip, `null`, arrays, deep nesting, 100 000-character strings, `NaN` and `Infinity` turned to `null` by JSON). Assert no throw and the envelope validates against that tool's output schema (Ajv 2020). At least 500 runs per tool; assert `numRuns` is at least 500. Add a mutated-valid-input arbitrary so the schema-error path is exercised with near-valid input.
     - **Validates: Requirements 3.5, 3.6, 3.7, 3.8, 11.3**
 
-  - [ ] 5.4 Write property test for determinism and purity at handler level (Property 3, C2, first half)
+  - [x] 5.4 Write property test for determinism and purity at handler level (Property 3, C2, first half)
     - File: `tests/property/c2-deterministic-transport-parity.property.test.ts` (the transport-parity half is added in task 6.5).
     - **Property 3: Deterministic and transport-independent**
     - For every registered tool, deep-freeze the input, library and profile, call the handler twice, and assert deep-equal outputs including array order. A mutation throws in strict mode. Cover example plans and `arbPlan` plans. At least 100 cases per tool.
     - **Validates: Requirements 10.1, 10.2, 10.4, 10.5**
 
-  - [ ] 5.5 Append the `docs/kiro-log.md` entry for group 5
+  - [x] 5.5 Append the `docs/kiro-log.md` entry for group 5
     - File: `docs/kiro-log.md`. Record any counterexample from C1 or C2 with shrunk input and fix.
     - _Requirements: 3.8, 10.4_
 
