@@ -949,6 +949,39 @@
               "type": "null"
             }
           ]
+        },
+        "purpose": {
+          "enum": [
+            "essential",
+            "labels",
+            "confirm",
+            "troubleshooting"
+          ]
+        },
+        "required": {
+          "description": "True for a check the person must do on the stage page: an unpowered meter check of the stage's minimal set that still catches every damaging fault before power (purpose essential), the stage's label check (labels), or the stage's check with power or self-test (confirm). False for a check offered only when something is not working (troubleshooting).",
+          "type": "boolean"
+        },
+        "troubleshoot": {
+          "description": "On a powered or self-test gate: the troubleshooting gates to offer when it fails, most likely first (faults no required check has ruled out count first), each with how many of the stage's faults it would explain.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "gate",
+              "explains"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "gate": {
+                "type": "string"
+              },
+              "explains": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
         }
       }
     }

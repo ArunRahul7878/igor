@@ -1479,7 +1479,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "board-short:3V3@S1",
@@ -1624,7 +1626,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "board-short:3V3@S2",
@@ -1769,7 +1773,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "board-short:3V3@S3",
@@ -1914,7 +1920,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "board-short:3V3@S4",
@@ -2161,7 +2169,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "board-short:3V3@S4a",
@@ -2408,7 +2418,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:BZ1:not-shorted",
@@ -2443,7 +2455,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:LED1:polarity",
@@ -2489,7 +2503,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:R1:value",
@@ -2529,7 +2545,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:SW1:closed-when-pressed",
@@ -2573,7 +2591,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:SW1:open-when-released",
@@ -2669,7 +2689,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:U1:output-in-air",
@@ -2722,7 +2744,19 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 4,
+          "gate": "board-short:3V3@S4"
+        },
+        {
+          "explains": 2,
+          "gate": "supply-ground:U1.VCC"
+        }
+      ]
     },
     {
       "id": "feeder:A:L+",
@@ -2861,7 +2895,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "feeder:A:L-",
@@ -3100,7 +3136,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "gnd-cont:BZ1.GND:GND",
@@ -3450,7 +3488,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "gnd-cont:LED1.K:GND",
@@ -3902,7 +3942,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "gnd-cont:SW1.B:GND",
@@ -4328,7 +4370,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "gnd-cont:U1.GND:GND",
@@ -4662,7 +4706,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "imported-out-v:U1.AOUT:D34",
@@ -4705,7 +4751,19 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 4,
+          "gate": "board-short:3V3@S4"
+        },
+        {
+          "explains": 2,
+          "gate": "supply-ground:U1.VCC"
+        }
+      ]
     },
     {
       "id": "imported-supply-ground:BZ1.VCC",
@@ -4738,7 +4796,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "imported-supply-ground:U1.VCC",
@@ -4771,7 +4831,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "label-confirm:BZ1",
@@ -4800,7 +4862,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "label-confirm:LED1",
@@ -4829,7 +4893,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "label-confirm:R1",
@@ -4858,7 +4924,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "label-confirm:SW1",
@@ -4887,7 +4955,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "label-confirm:U1",
@@ -4916,7 +4986,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "polarity:LED1",
@@ -4959,7 +5031,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "rail-cont:BZ1.VCC:3V3",
@@ -5510,7 +5584,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "rail-cont:U1.VCC:3V3",
@@ -5943,7 +6019,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "rail-none:BZ1.VCC:5V",
@@ -5987,7 +6065,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "rail-none:U1.VCC:5V",
@@ -6031,7 +6111,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "resistor:R1",
@@ -6137,7 +6219,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "selftest:BZ1",
@@ -6197,7 +6281,27 @@
           "user_confirms": true
         },
         "via_host": false
-      }
+      },
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 5,
+          "gate": "gnd-cont:BZ1.GND:GND"
+        },
+        {
+          "explains": 4,
+          "gate": "sig-none:BZ1.IO:D25:3V3"
+        },
+        {
+          "explains": 2,
+          "gate": "board-short:3V3@S1"
+        },
+        {
+          "explains": 2,
+          "gate": "supply-ground:BZ1.VCC"
+        }
+      ]
     },
     {
       "id": "selftest:LED1",
@@ -6257,7 +6361,15 @@
           "user_confirms": true
         },
         "via_host": false
-      }
+      },
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 2,
+          "gate": "resistor:R1"
+        }
+      ]
     },
     {
       "id": "selftest:SW1",
@@ -6314,7 +6426,23 @@
           "idle_level": 1
         },
         "via_host": false
-      }
+      },
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 8,
+          "gate": "gnd-cont:SW1.B:GND"
+        },
+        {
+          "explains": 7,
+          "gate": "sig-cont:SW1.A:D27"
+        },
+        {
+          "explains": 2,
+          "gate": "card:SW1:open-when-released"
+        }
+      ]
     },
     {
       "id": "selftest:U1",
@@ -6378,7 +6506,27 @@
           "wet_drop_min_mv": 400
         },
         "via_host": false
-      }
+      },
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 4,
+          "gate": "board-short:3V3@S4"
+        },
+        {
+          "explains": 4,
+          "gate": "board-short:3V3@S4a"
+        },
+        {
+          "explains": 2,
+          "gate": "sig-none:U1.AOUT:D34:3V3"
+        },
+        {
+          "explains": 2,
+          "gate": "supply-ground:U1.VCC"
+        }
+      ]
     },
     {
       "id": "sig-cont:BZ1.IO:D25",
@@ -6697,7 +6845,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "sig-cont:R1.1:D26",
@@ -7136,7 +7286,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "sig-cont:SW1.A:D27",
@@ -7343,7 +7495,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-cont:U1.AOUT:D34",
@@ -7560,7 +7714,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "sig-none:BZ1.IO:D25:3V3",
@@ -7708,7 +7864,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:BZ1.IO:D25:5V",
@@ -7752,7 +7910,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:R1.1:D26:3V3",
@@ -7796,7 +7956,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:R1.1:D26:5V",
@@ -7840,7 +8002,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:SW1.A:D27:3V3",
@@ -7884,7 +8048,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:SW1.A:D27:5V",
@@ -7928,7 +8094,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:U1.AOUT:D34:3V3",
@@ -8025,7 +8193,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:U1.AOUT:D34:5V",
@@ -8069,7 +8239,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "supply-ground:BZ1.VCC",
@@ -8240,7 +8412,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "supply-ground:U1.VCC",
@@ -8461,7 +8635,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "wire-cont:LED1.A:R1.2",
@@ -8710,7 +8886,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     }
   ],
   "omitted_gates": [],

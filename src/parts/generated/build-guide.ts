@@ -210,6 +210,18 @@ protects_against: (string[] | null)
 if_fail: FailureHint[]
 fault_signature: FaultEntry[]
 self_test: (SelfTest | null)
+purpose?: ("essential" | "labels" | "confirm" | "troubleshooting")
+/**
+ * True for a check the person must do on the stage page: an unpowered meter check of the stage's minimal set that still catches every damaging fault before power (purpose essential), the stage's label check (labels), or the stage's check with power or self-test (confirm). False for a check offered only when something is not working (troubleshooting).
+ */
+required?: boolean
+/**
+ * On a powered or self-test gate: the troubleshooting gates to offer when it fails, most likely first (faults no required check has ruled out count first), each with how many of the stage's faults it would explain.
+ */
+troubleshoot?: {
+gate: string
+explains: number
+}[]
 }
 /**
  * A probe on the part's body or a named spot that is not a hole.

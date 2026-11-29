@@ -31,6 +31,7 @@ import { enumerateFaults } from "./faults/enumerate";
 import type { Fault } from "./faults/enumerate";
 import { FaultBench, buildSignatures } from "./faults/signature";
 import { checkGuideCoverage } from "./faults/coverage";
+import { markEssential } from "./faults/essential";
 import { confirmLabelsText, partText, wireText, wordsFor } from "./words";
 import type { Words } from "./words";
 
@@ -112,6 +113,12 @@ export function planGuideParts(resolved: ResolvedPlan, check: CheckResult): { va
   const signed = buildSignatures(placed.reads, faultsByStage, bench, words.faults);
   const covered = checkGuideCoverage(signed, faultsByStage, { resolved, placements, elements, bench, words: words.faults });
   if ("blocker" in covered) return covered;
+  // Essential checks: a minimal set of protecting gates is required, the rest are for troubleshooting.
+  const allFaults = [...faultsByStage.values()].flat();
+  const marked = markEssential(covered.reads, allFaults, { resolved, elements, bench });
+  const markedById = new Map(marked.map((r) => [r.gate.id, r] as const));
+  covered.reads = marked;
+  covered.added = covered.added.map((r) => markedById.get(r.gate.id) ?? r);
 
   // Slot every gate (with its signature) back into its stage, the added ones after the last wire.
   const byId = new Map(covered.reads.map((r) => [r.gate.id, r.gate] as const));

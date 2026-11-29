@@ -1348,7 +1348,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "board-short:5V@S1",
@@ -1443,7 +1445,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "board-short:5V@S2",
@@ -1638,7 +1642,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:LED1:polarity",
@@ -1684,7 +1690,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:R1:value",
@@ -1724,7 +1732,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:R2:value",
@@ -1764,7 +1774,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:R3:value",
@@ -1804,7 +1816,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:U1:supply-not-shorted",
@@ -1840,7 +1854,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "card:U1:supply-voltage",
@@ -1888,7 +1904,39 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 14,
+          "gate": "resistor:R2"
+        },
+        {
+          "explains": 13,
+          "gate": "gnd-cont:R2.2:GND"
+        },
+        {
+          "explains": 10,
+          "gate": "resistor:R1"
+        },
+        {
+          "explains": 4,
+          "gate": "board-short:5V@S2"
+        },
+        {
+          "explains": 4,
+          "gate": "sig-none:R1.2:D19:5V"
+        },
+        {
+          "explains": 4,
+          "gate": "sig-none:U1.Trig:D18:5V"
+        },
+        {
+          "explains": 4,
+          "gate": "supply-ground:U1.VCC"
+        }
+      ]
     },
     {
       "id": "divider-tap:R2",
@@ -2834,7 +2882,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "feeder:A:L+",
@@ -2973,7 +3023,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "feeder:A:L-",
@@ -3212,7 +3264,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "gnd-cont:LED1.K:GND",
@@ -3664,7 +3718,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "gnd-cont:R2.2:GND",
@@ -4218,7 +4274,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "gnd-cont:U1.GND:GND",
@@ -4822,7 +4880,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "imported-supply-ground:U1.VCC",
@@ -4855,7 +4915,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "label-confirm:LED1",
@@ -4884,7 +4946,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "label-confirm:R1",
@@ -4913,7 +4977,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "label-confirm:R2",
@@ -4942,7 +5008,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "label-confirm:R3",
@@ -4971,7 +5039,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "label-confirm:U1",
@@ -5000,7 +5070,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "labels",
+      "required": true
     },
     {
       "id": "polarity:LED1",
@@ -5043,7 +5115,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "rail-cont:U1.VCC:5V",
@@ -5898,7 +5972,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "rail-none:U1.VCC:3V3",
@@ -5942,7 +6018,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "resistor:R1",
@@ -6262,7 +6340,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "resistor:R2",
@@ -6686,7 +6766,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "resistor:R3",
@@ -6792,7 +6874,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "selftest:LED1",
@@ -6852,7 +6936,15 @@
           "user_confirms": true
         },
         "via_host": false
-      }
+      },
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 2,
+          "gate": "resistor:R3"
+        }
+      ]
     },
     {
       "id": "selftest:U1",
@@ -6914,7 +7006,39 @@
           "min_valid_of_repeats": 3
         },
         "via_host": false
-      }
+      },
+      "purpose": "confirm",
+      "required": true,
+      "troubleshoot": [
+        {
+          "explains": 14,
+          "gate": "resistor:R2"
+        },
+        {
+          "explains": 13,
+          "gate": "gnd-cont:R2.2:GND"
+        },
+        {
+          "explains": 10,
+          "gate": "resistor:R1"
+        },
+        {
+          "explains": 4,
+          "gate": "board-short:5V@S2"
+        },
+        {
+          "explains": 4,
+          "gate": "sig-none:R1.2:D19:5V"
+        },
+        {
+          "explains": 4,
+          "gate": "sig-none:U1.Trig:D18:5V"
+        },
+        {
+          "explains": 4,
+          "gate": "supply-ground:U1.VCC"
+        }
+      ]
     },
     {
       "id": "sig-cont:R1.2:D19",
@@ -7713,7 +7837,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "sig-cont:R3.1:D23",
@@ -8126,7 +8252,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "sig-cont:U1.Trig:D18",
@@ -8771,7 +8899,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "sig-none:R1.2:D19:3V3",
@@ -8815,7 +8945,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:R1.2:D19:5V",
@@ -8962,7 +9094,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:R3.1:D23:3V3",
@@ -9006,7 +9140,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:R3.1:D23:5V",
@@ -9050,7 +9186,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:U1.Trig:D18:3V3",
@@ -9094,7 +9232,9 @@
         }
       ],
       "fault_signature": [],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "sig-none:U1.Trig:D18:5V",
@@ -9242,7 +9382,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "supply-ground:U1.VCC",
@@ -9489,7 +9631,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "wire-cont:LED1.A:R3.2",
@@ -9738,7 +9882,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "wire-cont:R1.1:U1.Echo",
@@ -9987,7 +10133,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "wire-cont:R1.2:R2.1",
@@ -10340,7 +10488,9 @@
           }
         }
       ],
-      "self_test": null
+      "self_test": null,
+      "purpose": "essential",
+      "required": true
     }
   ],
   "omitted_gates": [],

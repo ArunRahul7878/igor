@@ -27,6 +27,9 @@ const guide: IGORBuildGuide = {
   omitted_gates: [],
   gates: [
     {
+      troubleshoot: [],
+      purpose: "essential",
+      required: true,
       self_test: null,
       fault_signature: [
         { fix: "Unplug USB. Move W01 back.", sentence: "W01 is missing.", id: "missing:W01", rank: 0, kind: "missing-wire", suspect: { wire: "W01" } },
