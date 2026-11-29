@@ -1,0 +1,147 @@
+/**
+ * Shape of a guided build as the screen guide reads it.
+ *
+ * Today the only guide is a hand-authored fixture
+ * (`src/render/fixtures/blink-button-guide.ts`). The planner (spec 3) is meant
+ * to produce this same shape from a plan, and then the fixture goes away.
+ *
+ * Shape: build -> stages -> items (steps and gates, in build order) -> fault signatures.
+ * The physical layout (where each part leg and wire end goes) lives on the
+ * steps, so the drawing is derived from the steps and can never disagree with them.
+ *
+ * Pure types and data. No electrical numbers here: expected readings come from
+ * the rule check's gates (`ruleGate`) or from a part card, never typed in.
+ */
+import type { IGORPlan } from "../parts";
+
+/** A breadboard hole id, for example `B.e5` or `B.R-18`. See `breadboard/geometry.ts`. */
+export type HoleId = string;
+
+/** Net name every wire end and part leg sits on. Used to prove no strip mixes two nets. */
+export type NetName = string;
+
+export interface DevkitPlacement {
+  /** Board profile id; its headers give the pin labels and order. */
+  board: string;
+  /** Hole of each header's first pin (antenna end). Later pins go one row further each. */
+  headers: { header: string; firstHole: HoleId }[];
+  /** Which end of the rows the USB socket faces. */
+  usbEnd: "bottom" | "top";
+}
+
+export type WireColour = "red" | "orange" | "black" | "signal";
+
+export interface WirePlacement {
+  id: string;
+  from: HoleId;
+  to: HoleId;
+  colour: WireColour;
+  net: NetName;
+  /** Index into the fixed signal palette when `colour` is `signal`. */
+  signalIndex?: number;
+  /** Route through the centre channel instead of a direct arc. */
+  via?: "channel";
+}
+
+export interface LegPlacement {
+  /** Part pin id from the card, for example `A`, `K`, `1`. */
+  pin: string;
+  hole: HoleId;
+  net: NetName;
+}
+
+export interface PartPlacement {
+  /** Ref in the plan, for example `LED1`. */
+  ref: string;
+  /** Card id, for example `led-5mm`. */
+  part: string;
+  legs: LegPlacement[];
+}
+
+export type StepAction =
+  | { kind: "boards" }
+  | { kind: "devkit"; devkit: DevkitPlacement }
+  | { kind: "part"; part: PartPlacement }
+  | { kind: "wire"; wire: WirePlacement }
+  | { kind: "plug-usb" }
+  | { kind: "alive" };
+
+export interface Step {
+  type: "step";
+  id: string;
+  /** One plain instruction. */
+  text: string;
+  /** Optional second line: a tip or a reason. */
+  hint?: string;
+  action: StepAction;
+  /** Holes to name on the drawing for this step. */
+  callouts: HoleId[];
+}
+
+/** What a fault signature points at on the drawing. */
+export type Suspect =
+  | { kind: "wire"; id: string }
+  | { kind: "part"; ref: string }
+  | { kind: "rail"; hole: HoleId }
+  | { kind: "pin"; label: string };
+
+export interface FaultSignature {
+  id: string;
+  /** What the person sees on the meter, in their words. */
+  reading: string;
+  /** Likely cause and what to do. Either typed here (layout faults) or taken from a card. */
+  text?: string;
+  /** Take `likely` and `fix` from a card's meter check `if_fail` entry instead of `text`. */
+  fromCard?: { part: string; check: string; index: number };
+  suspect: Suspect;
+  /** The correct hole, shown on the drawing beside the suspect. */
+  shouldBe?: HoleId;
+}
+
+export type ProbeAt = { hole: HoleId } | { pin: string };
+
+export interface Gate {
+  type: "gate";
+  id: string;
+  title: string;
+  /** Unpowered gates come before the USB step. */
+  phase: "unpowered";
+  mode: "continuity" | "resistance";
+  red: ProbeAt;
+  black: ProbeAt;
+  /** Words for where each probe goes. */
+  redText: string;
+  blackText: string;
+  /**
+   * Where the expected reading comes from:
+   * - `rule`: the gate with this id in `checkPlan(plan).gates`;
+   * - `layout`: a fact of the breadboard layout itself (rails, strips).
+   */
+  expectFrom: { rule: string } | { layout: "continuity" | "no-continuity" };
+  /** Part ref whose card gives the tolerance shown with a resistance reading. */
+  toleranceFrom?: string;
+  why: string;
+  faults: FaultSignature[];
+}
+
+export type GuideItem = Step | Gate;
+
+export interface Stage {
+  id: string;
+  name: string;
+  items: GuideItem[];
+}
+
+export interface BuildGuide {
+  id: string;
+  title: string;
+  /** The plan this build realises. Its rule check gives the gate readings. */
+  plan: IGORPlan;
+  /** Set while the guide is a hand-made fixture rather than planner output. */
+  provenance: "hand-authored-fixture" | "planner";
+  /** One line about trust, shown on the page. */
+  trustNote: string;
+  stages: Stage[];
+  /** Behaviour shown in the final "it's alive" moment. */
+  alive: { blinkMs: number; buttonRef: string; ledRef: string; whilePressed: "on" };
+}

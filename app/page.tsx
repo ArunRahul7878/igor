@@ -9,8 +9,17 @@ export default function Home() {
         you what will fail before you touch a wire. Rules decide; the AI only reads and talks.
       </p>
       <Link
-        href="/check"
+        href="/build/preview"
         className="mt-8 flex min-h-16 items-center justify-center rounded-md bg-[#e8b44a] px-6 text-xl font-bold text-[#14110a]"
+      >
+        See a guided build
+      </Link>
+      <p className="mt-2 text-sm text-[#a9aca4]">
+        Blink + button on an ESP32, one wire at a time, with a meter check before power.
+      </p>
+      <Link
+        href="/check"
+        className="mt-4 flex min-h-14 items-center justify-center rounded-md border border-[#e8b44a] px-6 text-lg font-semibold text-[#e8b44a]"
       >
         Check a plan
       </Link>

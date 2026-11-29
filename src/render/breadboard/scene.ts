@@ -1,0 +1,265 @@
+/**
+ * Scene model for the step player. Pure: turns a BuildGuide and a screen index
+ * into what to draw (placed, current, absent) and where the camera looks.
+ */
+import type { IGORBoardProfile } from "../../parts";
+import type {
+  BuildGuide,
+  DevkitPlacement,
+  Gate,
+  GuideItem,
+  PartPlacement,
+  ProbeAt,
+  Step,
+  Suspect,
+  WirePlacement,
+} from "../guide";
+import { placeDevkit, pinNet } from "./devkit";
+import type { PlacedPin } from "./devkit";
+import {
+  boundsOf,
+  CHANNEL_X,
+  holeXY,
+  PITCH,
+  parseHole,
+  sceneBox,
+  stripOf,
+  boardOriginX,
+} from "./geometry";
+import type { Box, Point } from "./geometry";
+
+export interface Screen {
+  index: number;
+  item: GuideItem;
+  stageIndex: number;
+  stageCount: number;
+  stageName: string;
+  /** True for every screen before the USB step: the "USB stays unplugged" marker. */
+  usbUnplugged: boolean;
+}
+
+export function flattenGuide(guide: BuildGuide): Screen[] {
+  const screens: Screen[] = [];
+  let unplugged = true;
+  guide.stages.forEach((stage, stageIndex) => {
+    for (const item of stage.items) {
+      if (item.type === "step" && item.action.kind === "plug-usb") unplugged = false;
+      screens.push({
+        index: screens.length,
+        item,
+        stageIndex,
+        stageCount: guide.stages.length,
+        stageName: stage.name,
+        usbUnplugged: unplugged,
+      });
+    }
+  });
+  return screens;
+}
+
+export interface SceneState {
+  boards: boolean;
+  devkit: DevkitPlacement | null;
+  parts: PartPlacement[];
+  wires: WirePlacement[];
+  usbPlugged: boolean;
+  alive: boolean;
+  /** What this screen adds, drawn bold. */
+  current: { kind: "boards" } | { kind: "devkit" } | { kind: "part"; ref: string } | { kind: "wire"; id: string } | { kind: "usb" } | null;
+}
+
+/** Everything placed up to and including `screenIndex`. */
+export function sceneAt(screens: readonly Screen[], screenIndex: number): SceneState {
+  const s: SceneState = {
+    boards: false,
+    devkit: null,
+    parts: [],
+    wires: [],
+    usbPlugged: false,
+    alive: false,
+    current: null,
+  };
+  for (const screen of screens.slice(0, screenIndex + 1)) {
+    const isCurrent = screen.index === screenIndex;
+    if (screen.item.type !== "step") continue;
+    const a = screen.item.action;
+    switch (a.kind) {
+      case "boards":
+        s.boards = true;
+        if (isCurrent) s.current = { kind: "boards" };
+        break;
+      case "devkit":
+        s.boards = true;
+        s.devkit = a.devkit;
+        if (isCurrent) s.current = { kind: "devkit" };
+        break;
+      case "part":
+        s.parts.push(a.part);
+        if (isCurrent) s.current = { kind: "part", ref: a.part.ref };
+        break;
+      case "wire":
+        s.wires.push(a.wire);
+        if (isCurrent) s.current = { kind: "wire", id: a.wire.id };
+        break;
+      case "plug-usb":
+        s.usbPlugged = true;
+        if (isCurrent) s.current = { kind: "usb" };
+        break;
+      case "alive":
+        s.usbPlugged = true;
+        s.alive = true;
+        break;
+    }
+  }
+  return s;
+}
+
+/** Every step action in the guide, in order. */
+export function allSteps(guide: BuildGuide): Step[] {
+  return guide.stages.flatMap((st) => st.items.filter((i): i is Step => i.type === "step"));
+}
+
+export function allGates(guide: BuildGuide): Gate[] {
+  return guide.stages.flatMap((st) => st.items.filter((i): i is Gate => i.type === "gate"));
+}
+
+export function guideDevkit(guide: BuildGuide): DevkitPlacement | null {
+  for (const s of allSteps(guide)) if (s.action.kind === "devkit") return s.action.devkit;
+  return null;
+}
+
+export function guideParts(guide: BuildGuide): PartPlacement[] {
+  return allSteps(guide).flatMap((s) => (s.action.kind === "part" ? [s.action.part] : []));
+}
+
+export function guideWires(guide: BuildGuide): WirePlacement[] {
+  return allSteps(guide).flatMap((s) => (s.action.kind === "wire" ? [s.action.wire] : []));
+}
+
+/** Hole a probe touches. */
+export function probeHole(probe: ProbeAt, pins: readonly PlacedPin[]): string | null {
+  if ("hole" in probe) return parseHole(probe.hole) === null ? null : probe.hole;
+  return pins.find((p) => p.id === probe.pin)?.hole ?? null;
+}
+
+/** Points of a wire's path: direct, or down the centre channel. */
+export function wirePath(w: WirePlacement): Point[] {
+  const a = holeXY(w.from);
+  const b = holeXY(w.to);
+  if (w.via !== "channel") return [a, b];
+  const ha = parseHole(w.from);
+  const board = ha === null ? "A" : ha.board;
+  const cx = boardOriginX(board) + CHANNEL_X * PITCH;
+  // Leave the channel a little before the far end's row, so the wire does not
+  // run under a part that straddles the channel on that row.
+  const dir = b.y >= a.y ? 1 : -1;
+  return [a, { x: cx, y: a.y }, { x: cx, y: b.y - dir * 1.4 * PITCH }, b];
+}
+
+/** Points that matter for a suspect, for focus and highlight. */
+export function suspectPoints(
+  suspect: Suspect,
+  guide: BuildGuide,
+  pins: readonly PlacedPin[],
+): Point[] {
+  switch (suspect.kind) {
+    case "wire": {
+      const w = guideWires(guide).find((x) => x.id === suspect.id);
+      return w === undefined ? [] : wirePath(w);
+    }
+    case "part": {
+      const p = guideParts(guide).find((x) => x.ref === suspect.ref);
+      return p === undefined ? [] : p.legs.map((l) => holeXY(l.hole));
+    }
+    case "rail":
+      return [holeXY(suspect.hole)];
+    case "pin": {
+      const p = pins.find((x) => x.id === suspect.label);
+      return p === undefined ? [] : [holeXY(p.hole)];
+    }
+  }
+}
+
+/** Box the camera should frame for a screen (and an optional fault being shown). */
+export function focusBox(
+  guide: BuildGuide,
+  screen: Screen,
+  pins: readonly PlacedPin[],
+  faultIndex: number | null,
+): Box {
+  const pad = 2.5 * PITCH;
+  const item = screen.item;
+  if (item.type === "gate") {
+    const pts: Point[] = [];
+    for (const pr of [item.red, item.black]) {
+      const h = probeHole(pr, pins);
+      if (h !== null) pts.push(holeXY(h));
+    }
+    if (faultIndex !== null) {
+      const f = item.faults[faultIndex];
+      if (f !== undefined) {
+        pts.push(...suspectPoints(f.suspect, guide, pins));
+        if (f.shouldBe !== undefined) pts.push(holeXY(f.shouldBe));
+      }
+    }
+    return boundsOf(pts, pad);
+  }
+  const a = item.action;
+  switch (a.kind) {
+    case "boards":
+    case "devkit":
+    case "alive":
+      return sceneBox();
+    case "plug-usb": {
+      const pts = pins.map((p) => holeXY(p.hole));
+      return boundsOf(pts, 4 * PITCH);
+    }
+    case "part":
+      return boundsOf([...a.part.legs.map((l) => holeXY(l.hole)), ...item.callouts.map(holeXY)], pad);
+    case "wire":
+      return boundsOf(wirePath(a.wire), pad);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Nets on the layout (for tests and for the "which strip" logic)
+// ---------------------------------------------------------------------------
+
+export interface StripUse {
+  strip: string;
+  /** What sits in this strip and the net each says it is on. */
+  members: { what: string; net: string }[];
+}
+
+/** Every strip the guide touches and what sits in it. */
+export function stripUses(guide: BuildGuide, profile: IGORBoardProfile): StripUse[] {
+  const map = new Map<string, StripUse>();
+  const add = (hole: string, what: string, net: string) => {
+    const strip = stripOf(hole);
+    let u = map.get(strip);
+    if (u === undefined) {
+      u = { strip, members: [] };
+      map.set(strip, u);
+    }
+    u.members.push({ what, net });
+  };
+  const dk = guideDevkit(guide);
+  if (dk !== null) {
+    for (const p of placeDevkit(profile, dk)) add(p.hole, `board.${p.id}`, pinNet(profile, p.label));
+  }
+  for (const part of guideParts(guide)) {
+    for (const leg of part.legs) add(leg.hole, `${part.ref}.${leg.pin}@${leg.hole}`, leg.net);
+  }
+  for (const w of guideWires(guide)) {
+    add(w.from, `${w.id}.from`, w.net);
+    add(w.to, `${w.id}.to`, w.net);
+  }
+  return [...map.values()].sort((a, b) => (a.strip < b.strip ? -1 : a.strip > b.strip ? 1 : 0));
+}
+
+/** Net of a hole per the layout, or null when nothing sits in its strip. */
+export function netOfHole(guide: BuildGuide, profile: IGORBoardProfile, hole: string): string | null {
+  const strip = stripOf(hole);
+  const u = stripUses(guide, profile).find((x) => x.strip === strip);
+  return u === undefined || u.members.length === 0 ? null : u.members[0].net;
+}

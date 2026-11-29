@@ -1,0 +1,731 @@
+/**
+ * SVG drawing of two breadboards, the DevKit, parts and wires for one screen of
+ * a guided build. Drawn from the board profile, the part cards and the guide.
+ * No electrical values in here: resistor value and tolerance come from the plan
+ * and card, pin labels from the board profile.
+ */
+import { useId } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import type { IGORBoardProfile, Library } from "../../parts";
+import { parseValue } from "../../parts";
+import type { BuildGuide, PartPlacement, Suspect, WirePlacement } from "../guide";
+import { resistorSpec } from "../guide-view";
+import { placeDevkit } from "./devkit";
+import type { PlacedPin } from "./devkit";
+import {
+  BOARDS,
+  COLUMNS,
+  PITCH,
+  RAIL_ROWS,
+  RAILS,
+  ROWS,
+  ROW_NUMBER_X,
+  boardBox,
+  boardOriginX,
+  columnX,
+  holeShortLabel,
+  holeXY,
+  parseHole,
+  railX,
+  rowY,
+  sceneBox,
+} from "./geometry";
+import type { BoardId, Box, Point } from "./geometry";
+import { BAND_HEX, resistorBands } from "./resistor-bands";
+import { suspectPoints, wirePath } from "./scene";
+import type { SceneState } from "./scene";
+
+export const INK = {
+  bench: "#151a18",
+  board: "#e9e3d3",
+  boardEdge: "#cfc6b0",
+  channel: "#d8d0bb",
+  hole: "#4b4740",
+  holeUsed: "#2a2824",
+  print: "#8b8576",
+  printStrong: "#5d584c",
+  railRed: "#cf4a3a",
+  railBlue: "#3769bf",
+  accent: "#f2b33d",
+  accentInk: "#1a1405",
+  pcb: "#1e2c47",
+  silk: "#eef0e8",
+  pinGold: "#d4ad55",
+  label: "#141917",
+};
+
+const WIRE_HEX: Record<Exclude<WirePlacement["colour"], "signal">, string> = {
+  red: "#d6402e",
+  orange: "#ec8722",
+  black: "#262422",
+};
+/** Fixed palette for signal wires, in order of use. */
+export const SIGNAL_HEX = ["#9a5fe0", "#2f84de", "#2c9f5a", "#d9b92c", "#df5a9c"];
+
+const LED_HEX: Record<string, string> = {
+  red: "#e3392b",
+  yellow: "#f1b21f",
+  green: "#53c24a",
+  "blue-white": "#cfe2ff",
+};
+
+export interface Overlay {
+  probes?: { red: string | null; black: string | null };
+  suspect?: Suspect;
+  shouldBe?: string;
+  /** Extra hole labels to show (for example the probe holes). */
+  callouts?: string[];
+}
+
+export interface AliveState {
+  ledOn: boolean;
+  pressed: boolean;
+  onPress?: (down: boolean) => void;
+}
+
+export interface BreadboardViewProps {
+  guide: BuildGuide;
+  profile: IGORBoardProfile;
+  library: Library;
+  scene: SceneState;
+  /** Holes to label for this screen. */
+  callouts: string[];
+  overlay?: Overlay;
+  alive?: AliveState;
+  /** Region of the scene to show. */
+  camera: Box;
+  /** Pixel-independent size of the SVG frame; the camera is scaled into it. */
+  frame: { w: number; h: number };
+  /** Small whole-board view: no labels, camera shown as a rectangle. */
+  overview?: { camera: Box };
+  title?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+function roundedPath(points: Point[], radius: number): string {
+  if (points.length === 2) {
+    const [a, b] = points;
+    // A gentle arc, like a jumper lifted off the board.
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const bow = Math.min(6, len * 0.12);
+    const mx = (a.x + b.x) / 2 - (dy / len) * bow;
+    const my = (a.y + b.y) / 2 + (dx / len) * bow * -1;
+    return `M${a.x},${a.y} Q${mx},${my} ${b.x},${b.y}`;
+  }
+  let d = `M${points[0].x},${points[0].y}`;
+  for (let i = 1; i < points.length - 1; i++) {
+    const p = points[i];
+    const prev = points[i - 1];
+    const next = points[i + 1];
+    const d1 = Math.hypot(p.x - prev.x, p.y - prev.y) || 1;
+    const d2 = Math.hypot(next.x - p.x, next.y - p.y) || 1;
+    const r1 = Math.min(radius, d1 / 2);
+    const r2 = Math.min(radius, d2 / 2);
+    const s = { x: p.x - ((p.x - prev.x) / d1) * r1, y: p.y - ((p.y - prev.y) / d1) * r1 };
+    const e = { x: p.x + ((next.x - p.x) / d2) * r2, y: p.y + ((next.y - p.y) / d2) * r2 };
+    d += ` L${s.x},${s.y} Q${p.x},${p.y} ${e.x},${e.y}`;
+  }
+  const last = points[points.length - 1];
+  return `${d} L${last.x},${last.y}`;
+}
+
+function wireHex(w: WirePlacement): string {
+  if (w.colour === "signal") return SIGNAL_HEX[(w.signalIndex ?? 0) % SIGNAL_HEX.length];
+  return WIRE_HEX[w.colour];
+}
+
+function centroid(points: Point[]): Point {
+  if (points.length === 0) return { x: 0, y: 0 };
+  const s = points.reduce((a, p) => ({ x: a.x + p.x, y: a.y + p.y }), { x: 0, y: 0 });
+  return { x: s.x / points.length, y: s.y / points.length };
+}
+
+// ---------------------------------------------------------------------------
+// Breadboards
+// ---------------------------------------------------------------------------
+
+function Board({ board, usedHoles, detail }: { board: BoardId; usedHoles: Set<string>; detail: boolean }) {
+  const box = boardBox(board);
+  const ox = boardOriginX(board);
+  const holes: ReactNode[] = [];
+  const hs = 3.3;
+  for (let row = 1; row <= ROWS; row++) {
+    for (const c of COLUMNS) {
+      const id = `${board}.${c}${row}`;
+      const x = columnX(board, c);
+      const y = rowY(row);
+      holes.push(
+        <rect key={id} x={x - hs / 2} y={y - hs / 2} width={hs} height={hs} rx={0.6}
+          fill={usedHoles.has(id) ? INK.holeUsed : INK.hole} />,
+      );
+    }
+  }
+  for (const r of RAILS) {
+    for (const row of RAIL_ROWS) {
+      const id = `${board}.${r}${row}`;
+      holes.push(
+        <rect key={id} x={railX(board, r) - hs / 2} y={rowY(row) - hs / 2} width={hs} height={hs} rx={0.6}
+          fill={usedHoles.has(id) ? INK.holeUsed : INK.hole} />,
+      );
+    }
+  }
+  const top = rowY(1) - 1.6 * PITCH;
+  const bottom = rowY(ROWS) + 1.6 * PITCH;
+  const railLine = (x: number, colour: string) => (
+    <line x1={ox + x * PITCH} x2={ox + x * PITCH} y1={rowY(2)} y2={rowY(62)} stroke={colour} strokeWidth={1.1} />
+  );
+  return (
+    <g>
+      <rect x={box.x + 0.6} y={box.y + 0.6} width={box.w - 1.2} height={box.h - 1.2} rx={4}
+        fill={INK.board} stroke={INK.boardEdge} strokeWidth={1.2} />
+      {/* centre channel */}
+      <rect x={ox + 10 * PITCH - 3} y={rowY(1) - 6} width={PITCH + 6} height={rowY(ROWS) - rowY(1) + 12}
+        rx={2} fill={INK.channel} />
+      {railLine(1.35, INK.railBlue)}
+      {railLine(3.65, INK.railRed)}
+      {railLine(17.35, INK.railRed)}
+      {railLine(19.65, INK.railBlue)}
+      {holes}
+      {detail && (
+        <g className="bb-print">
+          {COLUMNS.map((c) => (
+            <g key={c}>
+              <text x={columnX(board, c)} y={top + 2} className="bb-col">{c}</text>
+              <text x={columnX(board, c)} y={bottom + 1} className="bb-col">{c}</text>
+            </g>
+          ))}
+          {Array.from({ length: ROWS }, (_, i) => i + 1).map((row) =>
+            ROW_NUMBER_X.map((nx) => (
+              <text key={`${row}-${nx}`} x={ox + nx * PITCH + (nx < 10 ? 3.6 : -3.6)} y={rowY(row) + 1.25}
+                className={row % 5 === 0 || row === 1 ? "bb-row bb-row5" : "bb-row"}>{row}</text>
+            )),
+          )}
+          {(["L-", "L+", "R+", "R-"] as const).map((r) => (
+            <g key={r}>
+              <text x={railX(board, r)} y={top + 2.2} className="bb-rail"
+                fill={r.endsWith("+") ? INK.railRed : INK.railBlue}>{r.endsWith("+") ? "+" : "−"}</text>
+              <text x={railX(board, r)} y={bottom + 1.2} className="bb-rail"
+                fill={r.endsWith("+") ? INK.railRed : INK.railBlue}>{r.endsWith("+") ? "+" : "−"}</text>
+            </g>
+          ))}
+        </g>
+      )}
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// DevKit
+// ---------------------------------------------------------------------------
+
+function devkitBox(pins: PlacedPin[], profile: IGORBoardProfile): Box {
+  const pts = pins.map((p) => holeXY(p.hole));
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const mm = (PITCH / profile.physical.pitch_mm);
+  const span = Math.max(...xs) - Math.min(...xs);
+  const pinSpan = Math.max(...ys) - Math.min(...ys);
+  // Body size from the profile; without one, hug the pins.
+  const body = profile.physical.body_mm;
+  const w = body != null ? body.w * mm : span + 1.2 * PITCH;
+  const l = body != null ? body.l * mm : pinSpan + 6 * PITCH;
+  const extra = l - pinSpan;
+  const x = Math.min(...xs) - (w - span) / 2;
+  // Antenna end gets most of the overhang; the USB end about a quarter.
+  const y = Math.min(...ys) - extra * 0.72;
+  return { x, y, w, h: l };
+}
+
+export function devkitBounds(guide: BuildGuide, profile: IGORBoardProfile, scene: SceneState): Box | null {
+  if (scene.devkit === null) return null;
+  return devkitBox(placeDevkit(profile, scene.devkit), profile);
+}
+
+function Devkit({ pins, profile, current, usbPlugged, detail, pulse }: {
+  pins: PlacedPin[]; profile: IGORBoardProfile; current: boolean; usbPlugged: boolean; detail: boolean; pulse: boolean;
+}) {
+  const b = devkitBox(pins, profile);
+  const cx = b.x + b.w / 2;
+  const modW = b.w * 0.56;
+  const modTop = b.y + 3;
+  const antennaH = b.h * 0.12;
+  const canH = b.h * 0.36;
+  const usbW = 8 * (PITCH / profile.physical.pitch_mm);
+  const usbY = b.y + b.h - 9;
+  const left = pins.filter((p) => p.header === pins[0].header);
+  return (
+    <g className={pulse ? "bb-pulse" : undefined}>
+      {current && (
+        <rect x={b.x - 4} y={b.y - 4} width={b.w + 8} height={b.h + 8} rx={7}
+          fill="none" stroke={INK.accent} strokeWidth={2.4} className="bb-glow" />
+      )}
+      <rect x={b.x} y={b.y} width={b.w} height={b.h} rx={3.5} fill={INK.pcb}
+        stroke={current ? INK.accent : "#0e1626"} strokeWidth={current ? 1.6 : 1} />
+      {/* header plastic */}
+      {[...new Set(pins.map((p) => p.header))].map((h) => {
+        const hp = pins.filter((p) => p.header === h).map((p) => holeXY(p.hole));
+        const x = hp[0].x;
+        return <rect key={h} x={x - 3.6} y={Math.min(...hp.map((p) => p.y)) - 4.6} width={7.2}
+          height={Math.max(...hp.map((p) => p.y)) - Math.min(...hp.map((p) => p.y)) + 9.2} rx={1} fill="#15171b" />;
+      })}
+      {/* ESP-WROOM-32 module: antenna strip and metal can */}
+      <rect x={cx - modW / 2} y={modTop} width={modW} height={antennaH + canH} rx={1.5} fill="#24252a" />
+      <path
+        d={`M${cx - modW / 2 + 5},${modTop + antennaH * 0.75} ${Array.from({ length: 6 }, (_, i) => {
+          const x0 = cx - modW / 2 + 5 + i * ((modW - 10) / 6);
+          const x1 = x0 + (modW - 10) / 12;
+          return `L${x0},${modTop + 3} L${x1},${modTop + 3} L${x1},${modTop + antennaH * 0.75} L${x1 + (modW - 10) / 12},${modTop + antennaH * 0.75}`;
+        }).join(" ")}`}
+        fill="none" stroke={INK.pinGold} strokeWidth={0.9} />
+      <rect x={cx - modW / 2 + 2} y={modTop + antennaH + 1} width={modW - 4} height={canH - 3} rx={1}
+        fill="#b9bdc3" stroke="#8c9097" strokeWidth={0.6} />
+      {detail && (
+        <>
+          <text x={cx} y={modTop + antennaH + canH / 2 - 1} className="dk-mod">ESP32</text>
+          <text x={cx} y={modTop + antennaH + canH / 2 + 5} className="dk-mod-small">WROOM-32</text>
+          <text x={cx} y={modTop - 1 + antennaH / 2 + 1} className="dk-end">antenna</text>
+        </>
+      )}
+      {/* EN and BOOT buttons either side of the USB socket, power LED beside it */}
+      {[-1, 1].map((side) => (
+        <g key={side}>
+          <rect x={cx + side * (usbW / 2 + 9) - 5} y={usbY + 1} width={10} height={8} rx={1} fill="#c8c8c2" />
+          <circle cx={cx + side * (usbW / 2 + 9)} cy={usbY + 5} r={2.2} fill="#3b3b3b" />
+        </g>
+      ))}
+      <circle cx={cx + usbW / 2 + 2.5} cy={usbY - 5} r={1.8} fill={usbPlugged ? "#ff4a3a" : "#5a2a26"} />
+      {usbPlugged && <circle cx={cx + usbW / 2 + 2.5} cy={usbY - 5} r={4.5} fill="#ff4a3a" opacity={0.35} />}
+      {/* micro-USB socket */}
+      <rect x={cx - usbW / 2} y={usbY} width={usbW} height={13} rx={1.5} fill="#c9ccd1" stroke="#7d828a" strokeWidth={0.7} />
+      <rect x={cx - usbW / 2 + 4} y={usbY + 3.5} width={usbW - 8} height={4} rx={1} fill="#4a4e55" />
+      {detail && <text x={cx} y={usbY + 21} className="dk-end">USB</text>}
+      {/* pins */}
+      {pins.map((p) => {
+        const { x, y } = holeXY(p.hole);
+        const isLeft = left.includes(p);
+        return (
+          <g key={p.id}>
+            <rect x={x - 2.2} y={y - 2.2} width={4.4} height={4.4} rx={0.5} fill={INK.pinGold} />
+            {detail && (
+              <text x={isLeft ? x + 5.2 : x - 5.2} y={y + 1.8} className="dk-pin"
+                textAnchor={isLeft ? "start" : "end"}>{p.label}</text>
+            )}
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+function UsbCable({ pins, profile, current }: { pins: PlacedPin[]; profile: IGORBoardProfile; current: boolean }) {
+  const b = devkitBox(pins, profile);
+  const cx = b.x + b.w / 2;
+  const y = b.y + b.h + 3;
+  return (
+    <g className={current ? "bb-pulse" : undefined}>
+      <path d={`M${cx},${y + 10} C${cx},${y + 40} ${cx + 30},${y + 50} ${cx + 30},${y + 90}`}
+        stroke="#2b2b2e" strokeWidth={7} fill="none" strokeLinecap="round" />
+      <rect x={cx - 9} y={y - 2} width={18} height={16} rx={3} fill="#3a3a3e"
+        stroke={current ? INK.accent : "#1d1d20"} strokeWidth={current ? 1.6 : 1} />
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Parts
+// ---------------------------------------------------------------------------
+
+function Leg({ from, to }: { from: Point; to: Point }) {
+  return (
+    <g>
+      <line x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke="#9ea2a6" strokeWidth={1.3} strokeLinecap="round" />
+      <rect x={from.x - 1.5} y={from.y - 1.5} width={3} height={3} fill="#c3c7cb" rx={0.4} />
+    </g>
+  );
+}
+
+function Resistor({ part, guide, library, current }: { part: PartPlacement; guide: BuildGuide; library: Library; current: boolean }) {
+  const [a, b] = part.legs.map((l) => holeXY(l.hole));
+  const spec = resistorSpec(part.ref, library, guide.plan, parseValue);
+  const bands = spec === null ? null : resistorBands(spec.ohms, spec.tolerancePct);
+  const card = library.partCards.get(part.part)?.card;
+  const mm = PITCH / 2.54;
+  const len = (card?.physical.body_mm?.l ?? 6.3) * mm;
+  const wid = (card?.physical.body_mm?.w ?? 2.4) * mm;
+  const angle = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  const dist = Math.hypot(b.x - a.x, b.y - a.y);
+  const bodyLen = Math.min(len, dist - 4);
+  const end1 = { x: mid.x - ((b.x - a.x) / dist) * (bodyLen / 2), y: mid.y - ((b.y - a.y) / dist) * (bodyLen / 2) };
+  const end2 = { x: mid.x + ((b.x - a.x) / dist) * (bodyLen / 2), y: mid.y + ((b.y - a.y) / dist) * (bodyLen / 2) };
+  const n = bands?.length ?? 0;
+  return (
+    <g>
+      <Leg from={a} to={end1} />
+      <Leg from={b} to={end2} />
+      <g transform={`translate(${mid.x},${mid.y}) rotate(${angle})`}>
+        {current && <rect x={-bodyLen / 2 - 3} y={-wid / 2 - 3} width={bodyLen + 6} height={wid + 6} rx={wid / 2 + 3}
+          fill="none" stroke={INK.accent} strokeWidth={1.6} className="bb-glow" />}
+        <rect x={-bodyLen / 2} y={-wid / 2} width={bodyLen} height={wid} rx={wid / 2.2} fill="#dcc398"
+          stroke="#a88f63" strokeWidth={0.6} />
+        {bands?.map((c, i) => {
+          // Digits and multiplier grouped at one end, tolerance band apart at the other.
+          const isTol = i === n - 1;
+          const step = bodyLen / (n + 2.2);
+          const x = isTol ? bodyLen / 2 - step * 1.1 : -bodyLen / 2 + step * (1 + i);
+          return <rect key={i} x={x - step * 0.32} y={-wid / 2} width={step * 0.64} height={wid} fill={BAND_HEX[c]} />;
+        })}
+      </g>
+    </g>
+  );
+}
+
+function Led({ part, guide, library, current, on, blurId }: { part: PartPlacement; guide: BuildGuide; library: Library; current: boolean; on: boolean; blurId: string }) {
+  const anodeLeg = part.legs.find((l) => l.pin === "A") ?? part.legs[0];
+  const cathodeLeg = part.legs.find((l) => l.pin === "K") ?? part.legs[1];
+  const a = holeXY(anodeLeg.hole);
+  const k = holeXY(cathodeLeg.hole);
+  const entry = guide.plan.parts.find((p) => p.ref === part.ref);
+  const card = library.partCards.get(part.part)?.card;
+  const variant = entry?.variant ?? card?.variants?.find((v) => v.default)?.id ?? "red";
+  const hex = LED_HEX[variant] ?? LED_HEX.red;
+  const mid = { x: (a.x + k.x) / 2, y: (a.y + k.y) / 2 };
+  const r = 8.4;
+  const angle = (Math.atan2(k.y - a.y, k.x - a.x) * 180) / Math.PI;
+  return (
+    <g>
+      {on && <circle cx={mid.x} cy={mid.y} r={26} fill={hex} opacity={0.55} filter={`url(#${blurId})`} />}
+      <Leg from={a} to={{ x: mid.x + (a.x - mid.x) * 0.5, y: mid.y + (a.y - mid.y) * 0.5 }} />
+      <Leg from={k} to={{ x: mid.x + (k.x - mid.x) * 0.5, y: mid.y + (k.y - mid.y) * 0.5 }} />
+      <g transform={`translate(${mid.x},${mid.y}) rotate(${angle - 90})`}>
+        {current && <circle r={r + 3.2} fill="none" stroke={INK.accent} strokeWidth={1.6} className="bb-glow" />}
+        {/* rim with a flat on the cathode side (local +y is toward the cathode) */}
+        <path d={`M${-r},0 A${r},${r} 0 1 1 ${r},0 L${r * 0.8},${r * 0.6} L${-r * 0.8},${r * 0.6} Z`}
+          transform="rotate(180)" fill={on ? hex : shade(hex)} stroke="#00000055" strokeWidth={0.8} />
+        <circle r={r * 0.62} cy={-0.6} fill={on ? "#fff4ec" : hex} opacity={on ? 0.85 : 0.55} />
+      </g>
+      <text x={a.x + (a.x - mid.x) * 0.2 + 6.5} y={a.y + 1.8} className="part-mark">+</text>
+    </g>
+  );
+}
+
+function shade(hex: string): string {
+  const n = parseInt(hex.slice(1), 16);
+  const f = 0.62;
+  const r = Math.round(((n >> 16) & 255) * f);
+  const g = Math.round(((n >> 8) & 255) * f);
+  const b = Math.round((n & 255) * f);
+  return `rgb(${r},${g},${b})`;
+}
+
+function Button({ part, current, alive }: { part: PartPlacement; current: boolean; alive?: AliveState }) {
+  const pts = part.legs.map((l) => holeXY(l.hole));
+  const c = centroid(pts);
+  const size = 6 * (PITCH / 2.54);
+  const pressed = alive?.pressed ?? false;
+  const interactive = alive?.onPress !== undefined;
+  return (
+    <g>
+      {pts.map((p, i) => (
+        <Leg key={i} from={p} to={{ x: c.x + (p.x - c.x) * 0.55, y: c.y + (p.y - c.y) * 0.55 }} />
+      ))}
+      {current && <rect x={c.x - size / 2 - 3.5} y={c.y - size / 2 - 3.5} width={size + 7} height={size + 7} rx={4}
+        fill="none" stroke={INK.accent} strokeWidth={1.6} className="bb-glow" />}
+      <rect x={c.x - size / 2} y={c.y - size / 2} width={size} height={size} rx={1.8} fill="#2d2f33" stroke="#17181a" strokeWidth={0.8} />
+      <circle cx={c.x} cy={c.y} r={size * 0.3} fill={pressed ? "#5b5e64" : "#43464c"} stroke="#1c1d20" strokeWidth={0.8} />
+      {interactive && (
+        <circle
+          cx={c.x} cy={c.y} r={size * 0.95} fill={INK.accent} fillOpacity={pressed ? 0.25 : 0.12}
+          stroke={INK.accent} strokeWidth={1.2} strokeDasharray="3 2.4"
+          role="button" aria-label="Hold the button" aria-pressed={pressed} tabIndex={0}
+          style={{ cursor: "pointer", touchAction: "none" }}
+          onPointerDown={(e) => { e.preventDefault(); alive?.onPress?.(true); }}
+          onPointerUp={() => alive?.onPress?.(false)}
+          onPointerLeave={() => alive?.onPress?.(false)}
+          onPointerCancel={() => alive?.onPress?.(false)}
+          onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); alive?.onPress?.(true); } }}
+          onKeyUp={() => alive?.onPress?.(false)}
+        />
+      )}
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Wires
+// ---------------------------------------------------------------------------
+
+function Wire({ wire, current, dim }: { wire: WirePlacement; current: boolean; dim?: boolean }) {
+  const pts = wirePath(wire);
+  const d = roundedPath(pts, 7);
+  const hex = wireHex(wire);
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  return (
+    <g opacity={dim ? 0.5 : 1}>
+      {current && <path d={d} stroke={INK.accent} strokeWidth={9} fill="none" strokeLinecap="round" opacity={0.55} className="bb-glow" />}
+      <path d={d} stroke="#00000040" strokeWidth={5.6} fill="none" strokeLinecap="round" transform="translate(0.8,1.2)" />
+      <path d={d} stroke={hex} strokeWidth={current ? 4.6 : 3.8} fill="none" strokeLinecap="round" />
+      <path d={d} stroke="#ffffff" strokeOpacity={wire.colour === "black" ? 0.22 : 0.28} strokeWidth={0.9} fill="none" strokeLinecap="round" />
+      {[a, b].map((p, i) => (
+        <g key={i}>
+          <circle cx={p.x} cy={p.y} r={2.5} fill={hex} stroke="#00000066" strokeWidth={0.6} />
+          <circle cx={p.x} cy={p.y} r={0.9} fill="#d9dde0" />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Labels, probes, highlights
+// ---------------------------------------------------------------------------
+
+function Callout({ hole, away, camera, tone = "accent", text, prefer }: {
+  hole: string; away: Point; camera: Box; tone?: "accent" | "red" | "black" | "ghost"; text?: string; prefer?: "up" | "down";
+}) {
+  const p = holeXY(hole);
+  let dx = p.x - away.x;
+  let dy = p.y - away.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) { dx = 0; dy = -1; } else { dx /= len; dy /= len; }
+  // Labels sit above or below the hole, never on top of the row it names.
+  if (prefer !== undefined) { dy = prefer === "up" ? -1 : 1; dx *= 0.35; }
+  else if (Math.abs(dy) < 0.5) { dy = -1; dx *= 0.35; }
+  const label = text ?? holeShortLabel(hole);
+  const w = 4 + label.length * 3.65;
+  let lx = p.x + dx * 9;
+  let ly = p.y + Math.sign(dy) * 11;
+  // Keep the label inside the view.
+  lx = Math.min(Math.max(lx, camera.x + w / 2 + 1.5), camera.x + camera.w - w / 2 - 1.5);
+  ly = Math.min(Math.max(ly, camera.y + 16), camera.y + camera.h - 6);
+  const fill = tone === "red" ? "#d8392b" : tone === "black" ? "#1b1b1b" : tone === "ghost" ? "#151a18" : INK.accent;
+  const ink = tone === "accent" ? INK.accentInk : "#ffffff";
+  const ring = tone === "ghost" ? INK.accent : fill;
+  const ex = lx;
+  const ey = ly + (ly > p.y ? -4.6 : 4.6);
+  const ll = Math.hypot(ex - p.x, ey - p.y) || 1;
+  return (
+    <g className="bb-callout">
+      <circle cx={p.x} cy={p.y} r={4.3} fill="none" stroke={ring} strokeWidth={1.4}
+        strokeDasharray={tone === "ghost" ? "2 1.6" : undefined} />
+      {ll > 5 && <line x1={p.x + ((ex - p.x) / ll) * 4.3} y1={p.y + ((ey - p.y) / ll) * 4.3} x2={ex} y2={ey} stroke={ring} strokeWidth={0.9} />}
+      <rect x={lx - w / 2} y={ly - 4.6} width={w} height={9.2} rx={2.4} fill={fill}
+        stroke={tone === "ghost" ? INK.accent : "#00000030"} strokeWidth={0.7} />
+      <text x={lx} y={ly + 2.1} className="bb-callout-text" fill={tone === "ghost" ? INK.accent : ink}>{label}</text>
+    </g>
+  );
+}
+
+function Probe({ hole, colour }: { hole: string; colour: "red" | "black" }) {
+  const p = holeXY(hole);
+  const hex = colour === "red" ? "#e0372a" : "#151515";
+  return (
+    <g>
+      <circle cx={p.x} cy={p.y} r={5.6} fill={hex} opacity={0.22} className="bb-glow" />
+      <circle cx={p.x} cy={p.y} r={3.3} fill={hex} stroke="#ffffff" strokeWidth={1.1} />
+    </g>
+  );
+}
+
+function SuspectMark({ suspect, guide, pins }: { suspect: Suspect; guide: BuildGuide; pins: PlacedPin[] }) {
+  if (suspect.kind === "rail") {
+    const h = parseHole(suspect.hole);
+    if (h === null || h.kind !== "rail") return null;
+    const x = railX(h.board, h.rail);
+    const y = rowY(h.row);
+    return (
+      <g className="bb-glow">
+        <rect x={x - 6} y={y - 30} width={12} height={60} rx={4} fill="none" stroke={INK.accent} strokeWidth={1.8} strokeDasharray="4 3" />
+        <line x1={x - 9} x2={x + 9} y1={y} y2={y} stroke={INK.accent} strokeWidth={2.2} />
+      </g>
+    );
+  }
+  const pts = suspectPoints(suspect, guide, pins);
+  if (pts.length === 0) return null;
+  if (suspect.kind === "wire") {
+    return <path d={roundedPath(pts, 7)} stroke={INK.accent} strokeWidth={10} fill="none" strokeLinecap="round"
+      strokeDasharray="5 4" opacity={0.9} className="bb-glow" />;
+  }
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const pad = 7;
+  return (
+    <rect x={Math.min(...xs) - pad} y={Math.min(...ys) - pad} width={Math.max(...xs) - Math.min(...xs) + 2 * pad}
+      height={Math.max(...ys) - Math.min(...ys) + 2 * pad} rx={6} fill="none" stroke={INK.accent} strokeWidth={1.8}
+      strokeDasharray="5 3.5" className="bb-glow" />
+  );
+}
+
+/** Column letters pinned to the top of a zoomed view, so the column is always readable. */
+function StickyColumns({ camera }: { camera: Box }) {
+  if (camera.y < rowY(1) - 1.2 * PITCH) return null;
+  const y = camera.y + 5.5;
+  const items: ReactNode[] = [];
+  for (const board of BOARDS) {
+    for (const c of COLUMNS) {
+      const x = columnX(board, c);
+      if (x < camera.x + 2 || x > camera.x + camera.w - 2) continue;
+      items.push(<text key={`${board}${c}`} x={x} y={y + 1.7} className="bb-sticky">{c}</text>);
+    }
+  }
+  if (items.length === 0) return null;
+  return (
+    <g>
+      <rect x={camera.x} y={camera.y} width={camera.w} height={9} fill={INK.board} opacity={0.92} />
+      <line x1={camera.x} x2={camera.x + camera.w} y1={camera.y + 9} y2={camera.y + 9} stroke={INK.boardEdge} strokeWidth={0.6} />
+      {items}
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The view
+// ---------------------------------------------------------------------------
+
+const STYLE = `
+.bb-col{font:600 4.6px var(--font-plex-mono),ui-monospace,monospace;fill:${INK.printStrong};text-anchor:middle}
+.bb-row{font:500 3.1px var(--font-plex-mono),ui-monospace,monospace;fill:${INK.print};text-anchor:middle}
+.bb-row5{font-weight:700;fill:${INK.printStrong}}
+.bb-rail{font:700 6px var(--font-plex-sans),system-ui,sans-serif;text-anchor:middle}
+.bb-sticky{font:700 5px var(--font-plex-mono),ui-monospace,monospace;fill:${INK.printStrong};text-anchor:middle}
+.dk-pin{font:600 5.8px var(--font-plex-mono),ui-monospace,monospace;fill:${INK.silk}}
+.dk-mod{font:700 6px var(--font-plex-sans),system-ui,sans-serif;fill:#3a3d42;text-anchor:middle}
+.dk-mod-small{font:500 3.6px var(--font-plex-sans),system-ui,sans-serif;fill:#4a4e55;text-anchor:middle}
+.dk-end{font:600 4px var(--font-plex-sans),system-ui,sans-serif;fill:${INK.silk};text-anchor:middle;opacity:.85}
+.dk-tiny{font:600 3.2px var(--font-plex-sans),system-ui,sans-serif;fill:${INK.silk};text-anchor:middle}
+.part-mark{font:800 7px var(--font-plex-sans),system-ui,sans-serif;fill:#b3261b;text-anchor:middle}
+.bb-callout-text{font:700 6px var(--font-plex-mono),ui-monospace,monospace;text-anchor:middle}
+.bb-cam{transition:transform 480ms cubic-bezier(.3,.7,.2,1)}
+@keyframes bbPulse{0%,100%{opacity:1}50%{opacity:.45}}
+.bb-glow{animation:bbPulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.bb-glow{animation:none}.bb-cam{transition:none}}
+`;
+
+export function BreadboardView(props: BreadboardViewProps) {
+  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title } = props;
+  const detail = overview === undefined;
+  const uid = useId().replace(/:/g, "");
+  const clipId = `bb-frame-${uid}`;
+  const blurId = `bb-blur-${uid}`;
+  const pins = scene.devkit === null ? [] : placeDevkit(profile, scene.devkit);
+  const used = new Set<string>([
+    ...pins.map((p) => p.hole),
+    ...scene.parts.flatMap((p) => p.legs.map((l) => l.hole)),
+    ...scene.wires.flatMap((w) => [w.from, w.to]),
+  ]);
+  const cur = scene.current;
+  const scale = frame.w / camera.w;
+  const camStyle: CSSProperties = {
+    transform: `scale(${scale}) translate(${-camera.x}px, ${-camera.y}px)`,
+    transformOrigin: "0 0",
+  };
+
+  // Points of what this screen adds; labels point away from them.
+  const focusPts: Point[] = [];
+  if (cur?.kind === "part") {
+    const p = scene.parts.find((x) => x.ref === cur.ref);
+    if (p !== undefined) focusPts.push(...p.legs.map((l) => holeXY(l.hole)));
+  } else if (cur?.kind === "wire") {
+    const w = scene.wires.find((x) => x.id === cur.id);
+    if (w !== undefined) focusPts.push(...wirePath(w));
+  }
+  const allCallouts = [...callouts, ...(overlay?.callouts ?? [])];
+  const away = centroid(focusPts.length > 0 ? focusPts : allCallouts.map(holeXY));
+
+  const devkitB = pins.length > 0 ? devkitBox(pins, profile) : null;
+
+  const content = (
+    <>
+      {(scene.boards || overview !== undefined) && BOARDS.map((b) => (
+        <g key={b} className={cur?.kind === "boards" ? "bb-glow-soft" : undefined}>
+          <Board board={b} usedHoles={used} detail={detail} />
+        </g>
+      ))}
+      {cur?.kind === "boards" && BOARDS.map((b) => {
+        const box = boardBox(b);
+        return <rect key={b} x={box.x + 2} y={box.y + 2} width={box.w - 4} height={box.h - 4} rx={4}
+          fill="none" stroke={INK.accent} strokeWidth={2.4} className="bb-glow" />;
+      })}
+      {scene.parts.map((p) => {
+        const isCur = cur?.kind === "part" && cur.ref === p.ref;
+        const kind = library.partCards.get(p.part)?.card.interface;
+        const k = kind as { passive_kind?: string; load_kind?: string; type?: string } | undefined;
+        if (k?.passive_kind === "resistor") return <Resistor key={p.ref} part={p} guide={guide} library={library} current={isCur} />;
+        if (k?.load_kind === "led") return <Led key={p.ref} part={p} guide={guide} library={library} current={isCur} on={alive?.ledOn ?? false} blurId={blurId} />;
+        return <Button key={p.ref} part={p} current={isCur} alive={p.ref === guide.alive.buttonRef ? alive : undefined} />;
+      })}
+      {pins.length > 0 && (
+        <Devkit pins={pins} profile={profile} current={cur?.kind === "devkit"} usbPlugged={scene.usbPlugged} detail={detail} pulse={false} />
+      )}
+      {scene.usbPlugged && pins.length > 0 && <UsbCable pins={pins} profile={profile} current={cur?.kind === "usb"} />}
+      {scene.wires.map((w) => (
+        <Wire key={w.id} wire={w} current={cur?.kind === "wire" && cur.id === w.id}
+          dim={overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)} />
+      ))}
+      {detail && overlay?.suspect !== undefined && <SuspectMark suspect={overlay.suspect} guide={guide} pins={pins} />}
+      {detail && overlay?.probes?.red != null && <Probe hole={overlay.probes.red} colour="red" />}
+      {detail && overlay?.probes?.black != null && <Probe hole={overlay.probes.black} colour="black" />}
+      {detail && callouts.map((h) => <Callout key={`c-${h}`} hole={h} away={away} camera={camera} />)}
+      {detail && overlay?.suspect === undefined && overlay?.probes?.red != null && <Callout hole={overlay.probes.red} away={away} camera={camera} prefer="up" tone="red" text={`red ${probeLabel(overlay.probes.red, pins)}`} />}
+      {detail && overlay?.suspect === undefined && overlay?.probes?.black != null && <Callout hole={overlay.probes.black} away={away} camera={camera} prefer="down" tone="black" text={`black ${probeLabel(overlay.probes.black, pins)}`} />}
+      {detail && overlay?.shouldBe !== undefined && (
+        <Callout hole={overlay.shouldBe} away={holeXY(overlay.shouldBe)} camera={camera} prefer={overlay.shouldBe === overlay.probes?.black ? "up" : "down"} tone="ghost"
+          text={`should be ${holeShortLabel(overlay.shouldBe)}`} />
+      )}
+      {detail && cur?.kind === "devkit" && devkitB !== null && (
+        <>
+          <OrientationTag x={devkitB.x + devkitB.w / 2} y={devkitB.y - 9} text="Antenna end, toward row 1" />
+          <OrientationTag x={devkitB.x + devkitB.w / 2} y={devkitB.y + devkitB.h + 28} text="USB end, toward you" />
+        </>
+      )}
+      {detail && camera.w < sceneBox().w * 0.8 && <StickyColumns camera={camera} />}
+      {overview !== undefined && (
+        <rect x={overview.camera.x} y={overview.camera.y} width={overview.camera.w} height={overview.camera.h}
+          fill={INK.accent} fillOpacity={0.12} stroke={INK.accent} strokeWidth={5} rx={4} />
+      )}
+    </>
+  );
+
+  return (
+    <svg
+      viewBox={`0 0 ${frame.w} ${frame.h}`}
+      width="100%"
+      height="100%"
+      preserveAspectRatio="xMidYMid meet"
+      role="img"
+      aria-label={title ?? `Breadboard drawing for ${guide.title}`}
+      style={{ display: "block" }}
+    >
+      <style>{STYLE}</style>
+      <defs>
+        <filter id={blurId} x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="6" />
+        </filter>
+      </defs>
+      <rect x={0} y={0} width={frame.w} height={frame.h} fill={INK.bench} />
+      <clipPath id={clipId}><rect x={0} y={0} width={frame.w} height={frame.h} /></clipPath>
+      <g clipPath={`url(#${clipId})`}><g className="bb-cam" style={camStyle}>{content}</g></g>
+          </svg>
+  );
+}
+
+function probeLabel(hole: string, pins: PlacedPin[]): string {
+  const pin = pins.find((p) => p.hole === hole);
+  return pin !== undefined ? `${pin.label} pin` : holeShortLabel(hole);
+}
+
+function OrientationTag({ x, y, text }: { x: number; y: number; text: string }) {
+  const w = 6 + text.length * 3.1;
+  return (
+    <g>
+      <rect x={x - w / 2} y={y - 5} width={w} height={10} rx={5} fill={INK.accent} />
+      <text x={x} y={y + 2} style={{ font: "700 5.4px var(--font-plex-sans), system-ui, sans-serif", fill: INK.accentInk, textAnchor: "middle" }}>{text}</text>
+    </g>
+  );
+}
