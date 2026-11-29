@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BoardPin, IGORPlan, Pin } from "../../src/parts";
-import { assignPins } from "../../src/planner";
+import { assignPins, planBuild } from "../../src/planner";
 import { acceptFixes, buildNetlist, checkPlan, resolvePlan } from "../../src/rules";
 import type { Netlist, ResolvedPlan } from "../../src/rules";
 import { arbRulePlan } from "./arbitraries/rule-plan";
@@ -17,8 +17,10 @@ import { loadRealLibrary } from "./helpers/real-library";
  * `pinLegalityFor`, which is the code the planner reuses.
  *
  * Source of assignments: `assignPins` on plans the rule check passes (after
- * accepting its fixes). Planner-3 adds the final `planBuild` guide as a second
- * source once `planBuild` exists (task 6); the oracle stays the same.
+ * accepting its fixes); and (planner-3, task 6) the final `planBuild` guide as a
+ * second source, on smaller plans: every header pin the guide's board placement
+ * puts on a net, other than a supply or ground pin, is a GPIO assignment. The
+ * oracle is the same.
  */
 
 const real = loadRealLibrary();
@@ -101,6 +103,36 @@ describe("planner P8: pin assignment legality on the final assignment", () => {
           assigned++;
           expect(a.candidates).toHaveLength(1);
           expect(violations(plan, resolved, netlist, a.candidates[0].label, a.node), `${a.endpoint} in "${plan.title}"`).toEqual([]);
+        }
+      }),
+      fcParams(),
+    );
+    expect(assigned).toBeGreaterThan(0);
+  }, 60000);
+
+  it("every board pin the final planBuild guide uses is legal by the board table (second source, smaller plans)", () => {
+    let assigned = 0;
+    fc.assert(
+      fc.property(arbRulePlan(real.library, 1), (generated) => {
+        let plan = generated;
+        if (!checkPlan(plan, context).buildable) {
+          const accepted = acceptFixes(plan, context);
+          if (!accepted.result.buildable) return;
+          plan = accepted.plan;
+        }
+        const r = planBuild(plan, context);
+        if (!r.ok) return;
+        const resolved = resolvePlan(plan, real.library).resolved;
+        if (resolved === null) throw new Error("a guide for a plan that does not resolve");
+        const netlist = buildNetlist(resolved);
+        const rails = new Set(resolved.board.power.rails.map((x) => x.pin));
+        const board = r.guide.placements.find((p) => p.ref === null);
+        expect(board, "the guide places the board").toBeDefined();
+        for (const h of board?.holes ?? []) {
+          const label = h.pin_id.slice(h.pin_id.indexOf(".") + 1);
+          if (h.net === null || rails.has(label)) continue;
+          assigned++;
+          expect(violations(plan, resolved, netlist, label, `board:${label}`), `${label} in "${plan.title}" (planBuild)`).toEqual([]);
         }
       }),
       fcParams(),

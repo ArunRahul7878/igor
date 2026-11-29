@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { GuideGate, Hole, IGORBoardProfile, Placement, Wire } from "../../src/parts";
-import { planGuideParts } from "../../src/planner";
+import { planBuildDetailed } from "../../src/planner";
 import type { GuideParts } from "../../src/planner";
 import { acceptFixes, buildCircuit, checkPlan, resolvePlan } from "../../src/rules";
 import type { ResolvedPlan } from "../../src/rules";
@@ -24,7 +24,9 @@ import { loadRealLibrary } from "./helpers/real-library";
  * GUIDE_COVERAGE_GAP, the problem must name a fault and a stage.
  *
  * Source: the planner pipeline through task group 5 (`planGuideParts`) on
- * rule-checked plans. Planner-3 adds `planBuild` as a second source.
+ * rule-checked plans, and (planner-3) the final guide of `planBuild` on the same
+ * plans as a second source, read with the same oracle; both come from one
+ * `planBuildDetailed` run.
  */
 
 const real = loadRealLibrary();
@@ -250,13 +252,17 @@ describe("planner P6: every damaging fault is caught before power", () => {
         }
         const resolved = resolvePlan(plan, real.library).resolved;
         if (resolved === null) return;
-        const r = planGuideParts(resolved, check);
-        if ("blocker" in r) {
-          if (r.blocker.code === "GUIDE_COVERAGE_GAP") expect(r.blocker.reason).toMatch(/^Damaging fault \S+ \(.+\) of stage S\d+\w* /);
+        const d = planBuildDetailed(plan, context);
+        if (!d.result.ok) {
+          const b = d.result.problems[0];
+          if (b.code === "GUIDE_COVERAGE_GAP") expect(b.reason).toMatch(/^Damaging fault \S+ \(.+\) of stage S\d+\w* /);
           return;
         }
+        if (d.parts === null) throw new Error("a guide without its parts");
         guides++;
-        damagingSeen += checkCovered(r.value, resolved, plan.title);
+        damagingSeen += checkCovered(d.parts, resolved, plan.title);
+        const g = d.result.guide;
+        checkCovered({ ...d.parts, stages: g.stages, gates: g.gates, placements: g.placements, wires: g.wires }, resolved, `${plan.title} (planBuild)`);
       }),
       fcParams(),
     );

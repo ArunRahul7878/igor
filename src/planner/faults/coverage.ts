@@ -242,7 +242,7 @@ function isolationGate(
       if (taken.has(id)) continue;
       const railPin = board.power.rails.find((r) => `rail:${r.provides}` === rail)?.pin ?? rail.slice("rail:".length);
       const redText = ref === null ? `board:${n.slice("board:".length)}` : `ref:${n.slice("part:".length)}`;
-      const what = ref === null ? `board pin ${n.slice("board:".length)}` : `${ref} ${ctx.words.pinLabel(ref, n.slice(`part:${ref}.`.length))}`;
+      const what = ref === null ? `the board's ${n.slice("board:".length)} pin` : ctx.words.pinWhat(ref, n.slice(`part:${ref}.`.length));
       const { sentence, fix } = faultSentence(f, ctx.words);
       const gate: GuideGate = {
         id,

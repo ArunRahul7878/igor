@@ -201,23 +201,23 @@ Rules that apply to every task:
     - Run the full gate. Commit `feat(planner): add gate placement, reading classification, fault coverage, and properties 6 and 9 [spec planner task 5]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 8.1 to 8.9, 9.1 to 9.7, 10.1 to 10.7, 11.1 to 11.6_
 
-- [ ] 6. Words, assembly, replay, and `planBuild`
-  - [ ] 6.1 Implement `src/planner/words.ts`
+- [x] 6. Words, assembly, replay, and `planBuild`
+  - [x] 6.1 Implement `src/planner/words.ts`
     - `export function stepText(step, context): string`, `export function gateText(gate, context): string`, `export function faultSentence(fault, context): { sentence: string; fix: string }`.
     - Step titles: `` `STEP ${n}/${N} — ${partName} + ${partName}` `` for module Stages (Requirement 16.1). `place-wire` instructions: `` `Connect ${partOrBoard} ${pinLabel} to ${partOrBoard} ${pinLabel} with a ${colour} wire.` `` (Requirement 16.2). Gate text states meter mode, probe positions, expected reading, and the "if different" action (Requirement 16.3). Never emit an instruction to measure current across a supply, and never emit an instruction to skip a Gate (Requirement 16.4). When a Gate carries `protects_against`, record a skip as `skipped` and state in the guide text that a skipped protecting Gate blocks "It's alive!" (Requirement 16.5).
     - _Requirements: 16.1, 16.2, 16.3, 16.4, 16.5_
 
-  - [ ] 6.2 Implement `src/planner/assemble.ts`
+  - [x] 6.2 Implement `src/planner/assemble.ts`
     - `export function assembleGuide(plan: IGORPlan, checkResult: CheckResult, stages: readonly Stage[], gates: readonly Gate[], omittedGates: readonly { id: string; reason: "NEEDS_SOLVER" }[], placements: readonly Placement[], wires: readonly Wire[], unverifiedFacts: readonly UnverifiedFact[], breadboards: readonly BreadboardSummary[]): BuildGuide`.
     - Build the object in exactly the schema's top-level key order (task 1.1); copy `checkResult.problems` of severity `warning`/`info` into `notes` as plain text (Requirement 1.5); never read or write anything beyond what was passed in.
     - _Requirements: 1.5, 14.1, 14.2, 14.3_
 
-  - [ ] 6.3 Implement `src/planner/replay.ts`
+  - [x] 6.3 Implement `src/planner/replay.ts`
     - `export function replayGuide(guide: BuildGuide, library: Library): Netlist`.
     - Rebuild the netlist implied by `guide.placements` and `guide.wires` alone, on empty Breadboards, in Step order (Requirement 13.1); fold every Header_Pin with the same `provides` value into one net, by reading the board profile from `library` (Requirement 13.2). This is a from-scratch union-find over Holes/Strips (mirroring, not calling, `src/rules/netlist.ts`'s `UnionFind`, since here the nodes are Holes, not plan endpoints).
     - _Requirements: 13.1, 13.2_
 
-  - [ ] 6.4 Implement `src/planner/entry.ts` and finish `src/planner/index.ts`
+  - [x] 6.4 Implement `src/planner/entry.ts` and finish `src/planner/index.ts`
     - `planBuild(plan, context)`: call `checkPlan(plan, context)` first (Requirement 1.2); on any blocker, return `{ ok: false, problems: [one PlannerProblem "RULES_BLOCKED" listing every blocker], codes: ["RULES_BLOCKED"] }` with no guide (Requirement 1.3); for `weather-station.igor.json` as stored this is exactly what happens, because the Rule_Check itself reports `VARIANT_UNCONFIRMED` (Requirement 1.7) — no special-case code path is needed, only a fixture test (task 7) that this is what occurs.
     - Sequence `assignPins` → `requireFootprint`/`gridOf` → `groupModules` → `placeAll` → `buildWires` → `buildSteps` (per Stage) → `applyOrderBefore` → `placeGates` → `classifyReading` (per Gate, producing `omitted_gates`) → `enumerateFaults`/`buildSignatures` → `checkGuideCoverage` → `assembleGuide` → `replayGuide` + netlist comparison against `checkResult.netlist`; stop at the first stage that returns a `{ blocker }` and return `{ ok: false, problems: [blocker], codes: [blocker.code] }` with no guide (Requirement 1.4).
     - After `assembleGuide`, call `replayGuide` and compare against `checkResult.netlist`'s nets (by sorted member sets); on a mismatch, return `{ ok: false }` with `REPLAY_MISMATCH` listing the differing nets and no guide (Requirement 13.3, 13.4, 13.5).
@@ -225,13 +225,13 @@ Rules that apply to every task:
     - Finish `src/planner/index.ts`: export `planBuild`, `replayGuide`, `PlannerResult`, `PlannerProblem`, and re-export every `BuildGuide`-nested type from `src/parts/generated/build-guide.ts` via `src/parts`.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.6, 1.7, 13.3, 13.4, 13.5_
 
-  - [ ] 6.5 Write unit tests for words, assembly, replay, and `planBuild`
+  - [x] 6.5 Write unit tests for words, assembly, replay, and `planBuild`
     - `src/planner/words.test.ts`: the four fixed sentence templates against hand-picked inputs from `plant-alarm.igor.json`; the "never measure current across a supply" and "never skip a gate" invariants asserted by scanning every generated sentence in the plant-alarm guide (once `planBuild` exists) for forbidden phrases.
     - `src/planner/replay.test.ts`: a synthetic two-pin-same-`provides` board fragment folds into one net.
     - `src/planner/entry.test.ts`: `planBuild` on `plant-alarm.igor.json` returns `{ ok: true }`; on `weather-station.igor.json` as stored returns `{ ok: false, codes: ["RULES_BLOCKED"] }` with the `VARIANT_UNCONFIRMED` problem visible (Requirement 1.7); `PLANNER_FAILED` forced by monkey-patching one pipeline stage in a test-only build of the pipeline to throw.
     - _Requirements: 1.1 to 1.7, 13.1 to 13.5, 14.1 to 14.5, 16.1 to 16.5_
 
-  - [ ] 6.6 Write property tests P2, P12, and determinism
+  - [x] 6.6 Write property tests P2, P12, and determinism
     - File `tests/property/p02-replay-netlist.property.test.ts`: for plans with no Blocker from `arbRulePlan(library)` (including a plan run through `acceptFixes` first), assert `replayGuide(planBuild(plan, context).guide, library)`'s nets have the same sorted members as `checkPlan(plan, context).netlist`'s nets.
       - **Property 2: Replay reproduces the checked netlist**
       - **Validates: Requirements 13.3, 13.4, 13.5**
@@ -242,7 +242,7 @@ Rules that apply to every task:
       - **Property 15: Determinism**
       - **Validates: Requirements 14.1, 14.2, 14.3, 14.5**
 
-  - [ ] 6.7 Checkpoint — gate, commit, push
+  - [x] 6.7 Checkpoint — gate, commit, push
     - Run the full gate. Commit `feat(planner): add words, assembly, replay, planBuild, and properties 2, 12, 15 [spec planner task 6]`. `git pull --rebase origin main`. `git push origin main`.
     - _Requirements: 1.1 to 1.7, 12.1 to 12.3, 13.1 to 13.5, 14.1 to 14.5, 16.1 to 16.5_
 

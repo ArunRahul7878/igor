@@ -43,6 +43,7 @@ const guide: IGORBuildGuide = {
       red_probe: "pin:K",
       black: rail,
       red: hole,
+      text: "Set the meter to beep and touch the red probe to the LED's short leg (-) and the black probe to the board's GND pin: it should beep.",
       title: "LED1 K to GND",
       source: "generic",
       kind: "continuity",

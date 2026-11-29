@@ -2,7 +2,7 @@
  * Public API of src/planner (spec 3). Pure: no I/O, no clock, no randomness, no AI.
  * Imports only the public entries of src/parts and src/rules.
  *
- * `planBuild` and `replayGuide` arrive with task group 6. Exported now, additive
+ * `planBuild` and `replayGuide` (task group 6) are the main entries. Also exported, additive
  * to the design (reconciliation 003c): the breadboard model, because src/lab and
  * src/render use the planner's one hole/strip/rail model; the fault enumeration
  * (`enumerateFaults`, `Fault`, and `faultsOfGuide` for a finished guide, with the
@@ -101,3 +101,26 @@ export { draftsOfGuide, faultsOfGuide } from "./faults/guide-faults";
 export type { GuideFault } from "./faults/guide-faults";
 export { planGuideParts } from "./guide-parts";
 export type { GuideParts } from "./guide-parts";
+
+// Words, assembly, replay and planBuild (task group 6).
+export { DEFAULT_STAGES, PlannerStageError, blockerSentences, planBuild, planBuildDetailed, withWords } from "./entry";
+export type { DetailedResult, PipelineStages } from "./entry";
+export { assembleGuide } from "./assemble";
+export type { BreadboardSummary } from "./assemble";
+export { netMembers, replayGuide } from "./replay";
+export {
+  boardText,
+  breadboardWords,
+  expectWords,
+  faultSentence,
+  gateText,
+  holeOnBoard,
+  holeWords,
+  listWords,
+  partText,
+  probeWords,
+  shortName,
+  wireText,
+  wordsFor,
+} from "./words";
+export type { FaultWordsContext, WireWords, Words } from "./words";

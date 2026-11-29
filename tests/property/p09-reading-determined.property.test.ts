@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { GuideGate, Hole } from "../../src/parts";
-import { planGuideParts } from "../../src/planner";
+import { planBuildDetailed } from "../../src/planner";
 import type { GuideParts } from "../../src/planner";
 import { Nets, acceptFixes, buildCircuit, checkPlan, readProbes, readingMatches, resolvePlan } from "../../src/rules";
 import type { Circuit, ResolvedPlan } from "../../src/rules";
@@ -24,7 +24,9 @@ import { loadRealLibrary } from "./helpers/real-library";
  * the same. Part-alone gates are read on the part alone, not on the build
  * (reconciliation 003c, section 5), so they are not in scope.
  *
- * Source: the planner pipeline through task group 5 (`planGuideParts`).
+ * Source: the planner pipeline through task group 5 (`planGuideParts`), and
+ * (planner-3) the final guide of `planBuild` on the same plan, from one
+ * `planBuildDetailed` run.
  */
 
 const real = loadRealLibrary();
@@ -119,9 +121,11 @@ describe("planner P9: a gate's reading is decided at its step and does not depen
         }
         const resolved = resolvePlan(plan, real.library).resolved;
         if (resolved === null) return;
-        const r = planGuideParts(resolved, check);
-        if ("blocker" in r) return;
-        read += checkDetermined(r.value, resolved, plan.title);
+        const d = planBuildDetailed(plan, context);
+        if (!d.result.ok || d.parts === null) return;
+        read += checkDetermined(d.parts, resolved, plan.title);
+        const g = d.result.guide;
+        checkDetermined({ ...d.parts, stages: g.stages, gates: g.gates, placements: g.placements, wires: g.wires }, resolved, `${plan.title} (planBuild)`);
       }),
       fcParams(),
     );

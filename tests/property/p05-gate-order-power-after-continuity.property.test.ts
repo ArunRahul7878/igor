@@ -1,13 +1,13 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import type { GuideGate, GuideStage } from "../../src/parts";
+import type { GuideGate, GuideStage, IGORPlan } from "../../src/parts";
 import {
   applyOrderBefore,
   buildSteps,
   buildWires,
   draftStages,
   gridOf,
-  planGuideParts,
+  planBuildDetailed,
   groupModules,
   placeAll,
   renumberWires,
@@ -33,7 +33,8 @@ import { loadRealLibrary } from "./helpers/real-library";
  * every rule gate slotted by its phase into the stage of its part (the powered
  * source of an `order_before` into its parent stage) and assembled by
  * `buildSteps`; and (task group 5) the stages and placed gates of the planner
- * pipeline, `planGuideParts`. Planner-3 adds `planBuild`.
+ * pipeline, `planGuideParts`; and (planner-3) the final guide of `planBuild`,
+ * both from one `planBuildDetailed` run.
  */
 
 const real = loadRealLibrary();
@@ -56,7 +57,7 @@ function assertPowerAfterChecks(stages: readonly GuideStage[], gates: readonly P
 }
 
 /** A checked, laid-out plan, or null when the rules or the layout refuse it. */
-function laidOut(generated: unknown): { resolved: ResolvedPlan; check: CheckResult } | null {
+function laidOut(generated: unknown): { plan: IGORPlan; resolved: ResolvedPlan; check: CheckResult } | null {
   let plan = generated as Parameters<typeof checkPlan>[0];
   let check = checkPlan(plan, context);
   if (!check.buildable) {
@@ -67,7 +68,7 @@ function laidOut(generated: unknown): { resolved: ResolvedPlan; check: CheckResu
   }
   const resolved = resolvePlan(plan as never, real.library).resolved;
   if (resolved === null) return null;
-  return { resolved, check };
+  return { plan: plan as IGORPlan, resolved, check };
 }
 
 function groupFourStages(resolved: ResolvedPlan, check: CheckResult): { stages: GuideStage[]; gates: GuideGate[] } | null {
@@ -125,9 +126,9 @@ describe("planner P5: powered and self-test gates come after plug-in, every othe
         if (built === null) return;
         checked++;
         assertPowerAfterChecks(built.stages, built.gates, generated.title);
-        const placed = planGuideParts(ok.resolved, ok.check);
-        if ("blocker" in placed) return;
-        assertPowerAfterChecks(placed.value.stages, placed.value.gates, `${generated.title} (placed)`);
+        const d = planBuildDetailed(ok.plan, context);
+        if (d.parts !== null) assertPowerAfterChecks(d.parts.stages, d.parts.gates, `${generated.title} (placed)`);
+        if (d.result.ok) assertPowerAfterChecks(d.result.guide.stages, d.result.guide.gates, `${generated.title} (planBuild)`);
       }),
       fcParams(),
     );

@@ -71,7 +71,7 @@ export function requireFootprint(part: ResolvedPart): { footprint: Footprint | n
     return {
       blocker: plannerBlocker("FOOTPRINT_UNKNOWN", FOOTPRINT_RULE, {
         refs: [part.ref],
-        message: `IGOR does not know which breadboard holes the pins of ${card.identity.name} (${part.ref}) go in, so it will not guess a layout. The card needs a footprint.`,
+        message: `IGOR does not know yet where the pins of the ${card.identity.name} sit on a breadboard, so it cannot draw a safe build for this plan; someone needs to measure the real part first.`,
         reason: `Card ${card.id} has no ${where}.`,
       }),
     };

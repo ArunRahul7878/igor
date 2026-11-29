@@ -10,6 +10,11 @@ kind: "unplug"
 text: string
 } | {
 id: string
+kind: "place-board"
+text: string
+hint?: string
+} | {
+id: string
 kind: "confirm-labels"
 ref: string
 text: string
@@ -171,6 +176,10 @@ kind: ("continuity" | "isolation" | "resistance" | "diode" | "rail-voltage" | "b
  */
 source: string
 title: string
+/**
+ * One plain sentence for the screen: meter setting, where each probe goes, the reading to expect and what to do if it differs.
+ */
+text?: string
 red: Probe
 black: Probe
 /**
@@ -237,6 +246,8 @@ conducts: boolean
 kind: "resistance"
 min: number
 max: number
+} | {
+kind: "open"
 })
 }
 export interface SelfTest {

@@ -110,7 +110,11 @@ export function entryOf(fault: Fault, reading: Reading, words: FaultWordsContext
   return entry;
 }
 
-/** The faulted reading in the schema's shape; an open resistance (infinite) is left out, JSON has no infinity. */
+/**
+ * The faulted reading in the schema's shape. An open resistance (no path, so
+ * infinite ohms) is `{ kind: "open" }`: the meter shows OL. A range with only an
+ * infinite upper end is left out, JSON has no infinity.
+ */
 function shownReading(r: Reading): FaultEntry["faulted_reading"] | null {
   switch (r.kind) {
     case "continuity":
@@ -118,6 +122,7 @@ function shownReading(r: Reading): FaultEntry["faulted_reading"] | null {
     case "diode":
       return { kind: "diode", conducts: r.conducts };
     case "resistance":
+      if (r.min === Infinity) return { kind: "open" };
       return Number.isFinite(r.min) && Number.isFinite(r.max) ? { kind: "resistance", min: r.min, max: r.max } : null;
     default:
       return null;

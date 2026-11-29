@@ -250,6 +250,7 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
   "build-guide/step": {
     union: [
       { object: { keys: ["id", "kind", "text"], tags: { kind: "unplug" } } },
+      { object: { keys: ["id", "kind", "text", "hint"], tags: { kind: "place-board" } } },
       { object: { keys: ["id", "kind", "ref", "text", "gate_ids"], tags: { kind: "confirm-labels" } } },
       { object: { keys: ["id", "kind", "ref", "text", "hint"], tags: { kind: "place-part" } } },
       { object: { keys: ["id", "kind", "wire_id", "text", "hint"], tags: { kind: "place-wire" } } },
@@ -271,6 +272,7 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
       { object: { keys: ["kind", "value"], tags: { kind: "continuity" } } },
       { object: { keys: ["kind", "conducts"], tags: { kind: "diode" } } },
       { object: { keys: ["kind", "min", "max"], tags: { kind: "resistance" } } },
+      { object: { keys: ["kind"], tags: { kind: "open" } } },
     ],
   },
   "build-guide/faultEntry": {
@@ -286,7 +288,7 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
   },
   "build-guide/gate": {
     object: {
-      keys: ["id", "ref", "phase", "kind", "source", "title", "red", "black", "red_probe", "black_probe", "red_node", "black_node", "expect", "user_action", "why", "requires_reading", "protects_against", "if_fail", "fault_signature", "self_test"],
+      keys: ["id", "ref", "phase", "kind", "source", "title", "text", "red", "black", "red_probe", "black_probe", "red_node", "black_node", "expect", "user_action", "why", "requires_reading", "protects_against", "if_fail", "fault_signature", "self_test"],
       props: {
         red: { ref: "build-guide/probe" },
         black: { ref: "build-guide/probe" },

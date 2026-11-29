@@ -15,9 +15,10 @@ import { FaultBench } from "./signature";
 
 const context = realContext();
 const words: FaultWordsContext = {
-  wire: (id) => ({ text: id, from: `${id} start`, to: `${id} end` }),
+  wire: (id) => ({ text: id, from: `${id} start`, to: `${id} end`, colour: "red" }),
   part: (ref) => ref,
   pinLabel: (_ref, pin) => pin,
+  pinWhat: (ref, pin) => `${ref} ${pin}`,
   hole: holeId,
 };
 

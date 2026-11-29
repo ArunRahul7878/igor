@@ -406,6 +406,30 @@
           "required": [
             "id",
             "kind",
+            "text"
+          ],
+          "additionalProperties": false,
+          "description": "Puts the board itself (the DevKit) on the breadboards; its holes are the board placement's (ref null).",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "place-board"
+            },
+            "text": {
+              "type": "string"
+            },
+            "hint": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "kind",
             "ref",
             "text",
             "gate_ids"
@@ -639,6 +663,19 @@
               "type": "number"
             }
           }
+        },
+        {
+          "description": "Nothing joins the probes: the meter shows OL (over limit).",
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "open"
+            }
+          }
         }
       ]
     },
@@ -817,6 +854,10 @@
           "type": "string"
         },
         "title": {
+          "type": "string"
+        },
+        "text": {
+          "description": "One plain sentence for the screen: meter setting, where each probe goes, the reading to expect and what to do if it differs.",
           "type": "string"
         },
         "red": {

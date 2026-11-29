@@ -8,14 +8,14 @@
  *   buildWires -> draftStages -> applyOrderBefore -> renumberWires ->
  *   placeGates -> enumerateFaults -> buildSignatures -> checkGuideCoverage
  */
-import type { GuideGate, GuideStage, Hole, IGORBuildGuide, Placement, Wire } from "../parts";
+import type { GuideGate, GuideStage, IGORBuildGuide, Placement, Wire } from "../parts";
 import { buildNetlist } from "../rules";
-import type { CheckResult, ResolvedEndpoint, ResolvedPlan } from "../rules";
+import type { CheckResult, ResolvedPlan } from "../rules";
 import { compareText, plannerBlocker } from "./types";
 import type { Footprint, Module, PlannerProblem, UnverifiedFact } from "./types";
 import { assignPins } from "./pins/assign";
 import { collectBoardFacts, collectUnverifiedFacts, mergeFacts, requireFootprint } from "./footprint/read";
-import { BoardGridUnknownError, gridOf, holeId, isRailHole, stripOf } from "./layout/breadboard-model";
+import { BoardGridUnknownError, gridOf } from "./layout/breadboard-model";
 import type { BreadboardGrid } from "./layout/breadboard-model";
 import { placeAll } from "./layout/place";
 import { buildWires } from "./layout/wires";
@@ -31,7 +31,8 @@ import { enumerateFaults } from "./faults/enumerate";
 import type { Fault } from "./faults/enumerate";
 import { FaultBench, buildSignatures } from "./faults/signature";
 import { checkGuideCoverage } from "./faults/coverage";
-import type { FaultWordsContext, WireWords } from "./words";
+import { confirmLabelsText, partText, wireText, wordsFor } from "./words";
+import type { Words } from "./words";
 
 export interface GuideParts {
   modules: Module[];
@@ -161,7 +162,8 @@ export function planGuideParts(resolved: ResolvedPlan, check: CheckResult): { va
 /** Stage titles (Requirement 16.1 form for module stages; planner-3's words.ts may refine). */
 function titled(stages: GuideStage[], drafts: readonly StageDraft[], resolved: ResolvedPlan): GuideStage[] {
   const modules = drafts.filter((d) => d.kind === "module");
-  const name = (ref: string) => partName(resolved, ref);
+  const w = wordsFor(resolved, [], []);
+  const name = (ref: string) => w.part(ref).replace(/^the /, "");
   return stages.map((s, i) => {
     const d = drafts[i];
     if (d.kind === "power") return { ...s, title: "Power rails" };
@@ -177,52 +179,16 @@ export function partName(resolved: ResolvedPlan, ref: string): string {
   return p?.entry.name ?? p?.card?.identity.name ?? ref;
 }
 
-function pinLabelOf(resolved: ResolvedPlan, ref: string, pin: string): string {
-  return resolved.parts.find((p) => p.ref === ref)?.pins.find((p) => p.id === pin)?.label ?? pin;
-}
-
 /** Words for wires, parts and holes, shared by step texts and fault sentences. */
-function wordsOf(resolved: ResolvedPlan, placements: readonly Placement[], wires: readonly Wire[]): { steps: StepTexts; faults: FaultWordsContext } {
-  const board = placements.find((p) => p.ref === null);
-  const headerAt = (h: Hole): string | null => {
-    const found = board?.holes.find((x) => stripOf(x.hole) === stripOf(h));
-    return found === undefined ? null : found.pin_id.slice(found.pin_id.indexOf(".") + 1);
-  };
-  const end = (e: ResolvedEndpoint | null): string => {
-    if (e === null) return "?";
-    if (e.kind === "part" && e.ref !== undefined && e.pinId !== undefined) return `${partName(resolved, e.ref)} ${pinLabelOf(resolved, e.ref, e.pinId)}`;
-    return `board ${e.label ?? e.text}`;
-  };
-  const cache = new Map<string, WireWords>();
-  const wire = (id: string): WireWords => {
-    const known = cache.get(id);
-    if (known !== undefined) return known;
-    const w = wires.find((x) => x.id === id);
-    let out: WireWords = { text: id, from: id, to: id };
-    if (w !== undefined && w.connection_index === null) {
-      const label = headerAt(w.from) ?? holeId(w.from);
-      const rail = isRailHole(w.to) ? `the ${w.to.rail} rail of breadboard ${w.to.breadboard}` : holeId(w.to);
-      out = { text: `board ${label} to ${rail}`, from: `board ${label}`, to: rail };
-    } else if (w !== undefined) {
-      const c = resolved.connections.find((x) => x.index === w.connection_index);
-      out = { text: `${end(c?.from ?? null)} to ${end(c?.to ?? null)}`, from: end(c?.from ?? null), to: end(c?.to ?? null) };
-    }
-    cache.set(id, out);
-    return out;
-  };
+function wordsOf(resolved: ResolvedPlan, placements: readonly Placement[], wires: readonly Wire[]): { steps: StepTexts; faults: Words } {
+  const w = wordsFor(resolved, placements, wires);
   const steps: StepTexts = {
-    confirmLabels: (ref) => `Before ${partName(resolved, ref)} (${ref}) goes in, check the labels printed on it and do the checks on the part alone.`,
-    placePart: (ref) => `Place ${partName(resolved, ref)} (${ref}) in the holes shown.`,
-    placeWire: (w) => {
-      const ww = wire(w.id);
-      return `Connect ${ww.from} to ${ww.to} with ${/^[aeiou]/i.test(w.colour) ? "an" : "a"} ${w.colour} wire.`;
+    confirmLabels: (ref) => confirmLabelsText(ref, w),
+    placePart: (ref) => {
+      const p = placements.find((x) => x.ref === ref);
+      return p === undefined ? `Place ${w.part(ref)} as the drawing shows.` : partText(p, w);
     },
+    placeWire: (wire) => wireText(wire, w),
   };
-  const faults: FaultWordsContext = {
-    wire,
-    part: (ref) => partName(resolved, ref),
-    pinLabel: (ref, pin) => pinLabelOf(resolved, ref, pin),
-    hole: (h) => holeId(h),
-  };
-  return { steps, faults };
+  return { steps, faults: w };
 }
