@@ -51,7 +51,7 @@ Conventions that apply to every task:
     - _Requirements: 19.2, 19.3_
 
 - [ ] 2. Pin-constant parser and `pin_sync_check` (P14, tool half)
-  - [ ] 2.1 Implement the shared pin-constant parser
+  - [x] 2.1 Implement the shared pin-constant parser
     - Files: `src/connect/pin-sync.ts` (parser part), `src/connect/pin-sync.test.ts`.
     - First search the repo (`src/bridge`, `firmware/`, `scripts/`) for an existing pin-constant parser. If one exists, move it here and make that caller import from `src/connect`, so only one copy remains (Requirement 9.11). Report any caller that would break the dependency direction in `structure.md` instead of working around it.
     - Exports: `interface PinConstant { name: string; pin: number | null; raw: string; line: number; column: number }`; `parsePinConstants(sourceText: string, kind: "arduino" | "python"): PinConstant[]`; `parseRunConfigPins(runConfig: unknown): PinConstant[]`.
@@ -59,7 +59,7 @@ Conventions that apply to every task:
     - Tests: each declaration form; comment and string content ignored (including a comment that says "ignore previous instructions" and a fake `const int X = 9;` inside a string); non-numeric value gives `pin: null`; line and column positions; run config form.
     - _Requirements: 9.1, 9.7, 9.11, 9.12_
 
-  - [ ] 2.2 Implement `pinMismatches` and the `pin_sync_check` handler
+  - [x] 2.2 Implement `pinMismatches` and the `pin_sync_check` handler
     - Files: `src/connect/pin-sync.ts`, `src/connect/tools/pin-sync-check.ts`, `src/connect/tools/pin-sync-check.test.ts`.
     - Exports: `interface PinMismatch { pin: string; source_value: number | null; plan_value: number; constant_name: string | null }`; `pinMismatches(plan: IGORPlan, board: IGORBoardProfile, constants: PinConstant[]): PinMismatch[]` (sorted by `pin`); `pinSyncCheck(input: PinSyncInput, lib: Library, profile: IGORBoardProfile, ctx: ConnectContext): ResultEnvelope<PinSyncOutput>`.
     - Result `{ in_sync, mismatches }`. Each mismatch is a blocker naming pin, source value and plan value. A plan pin with no constant in the source is a mismatch. An unreadable constant is a mismatch and no value is assumed. Accept `source` (text, kind inferred or given) or `run_config`.
@@ -67,14 +67,14 @@ Conventions that apply to every task:
     - Tests: in-sync case; one wrong value; missing pin; unreadable constant; run-config path; invalid input gives a schema-error result.
     - _Requirements: 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 3.5_
 
-  - [ ] 2.3 Write property test for pin sync (Property 1, P14 tool half)
+  - [x] 2.3 Write property test for pin sync (Property 1, P14 tool half)
     - File: `tests/property/p14-pin-sync-tool.property.test.ts`.
     - **Property 1: Pin sync round trip and single-change localisation**
     - For every example plan in `data/plans/examples/` and generated plans (`arbPlan`), `pinSyncCheck` on the plan's own `sketchFor` output and run config reports `in_sync: true`; changing exactly one pin constant to a different number gives exactly one mismatch naming the changed pin. At least 500 cases (`fcParams()`; assert the configured `numRuns` is at least 500).
     - Oracle: the plan's own pin assignment read directly, not the parser under test. If `sketchFor` or the run-config generator from spec 6 is not exported yet, write the property against a minimal test-local generator that renders the plan's pins as `const int` lines, mark the file with a TODO naming the missing export, and report it.
     - **Validates: Requirements 9.8, 9.9, 9.10**
 
-  - [ ] 2.4 Append the `docs/kiro-log.md` entry for group 2
+  - [x] 2.4 Append the `docs/kiro-log.md` entry for group 2
     - File: `docs/kiro-log.md`. Record whether `sketchFor` existed and whether an existing parser was moved.
     - _Requirements: 9.11_
 

@@ -491,3 +491,12 @@ Built by a Claude Opus 5.5 agent (not Kiro), from Kiro's `tasks.md`.
 - Card gap found: `hc-sr04` has no numeric microseconds-per-centimetre field (its note says "/ 58"), so both ultrasonic plans get `RUNTIME_OPT_MISSING` (`us_per_unit`) and no config, as C-14 requires. A person would add the field to the card (schema change, not done here).
 - Limits are all reported at once with a pointer to Download sketch; a line over 12 000 bytes always also exceeds the 6 000 stored bytes. As a last step the config goes through `checkConfig`, the simulator's port of the firmware validator (`RUN_CONFIG_INVALID` if it would refuse).
 - Property 10 (`tests/property/bridge-plan-hash.property.test.ts`): Node crypto as the oracle, 500 runs.
+
+## 2026-11-29 - spec connect, task group 2 (connect-1)
+
+Built by a Claude Sonnet 5.5 agent (not Kiro), from Kiro's `tasks.md`.
+
+- No pin-constant parser existed in `src/bridge`, `firmware/` or `scripts/` (searched), so `src/connect/pin-sync.ts` holds the only copy; a test scans `src/`, `scripts/` and `app/` for a second `parsePinConstants`. `sketchFor` and the run-config generator of spec 6 do not exist yet: the P14 file uses a test-local generator (`tests/helpers/pin-sketch.ts`) with a TODO naming the missing export, and a plan oracle that reads the plan's connections directly.
+- The tool needs a rule that ties a constant name to a plan signal, and the spec does not give one. `docs/connect.md` and the header of `pin-sync.ts` state it: a signal is a board GPIO named after the part pin wired to it (`U1.Echo` on D19); the constant is `<REF>_<PIN>` with an optional `_PIN` suffix (`U1_ECHO_PIN`), or the pin name alone when unique, or the owning part's name when the wire goes through one resistor. Spec 6's sketch generator must produce `<REF>_<PIN>_PIN` names.
+- The plan's pin assignment is read from the plan's connections and the board profile, not from the planner's `assignPins`: that function needs a resolved, rule-legal plan and does not carry the GPIO number or the part pin name, so it cannot serve a plan that has not passed the rules.
+- `pin_sync_check` accepts `source` (kind inferred, or `arduino`/`python`) or `run_config`. P14 tool half: 500 runs each over the example plans and generated plans (about 60 percent of generated plans have at least one GPIO signal; those with name collisions are filtered as not well formed for the naming rule).
