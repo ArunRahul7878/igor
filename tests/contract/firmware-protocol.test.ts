@@ -516,23 +516,25 @@ describe("CT-16 pins_echo equals the pins that were sent", () => {
 });
 
 describe("CT-17 host refuses run mode when the echo or the hash differ from the build (P14)", () => {
+  // deployAndRun takes a gate ledger since spec firmware-and-bridge task 5.1; these cases have every gate passed.
+  const GREEN = { allPassed: () => true };
   const expectedPins: PinEcho[] = VALID_CONFIG.devices.flatMap((d) => Object.entries(d.pins).map(([role, gpio]) => ({ ref: d.ref, role, gpio })));
   it("goes to run mode when everything matches", async () => {
     const { api, sim } = await rig();
-    expect(await deployAndRun(api, VALID_CONFIG, { plan_hash: "sha256:abc", pins: expectedPins })).toEqual({ status: "running" });
+    expect(await deployAndRun(api, VALID_CONFIG, { plan_hash: "sha256:abc", pins: expectedPins }, GREEN)).toEqual({ status: "running" });
     expect(sim.currentMode).toBe("run");
   });
   it("a different pin map: config_clear, stay in test mode, blocker", async () => {
     const { api, sim } = await rig();
     const wrong = expectedPins.map((e) => (e.ref === "LED1" ? { ...e, gpio: 25 } : e));
-    const out = await deployAndRun(api, VALID_CONFIG, { plan_hash: "sha256:abc", pins: wrong });
+    const out = await deployAndRun(api, VALID_CONFIG, { plan_hash: "sha256:abc", pins: wrong }, GREEN);
     expect(out).toMatchObject({ status: "blocked", reason: "pin_sync", cleared: true });
     expect(sim.currentMode).toBe("test");
     expect(sim.storedConfig).toBeNull();
   });
   it("a different plan hash blocks too", async () => {
     const { api, sim } = await rig();
-    const out = await deployAndRun(api, VALID_CONFIG, { plan_hash: "sha256:other", pins: expectedPins });
+    const out = await deployAndRun(api, VALID_CONFIG, { plan_hash: "sha256:other", pins: expectedPins }, GREEN);
     expect(out).toMatchObject({ status: "blocked", reason: "pin_sync" });
     expect(sim.currentMode).toBe("test");
   });

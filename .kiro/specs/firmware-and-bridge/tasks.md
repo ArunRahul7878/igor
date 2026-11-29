@@ -148,26 +148,26 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Commit: `feat(bridge): run a stage check on any command api [spec firmware-and-bridge task 4]`. Push.
     - _Requirements: 26.7_
 
-- [ ] 5. Run mode and "It's alive!"
-  - [ ] 5.1 Extend `deployAndRun` and verify `verifyStoredConfig`
+- [x] 5. Run mode and "It's alive!"
+  - [x] 5.1 Extend `deployAndRun` and verify `verifyStoredConfig`
     - Files: `src/bridge/pin-sync.ts` (exists: verify and document `comparePinSync`, `verifyStoredConfig`, then extend `deployAndRun`), `src/bridge/pin-sync.test.ts`.
     - Signature: `export interface GateLedger { allPassed(): boolean }; export function deployAndRun(api: CommandApi, config: RunConfig, expected: ExpectedBuild, ledger: GateLedger): Promise<DeployOutcome>`.
     - Order: refuse with no call if `!ledger.allPassed()`; `config_set` with `autostart:true`; `comparePinSync` on the reply; `config_get` and `comparePinSync` again; only then `mode_set run`. Any difference sends `config_clear`, stays in test mode, returns `blocked`.
     - `verifyStoredConfig` runs first on every reconnect to a board that reports a stored config; a difference sends `config_clear` and blocks (Req 12.5, 12.6). Update existing callers; `tests/contract` CT-16 and CT-17 pass unchanged.
     - _Requirements: 12.1, 12.2, 12.5, 12.6, 24.1_
-  - [ ] 5.2 Implement `reduceRunEvents`
+  - [x] 5.2 Implement `reduceRunEvents`
     - Files: `src/bridge/run-view.ts`, `src/bridge/run-view.test.ts`.
     - Signature: `export function reduceRunEvents(state: RunViewState, ev: BoardEvent, sync: boolean): RunViewState`. Pure. `alive` becomes true only on the first `reading` while `sync` holds; an `E_DEVICE_SILENT` or `E_DEVICE_ID` fault clears it for that part and carries one card-based sentence. A value for a driver in `RUN_MODE_NOTE` reads `null` in the simulator and is shown as "not simulated", never a number.
     - _Requirements: 12.3, 12.4, 12.7, 12.8_
-  - [ ] 5.3 Write property test F6
+  - [x] 5.3 Write property test F6
     - File: `tests/property/f6-run-only-when-green.property.test.ts`.
     - **Property 7 (F6): Run only when green.** Oracle: a recording `CommandApi`; `mode_set run` is sent if and only if all gates passed and the echo and hash diff against the build is empty on both replies, computed apart from `deployAndRun`; a differing board always gets `config_clear` and no run.
     - **Validates: Requirements 12.1, 12.2, 12.6, 24.1, 24.2, 24.3, 24.4**
-  - [ ] 5.4 Write property test for the run view
+  - [x] 5.4 Write property test for the run view
     - File: `tests/property/bridge-run-view.property.test.ts`.
     - **Property 9: Alive only after the first reading with pins in sync.** Oracle: a left fold written in the test over the event list.
     - **Validates: Requirements 12.3, 12.4, 12.7, 12.8**
-  - [ ] 5.5 Log and commit group 5
+  - [x] 5.5 Log and commit group 5
     - Append the group 5 entry to `docs/kiro-log.md`.
     - Commit: `feat(bridge): deploy and run only when green, live run view [spec firmware-and-bridge task 5]`. Push.
     - _Requirements: 26.7_

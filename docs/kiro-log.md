@@ -580,3 +580,13 @@ Built by a Claude Opus 5.5 agent (not Kiro), from Kiro's `tasks.md`.
 - The runner stops at the first failed step and sends `release_all`. A step it cannot decide (no answer, a clipped board read) is `skipped`, keeps `done` false, and a skipped powered gate with `protects_against` ends the stage `blocked`. A client timeout (maximum + 1 000 ms, then `cancel`) ends `link_lost`. A board refusing `config_set` blocks with the code's sentence.
 - `tests/helpers/stage-rig.ts`: recording CommandApi, scripted person, a driver that advances manual time. F1, F2 and F5 at 500 runs; F2 reads `SimFirmware.unsafePins` before every command and at the end, over random ties, shorts, answers and cancel points.
 - Nothing here has run against a real board.
+
+## 2026-11-29 - spec firmware-and-bridge, task group 5 (fb-1)
+
+Built by a Claude Opus 5.5 agent (not Kiro), from Kiro's `tasks.md`.
+
+- `deployAndRun(api, config, expected, ledger)`: no call unless `ledger.allPassed()`; `config_set` with `autostart:true`; pin sync on the reply; `config_get` and pin sync again; only then `mode_set run`; any difference sends `config_clear`. CT-17 updated to pass a green ledger (assertions unchanged).
+- `verifyStoredConfig` now sends `config_clear` when the stored config differs (Req 12.6) and reports `cleared`. No page called it before; the Connect wiring is group 7.
+- `run-view.ts` (`reduceRunEvents`, `initialRunView`): alive only after the first reading with pins in sync and while no part has an `E_DEVICE_SILENT`/`E_DEVICE_ID` fault (a later non-null reading from the part clears its fault); a fault carries one sentence with the card's name; a null reading from a driver the simulator does not model (`SIM_NULL_READING_DRIVERS`, from `RUN_MODE_NOTE`) is "not simulated".
+- Run mode itself (the plan's rules on the board and in the simulator) already existed and is unchanged: firmware and simulator agree on the transcript. Nothing has run on a real board.
+- F6 and Property 9 at 500 runs.
