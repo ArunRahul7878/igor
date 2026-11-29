@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("demo=judge") }));
 
 import PreviewClient from "../../app/build/preview/preview-client";
+import BuildPage from "../../app/build/build-page";
 
 afterEach(cleanup);
 
@@ -41,18 +42,49 @@ describe("30-second judge path", () => {
     expect(reading()).toBe("0.0 Ω");
     expect(screen.getByText(/Pass: the reading matches/)).toBeTruthy();
     expect(coach()).toMatch(/Tap “Next”/);
-    // The two isolation checks left in this stage pass.
+    // The button's checks share one screen, each with its own reading; with the wire back all pass.
+    expect(within(screen.getByRole("list", { name: /Checks on this screen/ })).getAllByText("pass").length).toBe(3);
     await tap("Next: meter check");
+    // The isolation checks left in this stage share the next screen, and pass.
     expect(reading()).toBe("OL");
     expect(screen.getByText(/Pass: the reading matches/)).toBeTruthy();
-    await tap("Next: meter check");
-    expect(screen.getByText(/Pass: the reading matches/)).toBeTruthy();
     await tap("Next: power");
+    // Power goes on with the board's self-test of the button.
+    expect(screen.getByText(/Plug in USB now/)).toBeTruthy();
     expect(coach()).toMatch(/power is safe now/);
-    await tap(/^Next$/);
     expect(coach()).toMatch(/Run it/);
     await tap("Run it");
 
+    expect(coach()).toMatch(/It's alive!/);
+    expect(taps).toBeLessThan(10);
+  });
+});
+
+describe("30-second judge path on the plant alarm", () => {
+  it("/build/plant-alarm?demo=judge: the soil sensor's signal wire left out is caught before power, then alive: under ten taps", async () => {
+    const user = userEvent.setup();
+    render(<BuildPage id="plant-alarm" />);
+    let taps = 0;
+    const tap = async (name: string | RegExp) => {
+      taps++;
+      await user.click(screen.getByRole("button", { name }));
+    };
+    // The planner's first fault in rank order that a check of the last stage catches: the soil
+    // sensor's AOUT wire to D34 is missing, so its continuity check reads open.
+    expect(reading()).toBe("OL");
+    expect(coach()).toMatch(/Caught before power: IGOR expected a beep/);
+    await tap("Not what I expected");
+    expect(screen.getByText(/this is it/)).toBeTruthy();
+    await tap("Fix it");
+    await tap("Re-test");
+    expect(reading()).toBe("0.0 Ω");
+    expect(screen.getByText(/Pass: the reading matches/)).toBeTruthy();
+    await tap("Next: meter check");
+    expect(reading()).toBe("OL");
+    expect(screen.getByText(/Pass: the reading matches/)).toBeTruthy();
+    await tap("Next: power");
+    expect(screen.getByText(/Plug in USB now/)).toBeTruthy();
+    await tap("Run it");
     expect(coach()).toMatch(/It's alive!/);
     expect(taps).toBeLessThan(10);
   });

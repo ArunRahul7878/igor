@@ -63,6 +63,8 @@ export interface PartPlacement {
   kind?: "footprint" | "lead-terminal";
   /** Short name to print on a generic drawing. */
   name?: string;
+  /** Holes under the part's body (the planner's `covers`): drawn under the body, never used by a wire. */
+  covers?: HoleId[];
 }
 
 export type StepAction =
@@ -76,8 +78,45 @@ export type StepAction =
   | { kind: "unplug" }
   /** Words only: labels to read, a stage done. */
   | { kind: "note" }
-  /** A check that is not read on the virtual bench's meter: on the part alone, with power, or a board self-test. */
-  | { kind: "check"; gate: string; phase: "part-alone" | "powered" | "self-test" };
+  /**
+   * A check that is not read on the virtual bench's meter: on the part alone, with power, or a board self-test.
+   * `checks` lists every planner gate on the screen (several of one kind can share it, screens.ts), each
+   * with its own words and its own answer.
+   */
+  | { kind: "check"; gate: string; phase: "part-alone" | "powered" | "self-test"; ref?: string | null; checks?: CheckLine[] };
+
+/** One planner check on a check screen, in words, with the leg each probe touches when it is a part's. */
+export interface CheckLine {
+  gate: string;
+  /** Lower-case title ("the buzzer is not a dead short"). */
+  title: string;
+  /** The planner's full sentence. */
+  text: string;
+  /** Meter setting ("beep", "ohms (Ω)", "DC volts"), or null for a self-test. */
+  setting: string | null;
+  red: string | null;
+  black: string | null;
+  /** What to see ("it should read more than 30 Ω"), or the self-test question. */
+  expect: string;
+  redLeg?: { ref: string; pin: string };
+  blackLeg?: { ref: string; pin: string };
+}
+
+/**
+ * What USB must be on a screen, from the acknowledgement steps (unplug, stage done, plug in) the
+ * screen carries (screens.ts, rule 2): "unplugged" or "plugged", with one short instruction.
+ */
+export interface UsbBanner {
+  usb: "unplugged" | "plugged";
+  text: string;
+}
+
+/** The label check of a part, on its placement screen: the part drawn large with its labels as printed. */
+export interface LabelCallout {
+  /** Planner label-confirm gate ids. */
+  gates: string[];
+  text: string;
+}
 
 export interface Step {
   type: "step";
@@ -89,6 +128,12 @@ export interface Step {
   action: StepAction;
   /** Holes to name on the drawing for this step. */
   callouts: HoleId[];
+  /** USB instruction this screen carries (planner guides). */
+  banner?: UsbBanner;
+  /** On a part's placement screen: its label check (planner guides). */
+  labels?: LabelCallout;
+  /** Every planner step id this screen stands for (planner guides). */
+  plannerSteps?: string[];
 }
 
 /** What a fault signature points at on the drawing. */
@@ -154,6 +199,20 @@ export interface Gate {
   /** Part ref the person holds down while reading (a push button). */
   hold?: string;
   faults: FaultSignature[];
+  /**
+   * Gates of one kind that share this screen (screens.ts, rule 3), this one first; each keeps
+   * its own probes, reading and pass or fail. Absent for a screen with one gate.
+   */
+  members?: Gate[];
+  /** USB instruction this screen carries (planner guides). */
+  banner?: UsbBanner;
+  /** Every planner step id this screen stands for (planner guides). */
+  plannerSteps?: string[];
+}
+
+/** The gates read on a gate screen: its members, or the gate alone. */
+export function gateMembers(g: Gate): Gate[] {
+  return g.members !== undefined && g.members.length > 0 ? g.members : [g];
 }
 
 export type GuideItem = Step | Gate;

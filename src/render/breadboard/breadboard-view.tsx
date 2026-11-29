@@ -31,6 +31,7 @@ import {
 } from "./geometry";
 import type { BreadboardId, Box, Point } from "./geometry";
 import { BAND_HEX, resistorBands } from "./resistor-bands";
+import { FamilyBody, PinTags, familyOf, frameOnBoard, variantOf } from "./part-drawings";
 import { suspectPointsIn, wirePath } from "./scene";
 import type { SceneState } from "./scene";
 
@@ -437,7 +438,21 @@ function isGeneric(part: PartPlacement, library: Library): boolean {
   const card = library.partCards.get(part.part)?.card;
   const k = card?.interface as { passive_kind?: string; load_kind?: string } | undefined;
   if (k?.passive_kind === "resistor" || k?.load_kind === "led") return false;
+  if (familyOf(card) !== null) return false;
   return !(card !== undefined && heldJoins(card).length > 0 && part.legs.length === 4);
+}
+
+/** A part with a dedicated drawing (part-drawings.tsx): its body, or its pin labels. */
+function FamilyPart({ part, guide, library, current, detail, layer }: {
+  part: PartPlacement; guide: BuildGuide; library: Library; current: boolean; detail: boolean; layer: "body" | "labels";
+}) {
+  const card = library.partCards.get(part.part)?.card;
+  const family = familyOf(card);
+  if (card === undefined || family === null || part.legs.length === 0) return null;
+  const entry = guide.plan.parts.find((p) => p.ref === part.ref);
+  const f = frameOnBoard(part, card, family, variantOf(card, entry?.variant), current, detail);
+  if (layer === "labels") return <PinTags f={f} />;
+  return <FamilyBody family={family} f={f} card={card} name={card.identity.short_name ?? part.name ?? part.ref} />;
 }
 
 /** A tag with dark ground and light text, readable over wires and holes. */
@@ -800,6 +815,7 @@ export function BreadboardView(props: BreadboardViewProps) {
         if (k?.passive_kind === "resistor") return <Resistor key={p.ref} part={p} guide={guide} library={library} current={isCur} />;
         if (k?.load_kind === "led") return <Led key={p.ref} part={p} guide={guide} library={library} current={isCur} on={alive?.ledOn ?? false} blurId={blurId} />;
         const card = library.partCards.get(p.part)?.card;
+        if (familyOf(card) !== null) return <FamilyPart key={p.ref} part={p} guide={guide} library={library} current={isCur} detail={detail} layer="body" />;
         if (card !== undefined && heldJoins(card).length > 0 && p.legs.length === 4) {
           return <Button key={p.ref} part={p} current={isCur} alive={p.ref === guide.alive?.buttonRef ? alive : undefined} />;
         }
@@ -812,6 +828,9 @@ export function BreadboardView(props: BreadboardViewProps) {
       {scene.wires.map((w) => (
         <Wire key={w.id} wire={w} current={cur?.kind === "wire" && cur.id === w.id}
           dim={overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)} />
+      ))}
+      {detail && scene.parts.filter((p) => familyOf(library.partCards.get(p.part)?.card) !== null).map((p) => (
+        <FamilyPart key={`${p.ref}-labels`} part={p} guide={guide} library={library} current={false} detail={detail} layer="labels" />
       ))}
       {detail && scene.parts.filter((p) => isGeneric(p, library)).map((p) => (
         <GenericPart key={`${p.ref}-labels`} part={p} library={library} current={false}

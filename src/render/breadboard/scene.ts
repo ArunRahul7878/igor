@@ -3,6 +3,7 @@
  * into what to draw (placed, current, absent) and where the camera looks.
  */
 import type { IGORBoardProfile } from "../../parts";
+import { gateMembers } from "../guide";
 import type {
   BuildGuide,
   DevkitPlacement,
@@ -43,6 +44,7 @@ export function flattenGuide(guide: BuildGuide): Screen[] {
   let unplugged = true;
   guide.stages.forEach((stage, stageIndex) => {
     for (const item of stage.items) {
+      if (item.banner !== undefined) unplugged = item.banner.usb === "unplugged";
       if (item.type === "step" && item.action.kind === "plug-usb") unplugged = false;
       if (item.type === "step" && item.action.kind === "unplug") unplugged = true;
       screens.push({
@@ -82,6 +84,11 @@ export function sceneAt(screens: readonly Screen[], screenIndex: number): SceneS
   };
   for (const screen of screens.slice(0, screenIndex + 1)) {
     const isCurrent = screen.index === screenIndex;
+    const banner = screen.item.banner;
+    if (banner !== undefined) {
+      s.usbPlugged = banner.usb === "plugged";
+      if (isCurrent && s.usbPlugged) s.current = { kind: "usb" };
+    }
     if (screen.item.type !== "step") continue;
     const a = screen.item.action;
     switch (a.kind) {
@@ -126,8 +133,9 @@ export function allSteps(guide: BuildGuide): Step[] {
   return guide.stages.flatMap((st) => st.items.filter((i): i is Step => i.type === "step"));
 }
 
+/** Every gate read on the bench, members of a shared screen one by one. */
 export function allGates(guide: BuildGuide): Gate[] {
-  return guide.stages.flatMap((st) => st.items.filter((i): i is Gate => i.type === "gate"));
+  return guide.stages.flatMap((st) => st.items.filter((i): i is Gate => i.type === "gate")).flatMap(gateMembers);
 }
 
 export function guideDevkit(guide: BuildGuide): DevkitPlacement | null {
@@ -224,9 +232,10 @@ export function focusBox(
   screen: Screen,
   pins: readonly PlacedPin[],
   faultIndex: number | null,
+  member = 0,
 ): Box {
   const pad = 2.5 * PITCH;
-  const item = screen.item;
+  const item = screen.item.type === "gate" ? (gateMembers(screen.item)[member] ?? screen.item) : screen.item;
   if (item.type === "gate") {
     const pts: Point[] = [];
     for (const pr of [item.red, item.black]) {

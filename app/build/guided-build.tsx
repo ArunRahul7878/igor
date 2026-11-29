@@ -9,9 +9,12 @@ import { placeDevkit } from "../../src/render/breadboard/devkit";
 import { boundsOf, cameraFrame, drawingMatchesGrid, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
 import type { Point } from "../../src/render/breadboard/geometry";
 import { flattenGuide, focusBox, probeHole, sceneAt, suspectPointsIn } from "../../src/render/breadboard/scene";
-import type { Screen } from "../../src/render/breadboard/scene";
+import type { SceneState, Screen } from "../../src/render/breadboard/scene";
+import { PartCloseup } from "../../src/render/breadboard/part-closeup";
+import { bodyCorners, familyOf, frameOnBoard, variantOf } from "../../src/render/breadboard/part-drawings";
 import { faultText, gateExpectation } from "../../src/render/guide-view";
-import type { FaultSignature, Gate, Step } from "../../src/render/guide";
+import { gateMembers } from "../../src/render/guide";
+import type { BuildGuide, FaultSignature, Gate, PartPlacement, Step } from "../../src/render/guide";
 import { applyPlannerFault, injectablePlannerFaults, plannerCauseIndex, plannerRead } from "../../src/render/planner-bench";
 import type { MeterFace } from "../../src/render/planner-bench";
 import type { PlannedBuild } from "../../src/render/planner-guide";
@@ -83,6 +86,13 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
   const [notice, setNotice] = useState<string | null>(null);
   const [pressed, setPressed] = useState(false);
   const [blinkOn, setBlinkOn] = useState(true);
+  /** The gate of a shared gate screen being read (null: the first that reads wrong, else the first). */
+  const [memberSel, setMemberSel] = useState<number | null>(null);
+  /** Members answered "Reading OK" with real parts. */
+  const [passed, setPassed] = useState<ReadonlySet<number>>(new Set());
+  /** Answers to the rows of a check screen, and a part whose labels differ. */
+  const [answers, setAnswers] = useState<Readonly<Record<string, "yes" | "no">>>({});
+  const [labelsDiffer, setLabelsDiffer] = useState(false);
 
   const screen = screens[index];
   const item = screen.item;
@@ -107,6 +117,10 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
     setGateMode({ kind: "ask" });
     setPressed(false);
     setNotice(null);
+    setMemberSel(null);
+    setPassed(new Set());
+    setAnswers({});
+    setLabelsDiffer(false);
     resetProbes();
   };
   const switchBench = (b: BenchMode) => {
@@ -114,6 +128,8 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
     setFaultId(null);
     setGateMode({ kind: "ask" });
     setNotice(null);
+    setMemberSel(null);
+    setPassed(new Set());
     resetProbes();
   };
 
@@ -128,43 +144,79 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
   const correctScene = scenes[index];
   const sceneState = virtual ? applyPlannerFault(correctScene, fault) : correctScene;
   const pins = sceneState.devkit === null ? placeDevkit(profile, guideDevkitOrThrow(screens)) : placeDevkit(profile, sceneState.devkit);
-  const faultIndex = item.type === "gate" && gateMode.kind === "diagnose" ? gateMode.fault : null;
-  const cause = item.type === "gate" && faultIndex !== null ? item.faults[faultIndex] : undefined;
+
+  // A gate screen reads one gate at a time: its members, each with its own reading and answer.
+  const members = item.type === "gate" ? gateMembers(item) : [];
+  const readOf = (g: Gate) => {
+    const sig = signatures.get(g.plannerGate ?? g.id) ?? [];
+    const fwd = g.red !== undefined && "leg" in g.red ? (forward.get(g.red.leg.ref) ?? null) : null;
+    return plannerRead(g, fault, correctScene, sig, fwd);
+  };
+  const memberReads = virtual ? members.map(readOf) : [];
+  const firstWrong = memberReads.findIndex((r) => r?.pass === false);
+  const member = Math.min(memberSel ?? (firstWrong >= 0 ? firstWrong : 0), Math.max(0, members.length - 1));
+  const gate: Gate | null = members[member] ?? null;
+
+  const faultIndex = gate !== null && gateMode.kind === "diagnose" ? gateMode.fault : null;
+  const cause = gate !== null && faultIndex !== null ? gate.faults[faultIndex] : undefined;
 
   // Virtual meter on a gate screen: the planner's reading at the check's probes; the lab's when exploring.
   let vread: MeterFace | null = null;
   let suggested: Probes | null = null;
   let gatePass = false;
   let trueIdx = -1;
-  if (virtual && item.type === "gate") {
-    const s = gateProbeHoles(item, sceneState, pins);
+  if (virtual && gate !== null) {
+    const s = gateProbeHoles(gate, sceneState, pins);
     suggested = s.red !== null && s.black !== null ? { red: s.red, black: s.black } : null;
-    const sig = signatures.get(item.plannerGate ?? item.id) ?? [];
-    const fwd = item.red !== undefined && "leg" in item.red ? (forward.get(item.red.leg.ref) ?? null) : null;
-    const planned = plannerRead(item, fault, correctScene, sig, fwd);
+    const planned = memberReads[member] ?? null;
     gatePass = planned?.pass === true;
     vread = planned?.face ?? null;
     if (probes !== null && suggested !== null && (probes.red !== suggested.red || probes.black !== suggested.black)) {
-      const lab = readGate(item, sceneState, benchCtx, probes);
+      const lab = readGate(gate, sceneState, benchCtx, probes);
       vread = lab === null ? null : { text: meterDisplay(lab.reading).text, beep: meterDisplay(lab.reading).beep };
     }
-    trueIdx = planned?.pass === false ? plannerCauseIndex(item, faultId) : -1;
+    trueIdx = planned?.pass === false ? plannerCauseIndex(gate, faultId) : -1;
   }
   const probesMoved = probes !== null && suggested !== null && (probes.red !== suggested.red || probes.black !== suggested.black);
+  const allPass = virtual ? memberReads.every((r) => r?.pass === true) : members.every((_, i) => passed.has(i));
 
-  let focus = focusBox(grid, guide, screen, pins, faultIndex);
+  // A check on the part alone, or the label callout of a part screen: the part drawn large on its own.
+  const checkAction = item.type === "step" && item.action.kind === "check" ? item.action : null;
+  const checks = checkAction?.checks ?? [];
+  const aloneRef = checkAction !== null && checkAction.phase === "part-alone" && checkAction.ref != null ? checkAction.ref : null;
+  const labelRef = item.type === "step" && item.action.kind === "part" && item.labels !== undefined ? item.action.part.ref : null;
+  const activeCheck = checks.find((c) => answers[c.gate] !== "yes") ?? checks[0];
+
+  let focus = focusBox(grid, guide, screen, pins, faultIndex, member);
   if (isAlive) {
     const legs = sceneState.parts.flatMap((p) => p.legs.map((l) => l.hole));
     focus = boundsOf(legs.map(holeXY), 4 * PITCH, sceneBox(grid));
   } else if (item.type === "step" && item.action.kind === "devkit") {
     const b = devkitBounds(guide, profile, sceneState);
     focus = b === null ? focus : { x: b.x - 3 * PITCH, y: b.y - 2.5 * PITCH, w: b.w + 6 * PITCH, h: b.h + 6 * PITCH };
-  } else if (virtual && item.type === "gate") {
+  } else if (item.type === "step" && item.action.kind === "part") {
+    focus = boundsOf(partPoints(item.action.part, guide, sceneState), 2 * PITCH, sceneBox(grid));
+  } else if (checkAction !== null) {
+    // A check with power or a self-test: the legs and pins it probes, else the part it tests.
+    const pts: Point[] = [];
+    for (const c of checks) {
+      for (const leg of [c.redLeg, c.blackLeg]) {
+        const h = leg === undefined ? null : probeHole({ leg }, pins, sceneState.parts);
+        if (h !== null) pts.push(holeXY(h));
+      }
+    }
+    if (item.type === "step") pts.push(...item.callouts.map(holeXY));
+    const part = sceneState.parts.find((p) => p.ref === checkAction.ref);
+    if (pts.length === 0 && part !== undefined) pts.push(...partPoints(part, guide, sceneState));
+    focus = boundsOf(pts, 3 * PITCH, focus);
+  } else if (item.type === "step" && item.action.kind === "unplug") {
+    focus = boundsOf(pins.map((p) => holeXY(p.hole)), 3 * PITCH, sceneBox(grid));
+  } else if (virtual && gate !== null) {
     const pts: Point[] = [];
     const at = probes ?? suggested;
     if (at !== null) pts.push(holeXY(at.red), holeXY(at.black));
-    if (item.hold !== undefined) {
-      const held = sceneState.parts.find((p) => p.ref === item.hold);
+    if (gate.hold !== undefined) {
+      const held = sceneState.parts.find((p) => p.ref === gate.hold);
       if (held !== undefined) pts.push(...held.legs.map((l) => holeXY(l.hole)));
     }
     const shown = gateMode.kind === "fixed" ? gateMode.cause : cause;
@@ -174,23 +226,33 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
     }
     focus = boundsOf(pts, 2.5 * PITCH, sceneBox(grid));
   }
-  const camera = cameraFrame(grid, focus, ASPECT, 16 * PITCH, 14 * PITCH);
+  if (labelRef !== null) {
+    // Room at the top for the label callout, which covers the upper left of the drawing.
+    focus = { x: focus.x, y: focus.y - focus.h * 0.5, w: focus.w, h: focus.h * 1.5 };
+  }
+  const camera = cameraFrame(grid, focus, ASPECT, 14 * PITCH, 17.5 * PITCH);
 
+  const checkProbes = (() => {
+    if (activeCheck === undefined) return undefined;
+    const red = activeCheck.redLeg === undefined ? null : probeHole({ leg: activeCheck.redLeg }, pins, sceneState.parts);
+    const black = activeCheck.blackLeg === undefined ? null : probeHole({ leg: activeCheck.blackLeg }, pins, sceneState.parts);
+    return red === null && black === null ? undefined : { red, black };
+  })();
   const overlayProbes =
-    item.type === "gate"
+    gate !== null
       ? virtual
         ? (probes ?? suggested ?? { red: null, black: null })
-        : { red: probeHole(item.red, pins, sceneState.parts), black: probeHole(item.black, pins, sceneState.parts) }
-      : undefined;
+        : { red: probeHole(gate.red, pins, sceneState.parts), black: probeHole(gate.black, pins, sceneState.parts) }
+      : checkProbes;
 
   const alive = isAlive
     ? { ledOn: ledLit, pressed, onPress: setPressed }
-    : virtual && item.type === "gate" && item.hold !== undefined
+    : gate !== null && gate.hold !== undefined
       ? { ledOn: false, pressed: true }
       : undefined;
 
   const onHoleTap =
-    virtual && item.type === "gate" && suggested !== null
+    virtual && gate !== null && suggested !== null
       ? (hole: string) => {
           const cur = probes ?? suggested;
           setProbes(nextProbe === "red" ? { ...cur, red: hole } : { ...cur, black: hole });
@@ -209,15 +271,29 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
     setNotice("A fault is now hidden in your build, drawn exactly where it is. The meter checks ahead will find it.");
   };
 
+  const nextUnpassed = (from: number): number => {
+    for (let k = 1; k <= members.length; k++) {
+      const i = (from + k) % members.length;
+      if (virtual ? memberReads[i]?.pass !== true : !passed.has(i)) return i;
+    }
+    return -1;
+  };
+  const pickMember = (i: number) => {
+    setMemberSel(i);
+    setGateMode({ kind: "ask" });
+    resetProbes();
+  };
+
   // Primary action in the bottom bar on a virtual gate.
   let virtualAction: { label: string; onClick: () => void; tone: "go" | "warn" } | null = null;
-  if (virtual && item.type === "gate") {
+  if (virtual && gate !== null) {
     if (gateMode.kind === "ask") {
       if (probesMoved) virtualAction = { label: "Put the probes back", onClick: resetProbes, tone: "warn" };
-      else if (gatePass) virtualAction = { label: nextLabel(screens, index), onClick: () => go(index + 1), tone: "go" };
+      else if (gatePass && allPass) virtualAction = { label: nextLabel(screens, index), onClick: () => go(index + 1), tone: "go" };
+      else if (gatePass) virtualAction = { label: "Next check", onClick: () => pickMember(Math.max(0, nextUnpassed(member))), tone: "go" };
       else virtualAction = { label: "Not what I expected", onClick: () => { resetProbes(); setGateMode({ kind: "diagnose", fault: 0 }); }, tone: "warn" };
     } else if (gateMode.kind === "diagnose") {
-      const c = item.faults[gateMode.fault];
+      const c = gate.faults[gateMode.fault];
       if (gateMode.fault === trueIdx) {
         virtualAction = {
           label: "Fix it",
@@ -229,7 +305,7 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
           tone: "go",
         };
       } else {
-        const more = gateMode.fault + 1 < item.faults.length;
+        const more = gateMode.fault + 1 < gate.faults.length;
         virtualAction = {
           label: more ? "Next cause" : "None of these",
           onClick: () => setGateMode(more ? { kind: "diagnose", fault: gateMode.fault + 1 } : { kind: "stuck" }),
@@ -240,6 +316,15 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
       virtualAction = { label: "Re-test", onClick: () => { resetProbes(); setGateMode({ kind: "ask" }); }, tone: "go" };
     }
   }
+  const okMember = () => {
+    const next = new Set(passed);
+    next.add(member);
+    setPassed(next);
+    setGateMode({ kind: "ask" });
+    const left = members.findIndex((_, i) => !next.has(i));
+    if (left < 0) go(index + 1);
+    else setMemberSel(left);
+  };
 
   let coach: string | null = null;
   if (judge) {
@@ -251,7 +336,7 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
         screen: "step",
         nextIsGate: next?.type === "gate",
         nextIsAlive: next?.type === "step" && next.action.kind === "alive",
-        isPlug: item.action.kind === "plug-usb",
+        isPlug: item.action.kind === "plug-usb" || item.banner?.usb === "plugged",
       };
     } else {
       cs = {
@@ -259,7 +344,7 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
         mode: gateMode.kind,
         pass: gatePass && !probesMoved,
         trueCause: gateMode.kind === "diagnose" && gateMode.fault === trueIdx,
-        expect: wantWords(item),
+        expect: gate === null ? "" : wantWords(gate),
       };
     }
     coach = judgeCoach(cs);
@@ -267,13 +352,38 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
 
   const progress = (index + 1) / screens.length;
   const shownCause = gateMode.kind === "fixed" ? undefined : cause;
+  const checksOpen = checks.length > 1 && checks.some((c) => answers[c.gate] !== "yes");
+  const sentence = gate !== null ? `Meter check: ${item.type === "gate" ? item.title : ""}` : isAlive ? "It's alive!" : item.text;
+
+  const drawing = (
+    <BreadboardView
+      guide={guide}
+      profile={profile}
+      library={context.library}
+      scene={sceneState}
+      callouts={item.type === "step" && item.action.kind !== "check" ? item.callouts : []}
+      overlay={
+        gate !== null || checkProbes !== undefined
+          ? {
+              probes: overlayProbes,
+              suspect: shownCause?.suspect,
+              shouldBe: shownCause?.shouldBe,
+            }
+          : undefined
+      }
+      alive={alive}
+      camera={camera}
+      frame={FRAME}
+      onHoleTap={onHoleTap}
+    />
+  );
 
   return (
-    <main className={`mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pt-3 sm:px-5 lg:pb-8 ${coach !== null ? "pb-52" : "pb-36"}`}>
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <main className={`mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pt-2 sm:px-5 lg:pb-8 ${coach !== null ? "pb-52" : "pb-28"}`}>
+      <header className="flex items-center gap-x-2.5">
         <Link href="/" className="text-lg font-bold tracking-tight text-[#ebe7db]">IGOR</Link>
         <span className="text-[#5c665f]" aria-hidden>/</span>
-        <h1 className="text-lg font-semibold text-[#ebe7db]">{guide.title}</h1>
+        <h1 className="truncate text-lg font-semibold text-[#ebe7db]">{guide.title}</h1>
         {preview && (
           <span className="rounded-full border border-[#f2b33d] px-2.5 py-0.5 text-sm font-semibold text-[#f2b33d]">
             Preview
@@ -281,16 +391,13 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
         )}
         {!judge && (
           <Link href="/build/preview?demo=judge"
-            className="ml-auto rounded-full bg-[#f2b33d] px-3 py-1 text-sm font-bold text-[#1a1405]">
+            className="ml-auto shrink-0 rounded-full bg-[#f2b33d] px-3 py-1 text-sm font-bold text-[#1a1405]">
             30-second demo
           </Link>
         )}
       </header>
-      {!judge && <p className="mt-1 text-sm leading-snug text-[#9ba39c]">{guide.trustNote}</p>}
 
-      <BenchToggle bench={bench} onChange={switchBench} />
-
-      <section aria-label="Progress" className="mt-3">
+      <section aria-label="Progress" className="mt-2">
         <p className="flex items-baseline justify-between gap-3 text-[15px]">
           <span className="font-semibold text-[#ebe7db]">
             Stage {screen.stageIndex + 1} of {screen.stageCount}: {screen.stageName}
@@ -299,7 +406,7 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
             {index + 1} / {screens.length}
           </span>
         </p>
-        <div className="mt-2 flex gap-1" aria-hidden>
+        <div className="mt-1.5 flex gap-1" aria-hidden>
           {guide.stages.map((st, si) => {
             const inStage = screens.filter((s) => s.stageIndex === si);
             const done = inStage.filter((s) => s.index <= index).length;
@@ -314,39 +421,32 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
         <progress className="sr-only" value={progress} max={1}>{Math.round(progress * 100)}%</progress>
       </section>
 
-      <div className="mt-3 flex items-center gap-3 lg:hidden">
-        <p className="flex-1 text-[19px] font-semibold leading-snug text-[#ebe7db]" aria-hidden>
-          {item.type === "gate" ? `Meter check: ${item.title}` : isAlive ? "It's alive!" : item.text}
-        </p>
-        {vread !== null && virtual && item.type === "gate" && (
-          <MeterBadge read={vread} pass={gatePass && !probesMoved} explore={probesMoved} />
-        )}
-      </div>
-
-      <div className="mt-3 grid flex-1 content-start gap-4 lg:grid-cols-[auto_minmax(360px,1fr)] lg:items-start">
-        <div className="relative overflow-hidden rounded-xl border border-[#2a322e] bg-[#151a18] lg:sticky lg:top-3 lg:w-[min(56vw,calc((100svh-190px)*0.8))]">
+      <div className="mt-2 grid flex-1 content-start gap-3 lg:grid-cols-[auto_minmax(360px,1fr)] lg:items-start lg:gap-4">
+        <div className="relative overflow-hidden rounded-xl border border-[#2a322e] bg-[#151a18] lg:sticky lg:top-3 lg:w-[min(56vw,calc((100svh-150px)*0.8))]">
           <div className="aspect-[4/5] w-full">
-            <BreadboardView
-              guide={guide}
-              profile={profile}
-              library={context.library}
-              scene={sceneState}
-              callouts={item.type === "step" ? item.callouts : []}
-              overlay={
-                item.type === "gate"
-                  ? {
-                      probes: overlayProbes,
-                      suspect: shownCause?.suspect,
-                      shouldBe: shownCause?.shouldBe,
-                    }
-                  : undefined
-              }
-              alive={alive}
-              camera={camera}
-              frame={FRAME}
-              onHoleTap={onHoleTap}
-            />
+            {aloneRef !== null ? (
+              <PartCloseup library={context.library} plan={guide.plan} ref_={aloneRef}
+                probes={{ red: activeCheck?.redLeg?.pin, black: activeCheck?.blackLeg?.pin }}
+                title="The part on its own, off the breadboard, with the probes on its legs" />
+            ) : (
+              drawing
+            )}
           </div>
+          {item.banner !== undefined && <UsbBanner banner={item.banner} />}
+          {aloneRef !== null && (
+            <p className="absolute left-2 top-2 rounded-md bg-[#151a18]/90 px-2 py-1 text-[13px] font-semibold text-[#f6d48a]">
+              On its own, not in the breadboard
+            </p>
+          )}
+          {labelRef !== null && (
+            <div className="absolute left-2 top-2 w-[56%] overflow-hidden rounded-lg border-2 border-[#f2b33d] shadow-lg shadow-black/50"
+              aria-label="Labels printed on the part">
+              <div className="aspect-[24/17]">
+                <PartCloseup library={context.library} plan={guide.plan} ref_={labelRef} title="The part with its labels as printed" />
+              </div>
+              <p className="bg-[#f2b33d] px-1.5 py-0.5 text-center text-[12px] font-bold text-[#1a1405]">Labels as printed</p>
+            </div>
+          )}
           <div className="pointer-events-none absolute bottom-2 right-2 w-[22%] min-w-16 max-w-28 overflow-hidden rounded-md border border-[#3a443f] shadow-lg shadow-black/40">
             <div style={{ aspectRatio: `${sceneBox(grid).w} / ${sceneBox(grid).h}` }}>
               <BreadboardView
@@ -357,25 +457,37 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
                 callouts={[]}
                 camera={sceneBox(grid)}
                 frame={{ w: sceneBox(grid).w, h: sceneBox(grid).h }}
-                overview={{ camera }}
+                overview={{ camera: aloneRef !== null ? sceneBox(grid) : camera }}
                 title="Whole layout, with the zoomed area marked"
               />
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-3">
+            <p className="flex-1 text-[19px] font-semibold leading-snug text-[#ebe7db] lg:text-[22px]">{sentence}</p>
+            {vread !== null && virtual && gate !== null && (
+              <MeterBadge read={vread} pass={gatePass && !probesMoved} explore={probesMoved} />
+            )}
+          </div>
           {coach !== null && (
             <p role="status"
               className="fixed inset-x-0 bottom-[84px] z-10 mx-3 rounded-lg border border-[#f2b33d] bg-[#2b2412] px-3 py-2.5 text-[15px] font-semibold leading-snug text-[#f6d48a] shadow-lg shadow-black/50 lg:static lg:mx-0 lg:text-base">
               {coach}
             </p>
           )}
+          {members.length > 1 && (
+            <MemberList members={members} active={member} onPick={pickMember}
+              status={members.map((_, i) => (virtual ? (memberReads[i]?.pass === true ? "pass" : "wrong") : passed.has(i) ? "pass" : "open"))} />
+          )}
           {item.type === "step" ? (
-            <StepPanel step={item} alive={isAlive && guide.alive !== null ? { ledOn: ledLit, pressed, onPress: setPressed } : undefined} />
-          ) : virtual ? (
+            <StepPanel step={item} alive={isAlive && guide.alive !== null ? { ledOn: ledLit, pressed, onPress: setPressed } : undefined}
+              answers={answers} onAnswer={(g, a) => setAnswers({ ...answers, [g]: a })}
+              labelsDiffer={labelsDiffer} onLabelsDiffer={() => setLabelsDiffer(true)} />
+          ) : gate === null ? null : virtual ? (
             <VirtualGatePanel
-              gate={item}
+              gate={gate}
               read={vread}
               pass={gatePass}
               probesMoved={probesMoved}
@@ -386,13 +498,11 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
             />
           ) : (
             <GatePanel
-              gate={item}
+              gate={gate}
               mode={gateMode}
-              onOk={() => go(index + 1)}
-              onNotSeen={() => setGateMode({ kind: "diagnose", fault: 0 })}
               onNextCause={() =>
                 setGateMode((m) =>
-                  m.kind === "diagnose" && m.fault + 1 < item.faults.length
+                  m.kind === "diagnose" && m.fault + 1 < gate.faults.length
                     ? { kind: "diagnose", fault: m.fault + 1 }
                     : { kind: "stuck" },
                 )
@@ -403,7 +513,8 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
           {canInjectHere && (
             <InjectPanel canInject={injectable.length > 0} faultActive={fault !== null} notice={notice} onInject={inject} />
           )}
-          {screen.usbUnplugged && !(item.type === "step" && item.action.kind === "plug-usb") && <UsbMarker />}
+          <BenchToggle bench={bench} onChange={switchBench} />
+          {!judge && <p className="text-sm leading-snug text-[#9ba39c]">{guide.trustNote}</p>}
           <nav
             aria-label="Steps"
             className="fixed inset-x-0 bottom-0 z-10 flex gap-3 border-t border-[#2a322e] bg-[#151a18]/95 px-3 py-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0"
@@ -420,9 +531,10 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
               <button
                 type="button"
                 onClick={() => go(index + 1)}
-                className="min-h-14 flex-[2] rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] lg:flex-1"
+                disabled={checksOpen || labelsDiffer}
+                className="min-h-14 flex-[2] rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] disabled:opacity-40 lg:flex-1"
               >
-                {nextLabel(screens, index)}
+                {checksOpen ? "Answer each check" : nextLabel(screens, index)}
               </button>
             )}
             {item.type === "gate" && virtualAction !== null && (
@@ -434,9 +546,21 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
                 {virtualAction.label}
               </button>
             )}
-            {item.type === "gate" && !virtual && (
+            {item.type === "gate" && !virtual && gateMode.kind === "ask" && (
+              <>
+                <button type="button" onClick={() => setGateMode({ kind: "diagnose", fault: 0 })}
+                  className="min-h-14 flex-1 rounded-lg border-2 border-[#ebe7db]/60 px-1 text-[15px] font-bold leading-tight text-[#ebe7db] lg:flex-none lg:px-5">
+                  Not what I see
+                </button>
+                <button type="button" onClick={okMember}
+                  className="min-h-14 flex-[1.4] rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] lg:flex-1">
+                  Reading OK
+                </button>
+              </>
+            )}
+            {item.type === "gate" && !virtual && gateMode.kind !== "ask" && (
               <p className="flex min-h-14 flex-[2] items-center justify-center rounded-lg border border-dashed border-[#3a443f] px-3 text-center text-[15px] text-[#9ba39c] lg:flex-1">
-                Answer the check to go on
+                Follow the cause above, then re-test
               </p>
             )}
             {index === screens.length - 1 && (
@@ -452,6 +576,59 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
       </div>
     </main>
   );
+}
+
+/** Points a part's drawing fills: its legs, the holes under its body, and its drawn body. */
+function partPoints(part: PartPlacement, guide: BuildGuide, scene: SceneState): Point[] {
+  void scene;
+  const pts = [...part.legs.map((l) => holeXY(l.hole)), ...(part.covers ?? []).map(holeXY)];
+  const card = context.library.partCards.get(part.part)?.card;
+  const family = familyOf(card);
+  if (card !== undefined && family !== null && part.legs.length > 0) {
+    const entry = guide.plan.parts.find((p) => p.ref === part.ref);
+    pts.push(...bodyCorners(family, frameOnBoard(part, card, family, variantOf(card, entry?.variant), false, false), card));
+  }
+  return pts;
+}
+
+function UsbBanner({ banner }: { banner: { usb: "unplugged" | "plugged"; text: string } }) {
+  const plugged = banner.usb === "plugged";
+  return (
+    <p className={`absolute right-2 top-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-bold shadow-lg shadow-black/40 ${plugged ? "bg-[#f2b33d] text-[#1a1405]" : "border border-[#f2b33d] bg-[#151a18]/95 text-[#f6d48a]"}`}
+      role="note">
+      <svg viewBox="0 0 32 32" className="h-4 w-4" aria-hidden>
+        <rect x="9" y="4" width="14" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2.4" />
+        <path d="M13 16v6h6v-6M16 22v6" stroke="currentColor" strokeWidth="2.4" fill="none" />
+        {!plugged && <path d="M5 27L27 5" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />}
+      </svg>
+      {banner.text}
+    </p>
+  );
+}
+
+function MemberList({ members, active, status, onPick }: {
+  members: Gate[]; active: number; status: ("pass" | "wrong" | "open")[]; onPick: (i: number) => void;
+}) {
+  return (
+    <ol className="flex flex-col gap-1.5" aria-label="Checks on this screen, each with its own reading">
+      {members.map((m, i) => (
+        <li key={m.id}>
+          <button type="button" onClick={() => onPick(i)} aria-current={i === active}
+            className={`flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left text-[15px] leading-snug ${i === active ? "border-[#f2b33d] bg-[#221f14] text-[#ebe7db]" : "border-[#2a322e] text-[#c9c5b9]"}`}>
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#2a322e] text-[13px] font-bold tabular-nums">{i + 1}</span>
+            <span className="flex-1">{lowerFirst(m.title)}</span>
+            <span className={`shrink-0 text-[12px] font-bold uppercase ${status[i] === "pass" ? "text-[#9fe08c]" : status[i] === "wrong" ? "text-[#ffb4a6]" : "text-[#9ba39c]"}`}>
+              {status[i] === "pass" ? "pass" : status[i] === "wrong" ? "wrong" : "to do"}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function lowerFirst(s: string): string {
+  return /^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s;
 }
 
 function BenchToggle({ bench, onChange }: { bench: BenchMode; onChange: (b: BenchMode) => void }) {
@@ -608,22 +785,10 @@ function nextLabel(screens: readonly Screen[], index: number): string {
   const next = screens[index + 1];
   if (next === undefined) return "Next";
   if (next.item.type === "gate") return "Next: meter check";
+  if (next.item.type === "step" && next.item.action.kind === "check" && next.item.action.phase === "part-alone") return "Next: meter check";
   if (next.item.type === "step" && next.item.action.kind === "alive") return "Run it";
-  if (next.item.type === "step" && next.item.action.kind === "plug-usb") return "Next: power";
+  if (next.item.type === "step" && (next.item.action.kind === "plug-usb" || next.item.banner?.usb === "plugged")) return "Next: power";
   return "Next";
-}
-
-function UsbMarker() {
-  return (
-    <p className="flex items-center gap-2.5 rounded-lg border border-[#3a443f] bg-[#1b211e] px-3 py-2 text-[15px] leading-snug text-[#d9d5c9]">
-      <svg viewBox="0 0 32 32" className="h-6 w-6 shrink-0" aria-hidden>
-        <rect x="9" y="4" width="14" height="12" rx="2" fill="none" stroke="#9ba39c" strokeWidth="2" />
-        <path d="M13 16v6h6v-6M16 22v6" stroke="#9ba39c" strokeWidth="2" fill="none" />
-        <path d="M5 27L27 5" stroke="#f2b33d" strokeWidth="2.6" strokeLinecap="round" />
-      </svg>
-      <span>USB stays unplugged until the meter checks pass.</span>
-    </p>
-  );
 }
 
 function HoleList({ holes }: { holes: string[] }) {
@@ -647,28 +812,70 @@ function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-function StepPanel({ step, alive }: { step: Step; alive?: { ledOn: boolean; pressed: boolean; onPress: (d: boolean) => void } }) {
+function StepPanel({ step, alive, answers, onAnswer, labelsDiffer, onLabelsDiffer }: {
+  step: Step;
+  alive?: { ledOn: boolean; pressed: boolean; onPress: (d: boolean) => void };
+  answers: Readonly<Record<string, "yes" | "no">>;
+  onAnswer: (gate: string, a: "yes" | "no") => void;
+  labelsDiffer: boolean;
+  onLabelsDiffer: () => void;
+}) {
   const isAlive = step.action.kind === "alive";
-  const isPlug = step.action.kind === "plug-usb";
   const showHoles = step.action.kind === "wire" || step.action.kind === "part";
-  const check = step.action.kind === "check" ? step.action.phase : null;
+  const check = step.action.kind === "check" ? step.action : null;
+  const lines = check?.checks ?? [];
   return (
-    <section className="rounded-xl border border-[#2a322e] bg-[#1b211e] p-4 sm:p-5">
+    <section className="rounded-xl border border-[#2a322e] bg-[#1b211e] p-3.5 sm:p-5">
       {isAlive && <p className="hidden text-4xl font-bold tracking-tight text-[#f2b33d] lg:block">It&apos;s alive!</p>}
+      {isAlive && <p className="mt-2 text-xl font-semibold leading-snug text-[#ebe7db]">{step.text.replace(/^It's alive!\s*/, "")}</p>}
       {check !== null && (
-        <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#f2b33d] px-3 py-1 text-[15px] font-bold text-[#f2b33d]">
-          {check === "part-alone" ? "Check on the part alone" : check === "powered" ? "Check with USB plugged in" : "Board self-test"}
+        <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#f2b33d] px-3 py-1 text-[14px] font-bold text-[#f2b33d]">
+          {check.phase === "part-alone" ? "On the part alone, before it goes in" : check.phase === "powered" ? "With USB plugged in" : "Board self-test, USB plugged in"}
         </p>
       )}
-      {isPlug && (
-        <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-[#f2b33d] px-3 py-1 text-[15px] font-bold text-[#1a1405]">
-          Power goes on now
-        </p>
+      {lines.length > 0 && (
+        <ol className="flex flex-col gap-2">
+          {lines.map((c, i) => (
+            <li key={c.gate} className="rounded-lg border border-[#2a322e] bg-[#151a18] p-2.5">
+              {lines.length > 1 && <p className="text-[13px] font-bold text-[#9ba39c]">Check {i + 1}: {c.title}</p>}
+              {c.setting !== null ? (
+                <p className="text-[15px] leading-snug text-[#d9d5c9]">
+                  Meter on <b className="text-[#ebe7db]">{c.setting}</b>; red on {c.red}, black on {c.black}. Expect: <b className="text-[#ebe7db]">{c.expect}</b>.
+                </p>
+              ) : (
+                <p className="text-[15px] leading-snug text-[#d9d5c9]">{c.expect}</p>
+              )}
+              {lines.length > 1 && (
+                <div className="mt-2 flex gap-2">
+                  <button type="button" onClick={() => onAnswer(c.gate, "yes")} aria-pressed={answers[c.gate] === "yes"}
+                    className={`min-h-10 flex-1 rounded-md text-[15px] font-bold ${answers[c.gate] === "yes" ? "bg-[#7fcf6a] text-[#10200b]" : "border border-[#3a443f] text-[#ebe7db]"}`}>
+                    {answers[c.gate] === "yes" ? "Pass" : "Reading OK"}
+                  </button>
+                  <button type="button" onClick={() => onAnswer(c.gate, "no")} aria-pressed={answers[c.gate] === "no"}
+                    className={`min-h-10 flex-1 rounded-md text-[15px] font-bold ${answers[c.gate] === "no" ? "bg-[#e5604d] text-white" : "border border-[#3a443f] text-[#ebe7db]"}`}>
+                    Not what I see
+                  </button>
+                </div>
+              )}
+              {answers[c.gate] === "no" && (
+                <p className="mt-2 text-[15px] font-semibold text-[#ffb4a6]">Stop here: unplug USB and find the cause before you go on.</p>
+              )}
+            </li>
+          ))}
+        </ol>
       )}
-      <p className={`${isAlive ? "mt-2 text-xl" : "hidden text-[22px] lg:block"} font-semibold leading-snug text-[#ebe7db]`}>
-        {isAlive ? step.text.replace(/^It's alive!\s*/, "") : step.text}
-      </p>
-      {step.hint !== undefined && <p className="text-base lg:mt-2 leading-relaxed text-[#a9b1aa]">{step.hint}</p>}
+      {step.labels !== undefined && (
+        <div className="mb-1 flex flex-wrap items-center gap-2 text-[15px] text-[#d9d5c9]">
+          <span>{step.labels.text}</span>
+          {!labelsDiffer ? (
+            <button type="button" onClick={onLabelsDiffer} className="rounded-md border border-[#3a443f] px-2 py-1 text-[14px] font-semibold text-[#ebe7db]">
+              They differ
+            </button>
+          ) : (
+            <span className="font-semibold text-[#ffb4a6]">Stop: do not wire this part. Check you have the right one, or paste your part&apos;s labels into the plan.</span>
+          )}
+        </div>
+      )}
       {showHoles && <HoleList holes={step.callouts} />}
       {isAlive && alive !== undefined && (
         <>
@@ -688,6 +895,12 @@ function StepPanel({ step, alive }: { step: Step; alive?: { ledOn: boolean; pres
           </button>
           <p className="mt-4 text-[15px] text-[#9ba39c]">Yes, master. It blinks. On your bench, the LED does this once the blink sketch is running.</p>
         </>
+      )}
+      {step.hint !== undefined && !isAlive && (
+        <details className="mt-2 text-[14px] text-[#9ba39c]">
+          <summary className="cursor-pointer">In words</summary>
+          <p className="mt-1 leading-relaxed">{step.hint}</p>
+        </details>
       )}
     </section>
   );
@@ -733,22 +946,14 @@ function ToleranceBand({ min, max, nominal, tolerancePct }: { min: number; max: 
   );
 }
 
-function GatePanel({ gate, mode, onOk, onNotSeen, onNextCause, onRetest }: {
-  gate: Gate; mode: GateMode; onOk: () => void; onNotSeen: () => void; onNextCause: () => void; onRetest: () => void;
+function GatePanel({ gate, mode, onNextCause, onRetest }: {
+  gate: Gate; mode: GateMode; onNextCause: () => void; onRetest: () => void;
 }) {
   const expect = useMemo(() => gateExpectation(gate, [], context.library, { parts: [] }), [gate]);
   let body: ReactNode;
   if (mode.kind === "ask") {
-    body = (
-      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <button type="button" onClick={onOk} className="min-h-16 rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405]">
-          Reading OK
-        </button>
-        <button type="button" onClick={onNotSeen} className="min-h-16 rounded-lg border-2 border-[#ebe7db]/70 text-lg font-bold text-[#ebe7db]">
-          Not what I see
-        </button>
-      </div>
-    );
+    // "Reading OK" and "Not what I see" are in the bar at the bottom of the screen.
+    body = null;
   } else if (mode.kind === "diagnose") {
     const f = gate.faults[mode.fault];
     body = (

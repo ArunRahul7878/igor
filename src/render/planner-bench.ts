@@ -13,6 +13,7 @@ import type { FaultEntry } from "../parts";
 import { holeId } from "../planner";
 import type { GuideFault } from "../planner";
 import type { SceneState, Screen } from "./breadboard/scene";
+import { gateMembers } from "./guide";
 import type { Gate } from "./guide";
 
 /** The drawn scene with one planner fault applied; a fault whose wire or part is not in yet changes nothing. */
@@ -156,7 +157,7 @@ export function injectablePlannerFaults(
   const behind = new Set<string>();
   for (const s of stage) {
     if (s.item.type !== "gate" || s.index >= plug) continue;
-    for (const f of s.item.faults) (s.index >= at ? ahead : behind).add(f.id);
+    for (const f of gateMembers(s.item).flatMap((m) => m.faults)) (s.index >= at ? ahead : behind).add(f.id);
   }
   return [...faults.values()].filter((f) => ahead.has(f.id) && !behind.has(f.id) && faultPlaced(scenes[at], f));
 }

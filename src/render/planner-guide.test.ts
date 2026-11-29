@@ -14,6 +14,7 @@ import { flattenGuide, guideDevkit, guideParts, guideWires, probeHole, sceneAt, 
 import { applyPlannerFault, faultPlaced, injectablePlannerFaults, plannerRead } from "./planner-bench";
 import { deRef, plannedBuild, readingWords } from "./planner-guide";
 import type { PlannedBuild } from "./planner-guide";
+import { gateMembers } from "./guide";
 
 const context = realContext();
 const profile = context.library.boardProfiles.get("esp32-devkit-v1-30pin")!.board;
@@ -79,7 +80,9 @@ describe("planner guide on screen: the six example plans", () => {
       it("walks from the first screen to “It's alive!”, with USB out at every meter check", () => {
         const last = screens[screens.length - 1];
         expect(last.item.type === "step" && last.item.action.kind).toBe("alive");
-        expect(screens[0].item.type === "step" && screens[0].item.action.kind).toBe("boards");
+        // The first screen puts the board in, with USB out (the planner's first "unplug" rides on it).
+        expect(screens[0].item.type === "step" && screens[0].item.action.kind).toBe("devkit");
+        expect(screens[0].item.banner?.usb).toBe("unplugged");
         const gates = screens.filter((s) => s.item.type === "gate");
         expect(gates.length).toBeGreaterThan(0);
         for (const s of gates) expect(s.usbUnplugged, s.item.id).toBe(true);
@@ -99,15 +102,20 @@ describe("planner guide on screen: the six example plans", () => {
             const h = probeHole(p, pins, scene.parts);
             expect(h !== null && real(h), `${s.item.id} ${JSON.stringify(p)}`).toBe(true);
           }
-          for (const f of s.item.faults) {
+          for (const f of gateMembers(s.item).flatMap((m) => m.faults)) {
             expect(b.faults.has(f.id), f.id).toBe(true);
             if (f.suspect.kind === "wire") expect(guideWires(g).some((w) => w.id === (f.suspect as { id: string }).id)).toBe(true);
             if (f.shouldBe !== undefined) expect(real(f.shouldBe), f.shouldBe).toBe(true);
           }
-          // With the build as planned the virtual meter reads what the check expects.
-          const item = s.item;
-          const sig = b.planner.gates.find((x) => x.id === item.plannerGate)!.fault_signature;
-          expect(plannerRead(item, null, scene, sig)?.pass, item.id).toBe(true);
+          // With the build as planned the virtual meter reads what each check expects.
+          for (const item of gateMembers(s.item)) {
+            for (const p of [item.red, item.black]) {
+              const h = probeHole(p, pins, scene.parts);
+              expect(h !== null && real(h), `${item.id} ${JSON.stringify(p)}`).toBe(true);
+            }
+            const sig = b.planner.gates.find((x) => x.id === item.plannerGate)!.fault_signature;
+            expect(plannerRead(item, null, scene, sig)?.pass, item.id).toBe(true);
+          }
         }
       });
     });
@@ -115,15 +123,18 @@ describe("planner guide on screen: the six example plans", () => {
 
   it("Blink + button judge path: the first fault in rank order a check of the last stage catches, drawn and read as a fail", () => {
     const b = builds.get("blink-button")!;
-    expect(b.judge).toEqual({ startAt: "S2.10", faultId: "missing:W01" });
+    // The checks of the button stage share one screen (screens.ts), led by the first of them.
+    expect(b.judge).toEqual({ startAt: "S2.6", faultId: "missing:W01" });
     const screens = flattenGuide(b.guide);
-    const at = screens.findIndex((s) => s.item.id === "S2.10");
+    const at = screens.findIndex((s) => s.item.id === "S2.6");
     const scene = sceneAt(screens, at);
     const fault = b.faults.get("missing:W01")!;
     expect(faultPlaced(scene, fault)).toBe(true);
     expect(applyPlannerFault(scene, fault).wires.some((w) => w.id === "W01")).toBe(false);
-    const gate = screens[at].item;
-    if (gate.type !== "gate") throw new Error("not a gate");
+    const item = screens[at].item;
+    if (item.type !== "gate") throw new Error("not a gate");
+    // The member of the shared screen that reads wrong: the button's other side to GND.
+    const gate = gateMembers(item).find((m) => m.faults.some((f) => f.id === "missing:W01"))!;
     const sig = b.planner.gates.find((x) => x.id === gate.plannerGate)!.fault_signature;
     expect(plannerRead(gate, fault, scene, sig)).toEqual({ face: { text: "OL", beep: false }, pass: false });
     expect(gate.faults[0].id).toBe("missing:W01");
@@ -131,7 +142,7 @@ describe("planner guide on screen: the six example plans", () => {
     const w = screens.findIndex((s) => s.item.id === "S2.7");
     const offered = injectablePlannerFaults(screens, screens.map((_, i) => sceneAt(screens, i)), w, b.faults);
     expect(offered.length).toBeGreaterThan(0);
-    for (const f of offered) expect(screens.some((s) => s.index >= w && s.stageIndex === screens[w].stageIndex && s.item.type === "gate" && s.item.faults.some((x) => x.id === f.id))).toBe(true);
+    for (const f of offered) expect(screens.some((s) => s.index >= w && s.stageIndex === screens[w].stageIndex && s.item.type === "gate" && gateMembers(s.item).some((m) => m.faults.some((x) => x.id === f.id)))).toBe(true);
   });
 
   it("puts part names where the rules wrote refs, and says faulted readings in words", () => {
