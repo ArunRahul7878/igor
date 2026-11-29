@@ -63,9 +63,20 @@ function length(path: readonly Point[]): number {
  * must reach that hole). When nothing clears every body, the path crossing
  * the fewest is used.
  */
-export function routeWire(a: Point, b: Point, obstacles: readonly Box[], margin: number, earlier: readonly (readonly Point[])[] = []): Point[] {
+export function routeWire(
+  a: Point,
+  b: Point,
+  obstacles: readonly Box[],
+  margin: number,
+  earlier: readonly (readonly Point[])[] = [],
+  lanes: Lanes | null = null,
+): Point[] {
   const tight = obstacles.map((o) => shrink(o, margin * 0.15)).filter((o) => !inside(a, o) && !inside(b, o));
   const straight = [a, b];
+  if (lanes !== null) {
+    const laid = laneRoute(a, b, tight, lanes);
+    if (laid !== null) return laid;
+  }
   if (!pathCrosses(straight, tight)) return straight;
   const corners = obstacles.flatMap((o) => [margin, 1.9 * margin].flatMap((m) => {
     const x0 = o.x - m;
@@ -113,6 +124,46 @@ export function routeWire(a: Point, b: Point, obstacles: readonly Box[], margin:
   for (const c of corners) consider([a, c, b]);
   if (best === null) for (const c of corners) for (const d of corners) if (c !== d) consider([a, c, d, b]);
   return best ?? straight;
+}
+
+/**
+ * Free lanes of the board for laying a long wire as a person would: x positions between hole
+ * lines (between two rows, between a rail and row a, the centre channel), the holes any step
+ * uses (no wire may lie over one), and how long a diagonal may be before it is laid in a lane.
+ */
+export interface Lanes {
+  xs: readonly number[];
+  blocked: readonly Point[];
+  /** A wire is laid in a lane when it runs at least this far along the columns and `across` across the rows. */
+  along: number;
+  across: number;
+  /** A hole counts as covered when a wire passes nearer than this. */
+  reach: number;
+}
+
+/**
+ * A long diagonal laid along its own column to a free lane, down the lane, and across to the far
+ * end, by the shortest lane that crosses no body and lies over no hole a step uses. Null when the
+ * wire is not a long diagonal or no lane is free.
+ */
+export function laneRoute(a: Point, b: Point, bodies: readonly Box[], lanes: Lanes): Point[] | null {
+  if (Math.abs(b.y - a.y) < lanes.along || Math.abs(b.x - a.x) < lanes.across) return null;
+  const covers = (path: readonly Point[]) =>
+    lanes.blocked.some((h) => {
+      if (Math.hypot(h.x - a.x, h.y - a.y) < 1e-6 || Math.hypot(h.x - b.x, h.y - b.y) < 1e-6) return false;
+      for (let i = 0; i + 1 < path.length; i++) if (distToSegment(h, path[i], path[i + 1]) < lanes.reach) return true;
+      return false;
+    });
+  let best: Point[] | null = null;
+  let bestLen = Infinity;
+  for (const x of lanes.xs) {
+    const path = [a, { x, y: a.y }, { x, y: b.y }, b];
+    const n = length(path);
+    if (n >= bestLen || pathCrosses(path, bodies) || covers(path)) continue;
+    best = path;
+    bestLen = n;
+  }
+  return best;
 }
 
 /** The point at fraction `t` of a path's length. */

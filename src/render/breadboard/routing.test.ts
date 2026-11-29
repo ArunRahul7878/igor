@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { crosses, exitPoint, labelSpot, routeWire } from "./routing";
+import { crosses, exitPoint, labelSpot, laneRoute, routeWire } from "./routing";
 
 const body = { x: 40, y: 40, w: 20, h: 20 };
 
@@ -45,5 +45,18 @@ describe("wire routing", () => {
     expect(e?.at.x).toBeGreaterThan(40);
     expect(e?.at.x).toBeLessThanOrEqual(48);
     expect(exitPoint(path, { x: -10, y: -10, w: 200, h: 20 }, 2)).toBeNull();
+  });
+
+  it("lays a long diagonal along a free lane, never over a hole in use", () => {
+    const a = { x: 0, y: 200 };
+    const b = { x: 60, y: 0 };
+    const lanes = { xs: [5, 35, 55], blocked: [{ x: 5, y: 100 }], along: 100, across: 30, reach: 4 };
+    const path = laneRoute(a, b, [], lanes);
+    // Lane 5 would lie over the hole in use at (5, 100); lane 35 is the shortest free one.
+    expect(path).toEqual([a, { x: 35, y: 200 }, { x: 35, y: 0 }, b]);
+    expect(routeWire(a, b, [], 5, [], lanes)).toEqual(path);
+    // A short or nearly straight wire is not laid in a lane.
+    expect(laneRoute(a, { x: 0, y: 0 }, [], lanes)).toBeNull();
+    expect(laneRoute(a, { x: 60, y: 150 }, [], lanes)).toBeNull();
   });
 });

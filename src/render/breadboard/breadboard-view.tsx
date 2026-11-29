@@ -33,6 +33,7 @@ import type { BreadboardId, Box, Point } from "./geometry";
 import { BAND_HEX, resistorBands } from "./resistor-bands";
 import { FamilyBody, PinTags, bodyCorners, familyOf, frameOnBoard, variantOf } from "./part-drawings";
 import { exitPoint, labelSpot, nearestOnPath, routeWire } from "./routing";
+import type { Lanes } from "./routing";
 import { suspectPointsIn, wirePath } from "./scene";
 import type { SceneState } from "./scene";
 
@@ -555,6 +556,19 @@ function GenericPart({ part, library, name, current, layer }: { part: PartPlacem
   );
 }
 
+/**
+ * The board's free lanes (between hole lines: two rows, a rail and row a, the centre channel) and
+ * the holes in use, from the board model: where a long wire may be laid flat.
+ */
+function lanesOf(grid: BreadboardGrid, usedHoles: readonly string[]): Lanes {
+  const xs: number[] = [];
+  for (const b of grid.breadboards) {
+    const lines = [...ROWS.map((r) => rowX(b, r)), ...grid.rails.map((r) => railX(b, r.name))].sort((p, q) => p - q);
+    for (let i = 0; i + 1 < lines.length; i++) if (lines[i + 1] - lines[i] >= 0.8 * PITCH) xs.push((lines[i] + lines[i + 1]) / 2);
+  }
+  return { xs, blocked: usedHoles.map(holeXY), along: 10 * PITCH, across: 3 * PITCH, reach: 0.4 * PITCH };
+}
+
 /** The body rectangle of a part drawn from its card alone (`GenericPart`). */
 function genericBox(part: PartPlacement, card: IGORPartCard | undefined, pts: Point[]): { box: Box; vertical: boolean; outward: number } {
   const mm = PITCH / 2.54;
@@ -720,7 +734,14 @@ export function boardPinAt(hole: string, pins: readonly PlacedPin[]): PlacedPin 
  * an end in a board pin's strip is tagged with the pin ("D26"), and an end
  * outside this crop gets a tag at the crop's edge saying where the wire goes.
  */
-function WireEnds({ wire, path, pins, camera, numbers }: { wire: WirePlacement; path: Point[]; pins: PlacedPin[]; camera: Box; numbers: Point[] }) {
+function WireEnds({ wire, path, pins, camera, numbers, zones }: { wire: WirePlacement; path: Point[]; pins: PlacedPin[]; camera: Box; numbers: Point[]; zones: Box[] }) {
+  // A pin tag is drawn once on the page: in the first crop that shows the end well inside it.
+  const well = (p: Point, z: Box) => p.x > z.x + 6 && p.x < z.x + z.w - 6 && p.y > z.y + 6 && p.y < z.y + z.h - 6;
+  const sameBox = (z: Box) => z.x === camera.x && z.y === camera.y && z.w === camera.w && z.h === camera.h;
+  const mine = (p: Point) => {
+    const first = zones.find((z) => well(p, z));
+    return first === undefined ? well(p, camera) : sameBox(first);
+  };
   const tags: { p: Point; text: string; edge: boolean }[] = [];
   const ends = [wire.from, wire.to];
   const exit = exitPoint(path, camera, 2);
@@ -728,7 +749,7 @@ function WireEnds({ wire, path, pins, camera, numbers }: { wire: WirePlacement; 
     const pin = boardPinAt(hole, pins);
     const where = pin !== null ? `${pin.label} pin` : holeShortLabel(hole);
     if (exit !== null && exit.outsideEnd === i) tags.push({ p: exit.at, text: `to ${where}`, edge: true });
-    else if (pin !== null) tags.push({ p: path[i === 0 ? 0 : path.length - 1], text: where, edge: false });
+    else if (pin !== null && mine(path[i === 0 ? 0 : path.length - 1])) tags.push({ p: path[i === 0 ? 0 : path.length - 1], text: where, edge: false });
   });
   return (
     <g>
@@ -945,10 +966,11 @@ export function BreadboardView(props: BreadboardViewProps) {
   };
   // Wires go round the bodies they would cross; numbers sit where the background is clear.
   const bodies = scene.parts.map((p) => bodyBox(p, guide, library)).filter((b): b is Box => b !== null);
+  const lanes = lanesOf(grid, [...used]);
   const paths = new Map<string, Point[]>();
   for (const w of scene.wires) {
     const base = wirePath(w);
-    paths.set(w.id, base.length === 2 ? routeWire(base[0], base[1], bodies, 0.55 * PITCH, [...paths.values()]) : base);
+    paths.set(w.id, base.length === 2 ? routeWire(base[0], base[1], bodies, 0.55 * PITCH, [...paths.values()], lanes) : base);
   }
   const numberAt = new Map<string, Point>();
   if (detail) {
@@ -987,7 +1009,7 @@ export function BreadboardView(props: BreadboardViewProps) {
           dim={(overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)) || (emphasis !== undefined && !wireNo.has(w.id))} />
       ))}
       {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => (
-        <WireEnds key={`e-${w.id}`} wire={w} path={paths.get(w.id) ?? wirePath(w)} pins={pins} camera={camera} numbers={[...numberAt.values()]} />
+        <WireEnds key={`e-${w.id}`} wire={w} path={paths.get(w.id) ?? wirePath(w)} pins={pins} camera={camera} numbers={[...numberAt.values()]} zones={numberZones ?? [camera]} />
       ))}
       {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => <WireNumber key={`n-${w.id}`} wire={w} n={wireNo.get(w.id) ?? 0} at={numberAt.get(w.id) ?? wirePath(w)[0]} path={paths.get(w.id) ?? wirePath(w)} />)}
       {detail && scene.parts.filter((p) => familyOf(library.partCards.get(p.part)?.card) !== null).map((p) => (
