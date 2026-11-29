@@ -14,7 +14,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { ReactNode } from "react";
 import type { MeterMode } from "../../src/lab";
 import type { BuildGuide, PartPlacement, WirePlacement } from "../../src/render/guide";
-import { BreadboardView } from "../../src/render/breadboard/breadboard-view";
+import { BreadboardView, devkitBounds } from "../../src/render/breadboard/breadboard-view";
 import { holeNames } from "../../src/render/workbench/words";
 import { tapFrame } from "../../src/render/workbench/frame";
 import { boundsOf, cameraFrame, holeShortLabel, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
@@ -212,11 +212,26 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
   const blind = tool === "meter" || (!real && selItem !== undefined && !state.hints && fixFor === null);
   const blindKey = `${tool}|${selected}|${state.hints}|${fixFor === null}`;
   const zoomPoint = blind && zoomTap !== null && zoomTap.key === blindKey ? zoomTap.p : null;
+  // The whole build: everything in the plan (the board as drawn, every part and wire, the rails they use), a small margin, centred.
+  const wholeBox: Box = useMemo(() => {
+    const dk = devkitBounds(screenGuide, profile, scene);
+    const b = boundsOf([...spec.boardPins.map((p) => p.hole), ...spec.items.flatMap((i) => holesOf(plannedAll(spec)[i.id])), ...Object.values(state.placed).flatMap(holesOf)].map(holeXY), 1.5 * PITCH, sceneBox(spec.grid));
+    if (dk === null) return b;
+    const x0 = Math.min(b.x, dk.x - PITCH), y0 = Math.min(b.y, dk.y - PITCH);
+    const x1 = Math.max(b.x + b.w, dk.x + dk.w + PITCH), y1 = Math.max(b.y + b.h, dk.y + dk.h + PITCH);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }, [spec, state.placed, screenGuide, profile, scene]);
+  const wholeFrame: Box = useMemo(() => {
+    let w = wholeBox.w;
+    let h = wholeBox.h;
+    if (w / h > aspect) h = w / aspect;
+    else w = h * aspect;
+    return { x: wholeBox.x + wholeBox.w / 2 - w / 2, y: wholeBox.y + wholeBox.h / 2 - h / 2, w, h };
+  }, [wholeBox, aspect]);
   const camera: Box = useMemo(() => {
     const grid = spec.grid;
     const pts = (holes: readonly string[]) => holes.map(holeXY);
-    const buildBox = () =>
-      boundsOf(pts([...spec.boardPins.map((p) => p.hole), ...spec.items.flatMap((i) => holesOf(plannedAll(spec)[i.id])), ...Object.values(state.placed).flatMap(holesOf)]), 2 * PITCH, sceneBox(grid));
+    const buildBox = () => wholeBox;
     let focusBox: Box;
     // Phone framing: where the next tap is wanted, and whether this view is for tapping at all.
     let prefer: { x: number; y: number } | null = null;
@@ -254,11 +269,11 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
       const at = state.placed[reaction.id];
       focusBox = boundsOf(pts([...(at ? holesOf(at) : []), ...reaction.fixHoles]), 4 * PITCH, sceneBox(grid));
     } else focusBox = buildBox();
-    const natural = cameraFrame(grid, focusBox, aspect, 18 * PITCH, 16 * PITCH);
+    const natural = focusBox === wholeBox ? wholeFrame : cameraFrame(grid, focusBox, aspect, 18 * PITCH, 16 * PITCH);
     return tapping && !whole && !sheet ? tapFrame(grid, natural, focusBox, prefer, size) : natural;
     // The camera follows what the person is doing, not every reading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [whole, sheet, pointRow, powered, selected, hasPending, pendingEnd, fixFor, reactionId, workStage, aspect, state.hints, spec, tool, meter.red, meter.black, size.w, real, blind, zoomPoint?.x, zoomPoint?.y]);
+  }, [whole, sheet, pointRow, powered, selected, hasPending, pendingEnd, fixFor, reactionId, workStage, aspect, state.hints, spec, tool, meter.red, meter.black, size.w, real, blind, zoomPoint?.x, zoomPoint?.y, wholeBox, wholeFrame]);
 
   // ---- actions -------------------------------------------------------------
   const clearTransient = () => {
@@ -447,6 +462,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     // One line of instruction (with the hole names when the ghosts are on); the longer sentence is behind a tap.
     const target = state.hints || fixFor !== null;
     const short =
+      blind ? (zoomPoint === null ? "Tap near where it goes to zoom in." : "Now tap the hole.") :
       selItem.kind === "part"
         ? target && holeNamesOf.length > 0 ? `Tap ${holeSay(holeNamesOf[0])}${holeNamesOf.length > 1 ? ` (then it covers ${holeNamesOf.slice(1).map(holeSay).join(", ")})` : ""}.` : "Tap the hole for its first leg."
         : target && holeNamesOf.length > 0 ? `Tap ${holeSay(holeNamesOf[0])}${pendingEnd === null ? " for one end" : " for the other end"}.` : pendingEnd === null ? "Tap a hole for one end." : "Now tap a hole for the other end.";
@@ -551,18 +567,9 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
           />
           </div>
           <div className="pointer-events-none absolute left-2 top-2 flex gap-1.5">
-            {tool === "meter" && <Badge tone="accent">{zoomPoint === null ? "Meter: tap near a hole to zoom" : "Meter: now tap the hole"}</Badge>}
-            {blind && tool !== "meter" && <Badge tone="accent">{zoomPoint === null ? "Tap near the spot to zoom" : "Now tap the hole"}</Badge>}
             {powered && <Badge tone="ok">USB in (simulated)</Badge>}
             {real && <Badge tone="muted">Real parts: mark what you build</Badge>}
           </div>
-          <button
-            type="button"
-            onClick={(e) => { e.stopPropagation(); if (zoomPoint !== null) setZoomTap(null); else setWhole((w) => !w); }}
-            className="absolute bottom-2 right-2 rounded-md border border-[#3a443f] bg-[#151a18]/90 px-2.5 py-1.5 text-[13px] font-semibold text-[#ebe7db]"
-          >
-            {whole && zoomPoint === null ? "Zoom in" : "Whole board"}
-          </button>
         </div>
       </div>
       <div className="flex min-h-0 shrink-0 flex-col lg:w-[26rem] lg:shrink-0 lg:justify-start lg:pt-12">
@@ -605,9 +612,12 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
             </button>
           )}
         </nav>
-        <div className="flex shrink-0 justify-between px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] text-[12px] text-[#6f7872]">
-          <button type="button" className="underline underline-offset-2" onClick={() => { if (window.confirm("Clear the bench?")) { dispatch({ type: "reset" }); setReaction(null); setFocus(null); setFlash([]); setPowered(false); setAnswers({}); } }}>Reset the bench</button>
-          <Link href={`/build/${spec.id}`} className="underline underline-offset-2">Step-by-step guide</Link>
+        <div className="flex shrink-0 items-center justify-between px-3 pb-[max(0.25rem,env(safe-area-inset-bottom))] text-[12px] text-[#6f7872]">
+          <button type="button" className="min-h-9 underline underline-offset-2" onClick={() => { if (window.confirm("Clear the bench?")) { dispatch({ type: "reset" }); setReaction(null); setFocus(null); setFlash([]); setPowered(false); setAnswers({}); } }}>Reset the bench</button>
+          {camera.w < wholeFrame.w * 0.98 && (
+            <button type="button" className="min-h-9 rounded-md border border-[#3a443f] px-3 text-[13px] font-semibold text-[#ebe7db]" onClick={() => { setZoomTap(null); setWhole(true); }}>Whole board</button>
+          )}
+          <Link href={`/build/${spec.id}`} className="flex min-h-9 items-center underline underline-offset-2">Step-by-step guide</Link>
         </div>
       </div>
     </main>
@@ -719,7 +729,7 @@ function Panel({ tone, title, children }: { tone: "neutral" | "ok" | "warn" | "b
   const border = tone === "ok" ? "border-[#7fcf6a]" : tone === "warn" ? "border-[#f6d48a]" : tone === "bad" ? "border-[#e5604d]" : "border-[#2a322e]";
   const head = tone === "ok" ? "text-[#9fe08c]" : tone === "warn" ? "text-[#f6d48a]" : tone === "bad" ? "text-[#ffb4a6]" : "text-[#9ba39c]";
   return (
-    <section className={`rounded-xl border-2 ${border} bg-[#1b211e] px-3 py-2.5`} aria-live="polite">
+    <section className={`rounded-xl border-2 ${border} bg-[#1b211e] px-3 py-2`} aria-live="polite">
       <p className={`text-[12px] font-bold uppercase tracking-wide ${head}`}>{title}</p>
       <div className="mt-0.5">{children}</div>
     </section>
@@ -727,7 +737,7 @@ function Panel({ tone, title, children }: { tone: "neutral" | "ok" | "warn" | "b
 }
 
 function Buttons({ children }: { children: ReactNode }) {
-  return <div className="mt-2 flex flex-wrap gap-2">{children}</div>;
+  return <div className="mt-1.5 flex flex-wrap gap-2">{children}</div>;
 }
 
 function Btn({ children, onClick, primary = false, disabled = false }: { children: ReactNode; onClick: () => void; primary?: boolean; disabled?: boolean }) {
@@ -1001,10 +1011,14 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
             {passes === 0 ? <p className="text-[13px] text-[#9ba39c]">None yet.</p> : <ul className="divide-y divide-[#2a322e]">{check.passing.map(line)}</ul>}
           </div>
           {check.cannotSimulate.length > 0 && (
-            <details data-testid="group-cannot">
-              <summary className="cursor-pointer text-[13px] font-bold text-[#9ba39c]">{check.cannotSimulate.length} {check.cannotSimulate.length === 1 ? "check" : "checks"} IGOR cannot simulate yet (not counted as passed; they do not block power)</summary>
-              <ul className="divide-y divide-[#2a322e]">{check.cannotSimulate.map(line)}</ul>
-            </details>
+            <div data-testid="group-cannot">
+              <p className="text-[13px] font-bold text-[#9ba39c]">{check.cannotSimulate.length} {check.cannotSimulate.length === 1 ? "check" : "checks"} IGOR cannot simulate yet</p>
+              <p className="text-[13px] leading-snug text-[#9ba39c]">IGOR has no electrical model of some parts yet (the ESP32 board, for one), so it cannot say what your meter would read. These are not counted as passed, and they do not block power.</p>
+              <details>
+                <summary className="min-h-9 cursor-pointer py-1 text-[13px] font-semibold text-[#ebe7db] underline underline-offset-2">Show the list</summary>
+                <ul className="divide-y divide-[#2a322e]">{check.cannotSimulate.map(line)}</ul>
+              </details>
+            </div>
           )}
         </div>
       )}
@@ -1022,10 +1036,14 @@ function CheckLine({ row, real, open, onOpen, answer, setAnswer, spec }: { row: 
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-2 text-left" aria-expanded={open}>
         <span className={`w-4 shrink-0 text-[16px] font-bold ${colour}`} aria-label={row.pass === true ? "passes" : row.pass === false ? "fails" : "not checked"}>{mark}</span>
         <span className={`min-w-0 flex-1 text-[14px] leading-snug ${cannot ? "text-[#7d857f]" : "text-[#ebe7db]"}`}>
-          {row.title}
-          {!real && row.reading !== "" && <span className="ml-1 font-mono text-[12.5px] text-[#9ba39c]">· {row.reading}</span>}
-          {!real && row.basis === "assumed-healthy" && <span className="ml-1 rounded bg-[#2b2412] px-1 text-[11.5px] font-semibold text-[#f6d48a]">assumed: part not measured yet</span>}
-          {cannot && <span className="ml-1 text-[12px] italic text-[#7d857f]">IGOR cannot simulate this check yet</span>}
+          <span className="block">{row.title}</span>
+          {((!real && (row.reading !== "" || row.basis === "assumed-healthy")) || cannot) && (
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              {!real && row.reading !== "" && <span className="font-mono text-[12.5px] text-[#9ba39c]">{row.reading}</span>}
+              {!real && row.basis === "assumed-healthy" && <span className="rounded bg-[#2b2412] px-1 text-[11.5px] font-semibold text-[#f6d48a]">assumed: part not measured yet</span>}
+              {cannot && <span className="text-[12px] italic text-[#7d857f]">IGOR cannot simulate this check yet</span>}
+            </span>
+          )}
         </span>
       </button>
       {open && (

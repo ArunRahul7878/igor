@@ -775,3 +775,11 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - Tiles are marked from the cards and the planner: "not ready: needs measuring" (a breadboard part with no measured footprint in any version), "works with another part" (the card lists no reading and no action, and is not a display; helper parts too), and "can't add: tap to see why" (the rules or the planner refuse the plan with it; one sentence from the rules, with the part named). Which version is offered first is the card's default, else the first that works; when the default is refused the version question opens with the reason beside the refused version.
 - `app/make/verdict.ts` is the one place the maker asks "does this work": `makePlan`, then the planner's `planBuild`. `app/make/use-offers.ts` plans the tiles one at a time between frames. No text or logic names a part.
 - New property test `tests/property/make-offers.property.test.ts` (500 runs each): whatever the maker lets you add gives a plan the rules accept and the planner sets out; any rule or display line it offers keeps that true; everything else is marked with a reason.
+
+## 2026-11-29 - workbench 3 polish: whole-build frame, most direct harm, small fixes
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- The whole-build view frames the bounding box of everything in the plan (the board as drawn, every part, wire and the rails they use, plus anything placed) with a small margin, centred, not clamped to the breadboard. "Whole board" left the drawing for the row under the toolbar and shows only when the view is zoomed in.
+- The reaction card and the power block use the planner's new `damages()` and show the most direct harm (a part turned the wrong way round first, else the planner's first). A shifted LED whose long leg lands on GND is not a reversal, so it still reads "the resistor is left out of its path".
+- The meter and blind-mode badge is gone (the card says it); check rows show the title on one line and the reading under it; the "cannot simulate yet" group shows the count, one line saying why, and the list behind "Show the list"; cards are a little tighter so the reaction card is not clipped.

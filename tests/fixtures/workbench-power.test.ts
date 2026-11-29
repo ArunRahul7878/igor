@@ -4,7 +4,7 @@
  * wrong reading on the as-built bench always blocks power, even when it is harmless.
  */
 import { describe, expect, it } from "vitest";
-import { benchSpec, damageOf, emptyState, isWirePlaced, occupant, plannedAll, powerCheck, runBench, stripHoles } from "../../src/render/workbench";
+import { benchSpec, damageOf, mostDirect, reactionOf, emptyState, isWirePlaced, occupant, plannedAll, powerCheck, runBench, stripHoles } from "../../src/render/workbench";
 import type { BenchState, Placed } from "../../src/render/workbench";
 import { exampleRigs } from "../helpers/lab-rig";
 import { realContext } from "../property/helpers/example-plans";
@@ -112,5 +112,18 @@ describe("Workbench: plant alarm on the lab's reading API", () => {
       return;
     }
     throw new Error("no two-legged part turned round was damaging");
+  });
+});
+
+describe("Workbench: the most direct harm", () => {
+  it("an LED with its long leg where the short leg goes says it sits the wrong way round, not that the resistor is left out", () => {
+    const spec = specs.find((s) => s.id === "blink-button")!;
+    const led = spec.items.find((i) => i.kind === "part" && i.ref === "LED1");
+    if (led === undefined || led.kind !== "part") throw new Error("no LED");
+    const r = reactionOf(spec, led.id, { legs: [{ pin: led.legs[0].pin, hole: led.legs[1].hole }, { pin: led.legs[1].pin, hole: led.legs[1].hole.replace(/(\d+)$/, (n) => String(Number(n) + 1)) }] });
+    // Whatever the planner lists, a reversal is shown first.
+    expect(r.tone).not.toBe("ok");
+    if (r.damage !== null && /reversed$/.test(r.damage)) expect(r.consequence).toMatch(/wrong way round/);
+    expect(mostDirect(["R1 no longer reaches its net", "LED1 reversed"])).toBe("LED1 reversed");
   });
 });

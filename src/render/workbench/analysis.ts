@@ -17,7 +17,7 @@
  *     would harm a part once powered. Nothing here is written for one build.
  */
 import type { Hole, IGORBuildGuide } from "../../parts";
-import { circuitOf, damage, netMembers, parseHoleId, replayGuide, stripOfId } from "../../planner";
+import { circuitOf, damages, netMembers, parseHoleId, replayGuide, stripOfId } from "../../planner";
 import type { Build, MeteredCircuit, PlacedLeg } from "../../planner";
 import { Nets } from "../../rules";
 import type { Netlist } from "../../rules";
@@ -140,7 +140,12 @@ export function damageOf(spec: BenchSpec, actual: PlacedMap, planned?: PlacedMap
     const item = itemOf(spec, id);
     return item === undefined ? [] : [[id, plannedPlacement(item)] as const];
   }));
-  return damage(meteredOf(spec, reference), meteredOf(spec, actual), { resolved: spec.resolved, elements: spec.elements });
+  return mostDirect(damages(meteredOf(spec, reference), meteredOf(spec, actual), { resolved: spec.resolved, elements: spec.elements }));
+}
+
+/** The most direct of several harms: a part turned the wrong way round says so first, else the planner's first. */
+export function mostDirect(harms: readonly string[]): string | null {
+  return harms.find((h) => /reversed$/.test(h)) ?? harms[0] ?? null;
 }
 
 /** A Damaging_Fault reason (`rail:3V3 joined to rail:GND`, `part:LED1.A reaches rail:5V`, `LED1 reversed`) in plain words. */
@@ -277,7 +282,7 @@ export function reactionOf(spec: BenchSpec, id: string, at: Placed): Reaction {
     const parts = split[0];
     sentence = `This leaves ${groupName(spec, parts[0], prefer)} cut off from ${groupName(spec, parts[1], prefer)}.`;
   } else sentence = "This changes what the circuit joins.";
-  const why = damage(meteredOf(spec, plannedAll(spec)), meteredOf(spec, ctx), { resolved: spec.resolved, elements: spec.elements });
+  const why = mostDirect(damages(meteredOf(spec, plannedAll(spec)), meteredOf(spec, ctx), { resolved: spec.resolved, elements: spec.elements }));
   const consequence =
     why !== null ? `Once powered, ${damageWords(spec, why)}. Move it before power.` : "Harmless, but the build will not work like this.";
   return {
