@@ -21,8 +21,8 @@ import { fcParams } from "./helpers/fc-config";
  * caught only as `unknown` and are listed by the example test below.
  *
  * Oracle for "harmless" faults, written here and sharing nothing with src/lab or src/planner:
- * a union-find over the wire elements of the clean and the faulted circuit. When the two
- * partitions of the nodes are the same, the fault changes no net, and no meter gate may read
+ * a union-find over the wire elements of the clean and the faulted circuit at a gate's step. When
+ * the two partitions of the nodes are the same, the fault changes no net there, and no meter gate may read
  * differently on the faulted circuit than on the clean one.
  */
 
@@ -90,20 +90,19 @@ function catchFault(ctx: LabContext, f: Fault): Outcome {
 
 function checkHarmless(ctx: LabContext, f: Fault): string | null {
   const steps = flatSteps(ctx.guide);
-  const end = steps.length - 1;
-  const clean = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, end, null);
-  const faulted = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, end, f);
-  if (!clean.ok || !faulted.ok) return null;
-  if (partition(clean.circuit) !== partition(faulted.circuit)) return null;
   const { from, to } = windowOf(ctx, f);
   for (const s of steps) {
     if (s.index < from || s.index >= to || s.step.kind !== "gate") continue;
     const id = s.step.gate_id;
     const gate = ctx.guide.gates.find((g) => g.id === id)!;
     if (gate.phase !== "unpowered") continue;
+    // The partition is compared as of the gate's own step: later wires may join nets that the fault separates now.
+    const clean = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, s.index, null);
+    const faulted = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, s.index, f);
+    if (!clean.ok || !faulted.ok || partition(clean.circuit) !== partition(faulted.circuit)) continue;
     const a = readGate(ctx, gate, null);
     const b = readGate(ctx, gate, f);
-    if (a.pass === true && b.pass !== true) return `${f.id} changes no net but fails clean gate ${id}`;
+    if (a.pass === true && b.pass !== true) return `${f.id} changes no net at step ${s.index} but fails clean gate ${id}`;
   }
   return null;
 }
