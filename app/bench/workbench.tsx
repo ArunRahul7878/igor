@@ -226,8 +226,16 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     let h = wholeBox.h;
     if (w / h > aspect) h = w / aspect;
     else w = h * aspect;
-    return { x: wholeBox.x + wholeBox.w / 2 - w / 2, y: wholeBox.y + wholeBox.h / 2 - h / 2, w, h };
-  }, [wholeBox, aspect]);
+    let x = wholeBox.x + wholeBox.w / 2 - w / 2;
+    let y = wholeBox.y + wholeBox.h / 2 - h / 2;
+    // Centred, unless that would show bare background where the drawing has more board to show: then it slides back onto the drawing.
+    const sb = sceneBox(spec.grid);
+    const rx0 = Math.min(sb.x, wholeBox.x), ry0 = Math.min(sb.y, wholeBox.y);
+    const rx1 = Math.max(sb.x + sb.w, wholeBox.x + wholeBox.w), ry1 = Math.max(sb.y + sb.h, wholeBox.y + wholeBox.h);
+    if (w <= rx1 - rx0) x = Math.min(Math.max(x, rx0), rx1 - w);
+    if (h <= ry1 - ry0) y = Math.min(Math.max(y, ry0), ry1 - h);
+    return { x, y, w, h };
+  }, [wholeBox, aspect, spec.grid]);
   const camera: Box = useMemo(() => {
     const grid = spec.grid;
     const pts = (holes: readonly string[]) => holes.map(holeXY);
@@ -1014,7 +1022,7 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
           {check.cannotSimulate.length > 0 && (
             <div data-testid="group-cannot">
               <p className="text-[13px] font-bold text-[#9ba39c]">{check.cannotSimulate.length} {check.cannotSimulate.length === 1 ? "check" : "checks"} IGOR cannot simulate yet</p>
-              <p className="text-[13px] leading-snug text-[#9ba39c]">IGOR has no electrical model of some parts yet (the ESP32 board, for one), so it cannot say what your meter would read. These are not counted as passed, and they do not block power.</p>
+              <p className="text-[13px] leading-snug text-[#9ba39c]">IGOR has no electrical model of some of these parts yet, so it cannot say what the meter would read. They are not counted as passed and do not block power.</p>
               <details>
                 <summary className="min-h-9 cursor-pointer py-1 text-[13px] font-semibold text-[#ebe7db] underline underline-offset-2">Show the list</summary>
                 <ul className="divide-y divide-[#2a322e]">{check.cannotSimulate.map(line)}</ul>

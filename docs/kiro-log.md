@@ -790,6 +790,7 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 
 - Run in headless Chrome at 390x844 (blink-button): items marked done in any order, one check Pass, one "Not what I see", power step reached.
 - Fixed: the inspector's Done button was clipped below the text (buttons now sit under the title); Pass / "Not what I see" were hidden under the explanation (now above it, with the probe line in bold); the check camera falls back to the whole build when the probe bounds are wider than it; the real-mode badge is gone; real-mode power wording says "you marked N checks 'not what I see'" and "Every check passes on your bench" instead of simulator wording.
+
 ## 2026-11-29 - one reading source, damages(), drawings that never look cut (brief essentials, follow-up 2)
 
 Built by a Claude Opus 5.5 agent (not Kiro).
@@ -797,6 +798,7 @@ Built by a Claude Opus 5.5 agent (not Kiro).
 - `damages()` in `src/planner/faults/coverage.ts` (exported from `src/planner`): every harm of a bench in a fixed order; `damage()` is its first element, so P6, P6e and every caller are unchanged. The reversed-diode test now leaves out the pins of any other part that moved (as the resistor test leaves out resistors); with one planner fault only the diode itself can move, so planner results are unchanged. Tests in `src/planner/faults/damages.test.ts`.
 - One reading source for the virtual bench: `src/render/lab-read.ts` (`labRead`, `labContextOf`) over the lab's `readGateAt` with `assume: "healthy"` and `unknown: "report"`, used by the stage pages, "Guide me wire by wire" and the judge path. Deleted from `src/render/planner-bench.ts`: `plannerRead`, `expectedFace`, `faultedFace`, `diodeFace`, `MeterFace`, `PlannerRead`. The plant-alarm judge path now shows the isolation checks the lab cannot decide as "IGOR cannot simulate this check yet" instead of a pass; it still finishes in under ten taps.
 - A tapped check scrolls into full view below the sticky drawing. A part a crop cuts (earlier ones, the ESP32, or the stage's own when the crop is the other half) fades out toward the edge. A long diagonal wire is laid as a person would: along its column to a free lane (between two rows, between a rail and row a, or the centre channel), down the lane and across, by the shortest lane that crosses no body and lies over no hole a step uses. A board-pin tag is drawn once per page.
+
 ## 2026-11-29 - front door: home in one screen, the paste result as a picture, every door ends on the bench
 
 Built by a Claude Sonnet 5.5 agent (not Kiro).
@@ -805,3 +807,13 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - `/check` (`app/check/paste-flow.tsx`, `fixed-picture.tsx`, `page.tsx`) is now the paste door: Copy the IGOR prompt, the paste box, and the eight example answers one tap away. The result is one headline, the fixed build on the real breadboard drawing with what IGOR added or changed outlined and tappable (chip and outline each show the rule's fix and its reason), and one Build it that hands the fixed plan to `/bench/plan`. The step pages and the old full report (`Report`, kept in `check-client.tsx`) sit behind small links. A part with versions is asked in one row first. A plan the bench cannot set out says so in one sentence and offers no Build it.
 - New pure view model `src/render/check-picture.ts` (+ test): headline from the rules' findings, marks from replaying the fix passes (`checkPlan` + `applyFixes`), reasons from the fix summary and the problem text table; no text keyed to a plan or part id.
 - Component tests `tests/component/home.test.tsx` rewritten and `tests/component/check-client.test.tsx` replaced by `paste-flow.test.tsx` for the new screens.
+
+
+
+## 2026-11-29 - workbench 3 polish: a plan from /make on the bench
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- Run in headless Chrome at 390x844: /make, soil sensor + buzzer, "Build it", /bench/plan built by taps (11 items, every one "Right where it goes"), "Ready to power?", Plug in USB, reload (the build is kept). The title is the plan's own ("My project: soil sensor, buzzer"); nothing was refused.
+- The whole-build frame is centred on the build but slides back onto the drawing when centring would show bare background (the black band above a two-breadboard build is gone).
+- The "cannot simulate yet" text no longer names a part; it says in one line that IGOR has no model of some of these parts, they are not counted as passed and do not block power; the list is behind "Show the list".
