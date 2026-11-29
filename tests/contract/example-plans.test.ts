@@ -60,6 +60,7 @@ describe("every example plan loads and resolves", () => {
         "loadcell-scale.igor.json",
         "plant-alarm.igor.json",
         "servo-pot.igor.json",
+        "servo-pot-vin.igor.json",
         "ultrasonic-distance.igor.json",
         "weather-station.igor.json",
       ]),
@@ -97,6 +98,18 @@ describe("starter plans: real checkPlan findings", () => {
     const ops = cap?.fix?.ops ?? [];
     expect(ops.some((o) => o.op === "add-part" && o.part.part === "capacitor-electrolytic")).toBe(true);
     expect(r.buildable).toBe(false);
+  });
+
+  it("servo-pot-vin: pot top on VIN is caught as over-range with a move to 3V3", () => {
+    const r = run("servo-pot-vin");
+    expect(findings(r)).toEqual([
+      "blocker:ANALOG_OVER_RANGE:RV1",
+      "blocker:BULK_CAP_MISSING:M1",
+      "warning:SUPPLY_MARGINAL:M1",
+      "warning:SURGE_ABOVE_BUDGET:M1",
+    ]);
+    const over = r.problems.find((p) => p.code === "ANALOG_OVER_RANGE");
+    expect(over?.fix?.ops).toEqual([{ op: "move-end", connection: 3, end: "to", to: "board.3V3" }]);
   });
 
   it("loadcell-scale: the HX711 and bridge wiring is clean; the OLED has no pull-ups", () => {

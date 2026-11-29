@@ -294,3 +294,9 @@ Fixed by a Claude Sonnet agent (not Kiro), in code built by Kiro (`src/rules/rul
 - Change: new optional, additive card field `interface.address_pin` (`pin`, `low`, `high`) in `part-card.schema.json`, `key-order.ts` and the generated types. Filled for `mpu6050-gy521` (AD0: 0x68 / 0x69) and `bme280` (SDO: 0x76 / 0x77), values from the datasheets already listed on the cards. In `rules/i2c.ts` the effective address of such a part follows the net on its select pin (3V3 gives `high`, ground gives `low`, open gives `default_address`), and the fix is `add-connection` from the select pin to the rail, offered only while the pin is open.
 - Parts with no select pin (the SSD1306's resistor position) keep the `set-param` fix; the director's text said "offer no fix" there, which would break the existing 9.3 tests, so this is left for review.
 - Tests: `src/rules/i2c-address-pin.test.ts`, contract test for `dual-mpu6050`.
+
+## 2026-11-29 - post-spec fix by a Claude Sonnet agent, to be reviewed by Kiro: passive divider into an ADC pin
+
+- Gap: a potentiometer (a passive card) with its high end on VIN and its wiper on an ADC pin raised nothing, because `rules/analog.ts` only read analog-interface cards.
+- Change: for a passive card, a pin with role `analog-out` is treated as a divider tap. The worst case is the highest rail on the card's terminal pins (maximum from the board profile); the limit is the same one the analog rule already uses (the 3V3 rail maximum). `ANALOG_OVER_RANGE` is raised, and the fix moves the high end to 3V3.
+- Tests: `src/rules/analog-passive-divider.test.ts`; `servo-pot-vin.igor.json` in the contract test (not in the page's example list).

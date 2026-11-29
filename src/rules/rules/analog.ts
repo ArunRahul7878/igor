@@ -79,11 +79,85 @@ class AnalogChecker {
   run(): void {
     for (const part of this.resolved.parts) {
       const card = part.card;
-      if (card === null || card.interface.type !== "analog" || !this.usable(part)) continue;
+      if (card === null || !this.usable(part)) continue;
+      if (card.interface.type === "passive") {
+        for (const pin of part.pins) {
+          if (pin.role === "analog-out") this.checkPassiveDivider(part, card, pin);
+        }
+        continue;
+      }
+      if (card.interface.type !== "analog") continue;
       for (const pin of part.pins) {
         if (pin.role === "analog-out") this.checkPin(part, card, card.interface, pin);
       }
     }
+  }
+
+  /**
+   * A passive card (a potentiometer) whose pin with role analog-out is a divider tap. The tap
+   * cannot go above the highest rail on the card's terminal pins, so the worst case is that
+   * rail's maximum from the board profile. The fix moves a terminal from a rail above the limit
+   * to the 3.3 V rail.
+   */
+  private checkPassiveDivider(part: ResolvedPart, card: IGORPartCard, pin: Pin): void {
+    const net = this.lookup.get(`${PART_PREFIX}${part.ref}.${pin.id}`);
+    if (net === undefined) return;
+    const board = this.resolved.board;
+    const pins = this.boardPinsOf(net);
+    if (pins.length === 0) return;
+    const rail3 = railRange(board, this.resolved.plan, "3V3");
+    const limit = rail3 === null ? board.gpio_electrical.abs_max_v : rail3.max_v;
+    let high = 0;
+    let top: { key: string; name: RailName } | null = null;
+    for (const t of part.pins) {
+      if (t.role !== "terminal") continue;
+      const key = `${PART_PREFIX}${part.ref}.${t.id}`;
+      const tnet = this.lookup.get(key);
+      const name: RailName | null =
+        tnet?.klass === "supply-3v3" ? "3V3" : tnet?.klass === "supply-5v" ? "5V" : null;
+      if (name === null) continue;
+      const range = railRange(board, this.resolved.plan, name);
+      if (range === null) continue;
+      if (range.max_v > high) {
+        high = range.max_v;
+        top = { key, name };
+      }
+    }
+    if (top === null) return;
+    const spec = {
+      id: `analog:range:${part.ref}.${pin.id}`,
+      kind: "safety" as const,
+      ref: part.ref,
+      quantities: [{ name: "out_v", range: interval(0, high) }],
+      evaluate: (c: { [q: string]: number }): number => c.out_v,
+      direction: "max" as const,
+      limit,
+      unit: "V" as const,
+      code: "ANALOG_OVER_RANGE",
+      rule: ANALOG_RULE_ID,
+      what: `the voltage on ${pins[0].label}`,
+      assumed: [],
+    };
+    const ev = evaluateConstraint(spec);
+    this.constraints.push(ev.report);
+    if (!ev.violated) return;
+    const lowLabel = this.railLabel("3V3");
+    const highLabel = this.railLabel(top.name);
+    let fix: Fix | null = null;
+    if (lowLabel !== null && highLabel !== null && rail3 !== null && rail3.max_v <= limit) {
+      const move = buildMoveFix(this.resolved, highLabel, lowLabel, new Set([top.key]), `rail:${top.name}`);
+      if (move !== null) {
+        fix = { ...move, id: `analog-3v3:${part.ref}`, summary: `Wire the high end of ${part.ref} to ${lowLabel}.` };
+      }
+    }
+    this.add("ANALOG_OVER_RANGE", {
+      refs: [part.ref],
+      endpoints: [`${part.ref}.${pin.id}`, ...pins.map((p) => `board.${p.label}`)],
+      message: `${part.ref} can send up to ${volts(ev.report.worst)} V to ${pins[0].label}, above the ${volts(limit)} V that this board's 3.3 V rail can reach, and 5 V on this pin can destroy the ESP32.${fix === null ? " Put its high end on 3.3 V." : " Wire its high end to 3.3 V instead."}`,
+      reason: `The wiper can reach the highest rail on its ends, ${volts(ev.report.worst)} V, above ${volts(limit)} V.`,
+      fix,
+      dataFrom: cardView(card).imported ? [card.id] : undefined,
+    });
   }
 
   private usable(part: ResolvedPart): boolean {

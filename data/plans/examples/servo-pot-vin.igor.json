@@ -1,0 +1,66 @@
+{
+  "igor_plan": "1.0",
+  "title": "Servo on a knob, pot on 5 V",
+  "description": "An SG90 servo that follows a 10k potentiometer.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": {
+    "source": "usb"
+  },
+  "wifi": false,
+  "parts": [
+    {
+      "ref": "M1",
+      "part": "sg90",
+      "variant": "standard-180",
+      "name": "Servo"
+    },
+    {
+      "ref": "RV1",
+      "part": "potentiometer-10k",
+      "name": "Knob"
+    }
+  ],
+  "connections": [
+    {
+      "from": "M1.VCC",
+      "to": "board.VIN",
+      "note": "Servo power from the 5 V pin."
+    },
+    {
+      "from": "M1.GND",
+      "to": "board.GND"
+    },
+    {
+      "from": "M1.SIG",
+      "to": "board.D18",
+      "note": "PWM signal."
+    },
+    {
+      "from": "RV1.3",
+      "to": "board.VIN",
+      "note": "Top of the pot from the 5 V pin."
+    },
+    {
+      "from": "RV1.1",
+      "to": "board.GND"
+    },
+    {
+      "from": "RV1.2",
+      "to": "board.D34",
+      "note": "Wiper to an ADC1 pin."
+    }
+  ],
+  "behavior": {
+    "summary": "Read the knob and move the servo to the matching angle, 0 to 180 degrees.",
+    "sample_ms": 50
+  },
+  "notes": [
+    "Map the pot reading 0 to 4095 onto 0 to 180 degrees.",
+    "The servo shares the board's 5 V pin."
+  ],
+  "source": {
+    "kind": "ai-chat",
+    "ai": "ChatGPT",
+    "prompt_version": "igor-prompt-1"
+  }
+}
