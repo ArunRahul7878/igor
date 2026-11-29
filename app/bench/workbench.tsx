@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { MeterMode } from "../../src/lab";
+import type { MeterMode, RunState } from "../../src/lab";
 import type { BuildGuide, PartPlacement, WirePlacement } from "../../src/render/guide";
 import { BreadboardView, devkitBounds } from "../../src/render/breadboard/breadboard-view";
 import { holeNames } from "../../src/render/workbench/words";
@@ -1122,6 +1122,18 @@ function CheckLine({ row, real, open, onOpen, answer, setAnswer, spec }: { row: 
   );
 }
 
+/** One plain line for why the lab could not simulate the build, from its typed reason. */
+function cannotLine(spec: BenchSpec, c: RunState["cannot"]): string {
+  if (c === null) return "One of its parts has no electrical model yet.";
+  switch (c.code) {
+    case "missing-value": return c.ref === null ? `IGOR is missing ${c.fact}.` : `IGOR is missing ${c.fact} for ${spec.words.part(c.ref)}.`;
+    case "no-ground": return "The board's GND pin is not on the bench, so there is nothing to measure from.";
+    case "supply-shorted": return "A supply is joined straight to ground, so there is no steady state to work out.";
+    case "no-convergence": return "The LEDs and diodes in it never settle to a steady state.";
+    default: return "IGOR cannot rebuild this guide on its bench.";
+  }
+}
+
 function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, readings, setReading, muted, setMuted, armed, onReal }: {
   onReal: () => void;
   spec: BenchSpec; run: ReturnType<typeof runBench>; buttons: string[]; held: ReadonlySet<string>; setHeld: (s: ReadonlySet<string>) => void; allPass: boolean | null;
@@ -1132,7 +1144,7 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
     return (
       <Panel tone="warn" title="Powered, but not simulated">
         <p className="text-[16px] font-semibold leading-snug text-[#f6d48a]" data-testid="cannot-simulate-build">IGOR cannot simulate this build yet.</p>
-        <p className="mt-0.5 text-[14px] leading-snug text-[#d9d5c9]">One of its parts has no electrical model yet, so IGOR will not show it running. The wiring checks still hold; to see it work, build it with real parts.</p>
+        <p className="mt-0.5 text-[14px] leading-snug text-[#d9d5c9]" data-testid="cannot-why">{cannotLine(spec, run.cannot)} The wiring checks still hold; to see it work, build it with real parts.</p>
         <Buttons>
           <Btn primary onClick={onReal}>Switch to Real parts</Btn>
         </Buttons>
@@ -1148,7 +1160,8 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
   const waits = views.find((v) => v.holdMs > 0);
   const anySound = [...run.buzzers.values()].length > 0;
   return (
-    <Panel tone={allPass === false ? "warn" : "ok"} title={allPass === false ? "Powered, but a check failed (simulated)" : "It's alive! (simulated)"}>
+    <Panel tone={allPass === false || run.harms.length > 0 ? "warn" : "ok"} title={run.harms.length > 0 ? "Powered, but a part would be harmed (simulated)" : allPass === false ? "Powered, but a check failed (simulated)" : "It's alive! (simulated)"}>
+      {run.harms.map((h) => <p key={h.ref} className="mb-1 text-[15px] font-semibold leading-snug text-[#f6a58a]" data-testid="lab-harm">{h.words}</p>)}
       {views.length === 0 ? <p className="text-[15px] leading-snug text-[#ebe7db]">{summary}</p> : (
         <ul className="space-y-1.5" data-testid="rules">
           {views.map((v) => (

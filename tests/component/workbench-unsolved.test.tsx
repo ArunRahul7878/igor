@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("
 
 const unsolved = () => ({
   simulated: true as const, solved: false, reason: "C1 has no forward voltage", leds: new Map(), buzzers: new Map(), soil: new Map(), servos: new Map(), displays: new Map(),
-  rules: [], alive: false, basis: "solved" as const, assumed: [], unknownGates: [],
+  rules: [], cannot: { code: "missing-value" as const, ref: "R1", card: null, fact: "a forward voltage", words: "The lab cannot simulate this build: R1 has no forward voltage." }, harms: [], unmodelled: [], alive: false, basis: "solved" as const, assumed: [], unknownGates: [],
 });
 
 import Workbench from "../../app/bench/workbench";
@@ -45,7 +45,8 @@ describe("An unsolvable powered run", () => {
     await act(async () => {});
     expect(screen.getByTestId("cannot-simulate-build").textContent).toMatch(/cannot simulate this build yet/);
     expect(document.body.textContent).not.toMatch(/alive/i);
-    expect(document.body.textContent).not.toMatch(/forward voltage|could not solve/i);
+    expect(screen.getByTestId("cannot-why").textContent).toMatch(/missing a forward voltage for the resistor/);
+    expect(document.body.textContent).not.toMatch(/could not solve|the lab/i);
     fireEvent.click(screen.getByRole("button", { name: "Switch to Real parts" }));
     expect(screen.queryByTestId("cannot-simulate-build")).toBeNull();
   });
