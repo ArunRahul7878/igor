@@ -28,10 +28,14 @@ import { fcParams } from "./helpers/fc-config";
 
 const context = realContext();
 
-/** Example builds, default basis: damaging faults, caught by a decided wrong reading, caught only as unknown. */
-const PINNED_DEFAULT = { damaging: 389, decided: 313, onlyUnknown: 76 };
+/**
+ * Example builds, default basis: damaging faults, caught by a decided wrong reading, caught only as unknown.
+ * Was 389 / 313 / 76 before harm followed from the circuit (review 2026-11-29, B1): open loops and
+ * reversed LEDs are "will not work", not damaging.
+ */
+const PINNED_DEFAULT = { damaging: 98, decided: 81, onlyUnknown: 17 };
 /** The same with `assume: "healthy"`. */
-const PINNED_ASSUMED = { damaging: 389, decided: 313, onlyUnknown: 76 };
+const PINNED_ASSUMED = { damaging: 98, decided: 81, onlyUnknown: 17 };
 
 function partition(c: Circuit): string {
   const parent = new Map<string, string>();

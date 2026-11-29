@@ -26,6 +26,13 @@ class Groups {
   find(x: string): string {
     let r = x;
     while (this.up.has(r) && this.up.get(r) !== r) r = this.up.get(r)!;
+    // Path compression: the same grouping, found faster next time.
+    let n = x;
+    while (n !== r) {
+      const next = this.up.get(n)!;
+      this.up.set(n, r);
+      n = next;
+    }
     return r;
   }
   join(a: string, b: string) {
@@ -141,39 +148,103 @@ function swapEnds(a: string, ea: "from" | "to", b: string, eb: "from" | "to") {
   };
 }
 
-/** The Glossary's Damaging_Fault, from node keys only. */
+const ROLES = new WeakMap<ResolvedPlan, Map<string, string>>();
+function rolesOnce(resolved: ResolvedPlan): Map<string, string> {
+  const known = ROLES.get(resolved);
+  if (known !== undefined) return known;
+  const m = new Map<string, string>();
+  for (const p of resolved.parts) for (const pin of p.pins) if (pin.role != null) m.set(`part:${p.ref}.${pin.id}`, pin.role);
+  ROLES.set(resolved, m);
+  return m;
+}
+
+const CIRCUITS = new WeakMap<ResolvedPlan, ReturnType<typeof buildCircuit>>();
+function circuitOnce(resolved: ResolvedPlan): ReturnType<typeof buildCircuit> {
+  const known = CIRCUITS.get(resolved);
+  if (known !== undefined) return known;
+  const c = buildCircuit(resolved);
+  CIRCUITS.set(resolved, c);
+  return c;
+}
+
+/**
+ * The Glossary's Damaging_Fault as corrected after the 2026-11-29 review (B1), written again here
+ * from the spec text, sharing no code with src/planner/faults: harm only along a path the as-built
+ * circuit lacks: two rails joined; a part's power pin on a supply above its card's limit; a part
+ * powered backwards; a board pin or a part output tied straight to a supply; an LED straight between
+ * a source (supply rail or board pin) and a sink (GND or board pin); a polarised capacitor reversed
+ * across a supply; a part output above the board pin limit tied straight to a board pin. A part with
+ * a pin alone on its net (an open loop) is harmed by nothing. A reversed LED is not harm.
+ */
 function damaging(resolved: ResolvedPlan, keys: string[], a: Groups, f: Groups): boolean {
-  const rails = resolved.board.power.rails.map((r) => `rail:${r.provides}`);
-  const supplies = resolved.board.power.rails.filter((r) => r.max_v > 0).map((r) => `rail:${r.provides}`);
-  for (const x of rails) for (const y of rails) if (x < y && f.find(x) === f.find(y) && a.find(x) !== a.find(y)) return true;
-  const roleOf = (k: string) => {
-    if (!k.startsWith("part:")) return null;
-    const [ref, pin] = k.slice(5).split(".");
-    return resolved.parts.find((p) => p.ref === ref)?.pins.find((p) => p.id === pin)?.role ?? null;
-  };
-  const reach = (g: Groups, k: string, set: string[]) => set.filter((r) => g.find(r) === g.find(k));
+  const railList = resolved.board.power.rails;
+  const rails = railList.map((r) => `rail:${r.provides}`);
+  const vmax = (rail: string) => railList.find((r) => `rail:${r.provides}` === rail)?.max_v ?? 0;
+  const isSupply = (rail: string) => vmax(rail) > 0;
+  const pinLimit = resolved.board.gpio_electrical?.abs_max_v ?? null;
+  const same = (g: Groups, x: string, y: string) => g.find(x) === g.find(y);
+  for (const x of rails) for (const y of rails) if (x < y && same(f, x, y) && !same(a, x, y)) return true;
+  const partRef = (k: string) => (k.startsWith("part:") ? k.slice(5).split(".")[0] : null);
+  const roleOf = (k: string) => rolesOnce(resolved).get(k) ?? null;
+  const railsAt = (g: Groups, k: string) => rails.filter((r) => same(g, r, k));
+  const sizes = new Map<string, number>();
+  for (const k of keys) sizes.set(f.find(k), (sizes.get(f.find(k)) ?? 0) + 1);
+  const alone = (k: string) => sizes.get(f.find(k)) === 1;
+  const openPart = (ref: string) => (pinsByRef.get(ref) ?? []).some(alone);
+  const pinsByRef = new Map<string, string[]>();
+  for (const k of keys) {
+    const ref = partRef(k);
+    if (ref !== null) pinsByRef.set(ref, [...(pinsByRef.get(ref) ?? []), k]);
+  }
+  const refs = [...pinsByRef.keys()];
+  const output = (k: string) => ["digital-out", "pulse-out", "analog-out"].includes(roleOf(k) ?? "");
+  for (const ref of refs) {
+    if (openPart(ref)) continue;
+    const card = resolved.parts.find((p) => p.ref === ref)?.card ?? null;
+    const limit = card?.electrical.supply?.abs_max_v ?? card?.electrical.supply?.max_v ?? null;
+    const pins = pinsByRef.get(ref) ?? [];
+    const power = pins.filter((k) => roleOf(k) === "power");
+    const ground = pins.filter((k) => roleOf(k) === "ground");
+    for (const k of power) for (const r of railsAt(f, k)) if (isSupply(r) && !railsAt(a, k).includes(r) && limit !== null && vmax(r) > limit) return true;
+    const top = Math.max(0, ...power.flatMap((k) => railsAt(f, k).map(vmax)));
+    for (const g of ground) {
+      const up = railsAt(f, g).filter((r) => isSupply(r) && !railsAt(a, g).includes(r));
+      if (up.length > 0 && power.length > 0 && (power.some((k) => railsAt(f, k).some((r) => !isSupply(r))) || top < Math.max(...up.map(vmax)))) return true;
+    }
+  }
   for (const k of keys) {
     if (k.startsWith("rail:")) continue;
-    const role = roleOf(k);
-    const set = role === "power" || role === "ground" ? rails : supplies;
-    if (reach(f, k, set).some((r) => !reach(a, k, set).includes(r))) return true;
+    const board = k.startsWith("board:");
+    if (!board && !output(k)) continue;
+    if (!board && openPart(partRef(k) as string)) continue;
+    if (railsAt(f, k).some((r) => isSupply(r) && !railsAt(a, k).includes(r))) return true;
   }
-  const circuit = buildCircuit(resolved);
-  const placed = new Set(keys.filter((k) => k.startsWith("part:")).map((k) => k.slice(5).split(".")[0]));
-  const others = (g: Groups, node: string, skip: Set<string>) =>
-    keys.filter((k) => k !== node && !(k.startsWith("part:") && skip.has(k.slice(5).split(".")[0])) && g.find(k) === g.find(node)).join("|");
+  const circuit = circuitOnce(resolved);
+  const boardPins = keys.filter((k) => k.startsWith("board:"));
   for (const d of circuit.diodes) {
-    if (!placed.has(d.ref)) continue;
-    const own = new Set([d.ref]);
-    const [aa, ac, fa, fc] = [others(a, d.anode, own), others(a, d.cathode, own), others(f, d.anode, own), others(f, d.cathode, own)];
-    if (aa !== ac && (aa + ac).length > 0 && fa === ac && fc === aa) return true;
+    if (!refs.includes(d.ref) || openPart(d.ref)) continue;
+    const iface = resolved.parts.find((p) => p.ref === d.ref)?.card?.interface as { load_kind?: string; passive_kind?: string } | undefined;
+    if (iface?.load_kind === "led") {
+      const src = (g: Groups) => [...railsAt(g, d.anode).filter(isSupply), ...boardPins.filter((b) => same(g, b, d.anode))];
+      const snk = (g: Groups) => [...railsAt(g, d.cathode).filter((r) => !isSupply(r)), ...boardPins.filter((b) => same(g, b, d.cathode))];
+      const [s1, k1] = [src(f), snk(f)];
+      const before = src(a).length > 0 && snk(a).length > 0;
+      if (s1.length > 0 && k1.length > 0 && !before && !(s1.length === 1 && k1.length === 1 && s1[0] === k1[0])) return true;
+    } else if (iface?.passive_kind === "capacitor") {
+      const plus = railsAt(f, d.anode);
+      const minus = railsAt(f, d.cathode);
+      const wasReversed = railsAt(a, d.anode).length > 0 && Math.max(0, ...railsAt(a, d.cathode).map(vmax)) > Math.max(0, ...railsAt(a, d.anode).map(vmax));
+      if (plus.length > 0 && minus.length > 0 && Math.max(0, ...minus.map(vmax)) > Math.max(0, ...plus.map(vmax)) && !wasReversed) return true;
+    }
   }
-  const resistors = new Set(circuit.resistors.map((r) => r.ref));
-  const within = (x: string, y: string) => x === "" || x.split("|").every((k) => y.split("|").includes(k));
-  for (const r of circuit.resistors) {
-    if (!placed.has(r.ref)) continue;
-    const [ra, rb, fa, fb] = [others(a, r.a, resistors), others(a, r.b, resistors), others(f, r.a, resistors), others(f, r.b, resistors)];
-    if (!((within(ra, fa) && within(rb, fb)) || (within(ra, fb) && within(rb, fa)))) return true;
+  if (pinLimit !== null) {
+    for (const k of keys) {
+      if (!output(k)) continue;
+      const ref = partRef(k) as string;
+      if (openPart(ref)) continue;
+      const level = Math.max(0, ...(pinsByRef.get(ref) ?? []).filter((p) => roleOf(p) === "power").flatMap((p) => railsAt(f, p).map(vmax)));
+      if (level > pinLimit && boardPins.some((b) => same(f, b, k) && !same(a, b, k))) return true;
+    }
   }
   return false;
 }

@@ -1,17 +1,21 @@
 /**
- * `damages`: every harm of a bench in a fixed order, `damage` its first. A reversed LED is told
- * as a reversal even when another, unrelated thing on the bench moved too.
+ * Harm follows from the circuit, not from the fault's name (review 2026-11-29, B1). The four
+ * cases the review checked on Blink + button, and `damages` / `damage` agreeing.
  */
 import { describe, expect, it } from "vitest";
 import { buildablePlan, examplePlan, realContext } from "../../../tests/property/helpers/example-plans";
+import type { MainHole } from "../../parts";
 import { checkPlan, resolvePlan } from "../../rules";
 import { circuitOf, elementsOf, metered } from "../gates/as-built";
+import type { PlacedLeg } from "../gates/as-built";
 import { planGuideParts } from "../guide-parts";
-import { damage, damages } from "./coverage";
+import { mainHole } from "../layout/breadboard-model";
+import { consequenceOf, damage, damages, harmsOf } from "./coverage";
 import { applyFault } from "./enumerate";
+import type { FaultChange } from "./enumerate";
 
 const context = realContext();
-const plan = buildablePlan(examplePlan("plant-alarm"), context);
+const plan = buildablePlan(examplePlan("blink-button"), context);
 const resolved = resolvePlan(plan, context.library).resolved!;
 const r = planGuideParts(resolved, checkPlan(plan, context));
 if ("blocker" in r) throw new Error(r.blocker.code);
@@ -20,38 +24,61 @@ const elements = elementsOf(resolved);
 const ctx = { resolved, elements };
 const end = v.timeline.end(v.timeline.stages.length - 1);
 const asBuilt = v.timeline.at(end);
-const fault = (id: string) => {
-  const f = v.faults.find((x) => x.id === id);
-  if (f === undefined) throw new Error(`no fault ${id}`);
-  return f;
+const bench = (...changes: FaultChange[]) => metered(circuitOf(changes.reduce((b, c) => applyFault(b, c), v.timeline.build(end)), elements));
+const legsOf = (ref: string) => v.placements.find((p) => p.ref === ref)!.holes.map((h) => ({ pin: h.pin_id, hole: h.hole }) as PlacedLeg);
+/** A part moved `by` columns along its row, as the bench does when a person taps the next hole. */
+const shifted = (ref: string, by: number): FaultChange => ({
+  type: "rotate",
+  ref,
+  legs: legsOf(ref).map((l) => {
+    const h = l.hole as MainHole;
+    return { pin: l.pin, hole: mainHole(h.breadboard, h.column + by, h.row) };
+  }),
+});
+const turned = (ref: string): FaultChange => {
+  const legs = legsOf(ref);
+  return { type: "rotate", ref, legs: legs.map((l, i) => ({ pin: l.pin, hole: legs[legs.length - 1 - i].hole })) };
 };
-const benchWith = (...ids: string[]) => metered(circuitOf(ids.reduce((b, id) => applyFault(b, fault(id).change), v.timeline.build(end)), elements));
 
-describe("damages", () => {
-  it("a reversed LED alone: the reversal, and damage is the first harm", () => {
-    const faulted = benchWith("rotate:LED1");
-    const all = damages(asBuilt, faulted, ctx);
-    expect(all[0]).toBe("LED1 reversed");
-    expect(damage(asBuilt, faulted, ctx)).toBe(all[0]);
+describe("harm from the circuit (review B1)", () => {
+  it("the LED one hole along (anode on the GND strip, cathode alone): an open loop, no harm", () => {
+    const f = bench(shifted("LED1", 1));
+    expect(damages(asBuilt, f, ctx)).toEqual([]);
+    expect(damage(asBuilt, f, ctx)).toBeNull();
+    expect(consequenceOf(asBuilt, f, ctx, plan)).toMatch(/LED.*would not light/);
   });
 
-  it("a reversed LED plus an unrelated moved wire: still the reversal first", () => {
-    // A wire of another stage (the button's) one column off: nothing to do with the LED.
-    const other = v.faults.find((f) => f.stage === "S3" && f.id.startsWith("off:"));
-    if (other === undefined) throw new Error("no off fault in S3");
-    expect(damages(asBuilt, benchWith(other.id), ctx)).not.toContain("LED1 reversed");
-    const all = damages(asBuilt, benchWith("rotate:LED1", other.id), ctx);
-    expect(all[0]).toBe("LED1 reversed");
-    expect(damage(asBuilt, benchWith("rotate:LED1", other.id), ctx)).toBe("LED1 reversed");
+  it("the resistor one hole along (touching neither D26's strip nor the LED's): an open loop, no harm", () => {
+    const f = bench(shifted("R1", 1));
+    expect(damages(asBuilt, f, ctx)).toEqual([]);
+    expect(consequenceOf(asBuilt, f, ctx, plan)).toMatch(/would not light/);
   });
 
-  it("a reversed LED with the resistor beside it moved too: the reversal, not only the resistor", () => {
-    const all = damages(asBuilt, benchWith("rotate:LED1", "rotate:R1"), ctx);
-    expect(all).toContain("LED1 reversed");
+  it("the LED turned round behind its resistor: stays dark, not harm (no card states a reverse limit)", () => {
+    const f = bench(turned("LED1"));
+    expect(damages(asBuilt, f, ctx)).toEqual([]);
+    expect(consequenceOf(asBuilt, f, ctx, plan)).toMatch(/would not light/);
   });
 
-  it("a harmless bench has no harm", () => {
+  it("a ground wire moved onto the 3V3 pin's strip stays damaging: a rail short", () => {
+    // The button's ground wire runs to the - rail, which the GND feeder joins to the board's GND pin.
+    const ground = v.wires.filter((x) => x.net === "GND" && x.connection_index !== null).at(-1)!;
+    const pin = v.placements.find((p) => p.ref === null)!.holes.find((h) => h.pin_id.endsWith(".3V3"))!.hole as MainHole;
+    const other = pin.half === "t" ? (pin.row === "a" ? "b" : "a") : pin.row === "j" ? "i" : "j";
+    const f = bench({ type: "move-end", wire: ground.id, end: "from", to: mainHole(pin.breadboard, pin.column, other) });
+    expect(harmsOf(asBuilt, f, ctx).map((h) => h.kind)).toContain("rail-short");
+    expect(damage(asBuilt, f, ctx)).toMatch(/joined to .*: a short across the supply/);
+  });
+
+  it("the LED's anode put straight on D26 (resistor bypassed): no series limit, damaging", () => {
+    const d26 = v.wires.find((x) => x.net === "board:D26")!;
+    const ledA = v.placements.find((p) => p.ref === "LED1")!.holes.find((h) => h.pin_id === "A")!.hole as MainHole;
+    const f = bench({ type: "move-end", wire: d26.id, end: "to", to: mainHole(ledA.breadboard, ledA.column, "c") });
+    expect(harmsOf(asBuilt, f, ctx).map((h) => h.kind)).toContain("no-series-limit");
+  });
+
+  it("a harmless bench has no harm and no consequence", () => {
     expect(damages(asBuilt, asBuilt, ctx)).toEqual([]);
-    expect(damage(asBuilt, asBuilt, ctx)).toBeNull();
+    expect(consequenceOf(asBuilt, asBuilt, ctx, plan)).toBeNull();
   });
 });

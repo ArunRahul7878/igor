@@ -1909,12 +1909,24 @@
       "required": true,
       "troubleshoot": [
         {
-          "explains": 14,
-          "gate": "resistor:R2"
+          "explains": 29,
+          "gate": "divider-tap:R2"
+        },
+        {
+          "explains": 15,
+          "gate": "gnd-cont:U1.GND:GND"
         },
         {
           "explains": 13,
           "gate": "gnd-cont:R2.2:GND"
+        },
+        {
+          "explains": 14,
+          "gate": "resistor:R2"
+        },
+        {
+          "explains": 9,
+          "gate": "wire-cont:R1.1:U1.Echo"
         },
         {
           "explains": 10,
@@ -2883,8 +2895,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "essential",
-      "required": true
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "feeder:A:L+",
@@ -3719,8 +3731,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "essential",
-      "required": true
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "gnd-cont:R2.2:GND",
@@ -4881,8 +4893,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "essential",
-      "required": true
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "imported-supply-ground:U1.VCC",
@@ -6941,6 +6953,14 @@
       "required": true,
       "troubleshoot": [
         {
+          "explains": 9,
+          "gate": "gnd-cont:LED1.K:GND"
+        },
+        {
+          "explains": 9,
+          "gate": "wire-cont:LED1.A:R3.2"
+        },
+        {
           "explains": 2,
           "gate": "resistor:R3"
         }
@@ -7011,12 +7031,24 @@
       "required": true,
       "troubleshoot": [
         {
-          "explains": 14,
-          "gate": "resistor:R2"
+          "explains": 29,
+          "gate": "divider-tap:R2"
+        },
+        {
+          "explains": 15,
+          "gate": "gnd-cont:U1.GND:GND"
         },
         {
           "explains": 13,
           "gate": "gnd-cont:R2.2:GND"
+        },
+        {
+          "explains": 14,
+          "gate": "resistor:R2"
+        },
+        {
+          "explains": 9,
+          "gate": "wire-cont:R1.1:U1.Echo"
         },
         {
           "explains": 10,
@@ -9883,8 +9915,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "essential",
-      "required": true
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "wire-cont:R1.1:U1.Echo",
@@ -10134,8 +10166,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "essential",
-      "required": true
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "wire-cont:R1.2:R2.1",

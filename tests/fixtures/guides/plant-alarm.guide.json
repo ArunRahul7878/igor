@@ -2170,8 +2170,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "troubleshooting",
-      "required": false
+      "purpose": "essential",
+      "required": true
     },
     {
       "id": "board-short:3V3@S4a",
@@ -2750,7 +2750,7 @@
       "troubleshoot": [
         {
           "explains": 4,
-          "gate": "board-short:3V3@S4"
+          "gate": "gnd-cont:U1.GND:GND"
         },
         {
           "explains": 2,
@@ -3943,8 +3943,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "essential",
-      "required": true
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "gnd-cont:SW1.B:GND",
@@ -4707,8 +4707,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "essential",
-      "required": true
+      "purpose": "troubleshooting",
+      "required": false
     },
     {
       "id": "imported-out-v:U1.AOUT:D34",
@@ -4757,7 +4757,7 @@
       "troubleshoot": [
         {
           "explains": 4,
-          "gate": "board-short:3V3@S4"
+          "gate": "gnd-cont:U1.GND:GND"
         },
         {
           "explains": 2,
@@ -6366,6 +6366,14 @@
       "required": true,
       "troubleshoot": [
         {
+          "explains": 9,
+          "gate": "gnd-cont:LED1.K:GND"
+        },
+        {
+          "explains": 9,
+          "gate": "wire-cont:LED1.A:R1.2"
+        },
+        {
           "explains": 2,
           "gate": "resistor:R1"
         }
@@ -6512,7 +6520,7 @@
       "troubleshoot": [
         {
           "explains": 4,
-          "gate": "board-short:3V3@S4"
+          "gate": "gnd-cont:U1.GND:GND"
         },
         {
           "explains": 4,
@@ -8887,8 +8895,8 @@
         }
       ],
       "self_test": null,
-      "purpose": "essential",
-      "required": true
+      "purpose": "troubleshooting",
+      "required": false
     }
   ],
   "omitted_gates": [],

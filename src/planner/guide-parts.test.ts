@@ -165,9 +165,11 @@ describe("planGuideParts on the nine example plans", () => {
         caught: c.filter((x) => x.matters && x.caughtInStage).length,
       };
     };
-    expect(summary("blink-button")).toEqual({ faults: 56, matter: 46, damaging: 25, caught: 46 });
+    // Harm from the circuit (review 2026-11-29, B1): an open loop or a reversed LED is "will not work",
+    // not harm, so far fewer faults are damaging (was 25 and 46); every fault that matters is still caught.
+    expect(summary("blink-button")).toEqual({ faults: 56, matter: 46, damaging: 2, caught: 46 });
     // 119 since bodies keep a clear column between parts (guide-quality work): one more one-column-off move stays on the board.
-    expect(summary("plant-alarm")).toEqual({ faults: 119, matter: 95, damaging: 46, caught: 95 });
+    expect(summary("plant-alarm")).toEqual({ faults: 119, matter: 95, damaging: 18, caught: 95 });
   });
 
   it("adds a continuity gate per feeder wire in S0, so a missing or misplaced feeder is caught before first power", () => {

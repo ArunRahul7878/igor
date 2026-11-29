@@ -37,7 +37,7 @@ function byStage(faults: readonly Fault[]): Map<string, Fault[]> {
 }
 
 describe("checkGuideCoverage", () => {
-  it("classifies damaging faults from node keys only (11.1)", () => {
+  it("classifies harm from the circuit, not from the fault's name (11.1, corrected after review B1)", () => {
     const { resolved, value } = parts("blink-button");
     const bench = new FaultBench(value.timeline);
     const why = (id: string) => {
@@ -45,11 +45,16 @@ describe("checkGuideCoverage", () => {
       const end = value.timeline.end(value.timeline.indexOf(f.stage));
       return damage(value.timeline.at(end), bench.faulted(f, end), { resolved, elements: value.timeline.elements });
     };
-    expect(why("rotate:LED1")).toBe("LED1 reversed");
+    // A red LED reversed behind its resistor just stays dark; no card states a reverse limit.
+    expect(why("rotate:LED1")).toBeNull();
     // A resistor turned end for end still joins the same two nets.
     expect(why("rotate:R1")).toBeNull();
-    const lostLeg = value.faults.find((f) => f.id.startsWith("missing:") && f.stage === "S1" && why(f.id) === "R1 no longer reaches its net");
-    expect(lostLeg).toBeDefined();
+    // A wire of the LED stage left out leaves an open loop: no current, no harm.
+    for (const f of value.faults.filter((x) => x.id.startsWith("missing:") && x.stage === "S1")) expect(why(f.id), f.id).toBeNull();
+    // Some faults stay damaging, each naming its mechanism.
+    const harmful = value.faults.map((f) => why(f.id)).filter((w): w is string => w !== null);
+    expect(harmful.length).toBeGreaterThan(0);
+    for (const w of harmful) expect(w).toMatch(/a short across the supply|tied straight to|no resistor in the loop|powered backwards|card allows|takes at most/);
   });
 
   it("returns GUIDE_COVERAGE_GAP naming the fault and the stage when no gate catches a damaging fault (11.4)", () => {
@@ -67,7 +72,7 @@ describe("checkGuideCoverage", () => {
     const fault = value.faults.find((f) => {
       const end = value.timeline.end(value.timeline.indexOf(f.stage));
       const why = damage(value.timeline.at(end), bench.faulted(f, end), { resolved, elements: value.timeline.elements });
-      return why !== null && / reaches rail:3V3$/.test(why) && !why.startsWith("rail:");
+      return why !== null && /^(board|part):\S+ tied straight to rail:3V3:/.test(why);
     });
     expect(fault).toBeDefined();
     const r = checkGuideCoverage([], new Map([[fault!.stage, [fault!]]]), { resolved, placements: value.placements, elements: value.timeline.elements, bench, words });

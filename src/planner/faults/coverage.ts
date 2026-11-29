@@ -1,13 +1,13 @@
 /**
  * Coverage of damaging faults (spec planner, Requirement 11). Pure.
  *
- * Damaging_Fault (Glossary), decided from node keys only (11.1): after the
- * fault, two different rails (supply or ground) are joined; a part pin with role
- * `power` or `ground` reaches a rail it does not reach in the As_Built_Circuit; a
- * board GPIO pin or a part signal pin reaches a supply rail it does not reach; a
- * polarised part's two pins sit on each other's nets; or a resistor no longer
- * joins the nets its two legs reach (one leg no longer reaches its net; a resistor
- * turned end for end still joins the same two nets and is not damaging).
+ * Damaging_Fault (Glossary, corrected after the 2026-11-29 review, B1): decided
+ * from the circuit, not from the fault's name. See `harmsOf`: a rail short, a
+ * supply above a part's card limit, a part powered backwards, a pin tied straight
+ * to a supply, an LED with no resistor in its loop, a polarised capacitor
+ * reversed across a supply, a 5 V level on a 3.3 V pin. A part left in an open
+ * loop, or a reversed LED (no card states a reverse limit), "will not work"; it
+ * is not harm.
  *
  * A fault of stage s exists from the moment it is built, and every later stage's
  * power-on finds it too, so it is classified at the end of the wiring of s and of
@@ -22,7 +22,7 @@
  * `planner-isolation`, 11.5). Otherwise GUIDE_COVERAGE_GAP names the fault and
  * the stage (11.4), and there is no guide.
  */
-import type { GuideGate, Hole, Placement } from "../../parts";
+import type { GuideGate, Hole, IGORPlan, Placement } from "../../parts";
 import { labelNode } from "../../rules";
 import type { ResolvedPlan } from "../../rules";
 import { compareText, plannerBlocker } from "../types";
@@ -64,116 +64,234 @@ function railsAt(c: MeteredCircuit, rails: readonly string[], node: string): str
   return rails.filter((r) => c.nets.root(r) === root);
 }
 
-/** The other node keys on a node's net, without the pins of the parts in `skip`. */
-function company(c: MeteredCircuit, keys: readonly string[], node: string, skip: ReadonlySet<string>): string[] {
-  const root = c.nets.root(node);
-  return keys.filter((k) => {
-    const ref = partOfNode(k);
-    return k !== node && (ref === null || !skip.has(ref)) && c.nets.root(k) === root;
-  });
-}
-
-const subset = (a: readonly string[], b: readonly string[]) => a.every((x) => b.includes(x));
 
 /** Why a fault is damaging (11.1), or null when it is not: the first harm `damages` finds. */
 export function damage(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pick<CoverageContext, "resolved" | "elements">): string | null {
-  return harms(asBuilt, faulted, ctx, false)[0] ?? null;
+  return harmsOf(asBuilt, faulted, ctx, false)[0]?.text ?? null;
 }
 
 /**
- * Every harm of a fault (11.1), in a fixed order: two rails joined; a part's power or ground pin,
- * a board GPIO pin or a part signal pin reaching a rail it should not; a polarised part reversed;
- * a resistor no longer reaching its net. `damage` is its first element. Built for a bench with
- * several things wrong at once (the Workbench): a reversed diode is told apart from another part
- * that moved, whose pins are left out of the comparison as a resistor's already are.
+ * Every harm of a fault, in a fixed order (see `harmsOf`); `damage` is its first element.
+ * Each string states the mechanism, naming nodes by key.
  */
 export function damages(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pick<CoverageContext, "resolved" | "elements">): string[] {
-  return harms(asBuilt, faulted, ctx, true);
+  return harmsOf(asBuilt, faulted, ctx, true).map((h) => h.text);
 }
 
-/** Strip each part pin sits on, from a circuit's pin-to-strip edges. */
-function pinStrips(c: MeteredCircuit): Map<string, string> {
+/** One harm: the part it would harm (null for the board or a rail), and the mechanism in words. */
+export interface Harm {
+  kind: "rail-short" | "over-voltage" | "reverse-supply" | "pin-short" | "no-series-limit" | "capacitor-reversed" | "level";
+  ref: string | null;
+  text: string;
+}
+
+const ROLES = new WeakMap<ResolvedPlan, Map<string, string>>();
+/** Role of every part pin node (`part:R1.1` -> `terminal`), built once per plan. */
+function rolesOf(resolved: ResolvedPlan): Map<string, string> {
+  const known = ROLES.get(resolved);
+  if (known !== undefined) return known;
   const out = new Map<string, string>();
-  for (const e of c.circuit.edges) {
-    if (e.a.startsWith("part:") && e.b.startsWith("strip:")) out.set(e.a, e.b);
-    else if (e.b.startsWith("part:") && e.a.startsWith("strip:")) out.set(e.b, e.a);
-  }
+  for (const p of resolved.parts) for (const pin of p.pins) if (pin.role !== undefined && pin.role !== null) out.set(`part:${p.ref}.${pin.id}`, pin.role);
+  ROLES.set(resolved, out);
   return out;
 }
 
-/** Refs of parts with a leg in a different strip in the faulted circuit (a part moved or turned). */
-function movedRefs(asBuilt: MeteredCircuit, faulted: MeteredCircuit): Set<string> {
-  const before = pinStrips(asBuilt);
-  const after = pinStrips(faulted);
-  const out = new Set<string>();
-  for (const [pin, strip] of before) if (after.get(pin) !== strip) out.add(pin.slice("part:".length, pin.indexOf(".")));
-  for (const pin of after.keys()) if (!before.has(pin)) out.add(pin.slice("part:".length, pin.indexOf(".")));
-  return out;
-}
-
-function harms(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pick<CoverageContext, "resolved" | "elements">, all: boolean): string[] {
-  const out: string[] = [];
-  const found = (why: string): boolean => {
-    out.push(why);
+/**
+ * Damaging_Fault, from the circuit, not from the fault's name (review 2026-11-29, B1). A fault is
+ * damaging only when, after it, something would see a current, voltage or polarity beyond what its
+ * card or the board profile allows, along a path the as-built circuit does not have:
+ *
+ * 1. rail-short: two different rails joined.
+ * 2. over-voltage: a part's power pin on a supply rail whose maximum exceeds the card's supply maximum.
+ * 3. reverse-supply: a part's ground pin on a supply rail while a power pin of it is on a lower one (or GND).
+ * 4. pin-short: a board pin, or a part's output pin, tied straight to a supply rail (a short through the
+ *    pin's driver when it drives low), or a board pin to a supply above what the pin takes.
+ * 5. no-series-limit: an LED straight between a source (a supply rail or a board pin) and a sink (GND
+ *    or a board pin), with no resistor in the loop.
+ * 6. capacitor-reversed: a polarised capacitor with its + on GND (or the lower rail) and its - on a supply.
+ * 7. level: a part's output, powered from a supply above what a board pin takes, tied straight to that pin.
+ *
+ * A part with a connected pin left alone on its net is in an open loop: it carries no current, so
+ * no harm is put on it (2, 3, 4 for its pins, 5, 6, 7). A reversed LED or diode is not harm: no card
+ * states a reverse-voltage limit, and IGOR does not invent one. "Will not work" is not harm.
+ */
+export function harmsOf(asBuilt: MeteredCircuit, faulted: MeteredCircuit, ctx: Pick<CoverageContext, "resolved" | "elements">, all = true): Harm[] {
+  const out: Harm[] = [];
+  const found = (h: Harm): boolean => {
+    out.push(h);
     return !all;
   };
-  const rails = railNodes(ctx.resolved);
+  const resolved = ctx.resolved;
+  const rails = railNodes(resolved);
+  const railMax = (rail: string): number => resolved.board.power.rails.find((r) => `rail:${r.provides}` === rail)?.max_v ?? 0;
+  const supply = (rail: string) => railMax(rail) > 0;
+  const pinMax = resolved.board.gpio_electrical?.abs_max_v ?? null;
+  const joinedNew = (a: string, b: string) => faulted.nets.root(a) === faulted.nets.root(b) && asBuilt.nets.root(a) !== asBuilt.nets.root(b);
+  const railsOn = (c: MeteredCircuit, node: string) => rails.filter((r) => c.nets.root(r) === c.nets.root(node));
+
+  // 1. Two rails joined.
   for (let i = 0; i < rails.length; i++) {
     for (let j = i + 1; j < rails.length; j++) {
-      const [a, b] = [rails[i], rails[j]];
-      if (faulted.nets.root(a) === faulted.nets.root(b) && asBuilt.nets.root(a) !== asBuilt.nets.root(b)) if (found(`${a} joined to ${b}`)) return out;
+      if (joinedNew(rails[i], rails[j]) && found({ kind: "rail-short", ref: null, text: `${rails[i]} joined to ${rails[j]}: a short across the supply` })) return out;
     }
   }
-  const keys = nodeKeys(asBuilt);
-  const roleOf = (node: string): string | null => {
-    const ref = partOfNode(node);
-    if (ref === null) return null;
-    const pin = node.slice(`part:${ref}.`.length);
-    return ctx.resolved.parts.find((p) => p.ref === ref)?.pins.find((p) => p.id === pin)?.role ?? null;
-  };
-  for (const n of keys) {
-    if (n.startsWith("rail:")) continue;
-    const before = railsAt(asBuilt, rails, n);
-    const after = railsAt(faulted, rails, n);
-    const role = roleOf(n);
-    if (role === "power" || role === "ground") {
-      const extra = after.filter((r) => !before.includes(r));
-      if (extra.length > 0 && found(`${n} reaches ${extra.join(", ")}`)) return out;
+
+  const keys = nodeKeys(faulted);
+  const asBuiltKeys = new Set(nodeKeys(asBuilt));
+  const partOf = (ref: string) => resolved.parts.find((p) => p.ref === ref);
+  const roles = rolesOf(resolved);
+  const roleOf = (node: string): string | null => roles.get(node) ?? null;
+  const byRef = new Map<string, string[]>();
+  for (const k of keys) {
+    const ref = partOfNode(k);
+    if (ref !== null) byRef.set(ref, [...(byRef.get(ref) ?? []), k]);
+  }
+  const pinsOf = (ref: string) => byRef.get(ref) ?? [];
+  const netSize = new Map<string, number>();
+  for (const k of keys) {
+    const root = faulted.nets.root(k);
+    netSize.set(root, (netSize.get(root) ?? 0) + 1);
+  }
+  /** A part in an open loop: one of its pins is alone on its net (nothing else there). */
+  const open = (ref: string) => pinsOf(ref).some((k) => netSize.get(faulted.nets.root(k)) === 1);
+  const isBoardPin = (k: string) => k.startsWith("board:");
+  const refs = [...byRef.keys()].sort(compareText);
+
+  // 2 and 3: supply limits and polarity of each part that is not in an open loop.
+  for (const ref of refs) {
+    if (open(ref)) continue;
+    const card = partOf(ref)?.card ?? null;
+    const max = card?.electrical.supply?.abs_max_v ?? card?.electrical.supply?.max_v ?? null;
+    const pins = pinsOf(ref);
+    const power = pins.filter((k) => roleOf(k) === "power");
+    const ground = pins.filter((k) => roleOf(k) === "ground");
+    for (const k of power) {
+      for (const r of railsOn(faulted, k)) {
+        if (!supply(r) || railsOn(asBuilt, k).includes(r) || max === null || railMax(r) <= max) continue;
+        if (found({ kind: "over-voltage", ref, text: `${k} gets ${r} (up to ${railMax(r)} V) where ${ref}'s card allows ${max} V` })) return out;
+      }
+    }
+    const highest = (ks: string[]) => Math.max(0, ...ks.flatMap((k) => railsOn(faulted, k).map(railMax)));
+    for (const g of ground) {
+      const on = railsOn(faulted, g).filter((r) => supply(r) && !railsOn(asBuilt, g).includes(r));
+      if (on.length === 0) continue;
+      const powerOnGround = power.some((k) => railsOn(faulted, k).some((r) => !supply(r)));
+      if ((powerOnGround || highest(power) < Math.max(...on.map(railMax))) && power.length > 0) {
+        if (found({ kind: "reverse-supply", ref, text: `${g} on ${on.join(", ")} with ${ref}'s power pin lower: ${ref} powered backwards` })) return out;
+      }
+    }
+  }
+
+  // 4. A board pin, or a part's output pin, tied straight to a supply rail.
+  for (const k of keys) {
+    if (k.startsWith("rail:")) continue;
+    const role = roleOf(k);
+    const board = isBoardPin(k);
+    const output = role === "digital-out" || role === "pulse-out" || role === "analog-out";
+    if (!board && !output) continue;
+    if (!board && open(partOfNode(k) as string)) continue;
+    for (const r of railsOn(faulted, k)) {
+      if (!supply(r) || railsOn(asBuilt, k).includes(r)) continue;
+      const over = board && pinMax !== null && railMax(r) > pinMax;
+      const text = over
+        ? `${k} tied straight to ${r} (up to ${railMax(r)} V) where the pin takes at most ${pinMax} V`
+        : `${k} tied straight to ${r}: a short through the pin's driver whenever it drives low`;
+      if (found({ kind: "pin-short", ref: board ? null : partOfNode(k), text })) return out;
+    }
+  }
+
+  // 5, 6: LEDs with no series limit, polarised capacitors reversed across a supply.
+  const sourceOn = (c: MeteredCircuit, node: string) => [...railsOn(c, node).filter(supply), ...keys.filter((k) => isBoardPin(k) && c.nets.root(k) === c.nets.root(node))];
+  const sinkOn = (c: MeteredCircuit, node: string) => [...railsOn(c, node).filter((r) => !supply(r)), ...keys.filter((k) => isBoardPin(k) && c.nets.root(k) === c.nets.root(node))];
+  for (const d of ctx.elements.diodes) {
+    if (!refs.includes(d.ref) || open(d.ref)) continue;
+    const card = partOf(d.ref)?.card ?? null;
+    const iface = card?.interface as { load_kind?: string; passive_kind?: string } | undefined;
+    if (iface?.load_kind === "led") {
+      const src = sourceOn(faulted, d.anode);
+      const snk = sinkOn(faulted, d.cathode);
+      const before = sourceOn(asBuilt, d.anode).length > 0 && sinkOn(asBuilt, d.cathode).length > 0;
+      if (src.length > 0 && snk.length > 0 && !before && !(src.length === 1 && snk.length === 1 && src[0] === snk[0])) {
+        if (found({ kind: "no-series-limit", ref: d.ref, text: `${d.ref} straight between ${src[0]} and ${snk[0]} with no resistor in the loop` })) return out;
+      }
       continue;
     }
-    const supplyBefore = asBuilt.nets.supplyRailsAt(n);
-    const supplyAfter = faulted.nets.supplyRailsAt(n);
-    const extra = supplyAfter.filter((r) => !supplyBefore.includes(r));
-    if (extra.length > 0 && found(`${n} reaches ${extra.join(", ")}`)) return out;
+    if (iface?.passive_kind === "capacitor") {
+      const plus = railsOn(faulted, d.anode);
+      const minus = railsOn(faulted, d.cathode);
+      const hi = Math.max(0, ...minus.map(railMax));
+      const lo = Math.max(0, ...plus.map(railMax));
+      const wasReversed = railsOn(asBuilt, d.anode).length > 0 && Math.max(0, ...railsOn(asBuilt, d.cathode).map(railMax)) > Math.max(0, ...railsOn(asBuilt, d.anode).map(railMax));
+      if (plus.length > 0 && minus.length > 0 && hi > lo && !wasReversed) {
+        if (found({ kind: "capacitor-reversed", ref: d.ref, text: `${d.ref} reversed across ${minus[0]}: a polarised capacitor reversed can heat, vent or burst` })) return out;
+      }
+    }
   }
-  const placed = new Set(keys.map(partOfNode).filter((r): r is string => r !== null));
-  // A diode's ends are compared by what else is on their nets, leaving out the pins of any other part
-  // that moved (with one planner fault, only the diode itself can have moved, so nothing changes there).
-  const moved = movedRefs(asBuilt, faulted);
-  for (const d of ctx.elements.diodes) {
-    if (!placed.has(d.ref)) continue;
-    const skip = new Set([d.ref, ...[...moved].filter((r) => r !== d.ref)]);
-    const aA = company(asBuilt, keys, d.anode, skip);
-    const aC = company(asBuilt, keys, d.cathode, skip);
-    const fA = company(faulted, keys, d.anode, skip);
-    const fC = company(faulted, keys, d.cathode, skip);
-    const differ = aA.join("|") !== aC.join("|");
-    if (differ && aC.length + aA.length > 0 && fA.join("|") === aC.join("|") && fC.join("|") === aA.join("|")) if (found(`${d.ref} reversed`)) return out;
-  }
-  // Resistor legs are compared by what else is on their nets, resistors aside: a resistor turned
-  // end for end, or two resistors of a divider swapping ends, still join the same nets.
-  const resistorRefs = new Set(ctx.elements.resistors.map((r) => r.ref));
-  for (const r of ctx.elements.resistors) {
-    if (!placed.has(r.ref)) continue;
-    const a = company(asBuilt, keys, r.a, resistorRefs);
-    const b = company(asBuilt, keys, r.b, resistorRefs);
-    const fa = company(faulted, keys, r.a, resistorRefs);
-    const fb = company(faulted, keys, r.b, resistorRefs);
-    const straight = subset(a, fa) && subset(b, fb);
-    const turned = subset(a, fb) && subset(b, fa);
-    if (!straight && !turned && found(`${r.ref} no longer reaches its net`)) return out;
+
+  // 7. A part's output, powered above what a board pin takes, tied straight to that pin.
+  if (pinMax !== null) {
+    for (const k of keys) {
+      const role = roleOf(k);
+      if (role !== "digital-out" && role !== "pulse-out" && role !== "analog-out") continue;
+      const ref = partOfNode(k) as string;
+      if (open(ref)) continue;
+      const level = Math.max(0, ...pinsOf(ref).filter((p) => roleOf(p) === "power").flatMap((p) => railsOn(faulted, p).map(railMax)));
+      if (level <= pinMax) continue;
+      for (const b of keys.filter(isBoardPin)) {
+        if (!joinedNew(k, b) || !asBuiltKeys.has(b)) continue;
+        if (found({ kind: "level", ref: null, text: `${b} tied straight to ${k}, whose high level is up to ${level} V, where the pin takes at most ${pinMax} V` })) return out;
+      }
+    }
   }
   return out;
+}
+
+/**
+ * For a wrong placement that harms nothing: a short, truthful consequence for the bench. Derived
+ * from the plan's run rules: a part a rule drives ("then" target) is an output ("the LED would not
+ * light", "the buzzer would not sound"), a part a rule reads ("when" reading) an input ("the button
+ * would do nothing", "the soil sensor would not be read"). Otherwise "the build would not work".
+ * Null when the wrong placement joins exactly the pins the plan joins (nothing changes) or harms a part.
+ */
+export function consequenceOf(
+  asBuilt: MeteredCircuit,
+  faulted: MeteredCircuit,
+  ctx: Pick<CoverageContext, "resolved" | "elements">,
+  plan: Pick<IGORPlan, "behavior">,
+): string | null {
+  if (!changesNets(asBuilt, faulted)) return null;
+  if (harmsOf(asBuilt, faulted, ctx, false).length > 0) return null;
+  // Parts with a pin whose company (the other node keys on its net) changed.
+  const keys = nodeKeys(asBuilt);
+  const company = (c: MeteredCircuit, k: string) => keys.filter((o) => o !== k && c.nets.root(o) === c.nets.root(k)).join("|");
+  const touched = new Set(keys.filter((k) => k.startsWith("part:") && company(asBuilt, k) !== company(faulted, k)).map((k) => partOfNode(k) as string));
+  // A resistor in series passes its change on to what it feeds: the part on its other leg.
+  for (const r of ctx.elements.resistors) {
+    if (!touched.has(r.ref)) continue;
+    for (const leg of [r.a, r.b]) for (const k of keys) if (k.startsWith("part:") && asBuilt.nets.root(k) === asBuilt.nets.root(leg)) touched.add(partOfNode(k) as string);
+  }
+  const rules = (plan.behavior as { rules?: { when?: { reading?: string }; then?: { target?: string }[]; otherwise?: { target?: string }[] }[] } | undefined)?.rules ?? [];
+  const outputs = new Set(rules.flatMap((r) => [...(r.then ?? []), ...(r.otherwise ?? [])].map((t) => t.target ?? "")));
+  const inputs = new Set(rules.map((r) => (r.when?.reading ?? "").split(".")[0]));
+  const nameOf = (ref: string) => {
+    const card = ctx.resolved.parts.find((p) => p.ref === ref)?.card ?? null;
+    const n = card?.identity.short_name ?? card?.identity.name.split(/,| \(/)[0] ?? ref;
+    return /^[A-Z0-9]{2,}/.test(n) ? n : n.charAt(0).toLowerCase() + n.slice(1);
+  };
+  const ordered = [...touched].sort(compareText);
+  for (const ref of ordered) {
+    if (!outputs.has(ref)) continue;
+    const kind = (ctx.resolved.parts.find((p) => p.ref === ref)?.card?.interface as { load_kind?: string } | undefined)?.load_kind;
+    if (kind === "led") return `The ${nameOf(ref)} would not light.`;
+    if (kind === "buzzer") return `The ${nameOf(ref)} would not sound.`;
+    return `The ${nameOf(ref)} would not respond.`;
+  }
+  for (const ref of ordered) {
+    if (!inputs.has(ref)) continue;
+    const button = /button|switch/i.test(nameOf(ref));
+    return button ? `The ${nameOf(ref)} would do nothing.` : `The ${nameOf(ref)} would not be read.`;
+  }
+  return "The build would not work.";
 }
 
 /** True when the fault changes which node keys are joined (it can matter before power). */

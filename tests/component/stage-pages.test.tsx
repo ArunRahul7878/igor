@@ -59,7 +59,7 @@ describe("stage pages: the default view of a build", () => {
   it("the virtual bench reads through the lab: nothing wrong on the correct build, an undecidable check never shown as passed", async () => {
     const user = userEvent.setup();
     render(<GuidedBuild build={plantAlarm()} params={new URLSearchParams("page=3")} />);
-    expect(screen.getByText(/then 1 label check, 3 meter checks and 1 check with USB in/)).toBeTruthy();
+    expect(screen.getByText(/then 1 label check, 1 meter check and 1 check with USB in/)).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: /No hardware: virtual bench/ }));
     const before = screen.getByRole("region", { name: "Checks before power" });
     expect(before.textContent).not.toMatch(/wrong/i);
