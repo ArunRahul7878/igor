@@ -1,31 +1,20 @@
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
-
-// Runs on the server when the page is built. Counts files only; no domain logic.
-function countJson(dir: string): number {
-  try {
-    return readdirSync(join(process.cwd(), "data", dir)).filter((f) =>
-      f.endsWith(".json"),
-    ).length;
-  } catch {
-    return 0;
-  }
-}
+import Link from "next/link";
 
 export default function Home() {
-  const cards = countJson("parts");
-  const boards = countJson("boards");
-
   return (
-    <main>
-      <h1>IGOR</h1>
-      <p>
-        Other tools draw the circuit. IGOR makes sure the one on your desk
-        works.
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-4 py-12">
+      <h1 className="text-5xl font-bold tracking-tight">IGOR</h1>
+      <p className="mt-6 text-xl leading-relaxed">
+        IGOR checks an AI-written wiring plan for your ESP32 against real part data, and tells
+        you what will fail before you touch a wire. Rules decide; the AI only reads and talks.
       </p>
-      <p>
-        {cards} part cards, {boards} board profile{boards === 1 ? "" : "s"}
-      </p>
+      <Link
+        href="/check"
+        className="mt-8 flex min-h-16 items-center justify-center rounded-md bg-[#e8b44a] px-6 text-xl font-bold text-[#14110a]"
+      >
+        Check a plan
+      </Link>
+      <p className="mt-6 text-sm text-[#a9aca4]">Yes, master. Bring the plan.</p>
     </main>
   );
 }

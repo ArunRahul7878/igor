@@ -1,0 +1,90 @@
+{
+  "igor_plan": "1.0",
+  "title": "Ultrasonic distance alert (no divider)",
+  "description": "Same build with ECHO wired straight to D19. A deliberate mistake, so you can watch IGOR catch it.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": {
+    "source": "usb"
+  },
+  "wifi": false,
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "hc-sr04",
+      "variant": "hc-sr04-5v",
+      "name": "Distance sensor"
+    },
+    {
+      "ref": "LED1",
+      "part": "led-5mm",
+      "variant": "red",
+      "name": "Too close LED"
+    },
+    {
+      "ref": "R3",
+      "part": "resistor",
+      "value": "220R",
+      "name": "LED resistor"
+    }
+  ],
+  "connections": [
+    {
+      "from": "U1.VCC",
+      "to": "board.VIN",
+      "note": "The sensor needs 5 V. VIN gives about 4.7 V on USB."
+    },
+    {
+      "from": "U1.GND",
+      "to": "board.GND"
+    },
+    {
+      "from": "board.D18",
+      "to": "U1.Trig"
+    },
+    {
+      "from": "U1.Echo",
+      "to": "board.D19"
+    },
+    {
+      "from": "board.D23",
+      "to": "R3.1"
+    },
+    {
+      "from": "R3.2",
+      "to": "LED1.A"
+    },
+    {
+      "from": "LED1.K",
+      "to": "board.GND"
+    }
+  ],
+  "behavior": {
+    "summary": "Measure five times a second. LED on while the distance is under 20 cm.",
+    "sample_ms": 200,
+    "rules": [
+      {
+        "when": {
+          "reading": "U1.distance_cm",
+          "op": "lt",
+          "value": 20
+        },
+        "then": [
+          {
+            "target": "LED1",
+            "action": "on"
+          }
+        ],
+        "otherwise": [
+          {
+            "target": "LED1",
+            "action": "off"
+          }
+        ]
+      }
+    ]
+  },
+  "source": {
+    "kind": "starter",
+    "prompt_version": "igor-prompt-1"
+  }
+}

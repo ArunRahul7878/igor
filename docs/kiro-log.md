@@ -243,3 +243,13 @@ Ran `npx vitest run tests/fixtures/counterexamples` only: 8 files, 18 tests pass
 - Also open from task 9.6, for spec 3: how `order_before` is read across phases (15.5 against the phase sort).
 
 *Drafted outside Kiro:* the first draft of `requirements.md` for this spec was written by Claude (Anthropic) before the first Kiro session. Kiro read it against `src/parts`, analysed it, corrected it and owns it. The steering files, schemas, board profile, part cards, recipes and example plans it relies on were drafted the same way (see the first entry).
+
+## 2026-11-29 - brief 002b, plan check page
+
+Built by a Claude Sonnet agent (not Kiro): `/check` page (`app/check/`), `src/render/check-view.ts` with tests, a real home page, and a fourth example plan `data/plans/examples/ultrasonic-no-divider.igor.json`.
+
+What each example shows (real `checkPlan` output, nothing hard-coded):
+- Plant alarm: buildable. 0 Blockers, 1 Warning (`SUPPLY_MARGINAL`, soil sensor needs 3.3 V and 3V3 can drop to 3.2 V), 2 Notes (`ADC_CLIPPING`, `BUZZER_ACTIVE_LOW`). No fixes.
+- Desk weather station: not buildable. 1 Blocker `VARIANT_UNCONFIRMED` on DS1 (the plan names no SSD1306 variant). No fix offered. Known open decision above.
+- Ultrasonic distance (with divider): buildable. 0 Blockers, 1 Warning (`SUPPLY_MARGINAL`, VIN can drop to 4.3 V against 4.5 V needed), 1 Note (`MARGIN_TIGHT`, 0.757 mV margin on D19). The brief expected a 5 V ECHO finding here; the plan already has the divider, so there is none and no fix.
+- Ultrasonic, no divider (added so Apply fixes has something to do): not buildable. 1 Blocker `LEVEL_5V_ON_3V3` with fix "Add a 2k2 and 3k3 divider between U1 Echo and D19", 1 Warning. After Apply fixes: Revision A, 0 Blockers.
