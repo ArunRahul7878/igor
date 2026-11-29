@@ -34,7 +34,7 @@ export const PROBLEM_CODES = {
   PIN_ROLE_UNSUPPORTED: ["blocker"],
   PIN_INPUT_ONLY: ["blocker"],
   PULLUP_MISSING: ["blocker"],
-  STRAPPING_PIN: ["blocker", "warning"],
+  STRAPPING_PIN: ["blocker", "warning", "info"],
   ADC2_WITH_WIFI: ["blocker"],
   ADC1_PREFERRED: ["warning"],
   PIN_NOT_ANALOG: ["blocker"],
@@ -44,7 +44,7 @@ export const PROBLEM_CODES = {
   // Supplies
   SUPPLY_OVERVOLTAGE: ["blocker"],
   SUPPLY_MARGINAL: ["warning", "info", "blocker"],
-  POWER_FROM_GPIO: ["blocker"],
+  POWER_FROM_GPIO: ["blocker", "warning"],
   RAIL_BACKFEED: ["blocker"],
   GROUND_MISSING: ["blocker"],
   EXTERNAL_V_MISSING: ["blocker"],
@@ -66,7 +66,7 @@ export const PROBLEM_CODES = {
   RAIL_OVER_BUDGET: ["blocker"],
   RESISTOR_OVERPOWER: ["blocker"],
   // Interfaces
-  I2C_PINS: ["blocker"],
+  I2C_PINS: ["blocker", "info"],
   I2C_ADDRESS_CLASH: ["blocker"],
   I2C_PULLUPS_MISSING: ["blocker", "info"],
   I2C_PULLUPS_STRONG: ["warning"],
@@ -180,6 +180,9 @@ const DAMAGE_OVER_TIME_CODES: ReadonlySet<string> = new Set([
  */
 export function harmRank(problem: { code: string; severity: Severity }): number {
   if (problem.severity === "info") return HARM_RANK.ADVICE;
+  // A power wire on a pin that is within the pin limit does not damage anything; it only makes
+  // the part unreliable, so at warning strength it ranks as will-not-work.
+  if (problem.code === "POWER_FROM_GPIO" && problem.severity === "warning") return HARM_RANK.WILL_NOT_WORK;
   if (DAMAGE_NOW_CODES.has(problem.code)) return HARM_RANK.DAMAGE_NOW;
   if (DAMAGE_OVER_TIME_CODES.has(problem.code)) return HARM_RANK.DAMAGE_OVER_TIME;
   return HARM_RANK.WILL_NOT_WORK;

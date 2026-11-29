@@ -6,6 +6,7 @@
  * Rules work on nets: a board pin and every card pin that shares its net.
  * Fixes (moving the wire) pick their pin with the chooser in ../fixes/chooser.
  */
+import { parseValue } from "../../parts";
 import type { BoardPin, IGORPartCard, Pin } from "../../parts";
 import { buildMoveFix, chooseBoardPin } from "../fixes/chooser";
 import { netOf } from "../netlist";
@@ -25,6 +26,17 @@ const RAIL_PREFIX = "rail:";
 
 /** Schema enum values of `passive_kind` (a kind of part, not a card id) that can act as a pull-up. */
 const PULL_UP_KINDS: readonly string[] = ["resistor"];
+
+type PullKind = "low" | "high" | "drive" | "listen";
+
+/** A path from a pin to a level: total series resistance (null when unknown) and whether an LED or diode is in it. */
+interface Pull {
+  ohms: number | null;
+  clamped: boolean;
+}
+
+/** A hard level: no resistance in the way. */
+const HARD: Pull = { ohms: 0, clamped: false };
 
 interface PartPinRef {
   part: ResolvedPart;
@@ -445,29 +457,43 @@ class PinChecker {
    * What the circuit on a net does to it while the chip resets: `low` (a path to ground),
    * `high` (a path to a supply), `drive` (an output that can be at either level). A part that
    * only listens counts as `listen`. Paths are followed through two-pin parts: a resistor
-   * passes either way, a diode or LED only from its anode to its cathode (so an LED on the
-   * pin with its cathode on ground can pull the pin down, and can never pull it up), and a
-   * capacitor passes nothing. Other pins on the board are inputs while the chip resets.
+   * passes either way and adds its resistance, a diode or LED only from its anode to its cathode
+   * and marks the path as clamped (an LED conducts and sits near its own drop, so it does not
+   * hold a level the way a resistor does), and a capacitor passes nothing. Other pins on the
+   * board are inputs while the chip resets. For each kind the strongest path is kept: the
+   * smallest series resistance, with a clamped path counting as the strongest.
    */
-  private resetPulls(net: Net, seen: ReadonlySet<string>): Set<"low" | "high" | "drive" | "listen"> {
-    const out = new Set<"low" | "high" | "drive" | "listen">();
+  private resetPulls(net: Net, seen: ReadonlySet<string>): Map<PullKind, Pull> {
+    const out = new Map<PullKind, Pull>();
+    const keep = (kind: PullKind, pull: Pull): void => {
+      const had = out.get(kind);
+      if (had === undefined) {
+        out.set(kind, pull);
+        return;
+      }
+      out.set(kind, {
+        ohms: had.ohms === null || pull.ohms === null ? null : Math.min(had.ohms, pull.ohms),
+        clamped: had.clamped || pull.clamped,
+      });
+    };
     // A rail is a hard level: nothing hanging on it changes it, so it is not searched further.
-    if (net.klass === "ground") return out.add("low");
-    if (net.klass === "supply-3v3" || net.klass === "supply-5v") return out.add("high");
+    if (net.klass === "ground") return out.set("low", HARD);
+    if (net.klass === "supply-3v3" || net.klass === "supply-5v") return out.set("high", HARD);
     for (const member of net.members) {
       const pp = partPinOf(member, this.byRef);
       if (pp === null || pp.part.card === null || seen.has(pp.part.ref)) continue;
       if (pp.pin.role === "nc") continue;
       const outputType = interfaceOutputType(pp.part.card);
       if (pp.pin.direction === "out" || pp.pin.direction === "bidir") {
-        out.add(outputType === "open-collector" || outputType === "switch-to-gnd" ? "low" : "drive");
+        keep(outputType === "open-collector" || outputType === "switch-to-gnd" ? "low" : "drive", HARD);
         continue;
       }
       const iface = pp.part.card.interface;
       const twoPin = pp.part.pins.length === 2 && (iface.type === "passive" || iface.type === "load");
       if (!twoPin) {
         // A switch contact pulls the line low when pressed; anything else here only listens.
-        out.add(pp.pin.role === "terminal" && pp.pin.direction === "passive" && outputType === "switch-to-gnd" ? "low" : "listen");
+        if (pp.pin.role === "terminal" && pp.pin.direction === "passive" && outputType === "switch-to-gnd") keep("low", HARD);
+        else keep("listen", HARD);
         continue;
       }
       if (iface.type === "passive" && iface.passive_kind === "capacitor") continue;
@@ -476,16 +502,54 @@ class PinChecker {
       if (farNet === undefined || farNet === net) continue;
       const far = this.resetPulls(farNet, new Set([...seen, pp.part.ref]));
       const polar = pp.pin.role === "anode" || pp.pin.role === "cathode";
+      const series = iface.type === "passive" && PULL_UP_KINDS.includes(iface.passive_kind) ? this.ohmsOf(pp.part) : 0;
+      const add = (kind: PullKind, f: Pull): void => {
+        keep(kind, {
+          ohms: f.ohms === null || series === null ? null : f.ohms + series,
+          clamped: f.clamped || polar,
+        });
+      };
       if (polar) {
         // Current flows anode to cathode only.
-        if (pp.pin.role === "anode" && far.has("low")) out.add("low");
-        if (pp.pin.role === "cathode" && far.has("high")) out.add("high");
-        if (far.has("drive")) out.add("drive");
+        const farLow = far.get("low");
+        const farHigh = far.get("high");
+        const farDrive = far.get("drive");
+        if (pp.pin.role === "anode" && farLow !== undefined) add("low", farLow);
+        if (pp.pin.role === "cathode" && farHigh !== undefined) add("high", farHigh);
+        if (farDrive !== undefined) add("drive", farDrive);
         continue;
       }
-      for (const kind of far) if (kind !== "listen") out.add(kind);
+      for (const [kind, f] of far) if (kind !== "listen") add(kind, f);
     }
     return out;
+  }
+
+  /** The value of a resistor part in ohms, or null when it cannot be read (treated as strong). */
+  private ohmsOf(part: ResolvedPart): number | null {
+    const parsed = part.entry.value === undefined ? null : parseValue(part.entry.value);
+    return parsed !== null && parsed.ok && parsed.value.unit === "ohm" ? parsed.value.value : null;
+  }
+
+  /**
+   * Whether a pull overcomes the pin's own weak internal pull at reset, so the pin ends up
+   * where the pull wants it. A resistor and the internal pull form a divider on the profile's
+   * supply voltage and typical internal resistance; the result is read against the profile's
+   * input thresholds. A clamped path (an LED) counts as holding the pin whatever its resistor.
+   */
+  private overcomes(kind: "low" | "high", pull: Pull, strap: NonNullable<BoardPin["strapping"]>): boolean {
+    if (pull.clamped || pull.ohms === null) return true;
+    const g = this.resolved.board.gpio_electrical;
+    const against = strap.default_pull === "up" ? g.pullup_ohm_typ : strap.default_pull === "down" ? (g.pulldown_ohm_typ ?? g.pullup_ohm_typ) : null;
+    if (against === null) return true;
+    if (kind === "low") {
+      // Pulled to ground through R against the internal pull-up: V = Vdd * R / (R + Rint).
+      if (strap.default_pull !== "up") return true;
+      const volts = (g.vdd_v * pull.ohms) / (pull.ohms + against);
+      return volts < g.vih_min_v;
+    }
+    if (strap.default_pull !== "down") return true;
+    const volts = (g.vdd_v * against) / (pull.ohms + against);
+    return volts > g.vil_max_v;
   }
 
   private checkStrapping(board: BoardPin, partPins: PartPinRef[], net: Net): void {
@@ -494,7 +558,8 @@ class PinChecker {
     const pulls = this.resetPulls(net, new Set());
     // What the boot mode needs, against what the attached circuit does. A pull the pin
     // wants anyway is not a fault: an LED to ground on a pin that must be low (or left alone)
-    // at start-up is fine; the same LED on a pin that must be high is not.
+    // at start-up is fine; the same LED on a pin that must be high is not. A resistor that
+    // is too weak to beat the internal pull is not a fault either.
     const need = strap.must_be_at_boot;
     const opposed: ReadonlySet<string> =
       need === "high"
@@ -502,31 +567,46 @@ class PinChecker {
         : need === "low" || need === "low-or-floating"
           ? new Set(["high", "drive"])
           : new Set(["low", "high", "drive"]);
-    const conflicts = [...pulls].filter((k) => opposed.has(k));
+    const conflicts: PullKind[] = [];
+    for (const [kind, pull] of pulls) {
+      if (!opposed.has(kind)) continue;
+      if ((kind === "low" || kind === "high") && !this.overcomes(kind, pull, strap)) continue;
+      conflicts.push(kind);
+    }
     const needText = need === "low-or-floating" ? "low or left alone" : need;
     const wanted = need === "any" ? "" : ` and needs it ${needText} then`;
+    // How bad a wrong level is comes from the profile's own consequence line for this pin.
+    // A pin with no consequence recorded is not confirmed, so it gets the middle rank.
+    const consequence = strap.consequence;
+    const severity: Severity =
+      consequence === "will-not-boot" ? "blocker" : consequence === "cannot-upload" ? "warning" : consequence === "cosmetic" ? "info" : "warning";
+    const unconfirmed = consequence === undefined ? " IGOR has not confirmed how serious this is for this pin." : "";
+    const through = [...conflicts].some((k) => pulls.get(k)?.clamped === true && k !== "drive")
+      ? " An LED on this pin does not hold a level the way a resistor does: it conducts and pulls the pin toward its own drop, so IGOR counts it as a full pull."
+      : "";
     if (conflicts.length > 0) {
       const how = conflicts.includes("drive")
         ? "something on it can drive it either way"
         : conflicts.includes("low")
           ? "something on it pulls it low"
           : "something on it pulls it high";
-      this.add("STRAPPING_PIN", "blocker", {
+      this.add("STRAPPING_PIN", severity, {
         refs: partPins.map((p) => p.part.ref),
         endpoints: [`board.${board.label}`],
-        message: `${board.label} is read while the board starts up${wanted}, but ${how}. ${strap.effect} Move the wire to a pin that is not read at start-up.`,
-        reason: `Board pin ${board.label} has a strapping entry (must be ${strap.must_be_at_boot} at boot); the attached circuit can ${conflicts.join(" and ")} it at reset, against that.`,
+        message: `${board.label} is read while the board starts up${wanted}, but ${how}. ${strap.effect}${through}${unconfirmed} ${severity === "blocker" ? "Move the wire to a pin that is not read at start-up." : "A pin that is not read at start-up avoids this."}`,
+        reason: `Board pin ${board.label} has a strapping entry (must be ${strap.must_be_at_boot} at boot, consequence ${consequence ?? "not confirmed"}); the attached circuit can ${conflicts.join(" and ")} it at reset, against that.`,
       });
       return;
     }
-    // Aligned pulls (a path the boot mode wants) are fine and say nothing. Only a pin whose
-    // net is held by nothing gets the soft note.
-    if ([...pulls].some((k) => k === "low" || k === "high")) return;
-    this.add("STRAPPING_PIN", "warning", {
+    // Aligned or too-weak pulls say nothing. Only a pin whose net is held by nothing gets the soft
+    // note, and a pin where the wrong level is only cosmetic gets none.
+    if (pulls.has("low") || pulls.has("high")) return;
+    if (consequence === "cosmetic") return;
+    this.add("STRAPPING_PIN", consequence === "will-not-boot" || consequence === undefined ? "warning" : "info", {
       refs: partPins.map((p) => p.part.ref),
       endpoints: [`board.${board.label}`],
-      message: `${board.label} is read while the board starts up. ${strap.effect} Nothing here drives it, but a different pin is safer.`,
-      reason: `Board pin ${board.label} has a strapping entry (must be ${strap.must_be_at_boot} at boot); the net holds only high-impedance inputs.`,
+      message: `${board.label} is read while the board starts up. ${strap.effect} Nothing here drives it, but a different pin is safer.${unconfirmed}`,
+      reason: `Board pin ${board.label} has a strapping entry (must be ${strap.must_be_at_boot} at boot, consequence ${consequence ?? "not confirmed"}); the net holds only high-impedance inputs.`,
     });
   }
 

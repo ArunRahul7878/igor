@@ -31,6 +31,7 @@ import type { ConstraintReport, Fix, Net, PatchOp, Problem, Severity } from "../
 import { assumedFieldProblems, evaluateConstraint, resistorRange } from "../worst-case";
 import type { AssumedField, ConstraintSpec } from "../worst-case";
 import { isResistorCard, resistorTolerance } from "./levels";
+import { pinLimitPhrase, pinLimitSentence, railBudgetPhrase } from "../limits";
 import { railRange } from "./supply";
 import type { RailName } from "./supply";
 
@@ -369,7 +370,7 @@ class LoadChecker {
       this.add("SERIES_RESISTOR_MISSING", {
         refs: [part.ref],
         endpoints,
-        message: `${part.ref} has no resistor in series, so it can draw far more than ${num(limit)} mA and burn out or damage the pin. ${fix === null ? "Add a resistor in series with it." : fix.summary}`,
+        message: `${part.ref} has no resistor in series, so it can draw far more than ${pinLimitPhrase(this.board)} and burn out, or damage the pin. ${fix === null ? "Add a resistor in series with it." : fix.summary}`,
         reason: `No resistor joins ${part.ref} to a rail or board pin.`,
         fix,
         dataFrom,
@@ -446,7 +447,7 @@ class LoadChecker {
       this.add("SERIES_RESISTOR_MISSING", {
         refs: [part.ref, ...[...aSide.list, ...cSide.list].map((r) => r.part.ref)],
         endpoints,
-        message: `With its resistor at the lowest tolerance, ${part.ref} can draw ${num(high.report.worst)} mA, above the ${num(limit)} mA limit, which can damage the pin and the part.${fix === null ? " Use a larger resistor." : ` ${fix.summary}`}`,
+        message: `With its resistor at the lowest tolerance, ${part.ref} can draw ${num(high.report.worst)} mA, above ${pinLimitPhrase(this.board)}, which can damage the pin and the part over time.${fix === null ? " Use a larger resistor." : ` ${fix.summary}`}`,
         reason: `Worst corner ${JSON.stringify(high.report.corner)}: highest drive voltage, lowest forward voltage, lowest resistor.`,
         fix,
         dataFrom,
@@ -589,7 +590,7 @@ class LoadChecker {
       this.add("LOAD_NEEDS_DRIVER", {
         refs: [part.ref],
         endpoints: [`${part.ref}.${pin.id}`, `board.${board.label}`],
-        message: `${part.ref} can draw ${num(load.current_ma)} mA, but ${board.label} can safely give only ${num(limit)} mA. ${fix === null ? `Drive ${part.ref} through a transistor and a base resistor instead of straight from the pin.` : fix.summary}`,
+        message: `${part.ref} can draw ${num(load.current_ma)} mA, but ${pinLimitSentence(this.board)}. ${fix === null ? `Drive ${part.ref} through a transistor and a base resistor instead of straight from the pin.` : fix.summary}`,
         reason: `Card ${card.id} needs a driver or draws ${num(load.current_ma)} mA, above the ${num(limit)} mA design limit, and is wired directly to a board pin.`,
         fix,
         dataFrom: this.importedFrom(card),
@@ -867,12 +868,12 @@ class LoadChecker {
     if (name === null) return;
     const rail = this.board.power.rails.find((r) => r.provides === name);
     const budget = rail?.external_budget_ma;
-    if (budget === null || budget === undefined) return;
+    if (rail === undefined || budget === null || budget === undefined) return;
     if (surge.peak_ma <= budget) return;
     this.add("SURGE_ABOVE_BUDGET", {
       refs: [part.ref],
       endpoints: [`${part.ref}.${pins.supply.id}`],
-      message: `${part.ref} can pull ${num(surge.peak_ma)} mA for a moment, more than the ${num(budget)} mA budget of the ${name} rail. Keep its load light, or power it from a separate supply that shares ground.`,
+      message: `${part.ref} can pull ${num(surge.peak_ma)} mA for a moment, more than ${railBudgetPhrase(rail, budget)}. Keep its load light, or power it from a separate supply that shares ground.`,
       reason: `Surge peak ${num(surge.peak_ma)} mA is above the rail's external budget of ${num(budget)} mA.`,
       dataFrom: this.importedFrom(card),
     });

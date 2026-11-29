@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { loadRealLibrary } from "../../tests/property/helpers/real-library";
-import type { IGORPartCard, IGORPlan, Library } from "../parts";
+import type { IGORBoardProfile, IGORPartCard, IGORPlan, Library } from "../parts";
 import { acceptFixes, checkPlan, harmLabel, harmRank } from "./index";
 import { compareProblems } from "./runner";
 import type { CheckResult, Problem } from "./types";
@@ -24,6 +24,15 @@ function withCard(id: string, edit: (c: Loose) => void): Library {
   const partCards = new Map(real.library.partCards);
   partCards.set(id, { fileName: `${id}.json`, card: copy as unknown as IGORPartCard });
   return { ...real.library, partCards };
+}
+function withBoard(edit: (b: { pins: Loose[]; gpio_electrical: Loose } & Loose) => void): Library {
+  const found = real.boards.find((b) => b.id === BOARD);
+  if (found === undefined) throw new Error("no board");
+  const copy = structuredClone(found) as unknown as { pins: Loose[]; gpio_electrical: Loose } & Loose;
+  edit(copy);
+  const boardProfiles = new Map(real.library.boardProfiles);
+  boardProfiles.set(BOARD, { fileName: `${BOARD}.json`, board: copy as unknown as IGORBoardProfile });
+  return { ...real.library, boardProfiles };
 }
 function run(p: unknown, library: Library = real.library): CheckResult {
   return checkPlan(p as IGORPlan, { library, validator: real.validator });
@@ -94,22 +103,83 @@ describe("task 2a: a strapping pin is judged by which way the circuit pulls it",
     expect(r.buildable).toBe(true);
   });
 
-  it("the same LED from D5 to GND pulls D5 low against a pin that must be high: blocker, with a fix", () => {
+  it("the same LED from D5 to GND pulls D5 low against a pin that must be high; the profile says that is cosmetic, so it is info and nothing blocks", () => {
     const r = run(plan([led, resistor], [["board.D5", "R1.1"], ["R1.2", "LED1.A"], ["LED1.K", "board.GND"]]));
     const p = find(r, "STRAPPING_PIN");
-    expect(p?.severity).toBe("blocker");
+    expect(p?.severity).toBe("info");
     expect(p?.message).toContain("pulls it low");
-    expect(p?.fix).not.toBeNull();
+    expect(p?.message).toContain("An LED on this pin does not hold a level");
+    expect(r.buildable).toBe(true);
   });
 
-  it("an LED lit from 3V3 through D2 (cathode on the pin) pulls D2 high: blocker", () => {
+  it("an LED lit from 3V3 through D2 (cathode on the pin) pulls D2 high; the profile says that stops uploads, so a warning", () => {
     const r = run(plan([led, resistor], [["board.3V3", "R1.1"], ["R1.2", "LED1.A"], ["LED1.K", "board.D2"]]));
-    expect(find(r, "STRAPPING_PIN")?.severity).toBe("blocker");
+    const p = find(r, "STRAPPING_PIN");
+    expect(p?.severity).toBe("warning");
+    expect(r.buildable).toBe(true);
   });
 
-  it("a high-impedance input on a strapping pin keeps the soft warning", () => {
-    const r = run(plan([{ ref: "U1", part: "hc-sr04" }], [["U1.VCC", "board.VIN"], ["U1.GND", "board.GND"], ["U1.Trig", "board.D5"], ["U1.Echo", "board.D34"]]));
-    expect(find(r, "STRAPPING_PIN")?.severity).toBe("warning");
+  it("a strong pull-up on D12 (must be low, will not boot) is a blocker", () => {
+    const r = run(plan([{ ref: "R1", part: "resistor", value: "10k" }], [["board.D12", "R1.1"], ["R1.2", "board.3V3"]]));
+    expect(find(r, "STRAPPING_PIN")?.severity).toBe("blocker");
+    expect(r.buildable).toBe(false);
+  });
+
+  it("a resistor too weak to beat the internal pull is not a finding: 1M to 3V3 on D12 leaves the pin near ground", () => {
+    const r = run(plan([{ ref: "R1", part: "resistor", value: "1M" }], [["board.D12", "R1.1"], ["R1.2", "board.3V3"]]));
+    expect(codes(r)).not.toContain("STRAPPING_PIN");
+  });
+
+  it("the same resistor strength against the internal pull-up on D5: 1M to GND leaves the pin high, 10k does not", () => {
+    const weak = run(plan([{ ref: "R1", part: "resistor", value: "1M" }], [["board.D5", "R1.1"], ["R1.2", "board.GND"]]));
+    expect(codes(weak)).not.toContain("STRAPPING_PIN");
+    const strong = run(plan([{ ref: "R1", part: "resistor", value: "10k" }], [["board.D5", "R1.1"], ["R1.2", "board.GND"]]));
+    expect(find(strong, "STRAPPING_PIN")?.severity).toBe("info");
+  });
+
+  it("a high-impedance input on D12 keeps a soft warning; on D2 it is info; on D5 (cosmetic) nothing", () => {
+    const wire = (pin: string) =>
+      run(plan([{ ref: "U1", part: "hc-sr04" }], [["U1.VCC", "board.VIN"], ["U1.GND", "board.GND"], ["U1.Trig", `board.${pin}`], ["U1.Echo", "board.D34"]]));
+    expect(find(wire("D12"), "STRAPPING_PIN")?.severity).toBe("warning");
+    expect(find(wire("D2"), "STRAPPING_PIN")?.severity).toBe("info");
+    expect(codes(wire("D5"))).not.toContain("STRAPPING_PIN");
+  });
+
+  it("a strapping entry with no consequence recorded is a warning that says it is not confirmed", () => {
+    const lib = withBoard((b) => {
+      const pin = b.pins.find((x) => x.label === "D12") as Loose;
+      delete (pin.strapping as Loose).consequence;
+    });
+    const r = run(plan([{ ref: "R1", part: "resistor", value: "10k" }], [["board.D12", "R1.1"], ["R1.2", "board.3V3"]]), lib);
+    const p = find(r, "STRAPPING_PIN");
+    expect(p?.severity).toBe("warning");
+    expect(p?.message).toContain("not confirmed");
+  });
+});
+
+describe("power from a pin follows the numbers, and says whose limit it is", () => {
+  const bme = { ref: "U1", part: "bme280", variant: "gy-6pin-3v3" };
+  const bmeWires = (vcc: string): Array<[string, string]> => [["U1.VCC", vcc], ["U1.GND", "board.GND"], ["U1.SDA", "board.D21"], ["U1.SCL", "board.D22"]];
+  it("a servo's power wire on a pin is a blocker that names IGOR's pin limit", () => {
+    const p = find(run(plan([servo], servoWires("board.D4"))), "POWER_FROM_GPIO");
+    expect(p?.severity).toBe("blocker");
+    expect(p?.message).toContain("IGOR keeps each pin under 12 mA");
+  });
+  it("a small sensor on a pin is a warning that explains the sag, and the fix is unchanged", () => {
+    const r = run(plan([bme], bmeWires("board.D4")));
+    const p = find(r, "POWER_FROM_GPIO");
+    expect(p?.severity).toBe("warning");
+    expect(p?.message).toContain("sags");
+    expect(p?.fix).not.toBeNull();
+    expect(harmRank(p as Problem)).not.toBe(harmRank({ ...(p as Problem), severity: "blocker" }));
+  });
+  it("a datasheet origin changes the wording, not the number", () => {
+    const lib = withBoard((b) => {
+      const g = b.gpio_electrical as Loose;
+      (g.limit_origins as Loose).design_limit_ma = { origin: "datasheet", source: "test" };
+    });
+    const p = find(run(plan([servo], servoWires("board.D4")), lib), "POWER_FROM_GPIO");
+    expect(p?.message).toContain("the datasheet limit for a pin is 12 mA");
   });
 });
 

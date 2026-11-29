@@ -77,10 +77,10 @@ describe("i2c and analog rules", () => {
     expect(miss?.message).toContain("Check whether your module already has pull-up resistors");
   });
 
-  it("SDA on a pin without the SDA role: I2C_PINS with a move fix", () => {
+  it("SDA on an input-only pin: I2C_PINS blocker with a move fix", () => {
     const p = plan(
       [{ ref: "U1", part: "bme280", variant: "gy-6pin-3v3" }],
-      [["U1.VCC", "board.3V3"], ["U1.GND", "board.GND"], ["U1.SDA", "board.D19"], ["U1.SCL", "board.D22"]],
+      [["U1.VCC", "board.3V3"], ["U1.GND", "board.GND"], ["U1.SDA", "board.D34"], ["U1.SCL", "board.D22"]],
     );
     const bad = run(p).problems.find((x) => x.code === "I2C_PINS");
     expect(bad?.fix?.ops).toEqual([{ op: "move-end", connection: 2, end: "to", to: "board.D21" }]);

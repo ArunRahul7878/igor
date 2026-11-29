@@ -41,6 +41,9 @@ const BOARD_PREFIX = "board:";
 const PART_PREFIX = "part:";
 const SDA = "i2c-sda";
 const SCL = "i2c-scl";
+/** Board pin roles a pin needs to carry an I2C line it is told to use: it must drive and read. */
+const DRIVE_ROLE = "digital-out";
+const READ_ROLE = "digital-in";
 
 type I2cInterface = Extract<IGORPartCard["interface"], { type: "i2c" }>;
 type Line = typeof SDA | typeof SCL;
@@ -264,9 +267,19 @@ class I2cChecker {
       const shown = bad.length > 0 ? bad : pins;
       const label = this.busLabel(line);
       const name = line === SDA ? "SDA (data)" : "SCL (clock)";
+      // IGOR's firmware and bridge take the SDA and SCL pins from the plan (the board's I2C
+      // commands carry them), so the board's default I2C pins are a convention, not a
+      // requirement. A wire on any other pin that can be driven and read still works. Only a
+      // wire that reaches no board pin, a pin that cannot do both (an input-only pin), or a
+      // line split over several wires will not work.
+      const flexible = (e: (typeof pins)[number]): boolean =>
+        e.net !== undefined &&
+        this.boardPinsOf(e.net).length > 0 &&
+        this.boardPinsOf(e.net).every((b) => b.roles.includes(DRIVE_ROLE) && b.roles.includes(READ_ROLE));
+      const onlyAdvice = nets.size <= 1 && bad.length > 0 && bad.every(flexible);
       const keys = new Set(shown.map((e) => `${PART_PREFIX}${e.p.part.ref}.${e.pin.id}`));
       let fix: Fix | null = null;
-      if (bad.length > 0) {
+      if (bad.length > 0 && !onlyAdvice) {
         const ops: PatchOp[] = [];
         for (const e of bad) {
           const key = `${PART_PREFIX}${e.p.part.ref}.${e.pin.id}`;
@@ -283,14 +296,32 @@ class I2cChecker {
           };
         }
       }
+      const where = shown.flatMap((e) => (e.net === undefined ? [] : this.boardPinsOf(e.net).map((b) => b.label)));
+      const pinned = onlyAdvice
+        ? {
+            message: `The ${name} wire goes to ${where.join(" and ")}, not ${label}, the board's usual I2C pin. That works, because IGOR's firmware takes the I2C pins from the plan. ${label} is the convention, and other I2C code and examples assume it.`,
+            reason: `A ${line} pin is on a board pin that has no ${line} role but can be driven and read, and IGOR's firmware sets the I2C pins from the plan (Wire.begin takes the sda and scl in each command).`,
+          }
+        : {
+            message: `The ${name} wires of the I2C parts must all join one wire that goes to ${label}.${fix === null ? ` Wire them to ${label}.` : ` Move them to ${label}.`}`,
+            reason:
+              bad.length > 0
+                ? `A ${line} pin is not in a net that holds a board pin that can carry it.`
+                : `The ${line} pins are spread over ${String(nets.size)} nets.`,
+          };
+      if (onlyAdvice) {
+        this.addWithSeverity("I2C_PINS", "info", {
+          refs: shown.map((e) => e.p.part.ref),
+          endpoints: shown.map((e) => `${e.p.part.ref}.${e.pin.id}`),
+          ...pinned,
+          fix: null,
+        });
+        continue;
+      }
       this.add("I2C_PINS", {
         refs: shown.map((e) => e.p.part.ref),
         endpoints: shown.map((e) => `${e.p.part.ref}.${e.pin.id}`),
-        message: `The ${name} wires of the I2C parts must all join one wire that goes to ${label}.${fix === null ? ` Wire them to ${label}.` : ` Move them to ${label}.`}`,
-        reason:
-          bad.length > 0
-            ? `A ${line} pin is not in a net that holds a board pin with the ${line} role.`
-            : `The ${line} pins are spread over ${String(nets.size)} nets.`,
+        ...pinned,
         fix,
       });
     }

@@ -7,6 +7,7 @@
  * Supply shorts (6.1) are reported by the netlist rule as SUPPLY_SHORT.
  */
 import type { IGORBoardProfile, IGORPartCard, IGORPlan } from "../../parts";
+import { pinLimitSentence } from "../limits";
 import { netOf } from "../netlist";
 import { defaultSeverity } from "../problems";
 import type { ProblemCode } from "../problems";
@@ -201,12 +202,23 @@ function checkPowerPin(
         recommendedRange !== null && fitsSupply(supply, recommendedRange)
           ? moveFix(recommended, (kind) => kind === "board")
           : null;
+      // The part's worst-case supply current against the per-pin limit of the profile decides how
+      // bad this is: over it the pin can be damaged; under it the wire is still poor practice.
+      const draw = card.electrical.current_ma.max;
+      const limit = board.gpio_electrical.design_limit_ma;
+      const over = typeof draw !== "number" || draw > limit;
+      const how = fix === null ? "Wire it to a power pin." : `Move it to ${recommendedLabel ?? recommended}.`;
       out.push(
         makeProblem("POWER_FROM_GPIO", {
           refs: [part.ref],
           endpoints: [endpoint, `board.${label}`],
-          message: `${part.ref} pin ${pinLabel} is wired to ${label}, which is a signal pin and cannot power a part safely. ${fix === null ? "Wire it to a power pin." : `Move it to ${recommendedLabel ?? recommended}.`}`,
-          reason: `Power pin ${pinId} of ${card.id} is on a net with board pin ${label}, which is not a rail.`,
+          severity: over ? "blocker" : "warning",
+          message: over
+            ? `${part.ref} pin ${pinLabel} is wired to ${label}, a signal pin, and ${typeof draw === "number" ? `${name} can draw up to ${String(draw)} mA and ${pinLimitSentence(board)}` : `IGOR does not know how much ${name} draws, so it cannot say a pin is enough`}. ${how}`
+            : `${part.ref} pin ${pinLabel} is wired to ${label}, a signal pin. ${name} draws only up to ${String(draw)} mA, under what a pin can give (${pinLimitSentence(board)}), so it may run, but a pin's voltage sags under load and the part can reset or misread. ${how}`,
+          reason: over
+            ? `Power pin ${pinId} of ${card.id} is on a net with board pin ${label}, which is not a rail, and its worst-case current is ${typeof draw === "number" ? `${String(draw)} mA, above the ${String(limit)} mA per-pin design limit` : "not on the card"}.`
+            : `Power pin ${pinId} of ${card.id} is on a net with board pin ${label}, which is not a rail; its worst-case current ${String(draw)} mA is within the ${String(limit)} mA per-pin design limit.`,
           fix,
         }),
       );

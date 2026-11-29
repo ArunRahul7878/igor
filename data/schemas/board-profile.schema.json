@@ -187,6 +187,16 @@
               "typ_v": { "type": "number" },
               "max_v": { "type": "number" },
               "external_budget_ma": { "description": "IGOR design limit for everything the user connects to this rail. null for GND.", "type": ["number", "null"] },
+              "external_budget_origin": {
+                "description": "Whose figure it is. igor-design-limit: IGOR's own conservative limit, not a manufacturer maximum. datasheet: taken from a manufacturer document named in `source`.",
+                "type": "object",
+                "required": ["origin", "source"],
+                "additionalProperties": false,
+                "properties": {
+                  "origin": { "enum": ["igor-design-limit", "datasheet"] },
+                  "source": { "type": "string" }
+                }
+              },
               "as_input": {
                 "description": "Limits when the pin is used to feed the board from an external supply.",
                 "type": "object",
@@ -220,6 +230,33 @@
         "sink_datasheet_ma": { "type": "number" },
         "design_limit_ma": { "description": "IGOR per-pin limit. Above this the rules add a driver.", "type": "number" },
         "total_design_limit_ma": { "description": "IGOR limit for all GPIO current added together.", "type": "number" },
+        "limit_origins": {
+          "description": "Origin of design_limit_ma and total_design_limit_ma, so a message can say whose limit it is.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "design_limit_ma": {
+            "description": "Whose figure it is. igor-design-limit: IGOR's own conservative limit, not a manufacturer maximum. datasheet: taken from a manufacturer document named in `source`.",
+            "type": "object",
+            "required": ["origin", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "origin": { "enum": ["igor-design-limit", "datasheet"] },
+              "source": { "type": "string" }
+            }
+          },
+            "total_design_limit_ma": {
+            "description": "Whose figure it is. igor-design-limit: IGOR's own conservative limit, not a manufacturer maximum. datasheet: taken from a manufacturer document named in `source`.",
+            "type": "object",
+            "required": ["origin", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "origin": { "enum": ["igor-design-limit", "datasheet"] },
+              "source": { "type": "string" }
+            }
+          }
+          }
+        },
         "pullup_ohm_typ": { "type": "number" },
         "pulldown_ohm_typ": { "type": "number" },
         "adc": {
@@ -501,6 +538,10 @@
             "must_be_at_boot": { "enum": ["low", "high", "low-or-floating", "any"] },
             "default_pull": { "enum": ["up", "down", "none"] },
             "effect": { "type": "string" },
+            "consequence": {
+              "description": "What the wrong level at reset does: will-not-boot (the chip does not start), cannot-upload (it runs but flashing over serial can fail), cosmetic (timing or boot-log text only; nothing stops working).",
+              "enum": ["will-not-boot", "cannot-upload", "cosmetic"]
+            },
             "source": { "description": "Where the required level and default pull come from: document title and section.", "type": "string" }
           }
         },

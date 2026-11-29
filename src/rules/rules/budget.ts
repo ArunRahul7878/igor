@@ -30,6 +30,7 @@ import type { ConstraintReport, Fix, Net, Problem } from "../types";
 import { assumedFieldProblems, evaluateConstraint, resistorRange } from "../worst-case";
 import type { AssumedField } from "../worst-case";
 import { isResistorCard, resistorTolerance } from "./levels";
+import { pinLimitSentence, railBudgetPhrase, totalLimitSentence } from "../limits";
 import { moveFarEnd, railRange } from "./supply";
 import type { RailName } from "./supply";
 import type { BoardPin, IGORBoardProfile, IGORPartCard, Pin } from "../../parts";
@@ -269,7 +270,7 @@ class BudgetChecker {
         this.add("LOAD_NEEDS_DRIVER", {
           refs: entry.shares.map((s) => s.ref),
           endpoints: [`board.${label}`],
-          message: `${label} would have to give ${num(sum)} mA (${this.shareText(entry.shares)}), but it can safely give only ${num(g.design_limit_ma)} mA. Power these from a rail through a transistor instead of from the pin.`,
+          message: `${label} would have to give ${num(sum)} mA (${this.shareText(entry.shares)}), but ${pinLimitSentence(this.board)}. Power these from a rail through a transistor instead of from the pin.`,
           reason: `Summed current ${num(sum)} mA on ${label} is above the ${num(g.design_limit_ma)} mA design limit.`,
           dataFrom: entry.from,
         });
@@ -279,7 +280,7 @@ class BudgetChecker {
       this.add("LOAD_NEEDS_DRIVER", {
         refs: totalShares.map((s) => s.ref),
         endpoints: ordered.flatMap((e) => e.pins.map((l) => `board.${l}`)),
-        message: `The pins would have to give ${num(total)} mA together (${this.shareText(totalShares)}), but the board can safely give only ${num(g.total_design_limit_ma)} mA in total. Power some of these from a rail through a transistor.`,
+        message: `The pins would have to give ${num(total)} mA together (${this.shareText(totalShares)}), but ${totalLimitSentence(this.board)}. Power some of these from a rail through a transistor.`,
         reason: `Summed GPIO current ${num(total)} mA is above the ${num(g.total_design_limit_ma)} mA total design limit.`,
         dataFrom: totalFrom,
       });
@@ -378,7 +379,7 @@ class BudgetChecker {
       this.add("RAIL_OVER_BUDGET", {
         refs: [part.ref],
         endpoints: [endpoint, `board.${rail.pin}`],
-        message: `${part.card.identity.name} can draw up to ${num(max)} mA, but ${rail.pin} can safely give only ${num(budget)} mA, so the board can brown out or reset. ${
+        message: `${part.card.identity.name} can draw up to ${num(max)} mA, but ${railBudgetPhrase(rail, budget)} is lower, so the board can brown out or reset. ${
           fix === null || target === undefined
             ? "No pin on this board can carry it: power it from a separate supply that shares ground with the board."
             : `Power it from ${target.r.pin} instead.`
@@ -431,7 +432,7 @@ class BudgetChecker {
       this.add("RAIL_OVER_BUDGET", {
         refs: entry.shares.map((s) => s.ref),
         endpoints: [`board.${rail.pin}`],
-        message: `The ${name} rail can safely give ${num(budget)} mA, but these parts take ${num(sum)} mA: ${this.shareText(entry.shares)}. Power the largest one from a separate supply that shares ground.`,
+        message: `Together these parts take ${num(sum)} mA (${this.shareText(entry.shares)}), more than ${railBudgetPhrase(rail, budget)}. Power the largest one from a separate supply that shares ground.`,
         reason: `Summed typical current ${num(sum)} mA is above the ${num(budget)} mA budget of the ${name} rail.`,
         dataFrom: entry.from,
       });

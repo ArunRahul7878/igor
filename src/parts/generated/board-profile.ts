@@ -169,6 +169,13 @@ max_v: number
  */
 external_budget_ma: (number | null)
 /**
+ * Whose figure it is. igor-design-limit: IGOR's own conservative limit, not a manufacturer maximum. datasheet: taken from a manufacturer document named in `source`.
+ */
+external_budget_origin?: {
+origin: ("igor-design-limit" | "datasheet")
+source: string
+}
+/**
  * Limits when the pin is used to feed the board from an external supply.
  */
 as_input?: {
@@ -191,6 +198,13 @@ max_v: number
  */
 external_budget_ma: (number | null)
 /**
+ * Whose figure it is. igor-design-limit: IGOR's own conservative limit, not a manufacturer maximum. datasheet: taken from a manufacturer document named in `source`.
+ */
+external_budget_origin?: {
+origin: ("igor-design-limit" | "datasheet")
+source: string
+}
+/**
  * Limits when the pin is used to feed the board from an external supply.
  */
 as_input?: {
@@ -212,6 +226,13 @@ max_v: number
  * IGOR design limit for everything the user connects to this rail. null for GND.
  */
 external_budget_ma: (number | null)
+/**
+ * Whose figure it is. igor-design-limit: IGOR's own conservative limit, not a manufacturer maximum. datasheet: taken from a manufacturer document named in `source`.
+ */
+external_budget_origin?: {
+origin: ("igor-design-limit" | "datasheet")
+source: string
+}
 /**
  * Limits when the pin is used to feed the board from an external supply.
  */
@@ -244,6 +265,25 @@ design_limit_ma: number
  * IGOR limit for all GPIO current added together.
  */
 total_design_limit_ma: number
+/**
+ * Origin of design_limit_ma and total_design_limit_ma, so a message can say whose limit it is.
+ */
+limit_origins?: {
+/**
+ * Whose figure it is. igor-design-limit: IGOR's own conservative limit, not a manufacturer maximum. datasheet: taken from a manufacturer document named in `source`.
+ */
+design_limit_ma?: {
+origin: ("igor-design-limit" | "datasheet")
+source: string
+}
+/**
+ * Whose figure it is. igor-design-limit: IGOR's own conservative limit, not a manufacturer maximum. datasheet: taken from a manufacturer document named in `source`.
+ */
+total_design_limit_ma?: {
+origin: ("igor-design-limit" | "datasheet")
+source: string
+}
+}
 pullup_ohm_typ: number
 pulldown_ohm_typ?: number
 adc: {
@@ -477,6 +517,10 @@ strapping?: ({
 must_be_at_boot: ("low" | "high" | "low-or-floating" | "any")
 default_pull?: ("up" | "down" | "none")
 effect: string
+/**
+ * What the wrong level at reset does: will-not-boot (the chip does not start), cannot-upload (it runs but flashing over serial can fail), cosmetic (timing or boot-log text only; nothing stops working).
+ */
+consequence?: ("will-not-boot" | "cannot-upload" | "cosmetic")
 /**
  * Where the required level and default pull come from: document title and section.
  */

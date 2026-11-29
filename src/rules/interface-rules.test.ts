@@ -82,8 +82,15 @@ describe("Requirement 9: I2C", () => {
     const text = readFileSync(join("data", "plans", "examples", "weather-station.igor.json"), "utf8");
     expect(codes(run(JSON.parse(text)))).not.toContain("I2C_PINS");
   });
-  it("9.1 SDA on D19 gives an I2C_PINS blocker with a move fix to D21", () => {
+  it("9.1 SDA on D19 works because the firmware takes the pins from the plan: info, no fix", () => {
     const p = plan([bme], [["U1.VCC", "board.3V3"], ["U1.GND", "board.GND"], ["U1.SDA", "board.D19"], ["U1.SCL", "board.D22"]]);
+    const bad = find(run(p), "I2C_PINS");
+    expect(bad?.severity).toBe("info");
+    expect(bad?.fix).toBeNull();
+    expect(bad?.message).toContain("takes the I2C pins from the plan");
+  });
+  it("9.1 SDA on an input-only pin cannot work: blocker with a move fix to D21", () => {
+    const p = plan([bme], [["U1.VCC", "board.3V3"], ["U1.GND", "board.GND"], ["U1.SDA", "board.D34"], ["U1.SCL", "board.D22"]]);
     const bad = find(run(p), "I2C_PINS");
     expect(bad?.severity).toBe("blocker");
     expect(bad?.fix?.ops).toEqual([{ op: "move-end", connection: 2, end: "to", to: "board.D21" }]);
