@@ -783,3 +783,10 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - The whole-build view frames the bounding box of everything in the plan (the board as drawn, every part, wire and the rails they use, plus anything placed) with a small margin, centred, not clamped to the breadboard. "Whole board" left the drawing for the row under the toolbar and shows only when the view is zoomed in.
 - The reaction card and the power block use the planner's new `damages()` and show the most direct harm (a part turned the wrong way round first, else the planner's first). A shifted LED whose long leg lands on GND is not a reversal, so it still reads "the resistor is left out of its path".
 - The meter and blind-mode badge is gone (the card says it); check rows show the title on one line and the reading under it; the "cannot simulate yet" group shows the count, one line saying why, and the list behind "Show the list"; cards are a little tighter so the reaction card is not clipped.
+
+## 2026-11-29 - workbench 3 polish: real parts mode in a phone browser
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- Run in headless Chrome at 390x844 (blink-button): items marked done in any order, one check Pass, one "Not what I see", power step reached.
+- Fixed: the inspector's Done button was clipped below the text (buttons now sit under the title); Pass / "Not what I see" were hidden under the explanation (now above it, with the probe line in bold); the check camera falls back to the whole build when the probe bounds are wider than it; the real-mode badge is gone; real-mode power wording says "you marked N checks 'not what I see'" and "Every check passes on your bench" instead of simulator wording.

@@ -244,7 +244,9 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     if (whole) focusBox = buildBox();
     else if (sheet && pointRow !== null && check !== null) {
       const row = check.rows.find((r) => r.gateId === pointRow);
-      focusBox = row === undefined || row.holes.length === 0 ? buildBox() : boundsOf(pts(row.holes), 4 * PITCH, sceneBox(grid));
+      const around = row === undefined || row.holes.length === 0 ? null : boundsOf(pts(row.holes), 4 * PITCH, sceneBox(grid));
+      // A check along a whole rail spans the board: show the whole build, not two tiny breadboards.
+      focusBox = around === null || around.h > wholeBox.h * 1.1 || around.w > wholeBox.w * 1.1 ? buildBox() : around;
     } else if (blind) {
       // Whole board until the first tap; then a 32 px view of the tapped spot (nothing about the answer is shown).
       focusBox = buildBox();
@@ -568,7 +570,6 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
           </div>
           <div className="pointer-events-none absolute left-2 top-2 flex gap-1.5">
             {powered && <Badge tone="ok">USB in (simulated)</Badge>}
-            {real && <Badge tone="muted">Real parts: mark what you build</Badge>}
           </div>
         </div>
       </div>
@@ -899,6 +900,20 @@ function InspectPanel({ spec, ins, real, done, onClose, onMove, onRemove, onTurn
     return (
       <Panel tone={!real && r !== null && r.tone !== "ok" ? (r.tone === "damaging" ? "bad" : "warn") : "neutral"} title={ins.kind === "part" ? "Part" : "Wire"}>
         <p className="text-[17px] font-bold text-[#ebe7db]" data-testid="inspect-title">{ins.title}</p>
+        <Buttons>
+          {real ? (
+            <Btn primary={!done} onClick={() => onMark(ins.id, !done)}>{done ? "Not done yet" : "Done, it is in"}</Btn>
+          ) : ins.placed ? (
+            <>
+              <Btn onClick={() => onMove(ins.id)}>Move</Btn>
+              {item?.kind === "part" && <Btn onClick={() => onTurn(ins.id)}>Turn round</Btn>}
+              <Btn onClick={() => onRemove(ins.id)}>Remove</Btn>
+            </>
+          ) : (
+            <Btn primary onClick={() => onPlace(ins.id)}>Place it</Btn>
+          )}
+          <Btn onClick={onClose}>Close</Btn>
+        </Buttons>
         {ins.kind === "part" ? (
           <>
             <p className="text-[14px] leading-snug text-[#d9d5c9]">{ins.summary}</p>
@@ -920,20 +935,6 @@ function InspectPanel({ spec, ins, real, done, onClose, onMove, onRemove, onTurn
           <p className="mt-1 text-[14px] font-semibold leading-snug text-[#ffb4a6]">{r.sentence} {r.consequence}</p>
         )}
         {!real && !ins.placed && stepHint(spec, ins.id)}
-        <Buttons>
-          {real ? (
-            <Btn primary={!done} onClick={() => onMark(ins.id, !done)}>{done ? "Not done yet" : "Done, it is in"}</Btn>
-          ) : ins.placed ? (
-            <>
-              <Btn onClick={() => onMove(ins.id)}>Move</Btn>
-              {item?.kind === "part" && <Btn onClick={() => onTurn(ins.id)}>Turn round</Btn>}
-              <Btn onClick={() => onRemove(ins.id)}>Remove</Btn>
-            </>
-          ) : (
-            <Btn primary onClick={() => onPlace(ins.id)}>Place it</Btn>
-          )}
-          <Btn onClick={onClose}>Close</Btn>
-        </Buttons>
       </Panel>
     );
   }
@@ -1048,13 +1049,14 @@ function CheckLine({ row, real, open, onOpen, answer, setAnswer, spec }: { row: 
       </button>
       {open && (
         <div className="ml-6 mt-1 space-y-1 text-[13px] leading-snug text-[#c9c5b9]">
-          <p>Probes shown on the board; {row.expect}. {row.why}</p>
+          <p className="font-semibold text-[#ebe7db]">Probes are shown on the board; {row.expect}.</p>
           {real && (
             <div className="flex gap-2">
               <Btn primary={answer === undefined} onClick={() => setAnswer(true)}>Pass</Btn>
               <Btn onClick={() => setAnswer(false)}>Not what I see</Btn>
             </div>
           )}
+          <p>{row.why}</p>
           {((real && answer === false) || (!real && row.pass === false)) && causes.length > 0 && (
             <div className="rounded-lg border border-[#3a443f] p-2">
               <p className="font-bold text-[#f6d48a]">Most likely, in order:</p>
