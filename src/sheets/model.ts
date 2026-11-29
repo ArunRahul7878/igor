@@ -330,9 +330,19 @@ function displayPartName(part: ResolvedPart, sameCardCount: number): string {
   if (sameCardCount <= 1) return short;
   const val = prettyValue(part.entry.value);
   if (card?.interface.type === "passive" && card.interface.passive_kind === "resistor" && val !== undefined) {
-    return `${val} resistor`;
+    return val;
   }
   return part.entry.name ?? `${short} ${part.ref}`;
+}
+
+/** Shortens verbose wire/terminal pin labels on drawn module pads so adjacent labels never overlap. */
+function compactModulePinLabel(label: string): string {
+  const trimmed = label.trim();
+  const wireMatch = /^([a-z]+)\s+wire$/i.exec(trimmed);
+  if (wireMatch !== null) return wireMatch[1].toLowerCase();
+  const termMatch = /^terminal\s+(\d+)$/i.exec(trimmed);
+  if (termMatch !== null) return `term ${termMatch[1]}`;
+  return trimmed;
 }
 
 function boardDisplayTitle(board: IGORBoardProfile): string {
@@ -356,7 +366,16 @@ interface StageInfo {
 function stageTitleAfterDash(rawTitle: string): string {
   const dash = rawTitle.indexOf("—");
   const tail = dash >= 0 ? rawTitle.slice(dash + 1).trim() : rawTitle.trim();
-  return cap(tail);
+  // Collapse companion resistor pairs like "HC-SR04 + echo divider, top + echo divider, bottom" -> "HC-SR04 + echo divider".
+  const parts = tail.split(/\s*\+\s*/).map((s) => s.trim());
+  const collapsed: string[] = [];
+  for (const seg of parts) {
+    const base = seg.replace(/,\s*(?:top|bottom)$/i, "").trim();
+    if (!collapsed.some((x) => x.toLowerCase() === base.toLowerCase())) {
+      collapsed.push(base);
+    }
+  }
+  return cap(collapsed.join(" + "));
 }
 
 function buildStagesFromPlanner(pg: IGORBuildGuide): StageInfo[] {
@@ -448,7 +467,12 @@ function formatPartPinLabel(part: SheetPart, pinId: string): string {
     return `${part.name} ${label.replace("-", "−")}`;
   }
   if (part.symbolKind === "capacitor") {
-    return `${part.name} ${label.replace("-", "−")}`;
+    const clean = label
+      .replace("-", "−")
+      .replace(/^stripe side\s*\(−\)$/i, "stripe (−)")
+      .replace(/^long leg\s*\(\+\)$/i, "long leg (+)");
+    const head = part.valueLabel ?? part.name;
+    return `${head} ${clean}`;
   }
   if (part.symbolKind === "button") {
     return `${part.name}, ${label}`;
@@ -891,26 +915,38 @@ function selfTestAsStatement(
   return `The ${partName} passes the self-test.`;
 }
 
-/** Splits behavior.summary into at most two concise lines. */
+/** Splits behavior.summary into at most two concise complete lines without mid-phrase ellipses. */
 function cutSummaryToTwoLines(summary: string | undefined): string[] {
   if (summary === undefined || summary.trim() === "") return [];
   const clean = summary.trim().replace(/\s+/g, " ");
+  const trimClause = (s: string, maxLen: number): string => {
+    const withDot = /[.!?]$/.test(s) ? s : `${s}.`;
+    if (withDot.length <= maxLen) return withDot;
+    const head = s.slice(0, maxLen - 1);
+    const comma = head.lastIndexOf(",");
+    if (comma >= 32) {
+      const cut = head.slice(0, comma).trim();
+      return /[.!?]$/.test(cut) ? cut : `${cut}.`;
+    }
+    const ws = head.lastIndexOf(" ");
+    const cut = (ws >= 24 ? head.slice(0, ws) : head).replace(/[,;:\s]+$/, "");
+    return `${cut}.`;
+  };
   const sentences = clean
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
   if (sentences.length >= 2) {
-    return sentences.slice(0, 2).map((s) => (s.length > 100 ? `${s.slice(0, 97).replace(/\s+\S*$/, "")}…` : s));
+    return sentences.slice(0, 2).map((s) => trimClause(s, 155));
   }
   if (clean.length <= 85) return [clean];
   // Split a long single sentence at a clause boundary (preferring ", and <verb>" or "; ").
   const clauseMatch = /, and (?=(?:turns|lights|logs|updates|beeps|moves|shows|sends|sounds|activates|signals|reads|blinks)\b)/i.exec(clean);
   if (clauseMatch !== null && clauseMatch.index > 25 && clauseMatch.index < clean.length - 15) {
-    const left = `${clean.slice(0, clauseMatch.index).trim()}.`;
+    const left = clean.slice(0, clauseMatch.index).trim();
     const rightRaw = clean.slice(clauseMatch.index + 6).trim();
-    const right = cap(rightRaw.endsWith(".") ? rightRaw : `${rightRaw}.`);
-    const trim = (s: string) => (s.length > 105 ? `${s.slice(0, 102).replace(/\s+\S*$/, "")}…` : s);
-    return [trim(left), trim(right)];
+    const right = cap(rightRaw);
+    return [trimClause(left, 155), trimClause(right, 155)];
   }
   const mid = Math.floor(clean.length / 2);
   let best = -1;
@@ -923,13 +959,12 @@ function cutSummaryToTwoLines(summary: string | undefined): string[] {
       idx = clean.indexOf(sep, idx + 1);
     }
     if (best !== -1) {
-      const left = `${clean.slice(0, best).trim()}.`;
+      const left = clean.slice(0, best).trim();
       const rightRaw = clean.slice(best).replace(/^[,;]\s*/i, "").trim();
-      const right = cap(rightRaw.endsWith(".") ? rightRaw : `${rightRaw}.`);
-      return [left, right.length > 100 ? `${right.slice(0, 97).replace(/\s+\S*$/, "")}…` : right];
+      return [trimClause(left, 155), trimClause(cap(rightRaw), 155)];
     }
   }
-  return [`${clean.slice(0, 97).replace(/\s+\S*$/, "")}…`];
+  return [trimClause(clean, 155)];
 }
 
 function buildWorksLines(
@@ -1383,7 +1418,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       step: stepOfRef.get(rp.ref) ?? 1,
       pins: orderedPins.map((pin) => ({
         id: pin.id,
-        label: pin.label,
+        label: symKind === undefined ? compactModulePinLabel(pin.label) : pin.label,
         used: usedPartPins.has(`${rp.ref}.${pin.id}`),
         role: pin.role,
       })),
@@ -2018,7 +2053,16 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       if (col.signalName === "SDA") return "SDA (I2C data)";
       return col.signalName;
     }
-    const shortEnd = (s: string) => s.replace(/^Board /, "").replace(/, either leg$/, "").replace(/, other leg$/, "");
+    const shortEnd = (s: string) =>
+      s
+        .replace(/^Board /, "")
+        .replace(/, either leg$/, "")
+        .replace(/, other leg$/, "")
+        .replace(/, one side$/, "")
+        .replace(/, other side$/, "")
+        .replace(/\s+long leg \(\+\)$/, "")
+        .replace(/\s+short leg \(−\)$/, "")
+        .replace(/^load cell\s+/, "cell ");
     return `${shortEnd(w.from)} to ${shortEnd(w.to)}`;
   };
   for (const w of wires) {

@@ -2,6 +2,7 @@
  * Pure React SVG diagram renderer for printable wiring sheets.
  * Renders the 1123 x 522 drawing band (y = 78..600 in the 1123 x 794 sheet coordinate system).
  */
+import React from "react";
 import type {
   LayoutBoard,
   LayoutColumn,
@@ -155,8 +156,8 @@ function renderBreadboard(strips: readonly LayoutRailStrip[], columns: readonly 
                 y={rail.y + 3}
                 fontFamily={SHEET_FONT_SANS}
                 fontSize={8.4}
-                fontWeight={700}
-                fill={rail.polarity === "+" ? "#c92a2a" : "#1864ab"}
+                fontWeight={rail.used ? 700 : 500}
+                fill={!rail.used ? "#9ca3af" : rail.polarity === "+" ? "#c92a2a" : "#1864ab"}
               >
                 {rail.label}
               </text>
@@ -852,15 +853,14 @@ export function WireSwatch({
   );
 }
 
-export function SheetDiagram({
+/** Pure SVG `<g>` layers for the wiring diagram (shared by web pages and standalone SVG export). */
+export function SheetDiagramLayers({
   layout,
   activeStep,
-  ariaLabel,
 }: {
   layout: SheetLayout;
   /** null = overview (all wires bright, no halos); number = 1-based step index. */
   activeStep: number | null;
-  ariaLabel: string;
 }) {
   const dimWires =
     activeStep === null ? [] : layout.wires.filter((w) => w.step !== activeStep);
@@ -868,14 +868,7 @@ export function SheetDiagram({
     activeStep === null ? layout.wires : layout.wires.filter((w) => w.step === activeStep);
 
   return (
-    <svg
-      viewBox="0 78 1123 522"
-      width={1123}
-      height={522}
-      role="img"
-      aria-label={ariaLabel}
-      style={{ width: "100%", height: "522px", display: "block", flexShrink: 0 }}
-    >
+    <g data-layer="sheet-diagram">
       {renderBreadboard(layout.railStrips, layout.columns)}
       <g data-layer="modules">{layout.modules.map((m) => renderModule(m))}</g>
       {renderBoard(layout.board)}
@@ -886,6 +879,30 @@ export function SheetDiagram({
       <g data-layer="wires-active">{activeWires.map((w) => renderWirePath(w, false))}</g>
       <g data-layer="wire-ends">{activeWires.map((w) => renderWireEnds(w, activeStep !== null))}</g>
       <g data-layer="wire-badges">{activeWires.map((w) => renderWireBadge(w))}</g>
+    </g>
+  );
+}
+
+export function SheetDiagram({
+  layout,
+  activeStep,
+  ariaLabel,
+}: {
+  layout: SheetLayout;
+  /** null = overview (all wires bright, no halos); number = 1-based step index. */
+  activeStep: number | null;
+  ariaLabel: string;
+}) {
+  return (
+    <svg
+      viewBox="0 78 1123 522"
+      width={1123}
+      height={522}
+      role="img"
+      aria-label={ariaLabel}
+      style={{ width: "100%", height: "522px", display: "block", flexShrink: 0 }}
+    >
+      <SheetDiagramLayers layout={layout} activeStep={activeStep} />
     </svg>
   );
 }

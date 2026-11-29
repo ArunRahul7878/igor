@@ -76,4 +76,45 @@
   - Phase 4 (Front doors): `bc4cd67`
   - Phase 5 (For your coding AI): `8df8cdd`
   - Phase 6 (Prompt line): `4b3a9af`
-  - Plus final `docs/kiro-log.md` entry.
+  - Plus final `docs/kiro-log.md` entry (`e9e1c26`).
+
+## Phase 7: Standalone SVG export & visual audit — Done
+
+- **Method:** Per Arun's override (no browser tool / no URL opened; stopped the port 3199 server), added `scripts/sheets-export.ts` + `src/render/sheets/svg-page.tsx` (using `react-dom/server`, zero new dependencies) to render every page of all 8 example plans plus the reference plan (`ref`) to standalone 1123 × 794 A4 landscape SVGs in `docs/briefs/sheets/shots/<id>-<n>.svg` (38 files total). Added `src/render/sheets/svg-page.test.ts` to lock in the checks.
+- **Global fixes made from the SVG audit and `reference/sample_layout.py` comparison:**
+  1. **Font stack in standalone SVGs (`src/render/sheets/palette.ts`):** removed CSS `var(--font-...)` references from SVG `font-family` attributes so standalone `.svg` files render cleanly in any viewer outside Next.js.
+  2. **Module pin label overlap (`src/sheets/model.ts`, `src/sheets/layout.ts`):** shortened verbose card wire/terminal labels on drawn module pads (`brown`, `red`, `orange`, `black`, `green`, `white`, `term 1`, `term 3`) and dynamically widened pin pitch (> 26 px) for modules with 5–6 character pin labels while preserving the exact 26 px reference pitch for 3–4 character silkscreen headers.
+  3. **Cross-board wires crossing `"USB"`, rail labels, and `"VIN (5 V): nothing here"` (`src/sheets/layout.ts`):** moved the right-side bypass corridor outside `x >= 1002` and lowered `lowerLaneTop` to `512` (below the `y = 502` VIN callout).
+  4. **Badge clearance around symbol labels (`src/sheets/layout.ts`):** widened capacitor span to 54 px and added symbol top-label boxes (`LED`, `470 µF`, buzzer) to badge placement obstacles so badges stay clear of symbol text.
+  5. **Unused breadboard rail labels (`src/sheets/layout.ts`, `src/render/sheets/diagram.tsx`):** labeled unused partner rails on single-rail plans (`+ rail · unused` / `− rail · unused` in muted grey) so no drawn rail strip is missing a label.
+  6. **Vertical segment collision on widened modules (`src/sheets/layout.ts`):** extended module-x nudging to avoid aligning any used module pin directly over an unrelated used top-row board pin (fixes `HX711.E-` vs `Board D21` on `loadcell-scale`).
+  7. **Truncations & box proportions (`src/sheets/model.ts`, `src/render/sheets/svg-page.tsx`):** shortened colour-legend labels (e.g. `resistor to LED`), multi-resistor labels (`220 Ω, either leg`), capacitor pin labels (`470 µF stripe (−)`), and companion divider step titles (`HC-SR04 + echo divider` / `HC-SR04 + level divider`); removed mid-phrase `…` chopping in `cutSummaryToTwoLines`; sized the Wire list `NEVER` box tightly to its wrapped bullet height; rounded SVG coordinates to 0.1 px.
+- **Per-plan status after fixes (all 38 SVGs pass automated overlap, bounds, clipping, badge, rail/column label, and hard-rule checks with 0 issues):**
+  - **`ref` (5 pages, 16 wires — compared against `reference/sample_layout.py`):**
+    - *Fixed:* Colour legend `"resistor to LED"` (was truncated from `"resistor to LED long leg (+)"`); Step 3 `CHECK IT WORKS` summary no longer truncates mid-phrase; Wire list `NEVER` box height tightened to match `page5.png`.
+    - *Still worth visual eyes in the morning:* Board, modules (`OLED` & `MPU-6050`), rails, `column 10 · SCL`, `column 12 · SDA`, symbols (`220 Ω` & green `LED`), wire numbers 1–16, colours, jumper counts (`13 F–M`, `3 F–F`), and routes match `sample_layout.py`. Minor intentional differences from the hand-written sample: verdict line shows IGOR's exact rule note (`0.17316 mA` worst-case current); Step 1 title reads `"OLED"` (from planner stage title) instead of `"Power rails and display"`; `ref-5.svg` omits the throwaway `"WHERE THIS SAMPLE CAME FROM"` card.
+  - **`plant-alarm` (6 pages, 13 wires):**
+    - *Fixed:* Wires #8 and #10 no longer cross `"USB"` or `"VIN (5 V): nothing here"`; legend `"resistor to LED"` no longer truncates; badge #8 clears `"LED"` text.
+    - *Remaining:* None detected automatically; worth glancing at the two right-side ground returns from LED/button up to `− rail`.
+  - **`weather-station` (4 pages, 12 wires, `gnd-vcc-scl-sda` variant):**
+    - *Fixed:* Standalone SVG export + tight `NEVER` box.
+    - *Remaining:* None detected.
+  - **`ultrasonic-distance` (4 pages, 12 wires):**
+    - *Fixed:* Wire #6 (`Board VIN -> HC-SR04 Vcc`) clears `"USB"`; unused `+` rail labeled `"+ rail · unused"`; legend and Step 1/2 wire labels no longer truncate; step 2 title collapsed to `"HC-SR04 + echo divider"`; badge #4 clears `"LED"`.
+    - *Remaining:* Worth eyeballing the 4 bottom symbols (`220 Ω`, `LED`, `2.2 kΩ`, `3.3 kΩ`) + `column 10 · D19` wire density on page 1 and page 3.
+  - **`ultrasonic-no-divider` (4 pages, 12 wires):**
+    - *Fixed:* Same fixes as `ultrasonic-distance` plus Step 2 header no longer clips left title (`"HC-SR04 + level divider"`).
+    - *Remaining:* Same dense 4-symbol bottom row as `ultrasonic-distance` to eyeball visually.
+  - **`blink-button` (4 pages, 6 wires):**
+    - *Fixed:* Wires #4 and #6 clear `"USB"` and `"VIN (5 V): nothing here"`; unused `+` rail labeled `"+ rail · unused"`; legend `"resistor to LED"` fits cleanly; badge #4 clears `"LED"`.
+    - *Remaining:* None detected.
+  - **`servo-pot` (3 pages, 10 wires):**
+    - *Fixed:* `M1` (`brown`, `red`, `orange`) and `RV1` (`term 1`, `wiper`, `term 3`) pin labels no longer overlap; wire #1 clears `"USB"`; wire #10 label (`470 µF stripe (−)`) fits cleanly; capacitor widened to 54 px and badge #8 clears `"470 µF"`.
+    - *Remaining:* Single-step build packs 10 wires into 2 × 5 rows in `WIRES IN THIS STEP` and 4 packed continuity checks in bullet 4 of `BEFORE YOU POWER` — fits cleanly inside 168 px, worth a quick visual glance for breathing room.
+  - **`loadcell-scale` (4 pages, 14 wires):**
+    - *Fixed:* `LC1` (`red`, `black`, `green`, `white`) pin labels widened cleanly with zero overlap; colour legend shortened (`HX711 E+ to cell red`, etc.) with zero truncation; module-x nudge avoids vertical overlap between `HX711.E-` and `Board D21`.
+    - *Remaining:* Worth glancing at the 4 bridge wires between `HX711` and `load cell` in the upper routing band.
+  - **`dual-mpu6050` (4 pages, 13 wires):**
+    - *Fixed:* Standalone SVG export + tight `NEVER` box.
+    - *Remaining:* Card self-test line says `"the Sensor A"` / `"the Sensor B"` (capitalised plan names from the example JSON); visually clean otherwise.
+- **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in changed/added files), `test:fast -- --maxWorkers=4` (180/180 files, 1,645/1,645 tests), and `build` (39/39 static pages) all green. Local commits only, no push.

@@ -182,7 +182,7 @@ const DEFAULT_RAIL_X1 = 806 + DX; // 902
 const SYMBOL_SPAN: Readonly<Record<SheetSymbolKind, number>> = {
   resistor: 54,
   led: 34,
-  capacitor: 44,
+  capacitor: 54,
   button: 44,
   buzzer: 44,
 };
@@ -372,8 +372,9 @@ function computeZones(pack: SheetPack): Zones {
     const lowerEscapeBot = 352;
     const boardTop = 362;
     const boardBot = 488;
-    const lowerLaneTop = 498;
-    const lowerLaneBot = hasSymbols ? 536 : 582;
+    // Start below the "VIN (5 V): nothing here" callout (y ~ 502) so lower horizontal wires stay clear.
+    const lowerLaneTop = 512;
+    const lowerLaneBot = hasSymbols ? 538 : 582;
     const symbolY = 553;
     return {
       modTop,
@@ -406,8 +407,8 @@ function computeZones(pack: SheetPack): Zones {
   const lowerEscapeBot = 358;
   const boardTop = 368;
   const boardBot = 482;
-  const lowerLaneTop = 492;
-  const lowerLaneBot = hasSymbols ? 534 : 580;
+  const lowerLaneTop = 506;
+  const lowerLaneBot = hasSymbols ? 536 : 580;
   const symbolY = 553;
   return {
     modTop,
@@ -556,6 +557,13 @@ function buildColumnsLayout(
   return placed;
 }
 
+function modulePinPitch(part: SheetPart): number {
+  const maxLen = Math.max(0, ...part.pins.map((p) => p.label.length));
+  // Standard 3-4 character silkscreen headers stay at the reference 26 px pitch; longer labels widen cleanly.
+  if (maxLen <= 4) return MOD_PIN_PITCH;
+  return Math.max(MOD_PIN_PITCH, Math.min(40, Math.ceil(maxLen * 5.2 + 10)));
+}
+
 function buildModulesLayout(
   pack: SheetPack,
   board: LayoutBoard,
@@ -564,7 +572,11 @@ function buildModulesLayout(
   const modParts = pack.parts.filter((p) => p.kind === "module");
   if (modParts.length === 0) return [];
 
-  const widths = modParts.map((p) => MOD_PIN_PITCH * Math.max(0, p.pins.length - 1) + 2 * MOD_PAD_X);
+  const pitches = modParts.map(modulePinPitch);
+  const padXs = pitches.map((pitch) => Math.max(MOD_PAD_X, Math.ceil(pitch / 2) + 8));
+  const widths = modParts.map(
+    (p, idx) => pitches[idx] * Math.max(0, p.pins.length - 1) + 2 * padXs[idx],
+  );
   const totalWidth = widths.reduce((s, w) => s + w, 0);
 
   // Target span directly above the breadboard rails (x = 274..896) when modules fit comfortably.
@@ -599,33 +611,41 @@ function buildModulesLayout(
     });
   }
 
-  // Nudge any module slightly (±8 px) if any of its pins lands directly over a board pin
-  // that feeds a *different* net to a rail or column (avoids unnecessary vertical doglegs).
-  const feederXs = new Set<number>();
+  // Nudge any module slightly if any of its used pins lands directly over an unrelated used top-row
+  // board pin (prevents vertical segment collisions between board-up and module-down wires).
+  const topBoardPinByX = new Map<number, string>();
+  for (const bp of board.pins) {
+    if (bp.side === "top" && bp.used) topBoardPinByX.set(bp.x, bp.label);
+  }
+  const directPairs = new Set<string>();
   for (const w of pack.wires) {
-    if (w.fromEnd.kind === "board" && (w.toEnd.kind === "rail" || w.toEnd.kind === "column")) {
-      const fe = w.fromEnd;
-      const bp = board.pins.find((p) => p.side === fe.side && p.label === fe.label);
-      if (bp !== undefined) feederXs.add(bp.x);
+    if (w.fromEnd.kind === "board" && w.fromEnd.side === "top" && w.toEnd.kind === "part") {
+      directPairs.add(`${w.toEnd.ref}.${w.toEnd.pinId}:${w.fromEnd.label}`);
+    } else if (w.toEnd.kind === "board" && w.toEnd.side === "top" && w.fromEnd.kind === "part") {
+      directPairs.add(`${w.fromEnd.ref}.${w.fromEnd.pinId}:${w.toEnd.label}`);
     }
   }
-  const hasFeederOverlap = (boxX: number, pinCount: number): boolean => {
-    for (let i = 0; i < pinCount; i++) {
-      const px = boxX + MOD_PAD_X + i * MOD_PIN_PITCH;
-      for (const fx of feederXs) {
-        if (Math.abs(px - fx) < 6) return true;
+  const hasTopBoardOverlap = (boxX: number, idx: number): boolean => {
+    const part = modParts[idx];
+    for (let i = 0; i < part.pins.length; i++) {
+      const pin = part.pins[i];
+      if (!pin.used) continue;
+      const px = boxX + padXs[idx] + i * pitches[idx];
+      for (const [bx, bLabel] of topBoardPinByX) {
+        if (Math.abs(px - bx) < 6 && !directPairs.has(`${part.ref}.${pin.id}:${bLabel}`)) {
+          return true;
+        }
       }
     }
     return false;
   };
   startXs = startXs.map((x, idx) => {
-    const pinCount = modParts[idx].pins.length;
-    if (!hasFeederOverlap(x, pinCount)) return x;
+    if (!hasTopBoardOverlap(x, idx)) return x;
     const prevRight = idx > 0 ? startXs[idx - 1] + widths[idx - 1] + 20 : 48;
     const nextLeft = idx + 1 < startXs.length ? startXs[idx + 1] - 20 : 1075;
-    for (const delta of [-10, 10, -14, 14, -18, 18]) {
+    for (const delta of [-8, 8, -10, 10, -12, 12, -16, 16, -20, 20, -24, 24]) {
       const cand = x + delta;
-      if (cand >= prevRight && cand + widths[idx] <= nextLeft && !hasFeederOverlap(cand, pinCount)) {
+      if (cand >= prevRight && cand + widths[idx] <= nextLeft && !hasTopBoardOverlap(cand, idx)) {
         return cand;
       }
     }
@@ -640,7 +660,7 @@ function buildModulesLayout(
       id: p.id,
       label: p.label,
       used: p.used,
-      x: boxX + MOD_PAD_X + pi * MOD_PIN_PITCH,
+      x: boxX + padXs[idx] + pi * pitches[idx],
       y: zones.modBot,
     }));
     return {
@@ -938,8 +958,8 @@ function buildRailStrips(
         id: "rail:unused-plus",
         net: "",
         polarity: "+",
-        label: "",
-        shortLabel: "",
+        label: "+ rail · unused",
+        shortLabel: "+ rail",
         colour: "orange",
         y: rp.plusY,
         used: false,
@@ -964,8 +984,8 @@ function buildRailStrips(
         id: "rail:unused-minus",
         net: "",
         polarity: "−",
-        label: "",
-        shortLabel: "",
+        label: "− rail · unused",
+        shortLabel: "− rail",
         colour: "black",
         y: rp.minusY,
         used: false,
@@ -1348,9 +1368,14 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
   const lowerEscapeLanes = new LanePool(effectiveLowerEscapeTop, effectiveLowerEscapeBot, Math.max(2, lowerEscapeCount + 2));
   const lowerLanes = new LanePool(zones.lowerLaneTop, zones.lowerLaneBot, Math.max(4, lowerLaneCount + 2));
 
-  // Side corridors around the left and right ends of the board (strictly outside board, USB, and symbols)
+  // Side corridors around the left and right ends of the board (strictly outside board, USB + "USB" label,
+  // rail labels, "VIN (5 V): nothing here" callout, and symbols).
   const leftBarrier = Math.min(board.box.x, ...symbols.map((s) => s.box.x)) - 18;
-  const rightBarrier = Math.max(board.usbBox.x + board.usbBox.w, ...symbols.map((s) => s.box.x + s.box.w)) + 16;
+  const rightBarrier = Math.max(
+    board.usbBox.x + board.usbBox.w + 62,
+    ...symbols.map((s) => s.box.x + s.box.w + 16),
+    1002,
+  );
   let leftSideIdx = 0;
   let rightSideIdx = 0;
   const nextSideX = (side: "left" | "right"): number => {
@@ -1648,7 +1673,16 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
     wireNum: w.number,
     path: routedPaths.get(w.number) ?? [],
   }));
-  const allObstacles: Rect[] = [...baseObstacles, ...columns.map((c) => c.box)];
+  const symbolLabelBoxes: Rect[] = symbols.flatMap((s) => {
+    const cx = (s.pins[0].x + s.pins[1].x) / 2;
+    const y = s.pins[0].y;
+    const out: Rect[] = [];
+    if (s.symbolKind === "led" || s.symbolKind === "capacitor" || s.symbolKind === "buzzer") {
+      out.push({ x: cx - 18, y: y - 24, w: 36, h: 14 });
+    }
+    return out;
+  });
+  const allObstacles: Rect[] = [...baseObstacles, ...columns.map((c) => c.box), ...symbolLabelBoxes];
   const railBoxes: Rect[] = railStrips.map((s) => s.box);
   const placedBadges: Point[] = [];
 

@@ -12,9 +12,9 @@ export const SHEET_HALO = "#ffd43b";
 export const SHEET_HALO_STROKE = "#b58900";
 
 export const SHEET_FONT_SANS =
-  "var(--font-plex-sans), Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif";
+  "Inter, 'IBM Plex Sans', 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', sans-serif";
 export const SHEET_FONT_MONO =
-  "var(--font-plex-mono), 'IBM Plex Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace";
+  "'IBM Plex Mono', 'DejaVu Sans Mono', Menlo, Consolas, monospace";
 
 export const WIRE_HEX: Readonly<Record<string, string>> = {
   orange: "#e8891c",
