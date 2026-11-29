@@ -21,3 +21,10 @@ export type { Bench, BenchLeg, BenchPart, BenchPin, BenchWire, MeterContext, Met
 export { faultApplies, faultMatters, faultTarget, faultWords } from "./faults";
 export { applyFault as applyBenchFault, enumerateFaults as enumerateBenchFaults } from "./faults";
 export type { Fault as BenchFault, FaultTarget } from "./faults";
+
+// Circuit model and DC solver (task group 3).
+export { boardNode, circuitFromBench, elementEnds, partNode } from "./circuit";
+export type { BenchCircuitOptions, Circuit, CircuitBoard, CircuitResult, Element, MeterMode, MissingValue, NodeId, ValueRange } from "./circuit";
+export { MAX_ITERATIONS, R_ON, solveDC } from "./solve";
+export type { DiodeState, Solution, SolveReason, SolveResult } from "./solve";
+export { PIVOT_EPS } from "./linsolve";

@@ -75,27 +75,27 @@ Rules that apply to every task:
     - Nodes from Planner strips; wires, resistors (value via `parseValue`, tolerance from the card), switches (closed only while the gate's `user_action` holds), diodes and LEDs (card `forward_voltage_v`), board sources and GPIO levels from the profile, internal paths from `power.internal_paths`. A `null` needed value adds a `MissingValue` and is never defaulted. `internal_paths` absent or `null` adds `MissingValue{ field: "power.internal_paths" }`. USB sources only after the plug-in step. Deterministic order. Never mutates inputs, including temporarily. A non-null `fault` is applied through `applyFault` (task 5.1) on the copy; until then, accept only `null`.
     - Return `{ ok: false, reasons }` for an unknown ref or out-of-range step. Never throw.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 3.3_
-  - [ ] 3.2 Build the linear solver and `solveDC`
+  - [x] 3.2 Build the linear solver and `solveDC`
     - Files: `src/lab/linsolve.ts` (new: Gaussian elimination with partial pivoting, `PIVOT_EPS`), `src/lab/solve.ts` (new), export from `src/lab/index.ts`.
     - Exports: `const MAX_ITERATIONS`, `type DiodeState`, `interface Solution`, `type SolveResult`, `function solveDC(circuit: Circuit): SolveResult`. Union-find for ideal wires and closed switches, modified nodal analysis, piecewise-linear diodes with `R_ON`, state cycle detection returns `NO_CONVERGENCE`, floating nodes reported (no leak conductance), `MISSING_VALUE` named, `SINGULAR` and `NO_REFERENCE` as values. No new dependency. No throw.
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 11.4, 11.6_
-  - [ ] 3.3 Write the `arbResistorNetwork()` arbitrary
+  - [x] 3.3 Write the `arbResistorNetwork()` arbitrary
     - File: `tests/property/arbitraries/arb-resistor-network.ts` (new).
     - Export `arbResistorNetwork(): fc.Arbitrary<ResistorNetwork>`: random nodes, resistors (positive ohms), at least one ideal source, optional parallel paths. Include a labelled generator variant for deliberately singular networks (floating source loop, two parallel sources of different voltage).
     - _Requirements: 12.4_
-  - [ ] 3.4 Write property test P7 (Kirchhoff's current law)
+  - [x] 3.4 Write property test P7 (Kirchhoff's current law)
     - File: `tests/property/p07-kirchhoff.property.test.ts`. Header: `Feature: virtual-lab, Property 1: P7 Kirchhoff's current law`.
     - **Property 1: P7 Kirchhoff's current law.** Branch currents computed in the test by Ohm's law from the solved voltages, in code apart from `src/lab/solve.ts`. KCL tolerance is the named constants `KCL_REL_TOL` and `KCL_ABS_FLOOR_MA`, declared in the test file, not widened. A solver reason passes only when a test-local graph check shows the network truly singular. At least 500 runs with `fcParams()`.
     - **Validates: Requirements 4.1, 4.3, 4.5, 12.1, 12.2, 12.3, 12.5**
-  - [ ] 3.5 Write property tests for determinism and solver failures
+  - [x] 3.5 Write property tests for determinism and solver failures
     - Files: `src/lab/circuit.test.ts`, `src/lab/solve.test.ts`.
     - **Property 8: Determinism and no mutation.** `circuitAt` twice gives deep-equal circuits; inputs deep-frozen so a write throws; `solveDC` deep-equal on equal circuits. At least 100 runs.
     - **Property 10: Solver failures are values.** Generated singular, non-converging (diode ring that cycles) circuits give `{ ok: false, reason }`, no throw, no solution. At least 100 runs.
     - Example tests: voltage divider, LED plus resistor from 3V3 (current inside card limits), two LEDs, open switch, reverse diode, parallel resistors, `null` `vf_v` gives `MISSING_VALUE`.
     - **Validates: Requirements 2.1, 2.7, 2.8, 2.9, 4.2, 4.3, 4.4, 4.6**
-  - [ ] 3.6 Checkpoint
+  - [x] 3.6 Checkpoint
     - Ensure all tests pass (`npm run typecheck`, `npm run lint`, `npm test`, `npm run test:property`), ask the user if questions arise.
-  - [ ] 3.7 Group commit
+  - [x] 3.7 Group commit
     - Commit: `feat(lab): circuitAt, solveDC and P7 Kirchhoff property [spec virtual-lab task 3]`
 
 - [ ] 4. Meter, missing values, P9-solver and L1
