@@ -43,3 +43,5 @@ export { runStageCheck } from "./stage-runner";
 export type { StageCheckEnv, StageCheckResult, StepResult, StepStatus, PersonPrompt, PersonAnswer } from "./stage-runner";
 export { initialRunView, reduceRunEvents, SIM_NULL_READING_DRIVERS } from "./run-view";
 export type { RunViewState, RunPart, ShownValue } from "./run-view";
+export { sketchFor, pinConstant, planFileStem } from "./sketch";
+export type { SketchResult } from "./sketch";

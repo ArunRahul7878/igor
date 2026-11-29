@@ -42,6 +42,8 @@ const ALLOW: { file: string; text: string; why: string }[] = [
   // C-09: count_pulses.stuck is defined by "no edge counted" (count 0) and no level change.
   { file: "src/bridge/sim-world.ts", text: "count === 0 ? null", why: "C-09: first_edge_ms is null when no edge was counted" },
   { file: "src/bridge/sim-world.ts", text: "count === 0 && !anyRealChange", why: "C-09: stuck only when no edge and no level change" },
+  // Plan action params (contract C-13, card runtime.actions): a beep or blink `count` of 0 means "until told off".
+  { file: "src/bridge/sketch.ts", text: "(o->count == 0 || t / period < o->count)", why: "count 0 repeats the pattern until another action" },
   { file: "firmware/lib/igor_core/cmd_pulse.cpp", text: "count == 0 && levelStart == levelEnd", why: "C-09: the firmware side of the same definition" },
 ];
 

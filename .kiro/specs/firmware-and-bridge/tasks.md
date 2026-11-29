@@ -172,24 +172,24 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Commit: `feat(bridge): deploy and run only when green, live run view [spec firmware-and-bridge task 5]`. Push.
     - _Requirements: 26.7_
 
-- [ ] 6. Arduino sketch export and pin constants parser
-  - [ ] 6.1 Implement `parsePinConstants`
+- [x] 6. Arduino sketch export and pin constants parser
+  - [x] 6.1 Implement `parsePinConstants`
     - Files: `src/connect/pin-constants.ts`, `src/connect/pin-constants.test.ts`; export from the `src/connect` public entry (create it if absent).
     - Signature: `export function parsePinConstants(text: string): { ok: true; pins: { ref: string; pin: string; gpio: number; label: string | null }[] } | { ok: false; issues: { line: number; text: string }[] }`.
     - A regex over `#define PIN_<REF>_<PIN> <int>` lines with an optional label comment. A non-matching `PIN_` line is an issue, never a guess. Imports nothing from `src/bridge`; spec 8's `pin_sync_check` uses this same function.
     - _Requirements: 14.1-14.4, 14.6_
-  - [ ] 6.2 Implement `sketchFor`
+  - [x] 6.2 Implement `sketchFor`
     - Files: `src/bridge/sketch.ts`, `src/bridge/sketch.test.ts`.
     - Signature: `export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrary, profile: IGORBoardProfile): { ok: true; files: Record<string, string> } | { ok: false; problems: BridgeProblem[] }`.
     - `igor_pins.h`: `#define PIN_<REF>_<PIN> <gpio>` per `pinMapOf` entry with the printed label in a comment, the `plan_hash`, and a list of every unverified card. `<plan id>.ino`: from each card's `code.library` and `code.snippet` (`{{pin.<ID>}}`, `{{ref}}`), with `behavior.rules` translated to code. `code: null` returns `SKETCH_NO_CODE` naming the card and no files. Imports nothing from `src/connect`.
     - Unit tests: each example plan; unverified card listed; `code: null`; deep-equal repeat. No test compiles the sketch (Req 13.8).
     - _Requirements: 13.1-13.6, 13.8, 16.1, 16.5_
-  - [ ] 6.3 Write property test P14 (firmware half)
+  - [x] 6.3 Write property test P14 (firmware half)
     - File: `tests/property/p14-pin-sync.property.test.ts`; generators in `tests/property/arbitraries/` (extend `arbPlan` if it exists).
     - **Property 1 (P14): three pin maps agree.** Compare entry by entry the `SimFirmware` `pins_echo` after `config_set(runConfigFor(...).config)`, the `parsePinConstants` output of `sketchFor(...)`, and an oracle written in the test that follows `placements[].holes[].net` across two-pin passives to the header and maps the label to a GPIO. Change one pin in the echo, then one `#define`, and require exactly that one difference and a non-empty `comparePinSync` result. At least 500 cases in CI as well as locally.
     - `bridge-pin-sync.property.test.ts` stays. A counterexample is kept, a bugfix spec opened, the property not weakened.
     - **Validates: Requirements 6.2, 6.5, 6.9, 13.2, 13.6, 14.5, 18.1, 18.2, 18.3, 18.4, 18.5, 18.7, 18.8**
-  - [ ] 6.4 Log and commit group 6
+  - [x] 6.4 Log and commit group 6
     - Append the group 6 entry to `docs/kiro-log.md`, with any P14 counterexample, seed and fix. Note that compiling the sketch is a hand check for Arun.
     - Commit: `feat(bridge): sketch export and pin constants parser [spec firmware-and-bridge task 6]`. Push.
     - _Requirements: 26.7_

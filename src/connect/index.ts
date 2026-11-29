@@ -23,3 +23,5 @@ export { igorPrompt, wordCount } from "./igor-prompt";
 export { hasPlanBuild } from "./planner-gate";
 export { parsePinConstants, parseRunConfigPins, pinMismatches } from "./pin-sync";
 export type { PinConstant, PinMismatch } from "./pin-sync";
+export { readPinConstants } from "./pin-constants";
+export type { ParsedPins } from "./pin-constants";
