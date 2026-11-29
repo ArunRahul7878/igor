@@ -1260,8 +1260,14 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
     const meterScreen = c.kind === "meter" ? screenOf(c.screen) : -1;
     const member = c.kind === "meter" && screens[meterScreen]?.item.type === "gate" ? gateMembers(screens[meterScreen].item as Gate).findIndex((m) => m.id === c.gate.id) : -1;
     return (
-      <li key={key} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${active === key ? "border-[#f2b33d] bg-[#221f14]" : "border-[#2a322e] bg-[#151a18]"} ${locked ? "opacity-50" : ""}`}>
-        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setActive(active === key ? null : key)} aria-expanded={active === key}>
+      <li key={key} className={`flex scroll-mt-[calc(40vh+12px)] items-center gap-2 rounded-lg border px-2.5 py-1.5 lg:scroll-mt-3 ${active === key ? "border-[#f2b33d] bg-[#221f14]" : "border-[#2a322e] bg-[#151a18]"} ${locked ? "opacity-50" : ""}`}>
+        <button type="button" className="min-w-0 flex-1 text-left" aria-expanded={active === key}
+          onClick={(e) => {
+            setActive(active === key ? null : key);
+            // Keep the tapped check in full view below the sticky drawing (its scroll margin is the drawing's height).
+            const li = e.currentTarget.closest("li");
+            if (li !== null && typeof li.scrollIntoView === "function") requestAnimationFrame(() => li.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+          }}>
           <span className="block text-[15px] font-semibold leading-snug text-[#ebe7db]">
             {title}
             {c.kind === "meter" && c.beforeWire !== null && <span className="ml-1 text-[13px] font-bold text-[#f2b33d]">before wire {c.beforeWire}</span>}
