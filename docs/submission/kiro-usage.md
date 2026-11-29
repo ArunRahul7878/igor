@@ -2,7 +2,7 @@
 
 This is the "how we used Kiro" write-up for the Kiroween 2026 submission. It is organised by Kiro feature. Every claim points to a file in this repo; the day-by-day source is `docs/kiro-log.md`. Where Kiro did not do something, this file says so, in the last section.
 
-Short version: Kiro wrote all five specs in `.kiro/specs/` and implemented the first two end to end (parts and schemas, then the rules engine), including their property tests, which found eight real counterexamples. When Kiro credits ran low, Claude agents implemented later task groups from Kiro's own `tasks.md` files and built the pages, firmware and board link from written briefs. Arun approved each spec phase and does all hardware work.
+Short version: Kiro wrote all five specs in `.kiro/specs/` and implemented the first two end to end (parts and schemas, then the rules engine), including their property tests, which found eight real counterexamples. When Kiro credits ran low, Claude agents implemented later task groups from Kiro's own `tasks.md` files and built the pages, firmware and board link from written briefs. Arun decided and does all hardware work; a Claude Fable director session wrote the briefs, and, while Arun was away, Claude sessions also operated Kiro's window (pasting briefs, answering Analyze Requirements with the stricter option, approving commands). No Kiro review of Claude-built code has happened yet.
 
 ## 1. Steering files
 
@@ -19,7 +19,7 @@ Eight files in `.kiro/steering/`. Three load always, four load by file pattern, 
 | `testing.md` | test files, spec designs and task lists | The fourteen properties P1 to P14 and their owner specs, oracles simpler than the code, at least 500 runs, keep every shrunk counterexample, "do not weaken a property to make it pass" |
 | `workflow.md` | always | Work arrives as a brief; requirements first, then Analyze Requirements, design with correctness properties, tasks with tests; commit per task group; append to the log; things only a person does |
 
-The steering files were drafted with Claude before the first Kiro session (`docs/kiro-log.md`, first entry). Kiro read them first in every session and they show up in its output: for example, Kiro's spec 2 design compares rail maximums with the board profile's `abs_max_v` instead of the literal 3.6 V (log, "Design decisions that differ from the draft"), and the rules engine has a boundary test that fails on electrical literals and part-id comparisons (`src/rules/boundary.test.ts`).
+The steering files were drafted with Claude before the first Kiro session (`docs/kiro-log.md`, first entry). In the bootstrap session Kiro read them first (log, "Brief 001 part A"), and they show up in its output: for example, Kiro's spec 2 design compares rail maximums with the board profile's `abs_max_v` instead of the literal 3.6 V (log, "Design decisions that differ from the draft"), and the rules engine has a boundary test that fails on electrical literals and part-id comparisons (`src/rules/boundary.test.ts`).
 
 ## 2. Spec-driven development
 
@@ -75,20 +75,20 @@ Two further counterexamples were found after spec 2, in code built by Claude age
 
 ## 4. Agent hooks
 
-Two hooks are committed in `.kiro/hooks/`, both `runCommand` on `fileEdited`:
+Two hooks were created by Kiro in the bootstrap on 28 Nov (log, "Brief 001 part A"), both `runCommand` on `fileEdited`:
 
-- `validate-data-on-save.kiro.hook`: saving `data/**/*.json` runs `npm run validate:data`.
-- `related-tests-on-save.kiro.hook`: saving under `src/` or `tests/` runs `npm test`.
+- `validate-data-on-save`: saving `data/**/*.json` runs `npm run validate:data`.
+- `related-tests-on-save`: saving under `src/` or `tests/` runs `npm test`.
 
-Kiro created both during the bootstrap (log, "Brief 001 part A"). The tests-on-save hook was first an `askAgent` hook; after review it became a `runCommand` hook, because an agent call on every save spends credits and can fire mid-edit.
+The tests-on-save hook was first an `askAgent` hook; after review it became a `runCommand` hook, because an agent call on every save spends credits and can fire mid-edit.
 
-State today: on Arun's machine the two hooks were moved aside to `.kiro/hooks-paused/` (not committed; brief 002, part A, step 3), and they are being moved to Kiro's current hook format. [CHECK: whether the hooks were active during the spec 2 run. The spec 2 closing entry in the log lists "hooks (validate on save, tests on save)" as used, while brief 002 says they had been moved aside.] The richer hook set planned in `.kiro/steering/testing.md` (full property suite on rules changes, contract tests on protocol changes, judge path before deploy, pin sync in a user's repo) does not exist yet.
+**They were active only briefly.** They fired during the bootstrap and the start of spec 1. Each save opened a new Kiro session asking for approval, so early on 28 Nov the director moved both to `.kiro/hooks-paused/` on Arun's laptop (not committed). **No hook was active during spec 2 or any later work.** Git still has the two files under `.kiro/hooks/`, in the old format. (The spec 2 closing entry in the log lists "hooks (validate on save, tests on save)" among the features used; that line is wrong for spec 2 and is corrected in the log's "Correction" entry.) The planned `connect` spec is to restore them in Kiro's current hook format; that has not been done. The richer hook set planned in `.kiro/steering/testing.md` (full property suite on rules changes, contract tests on protocol changes, judge path before deploy, pin sync in a user's repo) does not exist.
 
 ## 5. MCP
 
-`.kiro/settings/mcp.json` configures two MCP servers for Kiro: **Context7** (current library docs) and **Playwright** (browser). Kiro could not write this file itself (a permission rule blocks `.kiro/settings/`), so Arun added it by hand (log, "Brief 001 part A"). In the bootstrap session Context7 was not available, so the Next.js setup was checked against the official installation page instead (same entry). [CHECK: whether Kiro used Context7 or Playwright in any later session; the log does not say.]
+`.kiro/settings/mcp.json` configures two MCP servers for Kiro: **Context7** (current library docs) and **Playwright** (browser). Kiro could not write this file itself (a permission rule blocks `.kiro/settings/`), so Arun added it by hand (log, "Brief 001 part A"). In the bootstrap session Context7 was not available, so the Next.js setup was checked against the official installation page instead (same entry). Status: configured and connected (both showed as connected in Kiro from 28 Nov); use not confirmed. The log does not record Kiro calling either server in any session.
 
-IGOR's own MCP server (`/api/mcp`, tools such as `check_plan` and `create_build`) and the Kiro Power (`power/breadboard-verified/`) are planned in `.kiro/steering/structure.md` and `tech.md` as spec 8, `connect`. **That spec has not been written and neither is built**: there is no `.kiro/specs/connect/` folder, no `app/api/mcp/`, no `power/`, and `src/connect/index.ts` is empty. (The `/connect` page on the site is the board link over Web Serial, not the MCP server.)
+IGOR's own MCP server (`/api/mcp`, tools such as `check_plan` and `create_build`) and the Kiro Power (`power/breadboard-verified/`) are planned in `.kiro/steering/structure.md` and `tech.md` as spec 8, `connect`. **That spec (`connect`) is being specified; it is not yet in the repo, and neither the MCP server nor the Power is built**: there is no `.kiro/specs/connect/` folder on `main`, no `app/api/mcp/`, no `power/`, and `src/connect/index.ts` is empty. (The `/connect` page on the site is the board link over Web Serial, not the MCP server.)
 
 ## 6. Vibe sessions and spec sessions
 
@@ -97,14 +97,15 @@ IGOR's own MCP server (`/api/mcp`, tools such as `check_plan` and `create_build`
 - **Spec, written by Kiro and stopped:** specs 3, 4 and 5 (commits `2a7a75f`, `7a172ef`, `08d32b1`). Briefs 004 and 005 asked Kiro to write the spec and stop, so that Claude agents could implement from `tasks.md` with less Kiro credit.
 - Brief 002b planned a small Vibe session for the `/check` page; it was built by a Claude agent instead (log, "brief 002b").
 
-Kiro's commits are made from Arun's laptop, so they carry his Git identity (`ArunRahul7878`). Commits by Claude agents carry the author name `Claude` and a `Co-Authored-By` line naming the model.
+Kiro's commits are made from Arun's laptop, so they carry his Git identity (`ArunRahul7878`). Commits by Claude agents carry the author name `Claude`. Nine early commits (`5a96c88`, `67de335`, `3a8da5a`, `b2cd0a9`, `e3e63c8`, `eb50e5e`, `e7dbdf7`, `809bd99`, `ac5f85a`) carry the trailer `Co-Authored-By: Claude Fable 5.2`, which names the director session, not the model that wrote the code: the builders were Claude Sonnet or Claude Opus agents (see "Correction: commit attribution" in `docs/kiro-log.md`).
 
 ## 7. The director workflow
 
 - **Briefs.** Each piece of work starts as a written brief in `docs/briefs/` (001 to 005, plus 002b and 003c). A brief names the spec, the properties it must leave green, the Kiro feature to use, the exact prompt to paste, and the checks that define done. `docs/briefs/README.md` explains the loop.
 - **Clean-clone checks.** After each checkpoint the director pulls the repo into a fresh clone, runs `npm ci`, data validation, typecheck, lint, tests and build, reads the diff and opens the deployed site. Claude agents follow the same rule: each works in its own clone and must pass that gate before pushing (agent rules kept in the director's workspace, not in this repo).
 - **Design review before code.** For the planner, the first Claude agent wrote `docs/briefs/003c-planner-reconciliation.md` before any code: five defects in Kiro's design (for example, Requirement 4.1 places the DevKit in a way that is physically impossible on two real breadboards) and the stricter resolution of each.
-- **Kiro reviews afterwards.** Post-spec fixes by Claude agents to Kiro's rules code are logged as "to be reviewed by Kiro" (log, 29 Nov). [CHECK: whether any of those reviews has happened.] No `NNN-review.md` files are in `docs/briefs/` yet, although the README there describes them.
+- **Kiro reviews afterwards: planned, not done.** Post-spec fixes by Claude agents to Kiro's rules code are logged as "to be reviewed by Kiro" (log, 29 Nov). No such review has happened. Two bugs found by a Claude-built solver's property test in Kiro's naive meter (pinned in `tests/fixtures/counterexamples/`) are being held for a Kiro bug-fix spec when more credits arrive.
+- **Reviews of Kiro's work** were given to Kiro as director notes pasted into its chat and as follow-up briefs. There are no review files in `docs/briefs/`.
 
 ## 8. What Kiro did not do
 
@@ -132,10 +133,10 @@ Everything below was built by Claude agents (Anthropic models), not by Kiro. Eac
 **Counterexamples found in Claude agents' work:**
 
 - Seed `975757180`, Property 2 (order independence), on Kiro's `src/rules/rules/loads.ts`: with two servos and no capacitor, the refs of the offered capacitors depended on part order. It appeared only once a capacitor card existed. Fixed by a Claude agent (log, "bulk-capacitor fix refs depended on part order").
-- L1 agreement property, seeds 4 and 5: the rules' simple meter model disagrees with the solver (a reversed diode with a resistor path beside it; a resistor below the beep threshold). Pinned in `tests/fixtures/counterexamples/l1-naive-meter-disagreements.test.ts`; not fixed in `src/rules`, pending a bugfix spec (log, "spec virtual-lab, task group 4").
+- L1 agreement property, seeds 4 and 5: the rules' simple meter model disagrees with the solver (a reversed diode with a resistor path beside it; a resistor below the beep threshold). Pinned in `tests/fixtures/counterexamples/l1-naive-meter-disagreements.test.ts`; not fixed in `src/rules`; a Kiro bugfix spec for them is planned, not started (log, "spec virtual-lab, task group 4").
 
 **Tests by origin.** On 2026-11-29 the suite has 1 215 tests in 161 files, all passing. Grouped by the commit that added each test file: 685 tests in files added by Kiro's commits (specs 1 and 2) and 530 in files added by Claude agents' commits. Later edits are counted with the commit that created the file, so a few tests that Claude agents added to Kiro's files count as Kiro's. (Method: `vitest run --reporter=json`, then `git log --diff-filter=A` per file.)
 
 **Not done by anyone yet:** a real board run, any hand check beyond the USB chip, `planBuild`, the drawing and print spec, the AI routes, the MCP server and the Kiro Power.
 
-[CHECK: model names. Several log entries say "a Claude Sonnet agent" where the commit trailer names a different model (for example `5a96c88`, `67de335`, `3a8da5a`, `ac5f85a`). The commit trailers are the more exact record.]
+Model names: for the nine commits listed in section 6 the trailer is not the builder's model; the log's correction entry is the record. The log entry for the breadboard preview (`ac5f85a`) says Sonnet, the director's record says Opus; the correction entry states Opus.

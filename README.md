@@ -22,7 +22,7 @@ People now plan electronics projects by asking an AI chat. The answers look conf
 2. **Rules check.** Every pin is checked against part data and the board profile: voltage levels, currents, boot pins, input-only pins, pull-ups, worst case across resistor and supply tolerances. You get one line ("IGOR found 1 mistake that could damage your board or stop it working, and fixed it") and the details behind a fold.
 3. **Guided build, one wire at a time.** A drawing of two breadboards with the DevKit across them shows the next wire, from which hole to which hole, with USB unplugged.
 4. **Meter gates before power.** After each stage IGOR tells you where to put the red and black probes and what the meter should read. A wrong reading walks you through the likely causes, marks the suspect wire on the drawing, and does not let you plug in until the checks pass.
-5. **Board self-test or Virtual Lab.** With hardware, IGOR firmware on the ESP32 answers over Web Serial and tests its own wiring. Without hardware, a virtual bench gives you a meter, lets you inject a realistic fault, and reads it the way a real meter would.
+5. **Board self-test or Virtual Lab.** With hardware, IGOR firmware on the ESP32 is meant to answer over Web Serial and test its own wiring (written and tested against a fake board, not yet run on a real one).  Without hardware, a virtual bench gives you a meter, lets you inject a realistic fault, and reads it the way a real meter would.
 
 | Check a pasted plan | Guided build ends at "It's alive!" |
 |---|---|
@@ -33,7 +33,7 @@ People now plan electronics projects by asking an AI chat. The answers look conf
 Real and running on the live site:
 
 - **Rules check** (`src/rules`) on any pasted plan, with fixes and "Revision A". Nine example plans in `data/plans/examples/`, eight of them on `/check`.
-- **One guided build: Blink + button.** It is the only plan with a step-by-step guide today. Its guide is a hand-written fixture (`src/render/fixtures/blink-button-guide.ts`) whose pins, resistor and gates come from the real rules check; the planner that will generate guides for any plan is partly built (see below). Other plans get the check and a link to this demo.
+- **One guided build: Blink + button.** It is the only plan with a step-by-step guide today. Its guide is a hand-written fixture (`src/render/fixtures/blink-button-guide.ts`) whose pins, resistor and gates come from the real rules check; the planner that will generate guides for any plan is partly built (see below). The meter readings it expects are calculated, not measured on a real build. Other plans get the check and a link to this demo.
 - **Virtual bench** on that build: meter, probes you can move, "Inject a fault", likely-cause walk-through, and the 30-second judge path (7 taps from the last wire to "It's alive!").
 - **Board link page** (`/connect`): Web Serial connection, a firmware simulator, and "Install IGOR on my board" (esptool-js, with SHA-256 and read-back checks).
 
@@ -41,7 +41,7 @@ Not yet, stated plainly:
 
 - **No part card is verified.** All 14 part cards and the board profile are `trust.level: "imported"`, `verified: false`: drafted from datasheets by AI, with 95 hand checks on the part cards still open for Arun to do with a meter and a vernier.[^cards] The board profile has one hand check done (USB chip read as CP2102). The rules treat every card as unverified, which means more gates, not fewer.
 - **Nothing has run on a real board.** The IGOR firmware (`firmware/`) builds for the ESP32 and passes its native tests against a fake board, and the flasher is tested against a fake loader, but neither has been run against real hardware.[^fw] The breadboard hole positions in the guide are also unchecked on a real pair of breadboards.
-- **Planner:** task groups 1 to 5 of 7 are done (pins, layout, stages, gate placement, fault coverage). `planBuild`, which turns any checked plan into a guide, is task group 6 and not done.[^planner]
+- **Planner:** task groups 1 to 5 of 7 are ticked in `.kiro/specs/planner/tasks.md` (pins, layout, stages, gate placement, fault coverage); groups 6 and 7 are not. `planBuild`, which turns any checked plan into a guide, is group 6 and does not exist, so there are no `/build/<plan>` pages: `/build/preview` (the hand-written Blink + button fixture) is the only build page.[^planner]
 - **Virtual Lab spec:** circuit model, DC solver and meter are in (`src/lab`); fault injection from planner guides, simulated devices and the `/lab` route are not.[^lab]
 - **Drawing and print spec** (`render-guide-print`): written by Kiro, no task started. There is no printable wiring pack yet.
 - **Not started:** the AI routes, IGOR's own MCP server, the Kiro Power and identification trees (specs 7 to 9 in `.kiro/steering/structure.md`).
@@ -79,8 +79,10 @@ All files above are in `tests/property/` unless a path is given. Ten shrunk coun
 - **Kiro wrote every spec** in `.kiro/specs/` (requirements in EARS form, Analyze Requirements, design with correctness properties, task lists), and **fully implemented specs 1 and 2** (`parts-and-schemas`, `rules-and-recipes`): the part loader, schemas, value codec, the whole rules engine, and their property tests. Kiro's property tests found eight real counterexamples in spec 2 (seven bugs in the code, one in a test oracle), each fixed without weakening the property.
 - The first draft of the spec 2 requirements, the steering files, schemas and part data were drafted with Claude before the first Kiro session. Kiro analysed and corrected the spec 2 draft and owns it.
 - **When Kiro credits ran low, Claude agents implemented later specs from Kiro's task lists** (planner groups 1 to 5, Virtual Lab groups 2 to 4 in part) and built the pages, the virtual bench, the board link and the firmware from written briefs. Every one of those is logged as "Built by a Claude ... agent (not Kiro)".
-- **A director model** (Claude) wrote the briefs in `docs/briefs/` and reviewed each result on a clean clone.
-- **Arun** decided, approved every spec phase, answered Kiro's questions, and does all hardware and hand checks.
+- **A Claude Fable director session** wrote the briefs in `docs/briefs/`, assigned the agents and reviewed each result on a clean clone. The agents that wrote code were Claude Sonnet and Claude Opus. Nine early commits carry a `Co-Authored-By: Claude Fable 5.2` trailer that names the director session, not the model that wrote the code; the log's "Correction: commit attribution" lists them. While Arun was away, Claude sessions also operated Kiro's window (pasting briefs, answering Analyze Requirements with the stricter option, approving commands).
+- **Arun** decides, approves spending, and does every hardware and hand check.
+- **Kiro has not yet reviewed any Claude-built code.** Two bugs that a Claude-built solver's property test found in Kiro's naive meter are pinned in `tests/fixtures/counterexamples/` and are planned for a Kiro bug-fix spec once more credits arrive.
+- **Hooks and MCP.** Kiro created two hooks (validate data on save, run tests on save) in the bootstrap. They fired only during the bootstrap and the start of spec 1, then were moved aside (`.kiro/hooks-paused/` on Arun's laptop); none was active for spec 2 or later. The `connect` spec, being specified, restores them in Kiro's current format. Context7 and Playwright are configured in `.kiro/settings/mcp.json` and showed as connected; use not confirmed.
 
 The full record, including what went wrong, is [`docs/kiro-log.md`](docs/kiro-log.md). The Kiro write-up is [`docs/submission/kiro-usage.md`](docs/submission/kiro-usage.md).
 
@@ -111,7 +113,7 @@ Also: `npm run test:property` (property suite only), `npm run firmware:test` (fi
 |---|---|
 | `.kiro/steering/` | Product, tech, structure, electrical safety, parts library, firmware protocol, testing, workflow |
 | `.kiro/specs/` | Five Kiro specs: `parts-and-schemas`, `rules-and-recipes`, `planner`, `render-guide-print`, `virtual-lab` |
-| `.kiro/hooks/`, `.kiro/settings/mcp.json` | Agent hooks; Context7 and Playwright MCP servers |
+| `.kiro/hooks/`, `.kiro/settings/mcp.json` | The two bootstrap hooks (old format, not active since early 28 Nov); Context7 and Playwright MCP servers (configured and connected; use not confirmed) |
 | `app/` | Pages only: `/`, `/check`, `/build/preview`, `/connect` |
 | `src/parts` | Load and validate cards and board profiles; find parts and pins |
 | `src/rules` | Rules check, worst case, fixes, recipes, gate requirements |

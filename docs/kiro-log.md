@@ -414,3 +414,33 @@ Format findings, with page titles, carried into `design.md`:
 - **MCP schema publishing.** Checked via Context7 against the pinned versions (`mcp-handler@2.4.0`, `@modelcontextprotocol/server@2.4.0`): `registerTool`'s `inputSchema`/`outputSchema` accept a raw JSON Schema wrapped with `fromJsonSchema`, which the SDK then publishes natively in `tools/list` and validates `structuredContent` against at call time; `mcp-handler` does no schema work of its own. **Finding:** `mcp-handler@2.4.0`'s actual peer dependency is `@modelcontextprotocol/server@^2.0.0`, not a package literally named `@modelcontextprotocol/sdk`; `tech.md`'s name is treated as referring to this package family and the substitution is flagged for Arun in the implementer's report (Requirement 19.2).
 
 No new Analyze Requirements questions arose during design; the five from the requirements phase stand as recorded. Next: `tasks.md`.
+
+## 2026-11-29 - Correction: commit attribution
+
+Written by a Claude agent (the record-keeper) on the director's facts. History is not rewritten; this entry corrects the record.
+
+**Commit trailers.** Nine commits carry the trailer `Co-Authored-By: Claude Fable 5.2`. They were written by Claude Sonnet or Claude Opus builder agents working under a Claude Fable director session. The trailer came from an early instruction to the agents and names the session, not the model that wrote the code. The real builder of each, from this log's own entries:
+
+| Commit | Work | Builder |
+|---|---|---|
+| `5a96c88` | `/check` page [brief 002b] | Claude Sonnet agent ("brief 002b, plan check page") |
+| `67de335` | variant chooser, problem text, polish [brief page-polish] | Claude Sonnet agent ("page polish for /check") |
+| `3a8da5a` | three part cards, four example plans [brief data] | Claude Sonnet agent ("brief data, wider part library") |
+| `b2cd0a9` | four starter plans on `/check`, data log [brief data] | Claude Sonnet agent (same entry) |
+| `e3e63c8` | loads rule sorts parts by ref [brief data] | Claude Sonnet agent ("bulk-capacitor fix refs depended on part order") |
+| `eb50e5e` | I2C address clash fix is a wire [brief data] | Claude Sonnet agent (post-spec fix entry) |
+| `e7dbdf7` | passive divider into an ADC pin [brief data] | Claude Sonnet agent (post-spec fix entry) |
+| `809bd99` | bulk capacitor nominal to nominal [brief data] | Claude Sonnet agent (post-spec fix entry) |
+| `ac5f85a` | breadboard view and guided-build preview [brief breadboard-view] | Claude Opus agent (see note) |
+
+Note on `ac5f85a`: the log entry "breadboard view, guided-build preview" says "Claude Sonnet agent"; the director's record is that it was an Opus agent. This entry states Opus and leaves the older entry untouched. The log entries for work after these commits name their models as the agents reported them.
+
+**Role of Kiro versus Claude, corrected.** The first entry above ("Kiro writes all code through specs") was the plan on 27 Nov. It was true through specs 1 and 2. Since 29 Nov, Kiro writes every spec and Claude Sonnet and Opus agents implement later specs from Kiro's task lists and build from director briefs, because Kiro credits ran low. Claude sessions also operated Kiro's window while Arun was away (see the operator note in this log). Arun decides, approves spending and does every hardware and hand check. `docs/briefs/README.md` now says this.
+
+**Hooks, corrected.** Kiro created two hooks in the bootstrap on 28 Nov (validate data on save, run tests on save). They fired during the bootstrap and at the start of spec 1; each save opened a new Kiro session asking for approval, so early on 28 Nov the director moved them to `.kiro/hooks-paused/` on the laptop (git still has them under `.kiro/hooks/`, old format). They were not active during spec 2 or later work. The spec 2 closing entry's line "hooks (validate on save, tests on save)" under features used is therefore wrong for spec 2. The `connect` spec restores hooks in Kiro's current format; as of this entry `.kiro/specs/connect/` is not on `main`, so that spec is being specified, not written.
+
+**MCP, corrected.** Context7 and Playwright are configured in `.kiro/settings/mcp.json` and showed as connected in Kiro from 28 Nov. Whether Kiro called either during any session is not known: configured and connected; use not confirmed.
+
+**Reviews.** No review files exist. Reviews of Kiro's work were given to Kiro as director notes pasted into its chat and as follow-up briefs. No Kiro review of Claude-built code has happened. Two bugs that a Claude-built solver's property test found in Kiro's naive meter (pinned in `tests/fixtures/counterexamples/`, entry "spec virtual-lab, task group 4") are held for a Kiro bug-fix spec once more credits arrive: planned, not done.
+
+**Planner status at this entry.** `.kiro/specs/planner/tasks.md`: task groups 1 to 5 ticked, groups 6 and 7 not. `planBuild` does not exist and there are no `/build/<plan>` pages; `/build/preview` is the only build page.

@@ -122,13 +122,13 @@ That is the full 30-second demo: 7 taps from the last wire to "It's alive!".[^3]
 4. Title card with the numbers below. (10 s)
 5. Close on the live site URL and the repo URL. (5 s)
 
-**Voice:** "Kiro wrote every spec first: requirements, a design with correctness properties, a task list. Then it built the rules engine against property tests that run each rule hundreds of times. One found a real bug: a fix that moved a buzzer onto a pin that pulses at boot. Kiro fixed the code, not the test. When my Kiro credits ran low, Claude agents built the rest from Kiro's own task lists, and the log says who built what."
+**Voice:** "Kiro wrote every spec first: requirements, a design with correctness properties, a task list. Then it built the rules engine against property tests that run each rule hundreds of times. One found a real bug: a fix that moved a buzzer onto a pin that pulses at boot. Kiro fixed the code, not the test. When my Kiro credits ran low, Claude agents built the rest from Kiro's own task lists and from briefs, and the log says who built what. Kiro has not reviewed their code yet."
 
 **Title card (exact numbers):**
 - 5 specs written by Kiro: 82 requirements, 77 correctness properties.[^4]
 - 8 real counterexamples found by Kiro's property tests in the rules engine.[^5]
-- Blink + button: 46 wiring mistakes that change the circuit, 46 caught by a meter check before power.[^6]
-- Plant alarm: 95 of 95 caught before power.[^6]
+- Blink + button: 46 wiring mistakes that change the circuit, 46 caught by a meter check before power, in the planner's model, not on a real board.[^6]
+- Plant alarm: 95 of 95 caught before power, in the planner's model.[^6]
 - 1 215 tests passing.[^7]
 
 ---
