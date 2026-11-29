@@ -7,8 +7,7 @@ import { speak } from "../../src/compose";
 import type { Made, MakeResult } from "../../src/compose";
 import type { IGORPlan } from "../../src/parts";
 import type { RuleContext } from "../../src/rules";
-import { plannedBuild } from "../../src/render/planner-guide";
-import type { PlannedBuild } from "../../src/render/planner-guide";
+import { planBuild } from "../../src/planner";
 
 export type MadeView =
   /** No parts yet. */
@@ -16,7 +15,7 @@ export type MadeView =
   /** The plan cannot be made safe or laid out: one plain sentence, and what to change. */
   | { kind: "stuck"; why: string; change: string; made: MakeResult }
   /** A safe plan with its picture. */
-  | { kind: "ready"; made: Made; build: PlannedBuild; line: string; notes: string[]; details: string[] };
+  | { kind: "ready"; made: Made; line: string; notes: string[]; details: string[] };
 
 const plural = (n: number, one: string, many: string): string => `${String(n)} ${n === 1 ? one : many}`;
 
@@ -43,11 +42,11 @@ export function viewOf(made: MakeResult | null, context: RuleContext): MadeView 
   if (unwired !== undefined) {
     return { kind: "stuck", why: unwired.why, change: "Take a part away, or add the part it needs, and IGOR plans again.", made };
   }
-  const built = plannedBuild("plan", made.plan, context);
+  const built = planBuild(made.plan, context);
   if (!built.ok) {
     return {
       kind: "stuck",
-      why: speak(built.sentences[0] ?? "IGOR could not lay this out on a breadboard.", names),
+      why: speak(built.problems[0]?.message ?? "IGOR could not lay this out on a breadboard.", names),
       change: "Take a part away or use fewer parts, and IGOR plans again.",
       made,
     };
@@ -61,7 +60,7 @@ export function viewOf(made: MakeResult | null, context: RuleContext): MadeView 
     ...made.changes.map((c) => speak(c, names)),
     ...made.draft.unwired.filter((u) => !u.blocking).map((u) => u.why),
   ];
-  return { kind: "ready", made, build: built.build, line: fixLine(made), notes, details };
+  return { kind: "ready", made, line: fixLine(made), notes, details };
 }
 
 /** The plan as JSON the build pages read. */

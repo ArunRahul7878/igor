@@ -766,3 +766,12 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - Layout at 390 x 844: the board area is at least half the viewport (`min-h-[50dvh]`), the instruction card is one line (with the hole names when "Show me where" is on) plus Cancel, the longer sentence and the planner's step text are behind "More", the tray is one scrolling row without its heading, "Ready to power?" puts "Plug in USB" and "Close" at the top of the sheet (they were below the check list), the sheet and cards have height caps so the toolbar and the links under it are fully visible above the safe area. A rail hole is said as "the − rail".
 - Hole names: the bench says "hole e19" everywhere (`src/render/workbench/words.ts`, applied to the planner's step text, the check titles and the inspector); the planner's "column 19, row e" is rewritten at display only.
 - Checked in headless Chrome against the production build (screenshots /tmp/shots/b4-*.png).
+
+## 2026-11-29 - maker 2, tasks 1 to 4: /make on one screen, offers that cannot fail later
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- One screen at 390 px: tiles at the top (tap to add, tap the minus to take one away), the sentence IGOR wrote the moment a valid pair exists (changeable under "Change this rule"), "IGOR adds:" from the rules' fixes, and one "Build it" button that opens `/bench/plan`. The result page, the board picture and the second big button are gone.
+- Tiles are marked from the cards and the planner: "not ready: needs measuring" (a breadboard part with no measured footprint in any version), "works with another part" (the card lists no reading and no action, and is not a display; helper parts too), and "can't add: tap to see why" (the rules or the planner refuse the plan with it; one sentence from the rules, with the part named). Which version is offered first is the card's default, else the first that works; when the default is refused the version question opens with the reason beside the refused version.
+- `app/make/verdict.ts` is the one place the maker asks "does this work": `makePlan`, then the planner's `planBuild`. `app/make/use-offers.ts` plans the tiles one at a time between frames. No text or logic names a part.
+- New property test `tests/property/make-offers.property.test.ts` (500 runs each): whatever the maker lets you add gives a plan the rules accept and the planner sets out; any rule or display line it offers keeps that true; everything else is marked with a reason.

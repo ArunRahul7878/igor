@@ -123,3 +123,17 @@ export function setShow(c: Choices, show: ShowChoice | null, target: string): Ch
 export function optionsFor(c: Choices, library: Library): BehaviourOptions {
   return behaviourOptions(c.parts, library);
 }
+
+/**
+ * The starting sentence: the first idea the parts allow, added the moment the parts can say one
+ * (a sensor and something to act on, or a display and something to show). Does nothing when the person
+ * already has a rule or a display line.
+ */
+export function withDefaults(c: Choices, library: Library): Choices {
+  if (c.rules.length > 0 || c.shows.length > 0) return c;
+  const idea = behaviourOptions(c.parts, library).ideas[0];
+  if (idea === undefined) return c;
+  if (idea.rule !== undefined) return { ...c, rules: [{ ...idea.rule, id: "r1" }] };
+  if (idea.show !== undefined) return { ...c, shows: [{ ...idea.show, id: "s1" }] };
+  return c;
+}

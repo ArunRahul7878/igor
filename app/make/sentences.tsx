@@ -118,7 +118,9 @@ function RuleCard({ rule, index, opts, onChange, onRemove }: { rule: RuleChoice;
         <button type="button" onClick={onRemove} aria-label={`Remove rule ${String(index + 1)}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-[#3a443f] text-lg text-[#c9c5b9]">×</button>
       </div>
 
-      <div className="mt-3 grid gap-3">
+      <details className="group mt-1">
+      <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-semibold text-[#c9c5b9] underline underline-offset-4">Change this rule</summary>
+      <div className="mt-2 grid gap-3">
         <div className="grid gap-2">
           <label htmlFor={`${id}-reading`} className={label}>When</label>
           <select
@@ -183,6 +185,7 @@ function RuleCard({ rule, index, opts, onChange, onRemove }: { rule: RuleChoice;
           )}
         </div>
       </div>
+      </details>
     </li>
   );
 }
@@ -238,7 +241,7 @@ export function Sentences({ choices, opts, onChange }: { choices: Choices; opts:
       )}
       {ideas.length > 0 && (
         <div>
-          <p className={label}>Ideas for what you have</p>
+          <p className={label}>Another idea</p>
           <ul className="mt-1.5 grid gap-2">
             {ideas.map((i) => (
               <li key={i.id}>

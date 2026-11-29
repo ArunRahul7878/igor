@@ -17,7 +17,7 @@ export default function PartPicture({ library, board, part, variant, label }: { 
     [board, part, variant],
   );
   return (
-    <div role="img" aria-label={label} className="w-full overflow-hidden rounded-lg">
+    <div role="img" aria-label={label} className="w-full overflow-hidden rounded-lg [&_svg]:scale-[0.72]">
       <PartCloseup library={library} plan={plan} ref_="X1" title={label} />
     </div>
   );
