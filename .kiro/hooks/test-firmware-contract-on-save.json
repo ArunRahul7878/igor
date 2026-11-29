@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "test-firmware-contract-on-save",
+      "description": "When a contract, bridge or firmware file is saved, run the contract tests and the firmware test.",
+      "trigger": "PostFileSave",
+      "matcher": "^(docs[\\\\/]contracts[\\\\/]|src[\\\\/]bridge[\\\\/]|firmware[\\\\/])",
+      "action": {
+        "type": "command",
+        "command": "npx vitest run tests/contract && npm run firmware:test"
+      }
+    }
+  ]
+}

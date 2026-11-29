@@ -1,0 +1,7 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "igor": { "url": "https://igor-arun-rahuls-projects.vercel.app/api/mcp" },
+    "igor-stdio": { "command": "npx", "args": ["-y", "tsx", "scripts/mcp-stdio.ts"] }
+  }
+}

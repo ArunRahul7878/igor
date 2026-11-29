@@ -1,0 +1,8 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "breadboard-verified",
+  "version": "1.0.0",
+  "description": "Check an AI-written wiring plan against real part data before you build it, then build in verified stages with IGOR.",
+  "author": { "name": "Nozzle & Vernier" },
+  "keywords": ["breadboard", "wiring", "esp32", "circuit", "hardware", "igor", "sensor", "electronics"]
+}

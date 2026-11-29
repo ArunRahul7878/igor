@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "validate-data-on-save",
+      "description": "When a data file is saved, check every data file against its schema.",
+      "trigger": "PostFileSave",
+      "matcher": "^data[\\\\/].*\\.json$",
+      "action": {
+        "type": "command",
+        "command": "npm run validate:data"
+      }
+    }
+  ]
+}

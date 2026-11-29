@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "igor-pin-sync",
+      "description": "Call pin_sync_check whenever a firmware source file or the IGOR plan is saved.",
+      "trigger": "PostFileSave",
+      "matcher": "(\\.ino$|\\.h$|\\.cpp$|\\.py$|hardware[\\\\/]igor-plan\\.json$)",
+      "action": {
+        "type": "agent",
+        "prompt": "A file with firmware pin constants, or hardware/igor-plan.json, was just saved. Call the igor MCP tool pin_sync_check with the saved file's text (or hardware/igor-plan.json's contents as the plan) before any further edit to this file. If it reports a mismatch, state each mismatch as a blocker, stop work on the file, and wait for the person to acknowledge or override the blocker; do not resume on your own even if a later save removes the mismatch."
+      }
+    }
+  ]
+}
