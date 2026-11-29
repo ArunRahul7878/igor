@@ -39,3 +39,5 @@ export { judgeStep, PASS_KEYS, inUnit } from "./judge";
 export type { Verdict, StepAnswers } from "./judge";
 export { causesOf } from "./causes";
 export type { Cause } from "./causes";
+export { runStageCheck } from "./stage-runner";
+export type { StageCheckEnv, StageCheckResult, StepResult, StepStatus, PersonPrompt, PersonAnswer } from "./stage-runner";

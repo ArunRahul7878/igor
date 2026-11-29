@@ -119,8 +119,8 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - Commit: `feat(bridge): stage check steps, judging and causes [spec firmware-and-bridge task 3]`. Push.
     - _Requirements: 26.7_
 
-- [ ] 4. Stage runner
-  - [ ] 4.1 Implement `runStageCheck`
+- [x] 4. Stage runner
+  - [x] 4.1 Implement `runStageCheck`
     - Files: `src/bridge/stage-runner.ts`, `src/bridge/stage-runner.test.ts`.
     - Signatures: `export interface StageCheckEnv { gateStatus(gateId: string): "passed"|"failed"|"skipped"|"none"; unpoweredGateIds: readonly string[]; askPerson(prompt: PersonPrompt): Promise<PersonAnswer>; manifest: FirmwareManifest; cancelled(): boolean }`; `export type StepStatus = "passed"|"failed"|"skipped"|"blocked"|"cancelled"|"link_lost"`; `export interface StageCheckResult { steps: StepResult[]; done: boolean; ended: "complete"|"failed"|"cancelled"|"link_lost"|"blocked" }`; `export function runStageCheck(api: CommandApi, steps: readonly StageCheckStep[], env: StageCheckEnv): Promise<StageCheckResult>`.
     - Before any call, every id in `env.unpoweredGateIds` must be `passed`; otherwise return `blocked` with zero calls, `hello` included.
@@ -131,19 +131,19 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
     - On full success `done: true`. The runner never writes a hand check, card or profile.
     - Unit tests: precondition blocked with zero calls; `proto` mismatch; echo differs by one pin; brownout; skipped protected gate; `needs_user` both ways; cancel inside a command; link drop; timeouts follow maximum + 1 000 ms.
     - _Requirements: 9.1-9.14, 11.1, 11.3, 11.7, 15.4_
-  - [ ] 4.2 Write property test F1
+  - [x] 4.2 Write property test F1
     - File: `tests/property/f1-gate-before-power.property.test.ts`.
     - **Property 2 (F1): Gate before power.** Oracle: a recording `CommandApi` and an independent walk of `stage.steps` and `guide.gates[].phase`; zero calls unless every unpowered gate is `passed`; any `failed`, `skipped` or `none` gives zero calls.
     - **Validates: Requirements 9.2, 19.1, 19.2, 19.3, 19.4**
-  - [ ] 4.3 Write property test F2
+  - [x] 4.3 Write property test F2
     - File: `tests/property/f2-safe-state.property.test.ts`.
     - **Property 3 (F2): Safe state.** Oracle: `SimFirmware.unsafePins` after each step, never the step result; random cancel point; expected `cancel` then `release_all` then `cancelled` or `link_lost`.
     - **Validates: Requirements 9.9, 9.12, 9.13, 9.14, 10.6, 20.1, 20.2, 20.3, 20.4**
-  - [ ] 4.4 Write property test F5
+  - [x] 4.4 Write property test F5
     - File: `tests/property/f5-honest-failure.property.test.ts`.
     - **Property 6 (F5): Honest failure.** Oracle: the guide's gates and their `fault_signature`; every failing step has at least one cause; a unique marker in `err.msg` never appears in any returned sentence; covers the `err.code` values a self-test can raise.
     - **Validates: Requirements 11.1, 11.3, 11.4, 23.1, 23.2, 23.3, 23.4**
-  - [ ] 4.5 Log and commit group 4
+  - [x] 4.5 Log and commit group 4
     - Append the group 4 entry to `docs/kiro-log.md`.
     - Commit: `feat(bridge): run a stage check on any command api [spec firmware-and-bridge task 4]`. Push.
     - _Requirements: 26.7_
