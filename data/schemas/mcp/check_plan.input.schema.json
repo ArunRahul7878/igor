@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/check_plan.input.schema.json",
+  "title": "check_plan input",
+  "description": "An IGOR plan. IGOR checks it with the same rules as the web app.",
+  "type": "object",
+  "properties": {
+    "plan": {
+      "$ref": "../igor-plan.schema.json"
+    }
+  },
+  "required": [
+    "plan"
+  ],
+  "additionalProperties": false
+}

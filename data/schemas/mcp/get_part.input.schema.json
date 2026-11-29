@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/get_part.input.schema.json",
+  "title": "get_part input",
+  "description": "A part card id.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "id"
+  ],
+  "additionalProperties": false
+}

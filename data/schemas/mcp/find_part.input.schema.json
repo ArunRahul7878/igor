@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/find_part.input.schema.json",
+  "title": "find_part input",
+  "description": "Part name, alias, marking or id, for example HC-SR04.",
+  "type": "object",
+  "properties": {
+    "query": {
+      "type": "string",
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "query"
+  ],
+  "additionalProperties": false
+}

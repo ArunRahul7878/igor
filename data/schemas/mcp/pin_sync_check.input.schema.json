@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/pin_sync_check.input.schema.json",
+  "title": "pin_sync_check input",
+  "description": "An IGOR plan and either firmware source text (Arduino C++ or Python) or a run config. Pin constants are compared with the GPIO numbers the plan assigns.",
+  "type": "object",
+  "properties": {
+    "plan": {
+      "$ref": "../igor-plan.schema.json"
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 60000
+    },
+    "kind": {
+      "enum": [
+        "arduino",
+        "python"
+      ]
+    },
+    "run_config": {
+      "type": "object"
+    },
+    "board": {
+      "type": "string",
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "plan"
+  ],
+  "additionalProperties": false,
+  "oneOf": [
+    {
+      "required": [
+        "source"
+      ],
+      "not": {
+        "required": [
+          "run_config"
+        ]
+      }
+    },
+    {
+      "required": [
+        "run_config"
+      ],
+      "not": {
+        "required": [
+          "source"
+        ]
+      }
+    }
+  ]
+}

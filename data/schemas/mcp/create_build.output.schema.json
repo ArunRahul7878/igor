@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/create_build.output.schema.json",
+  "title": "create_build output",
+  "type": "object",
+  "properties": {
+    "igor_version": {
+      "type": "string"
+    },
+    "data_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "unverified": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/unverifiedEntry"
+      }
+    },
+    "result": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "guide": {
+              "$ref": "../build-guide.schema.json"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "guide"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "buildable": {
+              "const": false
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "$ref": "common.schema.json#/$defs/problem"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "buildable",
+            "problems"
+          ]
+        },
+        {
+          "$ref": "common.schema.json#/$defs/refusal"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/schemaErrorResult"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/errorResult"
+        }
+      ]
+    }
+  },
+  "required": [
+    "igor_version",
+    "data_hash",
+    "unverified",
+    "result"
+  ],
+  "additionalProperties": false
+}

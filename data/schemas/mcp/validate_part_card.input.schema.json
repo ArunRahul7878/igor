@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/validate_part_card.input.schema.json",
+  "title": "validate_part_card input",
+  "description": "A draft part card, any JSON. It is checked and thrown away; it is never stored and never trusted.",
+  "type": "object",
+  "properties": {
+    "card": {}
+  },
+  "required": [
+    "card"
+  ],
+  "additionalProperties": false
+}

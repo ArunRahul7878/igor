@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/create_build.input.schema.json",
+  "title": "create_build input",
+  "description": "An IGOR plan with no blocker.",
+  "type": "object",
+  "properties": {
+    "plan": {
+      "$ref": "../igor-plan.schema.json"
+    }
+  },
+  "required": [
+    "plan"
+  ],
+  "additionalProperties": false
+}

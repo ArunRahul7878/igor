@@ -1,1 +1,19 @@
-export {};
+/**
+ * Public entry point of src/connect (spec 8). Pure: no I/O, no clock, no AI.
+ * Imports only the public entries of src/parts, src/rules and src/planner.
+ */
+export { dataHash, envelope, sortUnverified } from "./envelope";
+export type { ConnectContext, ResultEnvelope, UnverifiedEntry } from "./envelope";
+export {
+  deepEqualJson,
+  isVerifiedCard,
+  unverifiedForCards,
+  unverifiedForInput,
+  unverifiedForPlan,
+} from "./unverified";
+export { errorResult, refusalResult, schemaErrorResult } from "./results";
+export type { ErrorResult, RefusalResult, SchemaErrorResult } from "./results";
+export { compileToolSchemas, validateInput } from "./validate-input";
+export type { InputCheck, SchemaIssue, ToolValidators } from "./validate-input";
+export { TOOL_NAMES, publishedSchema, toolSchemas } from "./schema-docs";
+export type { ToolName } from "./schema-docs";

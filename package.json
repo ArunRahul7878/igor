@@ -16,12 +16,16 @@
     "guide:print": "tsx scripts/guide-print.ts",
     "firmware:pins": "tsx scripts/gen-firmware-pins.ts",
     "firmware:test": "bash scripts/firmware-test.sh",
-    "firmware:build": "tsx scripts/firmware-build.ts"
+    "firmware:build": "tsx scripts/firmware-build.ts",
+    "mcp:stdio": "tsx scripts/mcp-stdio.ts",
+    "generate:prompt": "tsx scripts/gen-igor-prompt.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
     "ajv": "8.20.0",
     "ajv-formats": "3.0.1",
     "esptool-js": "0.7.1",
+    "mcp-handler": "2.4.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"

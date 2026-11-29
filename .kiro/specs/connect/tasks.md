@@ -17,7 +17,7 @@ Conventions that apply to every task:
 ## Tasks
 
 - [ ] 1. Foundation: dependencies, envelope, tool schemas, input validator
-  - [ ] 1.1 Add dependencies and scripts
+  - [x] 1.1 Add dependencies and scripts
     - Files: `package.json`, lockfile.
     - Before editing, check the current APIs of `mcp-handler` and the MCP server package through Context7, and read the route handler guide in `node_modules/next/dist/docs/` (`AGENTS.md`).
     - Pin `mcp-handler` and the MCP server package with exact versions (no `^` or `~`). The design pins `mcp-handler@2.4.0` and `@modelcontextprotocol/server@2.4.0` because `mcp-handler` needs the latter as a peer, while Requirement 19.1 and `tech.md` name `@modelcontextprotocol/sdk`. Install what `mcp-handler` actually needs, and state the mismatch and the reason for each dependency in the implementer's report. Add no other dependency (Requirement 19.4). `ajv` is already present and is reused.
@@ -25,14 +25,14 @@ Conventions that apply to every task:
     - Test: a unit test in `src/connect/package-pins.test.ts` reads `package.json` and asserts both MCP packages have exact version strings and that `mcp:stdio`, `generate:prompt`, `validate:data`, `test:property` and `firmware:test` exist.
     - _Requirements: 13.3, 14.7, 17.7, 19.1, 19.2, 19.3, 19.4, 19.5_
 
-  - [ ] 1.2 Implement the result envelope, data hash and unverified helpers
+  - [x] 1.2 Implement the result envelope, data hash and unverified helpers
     - Files: `src/connect/envelope.ts`, `src/connect/unverified.ts`, `src/connect/index.ts` (keep as the public entry point and export from it), `src/connect/envelope.test.ts`, `src/connect/unverified.test.ts`.
     - Exports: `interface UnverifiedEntry { ref?: string; id?: string; fact: string }`; `interface ResultEnvelope<T> { igor_version: string; data_hash: string; unverified: UnverifiedEntry[]; result: T }`; `dataHash(library: Library): Promise<string>` or a synchronous pure SHA-256 if the design's Web Crypto call cannot be synchronous (choose one, document it in a comment, and keep handlers synchronous per the design: if hashing must be async, compute it once in the transport and pass it in with `igorVersion` as a `ConnectContext { igorVersion: string; dataHash: string }`); `envelope<T>(ctx, unverified, result): ResultEnvelope<T>` with exactly the four keys; `unverifiedForCards(lib, ids): UnverifiedEntry[]`, `unverifiedForPlan(lib, plan): UnverifiedEntry[]`, `unverifiedForInput(lib, card): UnverifiedEntry[]` (lists a card unless a card with the same id in `data/` is verified and the input is deep-equal to it). All lists sorted by a stable key (`id`/`ref` ascending).
     - `dataHash` uses `serializeDocument` from `src/parts` for every document, in the order parts, boards, recipes, each sorted by id (assumption A1). No `fs`, no `process`.
     - Tests: envelope has exactly four keys; same library gives the same hash; changing one field of one card changes it; field order in a document does not; unverified entries cover unverified cards, unverified plan refs and a draft input; a deep-equal verified input is not listed.
     - _Requirements: 1.3, 1.9, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 10.5_
 
-  - [ ] 1.3 Write the tool input and output JSON Schemas and extend `validate:data`
+  - [x] 1.3 Write the tool input and output JSON Schemas and extend `validate:data`
     - Files: `data/schemas/mcp/common.schema.json` (`$defs`: `unverifiedEntry`, `problem`, `refusal`, `schemaErrorResult`, `errorResult`, `pinMismatch`, `schemaIssue`, `integrityIssue`), and for each of `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`: `data/schemas/mcp/<tool>.input.schema.json` and `<tool>.output.schema.json`. Edit `scripts/validate-data.ts`. Test: `src/connect/schemas-meta.test.ts`.
     - Use the shapes in the design's schema table. Each output schema's root requires `igor_version`, `data_hash`, `unverified`, `result` and allows the refusal, schema-error and error forms of `result` (`kind: "refusal" | "schema_error" | "error"`). Reuse `igor-plan`, `part-card`, `board-profile`, `build-guide` and `common` schemas by `$ref`. `problem` mirrors the `Problem` interface in `src/rules` field for field.
     - Refusal has no fix id and no workaround field. `validate_part_card` output has no card object and no `verified` property.
@@ -40,13 +40,13 @@ Conventions that apply to every task:
     - Tests: every MCP schema compiles with the 2020-12 Ajv build and `$ref`s resolve; `npm run validate:data` fails on a deliberately broken temp copy (use a temp directory, not the real data); no schema file exists for a deferred tool.
     - _Requirements: 3.1, 3.2, 3.3, 3.9, 6.7, 7.2, 7.6, 11.2, 18.1, 18.2, 18.3_
 
-  - [ ] 1.4 Implement the shared input validator and error-result builders
+  - [x] 1.4 Implement the shared input validator and error-result builders
     - Files: `src/connect/validate-input.ts`, `src/connect/results.ts`, `src/connect/validate-input.test.ts`.
     - Exports: `compileToolSchemas(): ToolValidators` (Ajv 2020 with `ajv-formats`, schemas imported statically); `validateInput(tool: ToolName, input: unknown): { ok: true; value: unknown } | { ok: false; issues: SchemaIssue[] }` (never throws, issues sorted by path then message); `schemaErrorResult(ctx, issues)`, `errorResult(ctx, reason)`, `refusalResult(ctx, reason, item)` returning full envelopes.
     - Tests: `null`, arrays, nested objects, huge strings and a cyclic-free deep object give a schema-error result and no throw; issue ordering is stable; refusal result has no `fix`/`fix_ids` key.
     - _Requirements: 3.5, 11.2, 11.3, 7.7_
 
-  - [ ] 1.5 Append the `docs/kiro-log.md` entry for group 1
+  - [x] 1.5 Append the `docs/kiro-log.md` entry for group 1
     - File: `docs/kiro-log.md`. Record the dependency-name mismatch (`@modelcontextprotocol/server` vs `sdk`) and the Context7 findings.
     - _Requirements: 19.2, 19.3_
 

@@ -8,6 +8,7 @@
  *
  * Build tooling only. Not part of the app and not imported from src/.
  */
+import Ajv2020 from "ajv/dist/2020";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import {
@@ -81,6 +82,32 @@ function loadSchemas(schemaDir: string): SchemaSources {
   };
 }
 
+/**
+ * Checks every file in <schemaDir>/mcp against the JSON Schema 2020-12 meta-schema
+ * (spec connect, Requirement 3.3). Returns one issue per failing keyword.
+ */
+export function checkMcpSchemas(mcpDir: string): { checked: number; issues: SchemaIssue[] } {
+  const ajv = new Ajv2020({ strict: false });
+  const issues: SchemaIssue[] = [];
+  const files = listJson(mcpDir);
+  for (const file of files) {
+    const name = basename(file);
+    let schema: unknown;
+    try {
+      schema = readJson(file);
+    } catch (err) {
+      issues.push({ file: name, path: "/", keyword: "json-parse", message: `not valid JSON: ${(err as Error).message}` });
+      continue;
+    }
+    if (typeof schema !== "object" || schema === null || !ajv.validateSchema(schema)) {
+      for (const e of ajv.errors ?? [{ instancePath: "", keyword: "type", message: "a schema must be an object" }]) {
+        issues.push({ file: name, path: e.instancePath === "" ? "/" : e.instancePath, keyword: e.keyword, message: e.message ?? "invalid" });
+      }
+    }
+  }
+  return { checked: files.length, issues };
+}
+
 export function validateData(options: ValidateDataOptions): ValidateDataResult {
   const log = options.log ?? ((line: string) => console.log(line));
   const dataDir = resolve(options.dataDir);
@@ -132,7 +159,8 @@ export function validateData(options: ValidateDataOptions): ValidateDataResult {
     planIssues.push(...validateDocument(validator, "igor-plan", doc.fileName, doc.json).issues);
   }
 
-  const schemaIssues = sortSchemaIssues([...readIssues, ...result.schemaIssues, ...planIssues]);
+  const mcp = checkMcpSchemas(join(schemaDir, "mcp"));
+  const schemaIssues = sortSchemaIssues([...readIssues, ...result.schemaIssues, ...planIssues, ...mcp.issues]);
   const integrityIssues = result.integrityIssues;
 
   for (const i of schemaIssues) {
@@ -161,7 +189,7 @@ export function validateData(options: ValidateDataOptions): ValidateDataResult {
     warnings +
     recipeIssues.length +
     recipeTestFailures.length;
-  log(`\n${filesChecked} files checked, ${errors} errors, ${warnings} warnings`);
+  log(`\n${filesChecked} files checked, ${errors} errors, ${warnings} warnings (${mcp.checked} MCP schemas checked against 2020-12)`);
 
   return {
     exitCode: errors === 0 && filesChecked > 0 ? 0 : 1,

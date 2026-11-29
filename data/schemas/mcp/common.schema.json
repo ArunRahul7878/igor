@@ -1,0 +1,383 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/common.schema.json",
+  "title": "IGOR MCP common definitions",
+  "description": "Shared result shapes of the IGOR MCP tools. Every tool result is wrapped in the same envelope: igor_version, data_hash, unverified, result.",
+  "$defs": {
+    "unverifiedEntry": {
+      "description": "One thing in the result that no person has verified. Names a plan ref or a card id, and says in plain words what is unverified.",
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "fact": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "fact"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "ref"
+          ]
+        },
+        {
+          "required": [
+            "id"
+          ]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "patchOp": {
+      "description": "One edit that a fix makes to a plan, exactly as the rules module defines it.",
+      "type": "object",
+      "properties": {
+        "op": {
+          "enum": [
+            "move-end",
+            "add-part",
+            "add-connection",
+            "remove-connection",
+            "set-variant",
+            "set-value",
+            "set-param"
+          ]
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "additionalProperties": true
+    },
+    "fix": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/patchOp"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "summary",
+        "ops"
+      ],
+      "additionalProperties": false
+    },
+    "problem": {
+      "description": "One finding, field for field as the rules module returns it. Problem codes are stable API.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "severity": {
+          "enum": [
+            "blocker",
+            "warning",
+            "info"
+          ]
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "endpoints": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "fix": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/fix"
+            }
+          ]
+        },
+        "dataFrom": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "ask": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string"
+            },
+            "options": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "sets": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "question",
+            "options",
+            "sets"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "severity",
+        "refs",
+        "endpoints",
+        "message",
+        "reason",
+        "rule",
+        "fix"
+      ],
+      "additionalProperties": false
+    },
+    "constraint": {
+      "description": "A worst-case margin as the rules module reports it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "safety",
+            "function"
+          ]
+        },
+        "ref": {
+          "type": "string"
+        },
+        "worst": {
+          "type": "number"
+        },
+        "limit": {
+          "type": "number"
+        },
+        "margin": {
+          "type": "number"
+        },
+        "corner": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "worst",
+        "limit",
+        "margin",
+        "corner"
+      ],
+      "additionalProperties": false
+    },
+    "refusal": {
+      "description": "IGOR refuses this project. The reason is given and nothing else: no fix, no workaround, no alternative wiring.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "refusal"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "item": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "reason",
+        "item",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "schemaIssue": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "schemaErrorResult": {
+      "description": "The tool input did not match the published input schema.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "schema_error"
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/schemaIssue"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "issues"
+      ],
+      "additionalProperties": false
+    },
+    "errorResult": {
+      "description": "The call was aborted. One plain sentence says why. No normal result field is present.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "error"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "kind",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "cardSchemaIssue": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "cardIntegrityIssue": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "error",
+            "warning"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "code",
+        "message",
+        "severity"
+      ],
+      "additionalProperties": false
+    },
+    "pinMismatch": {
+      "description": "A pin constant that disagrees with the plan. Always a blocker.",
+      "type": "object",
+      "properties": {
+        "pin": {
+          "type": "string",
+          "description": "The plan signal, <ref>.<part pin>, for example U1.Echo."
+        },
+        "source_value": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The pin number in the source or run config. null when the constant is missing or not readable as a number."
+        },
+        "plan_value": {
+          "type": "integer",
+          "description": "The GPIO number the plan assigns."
+        },
+        "constant_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "severity": {
+          "const": "blocker"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "pin",
+        "source_value",
+        "plan_value",
+        "constant_name",
+        "severity",
+        "message"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

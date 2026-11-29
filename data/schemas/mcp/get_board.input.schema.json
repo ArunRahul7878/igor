@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/get_board.input.schema.json",
+  "title": "get_board input",
+  "description": "A board profile id. Leave out for the default board.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "maxLength": 200
+    }
+  },
+  "required": [],
+  "additionalProperties": false
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/apply_fixes.input.schema.json",
+  "title": "apply_fixes input",
+  "description": "An IGOR plan and, optionally, the fix ids to apply. Without fix ids every fix the rules offer is applied.",
+  "type": "object",
+  "properties": {
+    "plan": {
+      "$ref": "../igor-plan.schema.json"
+    },
+    "fix_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 100
+    }
+  },
+  "required": [
+    "plan"
+  ],
+  "additionalProperties": false
+}
