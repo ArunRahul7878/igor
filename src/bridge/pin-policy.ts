@@ -24,6 +24,8 @@ export interface PinPolicy {
   readonly boardId: string;
   classOf(gpio: number): PinClass;
   hasAdc(gpio: number): boolean;
+  /** True when the pin has internal pull-up and pull-down (never on input-only pins). */
+  hasInternalPull(gpio: number): boolean;
   /** GPIOs that appear on the headers. */
   readonly headerGpios: ReadonlySet<number>;
   /** Every GPIO number in the given class, ascending. */
@@ -34,6 +36,7 @@ export function buildPinPolicy(profile: PolicyProfileLike): PinPolicy {
   const header = new Set<number>();
   const classes = new Map<number, PinClass>();
   const adc = new Set<number>();
+  const pull = new Set<number>();
   const flash = new Set(profile.mcu.flash_gpio);
   for (const p of profile.pins) {
     if (p.gpio === null) continue;
@@ -44,6 +47,7 @@ export function buildPinPolicy(profile: PolicyProfileLike): PinPolicy {
     else if (p.strapping !== null && p.strapping !== undefined) cls = "strapping";
     classes.set(p.gpio, cls);
     if (p.adc !== null && p.adc !== undefined) adc.add(p.gpio);
+    if (p.internal_pull === true && p.input_only !== true) pull.add(p.gpio);
   }
   for (const g of flash) classes.set(g, "forbidden");
   return {
@@ -55,6 +59,7 @@ export function buildPinPolicy(profile: PolicyProfileLike): PinPolicy {
       return classes.get(gpio) ?? "forbidden";
     },
     hasAdc: (gpio) => adc.has(gpio) && classes.get(gpio) !== "forbidden",
+    hasInternalPull: (gpio) => pull.has(gpio) && classes.get(gpio) !== "forbidden",
     list(cls) {
       return [...classes.entries()].filter(([, c]) => c === cls).map(([g]) => g).sort((a, b) => a - b);
     },

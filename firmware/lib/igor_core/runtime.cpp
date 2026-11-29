@@ -335,6 +335,18 @@ bool Runtime::sampleDevice(size_t i, bool runMode) {
           if (h.i2cTransfer(a, w, 2, nullptr, 0) != 0) return false;
         }
         for (uint32_t ms = 0; ms < d.initDelayMs; ms += 10) h.delayUs(10000);
+        if (d.hasId) {  // C-01: the chip must say who it is before any reading is trusted
+          uint8_t reg = d.idReg, v = 0;
+          s.wrongId = false;
+          if (h.i2cTransfer(a, &reg, 1, &v, 1) != 0) return false;
+          bool match = false;
+          for (uint8_t e : d.idExpect) match = match || e == v;
+          if (!match) {
+            s.wrongId = true;
+            return false;
+          }
+        }
+        s.wrongId = false;
         s.ready = true;
       }
       if (d.reads.empty() && h.i2cProbe(a) != 0) {
@@ -388,7 +400,7 @@ void Runtime::sampleAll(bool runMode) {
         ev["evt"] = "fault";
         ev["t_ms"] = c_.hal().millis();
         ev["ref"] = cfg_.devices[i].ref;
-        ev["code"] = "E_DEVICE_SILENT";
+        ev["code"] = s.wrongId ? "E_DEVICE_ID" : "E_DEVICE_SILENT";
         c_.send(ev);
       }
     } else {

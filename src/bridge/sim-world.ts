@@ -63,10 +63,12 @@ export interface SimWorld {
   brownoutOnServo: boolean;
   /** Run-mode device refs that stop answering. */
   silentDevices: string[];
+  /** Peak-to-peak noise added to each ADC sample, in mV. Default 6. */
+  adcNoiseMv: number;
 }
 
 export function emptyWorld(): SimWorld {
-  return { ties: {}, shorts: [], i2c: null, hx711: null, echo: null, brownoutOnServo: false, silentDevices: [] };
+  return { ties: {}, shorts: [], i2c: null, hx711: null, echo: null, brownoutOnServo: false, silentDevices: [], adcNoiseMv: 6 };
 }
 
 // ---------------------------------------------------------------------------

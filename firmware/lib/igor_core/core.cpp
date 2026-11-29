@@ -583,8 +583,11 @@ void cmdHello(Core& c, JsonObjectConst, Reply& r) {
   if (c.hasConfig()) {
     JsonObject cfg = o["config"].to<JsonObject>();
     cfg["plan_hash"] = c.store().config().planHash;
-    cfg["rev"] = c.store().config().rev;
-    cfg["title"] = c.store().config().title;
+    // B-12: an absent rev or title is null, not an empty string.
+    if (c.store().config().rev.empty()) cfg["rev"] = nullptr;
+    else cfg["rev"] = c.store().config().rev;
+    if (c.store().config().title.empty()) cfg["title"] = nullptr;
+    else cfg["title"] = c.store().config().title;
   } else {
     o["config"] = nullptr;
   }

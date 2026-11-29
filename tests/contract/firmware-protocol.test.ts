@@ -322,28 +322,43 @@ describe("CT-10 safe state after every command", () => {
 });
 
 describe("CT-11 ten seconds of host silence releases held pins", () => {
+  // Clarifications to v1, C-05: oled_pattern releases SDA and SCL at once; a display-off timer
+  // (hold_ms > 0) is the only hold longer than 5 s, and it counts as held for this rule.
   it("sends a released event with reason host_silent", async () => {
     const { api, client, sim, timers } = await rig();
     const events: BoardEvent[] = [];
     client.on((e) => events.push(e));
     const r = await api.oled_pattern({ sda: 21, scl: 22, addresses: ["0x3c"], hold_ms: 60000 });
-    expect(r).toMatchObject({ ok: true, res: { address: "0x3c" } });
-    expect(sim.unsafePins).toEqual([21, 22]);
-    timers.advance(9999);
-    expect(sim.unsafePins).toEqual([21, 22]);
-    timers.advance(1);
+    expect(r).toMatchObject({ ok: true, res: { address: "0x3c", drawn: true } });
     expect(sim.unsafePins).toEqual([]);
+    timers.advance(9999);
+    expect(events.filter((e) => e.evt === "released")).toEqual([]);
+    timers.advance(1);
     expect(events.filter((e) => e.evt === "released")).toEqual([{ evt: "released", reason: "host_silent" }]);
+    expect(sim.unsafePins).toEqual([]);
+    // the timer is gone: no display-off at 60 s, the picture simply stays
+    timers.advance(60000);
+    expect(sim.observed.oled).not.toBeNull();
   });
   it("any line from the host restarts the 10 s", async () => {
-    const { api, sim, timers } = await rig();
-    await api.oled_pattern({ sda: 21, scl: 22, addresses: ["0x3c"], hold_ms: 0 });
+    const { api, client, timers } = await rig();
+    const events: BoardEvent[] = [];
+    client.on((e) => events.push(e));
+    await api.oled_pattern({ sda: 21, scl: 22, addresses: ["0x3c"], hold_ms: 60000 });
     timers.advance(9000);
     await api.ping({});
     timers.advance(9000);
-    expect(sim.unsafePins).toEqual([21, 22]);
+    expect(events.filter((e) => e.evt === "released")).toEqual([]);
     timers.advance(1000);
-    expect(sim.unsafePins).toEqual([]);
+    expect(events.filter((e) => e.evt === "released")).toEqual([{ evt: "released", reason: "host_silent" }]);
+  });
+  it("with nothing held, silence sends nothing (hold_ms 0 sets no timer)", async () => {
+    const { api, client, timers } = await rig();
+    const events: BoardEvent[] = [];
+    client.on((e) => events.push(e));
+    await api.oled_pattern({ sda: 21, scl: 22, addresses: ["0x3c"], hold_ms: 0 });
+    timers.advance(30000);
+    expect(events.filter((e) => e.evt === "released")).toEqual([]);
   });
 });
 
@@ -470,7 +485,8 @@ describe("CT-15 config_set is all or nothing", () => {
       if (!r.ok && r.kind === "error") expect(r.err.detail).toHaveProperty("path");
     }
     const got = await api.config_get({});
-    expect(got.ok && got.res.config).toEqual(VALID_CONFIG);
+    // C-02: the stored config's identity, not its body.
+    expect(got.ok && got.res.config).toEqual({ plan_hash: "sha256:abc", rev: "A", title: "Plant alarm", sample_ms: 1000, bytes: Buffer.byteLength(JSON.stringify(VALID_CONFIG)) });
   });
   it("config_set is refused in run mode", async () => {
     const { api } = await rig();
@@ -584,9 +600,10 @@ describe("CT-20 a reset during config_set never leaves a half config", () => {
       timers.advance(100);
       expect(await p).toMatchObject({ ok: false, kind: "reset" });
       const got = await api.config_get({});
-      const cfg = got.ok ? got.res.config : "unreadable";
-      expect([oldCfg, newCfg]).toContainEqual(cfg);
-      expect(cfg).toEqual(stage === "before-commit" ? oldCfg : newCfg);
+      const hash = got.ok ? got.res.config?.plan_hash : "unreadable";
+      expect(["sha256:OLD", "sha256:NEW"]).toContain(hash);
+      expect(hash).toBe(stage === "before-commit" ? "sha256:OLD" : "sha256:NEW");
+      expect(got.ok && got.res.pins_echo.length).toBe(VALID_CONFIG.devices.length);
     });
   }
 });
@@ -596,11 +613,12 @@ describe("CT-21 run mode drives outputs inactive first, and on a silent device",
     plan_hash: "h",
     sample_ms: 1000,
     devices: [
-      { ref: "U1", driver: "adc", pins: { signal: 34 }, readings: ["moisture_pct"] },
+      // C-06: an uncalibrated percentage is null, so the rule reads the voltage itself.
+      { ref: "U1", driver: "adc", pins: { signal: 34 }, readings: ["moisture_mv"] },
       { ref: "LED1", driver: "digital-out", pins: { signal: 26 }, opts: { active: "high" } },
       { ref: "BZ1", driver: "digital-out", pins: { signal: 25 }, opts: { active: "low" } },
     ],
-    rules: [{ when: { reading: "U1.moisture_pct", op: "lt", value: 30 }, then: [{ target: "LED1", action: "on" }, { target: "BZ1", action: "on" }], otherwise: [{ target: "LED1", action: "off" }, { target: "BZ1", action: "off" }] }],
+    rules: [{ when: { reading: "U1.moisture_mv", op: "lt", value: 1000 }, then: [{ target: "LED1", action: "on" }, { target: "BZ1", action: "on" }], otherwise: [{ target: "LED1", action: "off" }, { target: "BZ1", action: "off" }] }],
   };
   it("every output is at its inactive level before the first sample", async () => {
     const { api, sim, timers } = await rig();
@@ -629,7 +647,9 @@ describe("CT-21 run mode drives outputs inactive first, and on a silent device",
     expect(sim.drivenLevel(26)).toBe(0);
     expect(sim.drivenLevel(25)).toBe(1);
     const readings = events.filter((e) => e.evt === "reading");
-    expect((readings.at(-1) as { values: Record<string, unknown> }).values["U1.moisture_pct"]).toBeNull();
+    expect((readings.at(-1) as { values: Record<string, unknown> }).values["U1.moisture_mv"]).toBeNull();
+    // F-08: the rule's state becomes unknown, reported as false with unknown:true
+    expect(events.filter((e) => e.evt === "rule").at(-1)).toMatchObject({ state: false, unknown: true });
   });
   it("a stored config with autostart starts in run mode after a reset", async () => {
     const { api, sim, timers, client } = await rig();
@@ -729,9 +749,12 @@ describe("the contract's other mechanics", () => {
     const now = await api.read_now({ refs: ["U1", "SW1"] });
     expect(now.ok && Object.keys(now.res.values).sort()).toEqual(["SW1.pressed", "U1.moisture_mv", "U1.moisture_pct"]);
     expect(now.ok && now.res.values["U1.moisture_mv"]).toBe(1200);
-    await api.cal_set({ ref: "U1", kind: "tare-and-scale", offset: 200, scale: 2 });
+    expect(now.ok && now.res.values["U1.moisture_pct"]).toBeNull(); // C-06: no calibration, no percentage
+    // C-06: tare-and-scale is for an hx711; an adc takes a two-point calibration, and _mv stays raw.
+    expect(await api.cal_set({ ref: "U1", kind: "tare-and-scale", offset: 200, scale: 2 })).toMatchObject({ ok: false, err: { code: "E_BAD_PARAM", detail: { param: "kind", reason: "driver" } } });
+    await api.cal_set({ ref: "U1", kind: "two-point", raw_lo: 0, raw_hi: 2000, out_lo: 0, out_hi: 100 });
     const cal = await api.read_now({ refs: ["U1"] });
-    expect(cal.ok && cal.res.values["U1.moisture_mv"]).toBe(2000);
+    expect(cal.ok && cal.res.values).toEqual({ "U1.moisture_mv": 1200, "U1.moisture_pct": 60 });
     expect(errorCode((await api.read_now({ refs: ["ZZ"] })) as never)).toBe("E_BAD_PARAM");
   });
   it("bad requests get the contract's error codes", async () => {

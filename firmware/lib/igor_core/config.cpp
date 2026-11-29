@@ -265,6 +265,25 @@ bool parseOpts(Ctx& x, JsonObjectConst dv, const std::string& p, Device& d) {
       }
       if (!optInt(x, o, op, "init_delay_ms", 0, 500, 0, &n)) return false;
       d.initDelayMs = (uint32_t)n;
+      JsonVariantConst idv = o["id"];
+      if (!idv.isNull()) {
+        if (!idv.is<JsonObjectConst>()) return x.bad(op + ".id", "type");
+        JsonObjectConst io = idv.as<JsonObjectConst>();
+        if (!optHexByte(x, io, op + ".id", "reg", &d.idReg)) return false;
+        JsonVariantConst ev = io["expect"];
+        if (ev.isNull()) return x.bad(op + ".id.expect", "missing");
+        if (!ev.is<JsonArrayConst>()) return x.bad(op + ".id.expect", "type");
+        JsonArrayConst ea = ev.as<JsonArrayConst>();
+        if (ea.size() < 1 || ea.size() > 4) return x.bad(op + ".id.expect", "range");
+        int k = 0;
+        for (JsonVariantConst e : ea) {
+          long b;
+          std::string ep = op + ".id.expect[" + std::to_string(k++) + "]";
+          if (!e.is<const char*>() || !parseHex(e.as<const char*>(), 0xFF, &b)) return x.bad(ep, "value");
+          d.idExpect.push_back((uint8_t)b);
+        }
+        d.hasId = true;
+      }
       JsonVariantConst rv = o["reads"];
       if (!rv.isNull()) {
         if (!rv.is<JsonArrayConst>()) return x.bad(op + ".reads", "type");

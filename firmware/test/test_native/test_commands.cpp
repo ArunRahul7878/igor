@@ -398,3 +398,27 @@ TEST(servo_sweep_goes_there_and_back_then_end_us) {
   CHECK(!b.hal.servoActive[18]);
   CHECK(b.allSafe());
 }
+
+// Clarifications to v1, C-03: clipped at every attenuation comes from the board profile
+// (gpio_electrical.adc.attenuations via pins_generated.h), not from numbers in the firmware.
+TEST(c03_adc_clipped_uses_the_profile_range_for_each_attenuation) {
+  Bench b;
+  for (int k = 0; k < igor_pins::kAdcRangeCount; k++) {
+    const igor_pins::AdcRange& r = igor_pins::kAdcRanges[k];
+    char req[96];
+    double db = r.atten_tenths_db / 10.0;
+    snprintf(req, sizeof req, R"({"id":%d,"cmd":"adc_read","pin":34,"samples":4,"atten_db":%g})", 10 + k, db);
+    b.hal.adcMv[34] = (r.usable_min_mv + r.usable_max_mv) / 2;
+    CHECK(b.call(req)["res"]["clipped"] == false);
+    b.hal.adcMv[34] = r.usable_max_mv + 1;
+    CHECK(b.call(req)["res"]["clipped"] == true);
+    b.hal.adcMv[34] = r.usable_min_mv - 1;
+    CHECK(b.call(req)["res"]["clipped"] == true);
+    b.hal.adcMv[34] = r.full_scale_mv + 500;  // saturates at full scale
+    JsonDocument s = b.call(req);
+    CHECK(s["res"]["clipped"] == true);
+    CHECK_EQ(s["res"]["raw"].as<int>(), 4095);
+  }
+  CHECK_EQ(igor_pins::kAdcRangeCount, 4);
+  CHECK(b.allSafe());
+}

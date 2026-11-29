@@ -10,7 +10,7 @@ export const VALID_CONFIG: RunConfig = {
   devices: [
     { ref: "U1", driver: "adc", pins: { signal: 34 }, opts: { atten_db: 11 }, readings: ["moisture_mv", "moisture_pct"] },
     { ref: "LED1", driver: "digital-out", pins: { signal: 26 }, opts: { active: "high" } },
-    { ref: "SW1", driver: "digital-in", pins: { signal: 27 }, opts: { pull: "up", active: "low" } },
+    { ref: "SW1", driver: "digital-in", pins: { signal: 27 }, opts: { pull: "up", active: "low" }, readings: ["pressed"] },
   ],
   rules: [
     { when: { reading: "U1.moisture_pct", op: "lt", value: 30 }, then: [{ target: "LED1", action: "on" }], otherwise: [{ target: "LED1", action: "off" }] },
@@ -64,7 +64,7 @@ export const SAMPLES: Record<CommandName, Params> = {
   config_get: {},
   config_clear: {},
   read_now: {},
-  cal_set: { ref: "U1", kind: "tare-and-scale", offset: 0, scale: 1 },
+  cal_set: { ref: "U1", kind: "two-point", raw_lo: 0, raw_hi: 2000, out_lo: 0, out_hi: 100 },
 };
 
 const PIN_KEYS = ["pin", "sda", "scl", "dout", "sck", "trig", "echo"];

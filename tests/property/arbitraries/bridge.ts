@@ -107,12 +107,17 @@ export const INPUT_ONLY_PINS = [34, 35, 36, 39];
 
 const ADC_PINS_ALL = [...ADC_GENERAL_PINS];
 
-/** A valid config: unique GPIOs, drivers with the right pin keys, policy respected. Returns the config and the pin map it implies. */
+/**
+ * A valid config: unique GPIOs, drivers with the right pin keys, policy respected, and the
+ * firmware's own limits (Clarifications to v1, C-13/C-14): at least one device, one address per
+ * I2C device on a bus, servo pulse limits, at most three pulse-count inputs. Returns the config
+ * and the pin map it implies.
+ */
 export const arbValidConfig: fc.Arbitrary<{ config: RunConfig; pins: PinEcho[] }> = fc
   .record({
     drivers: fc.array(
       fc.constantFrom<DriverName>("adc", "digital-in", "digital-out", "pwm-servo", "pulse-count", "pulse-echo", "hx711", "i2c-generic", "bme280", "ssd1306"),
-      { minLength: 0, maxLength: 5 },
+      { minLength: 1, maxLength: 5 },
     ),
     adcOrder: fc.shuffledSubarray(ADC_PINS_ALL, { minLength: ADC_PINS_ALL.length }),
     otherOrder: fc.shuffledSubarray(GENERAL_PINS.filter((p) => !ADC_GENERAL_PINS.includes(p)), { minLength: 7 }),
@@ -129,7 +134,10 @@ export const arbValidConfig: fc.Arbitrary<{ config: RunConfig; pins: PinEcho[] }
     const devices: RunConfig["devices"] = [];
     let n = 0;
     let bus: { sda: number; scl: number } | null = null;
+    let nextAddress = 0x3c;
+    let pulseInputs = 0;
     for (const driver of g.drivers) {
+      if (driver === "pulse-count" && ++pulseInputs > 3) continue;
       const ref = `D${n++}`;
       const pins: Record<string, number> = {};
       if (driver === "adc") pins.signal = adc.shift()!;
@@ -138,10 +146,18 @@ export const arbValidConfig: fc.Arbitrary<{ config: RunConfig; pins: PinEcho[] }
         pins.sda = bus.sda;
         pins.scl = bus.scl;
       } else for (const k of DRIVER_PIN_KEYS[driver]) pins[k] = takeOther();
-      const opts: JsonObject | undefined = driver === "digital-in" ? { pull: "up", active: "low" } : driver === "bme280" || driver === "ssd1306" || driver === "i2c-generic" ? { address: "0x3c" } : undefined;
+      const opts: JsonObject | undefined =
+        driver === "digital-in"
+          ? { pull: "up", active: "low" }
+          : driver === "bme280" || driver === "ssd1306" || driver === "i2c-generic"
+            ? { address: `0x${(nextAddress++).toString(16)}` }
+            : driver === "pwm-servo"
+              ? { min_us: 500, max_us: 2400 }
+              : undefined;
       devices.push({ ref, driver, pins, ...(opts !== undefined ? { opts } : {}) });
     }
     for (let i = 0; i < g.inputOnlyDevices; i++) {
+      if (i % 2 === 1 && ++pulseInputs > 3) continue;
       devices.push({ ref: `IO${i}`, driver: i % 2 === 0 ? "digital-in" : "pulse-count", pins: { signal: g.inputOnly[i]! }, opts: { pull: "none" } });
     }
     const config: RunConfig = { plan_hash: `sha256:${g.hash}`, title: g.title, rev: "A", sample_ms: g.sampleMs, devices, rules: [], display: [] };

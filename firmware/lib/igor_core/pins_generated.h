@@ -62,9 +62,26 @@ constexpr PinInfo kPins[kGpioCount] = {
     {PIN_INPUT_ONLY, 0, 1, 3},  // GPIO39: VN
 };
 
-// ADC usable range from gpio_electrical.adc (only this attenuation is in the profile).
+// ADC usable range from gpio_electrical.adc (the profile's default attenuation).
 constexpr int kAdcProfileAttenTenthsDb = 110;
 constexpr int kAdcUsableMinMv = 150;
 constexpr int kAdcUsableMaxMv = 2450;
+
+struct AdcRange {
+  int atten_tenths_db;
+  int usable_min_mv;
+  int usable_max_mv;
+  int full_scale_mv;
+};
+
+// Usable range per attenuation from gpio_electrical.adc.attenuations (optional in the profile).
+// adc_read.clipped uses the row for the requested attenuation; with no row it reports saturation only.
+constexpr int kAdcRangeCount = 4;
+constexpr AdcRange kAdcRanges[4] = {
+    {0, 100, 950, 1100},  // 0 dB
+    {25, 100, 1250, 1500},  // 2.5 dB
+    {60, 150, 1750, 2200},  // 6 dB
+    {110, 150, 2450, 3900},  // 11 dB
+};
 
 }  // namespace igor_pins

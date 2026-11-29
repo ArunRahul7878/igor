@@ -34,7 +34,14 @@ interface BoardProfile {
   id: string;
   mcu: { flash_gpio: number[]; strapping_gpio: number[]; firmware_target: string };
   pins: BoardPin[];
-  gpio_electrical: { adc: { attenuation_db: number; usable_min_mv: number; usable_max_mv: number } };
+  gpio_electrical: {
+    adc: {
+      attenuation_db: number;
+      usable_min_mv: number;
+      usable_max_mv: number;
+      attenuations?: { ranges: { atten_db: number; usable_min_mv: number; usable_max_mv: number; full_scale_mv: number }[] };
+    };
+  };
 }
 
 export type PinClass = "forbidden" | "general" | "input_only" | "strapping";
@@ -89,6 +96,7 @@ export function loadBoard(root = ROOT): BoardProfile {
 export function renderPinsHeader(board: BoardProfile): string {
   const rows = classify(board);
   const adc = board.gpio_electrical.adc;
+  const ranges = [...(adc.attenuations?.ranges ?? [])].sort((a, b) => a.atten_db - b.atten_db);
   const lines = rows.map((r) => {
     const label = r.label === "" ? "not on the headers" : r.label;
     return `    {${CLASS_ENUM[r.cls]}, ${r.pull ? 1 : 0}, ${r.adcUnit}, ${r.adcChannel}},  // GPIO${r.gpio}: ${label}`;
@@ -118,10 +126,24 @@ constexpr PinInfo kPins[kGpioCount] = {
 ${lines.join("\n")}
 };
 
-// ADC usable range from gpio_electrical.adc (only this attenuation is in the profile).
+// ADC usable range from gpio_electrical.adc (the profile's default attenuation).
 constexpr int kAdcProfileAttenTenthsDb = ${Math.round(adc.attenuation_db * 10)};
 constexpr int kAdcUsableMinMv = ${adc.usable_min_mv};
 constexpr int kAdcUsableMaxMv = ${adc.usable_max_mv};
+
+struct AdcRange {
+  int atten_tenths_db;
+  int usable_min_mv;
+  int usable_max_mv;
+  int full_scale_mv;
+};
+
+// Usable range per attenuation from gpio_electrical.adc.attenuations (optional in the profile).
+// adc_read.clipped uses the row for the requested attenuation; with no row it reports saturation only.
+constexpr int kAdcRangeCount = ${ranges.length};
+constexpr AdcRange kAdcRanges[${Math.max(1, ranges.length)}] = {
+${ranges.length === 0 ? "    {-1, 0, 0, 0},  // none in the profile" : ranges.map((r) => `    {${Math.round(r.atten_db * 10)}, ${r.usable_min_mv}, ${r.usable_max_mv}, ${r.full_scale_mv}},  // ${r.atten_db} dB`).join("\n")}
+};
 
 }  // namespace igor_pins
 `;

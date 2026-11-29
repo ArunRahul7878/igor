@@ -235,9 +235,18 @@ void cmdAdcRead(Core& c, JsonObjectConst q, Reply& r) {
   o["mv_min"] = mvMin;
   o["mv_max"] = mvMax;
   o["raw"] = (long)lround((double)sumRaw / samples);
+  // Usable range for this attenuation from the board profile (gpio_electrical.adc.attenuations,
+  // contract Clarifications to v1 C-03). No row for it: report saturation only.
+  const AdcRange* range = nullptr;
+  for (int k = 0; k < kAdcRangeCount; k++)
+    if (kAdcRanges[k].atten_tenths_db == atten) range = &kAdcRanges[k];
+  if (range == nullptr && atten == kAdcProfileAttenTenthsDb) {
+    static const AdcRange kDefault = {kAdcProfileAttenTenthsDb, kAdcUsableMinMv, kAdcUsableMaxMv, 0};
+    range = &kDefault;
+  }
   bool clipped;
-  if (atten == kAdcProfileAttenTenthsDb) clipped = mvMin < kAdcUsableMinMv || mvMax > kAdcUsableMaxMv;
-  else clipped = rawMin <= 0 || rawMax >= 4095;  // no usable range in the board profile: report saturation only
+  if (range != nullptr) clipped = mvMin < range->usable_min_mv || mvMax > range->usable_max_mv;
+  else clipped = rawMin <= 0 || rawMax >= 4095;
   o["clipped"] = clipped;
 }
 

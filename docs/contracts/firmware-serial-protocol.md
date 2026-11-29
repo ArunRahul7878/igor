@@ -1,6 +1,6 @@
 # IGOR firmware serial protocol — contract v1
 
-**Status:** draft for spec 6 (firmware and bridge). **Protocol version:** `proto: 1`.
+**Status:** draft for spec 6 (firmware and bridge). **Protocol version:** `proto: 1`, `proto_minor: 1` (section 16, Clarifications to v1, 2026-11-29).
 **Parties:** the *host* (IGOR web app, `src/bridge`, over Web Serial) and the *board* (IGOR firmware on an ESP32 DevKit V1).
 
 This document is the contract. Firmware and bridge are each tested against it, not against each other. A change here comes first; code follows; contract tests change in the same commit.
@@ -346,6 +346,7 @@ Before each stage's self-test the host should run `short_scan` on that stage's s
 | `E_CONFIG_INVALID` | `config_set` failed validation. `detail.path` and `detail.reason` say where. |
 | `E_STORAGE` | Non-volatile storage failed. |
 | `E_DEVICE_SILENT` | Run mode: a device stopped answering. |
+| `E_DEVICE_ID` | Run mode, `fault` event only: an `i2c-generic` device answered with an identity outside `opts.id.expect` (section 16, C-01). |
 | `E_INTERNAL` | Firmware bug. `detail` carries a short diagnostic. |
 
 A bus that does not answer, an HX711 that is not ready, an echo that times out: these are **results** (`ok:true`), not errors. Errors are for requests the board could not or would not carry out.
@@ -389,5 +390,51 @@ Host-side tests run `src/bridge` against a scripted fake board. Firmware-side te
 ## 15. Open points (decide in spec 6)
 
 - Whether `oled_pattern` should also support SH1106, so the lookalike can be identified rather than only suspected.
-- Whether `i2c-generic` run-mode devices need a write step (some sensors need a "start measurement" register write). If so, add it as declarative data in the card, never as a general `i2c_write` command.
+- ~~Whether `i2c-generic` run-mode devices need a write step.~~ Decided in section 16, C-01: declarative `init` / `id` / `reads` steps from the card's `runtime.i2c`, no general write.
 - Baud rate: 115200 is chosen so boot ROM text stays readable. A faster rate is not needed for any command here.
+
+## 16. Clarifications to v1 (2026-11-29)
+
+Decided by the director as the contract's author, from the questions file (`firmware-protocol-questions.md`, B-01 to B-18 from the bridge, F-01 to F-15 from the firmware). Where the two sides differed, the stricter or safer reading won; where they agreed, that reading is now the contract. These additions raise `proto_minor` to 1 (`proto` stays 1). Firmware `fw_version` 0.2.0 implements them. Both sides are tested against them: the firmware natively, the bridge against the simulator, and `tests/contract/firmware-sim-agreement.test.ts` replays the firmware's scripted session against the simulator and requires the same answers.
+
+**C-01. Declarative I2C steps for `i2c-generic` (F-01; open point 2 of section 15).** There is still no general `i2c_write`. An `i2c-generic` device may carry, in `opts`:
+
+| Key | Shape | Meaning |
+|---|---|---|
+| `init` | at most 4 of `{reg, value}`, each `"0x.."` | Single-byte register writes, done once before the first read and again after the device was silent and answers again. |
+| `init_delay_ms` | 0..500 [0] | Wait after `init`. |
+| `id` | `{reg, expect}`; `expect` 1..4 bytes | After `init`, read one byte from `reg`; a value outside `expect` means the wrong chip. |
+| `reads` | at most 8 of `{reading, reg, len (1, 2 or 4) [2], signed [true], big_endian [true], scale [1], offset [0]}` | value = raw × `scale` + `offset`, rounded to 3 decimals. Every reading of the device must have a `reads` entry (`E_CONFIG_INVALID`, `unknown_reading`). |
+
+`config_set` validates every byte before storing; the board writes only these bytes, only to `opts.address`. A wrong identity gives one `fault` event with `code: "E_DEVICE_ID"`, its readings are `null`, and outputs that depend on them go inactive, exactly as for `E_DEVICE_SILENT`. The data comes from the new optional part-card field `runtime.i2c` (`origin`, `init`, `init_delay_ms`, `check_id`, `reads`); with `check_id: true` the host copies `interface.id_register` into `opts.id`, so the expected value is written once, on the card (`src/bridge/card-runtime.ts`).
+
+**C-02. `config_get` returns a summary (F-02; replaces B-02).** `res.config` is `null` or `{plan_hash, rev, title, sample_ms, bytes}`, never the stored body; `bytes` is the size of the stored config text. The 4 096-byte board line limit of section 2 stands without exception, and the host refuses longer board lines.
+
+**C-03. `adc_read.clipped` per attenuation (F-03; replaces B-08).** The board profile carries `gpio_electrical.adc.attenuations` (optional, `origin: "ai-draft"`, hand check `adc-attenuation-ranges`): for each attenuation `usable_min_mv`, `usable_max_mv` and `full_scale_mv`. `clipped` is true when any sample is below the usable minimum or above the usable maximum for the requested attenuation. With no row for that attenuation, `clipped` reports saturation only (a raw sample of 0 or the top count). The firmware reads the table from `pins_generated.h` (written by `scripts/gen-firmware-pins.ts`), the simulator from the profile; neither holds the numbers in code.
+
+**C-04. `release_all` in run mode (F-04, B-05).** Accepted in both modes; refused with `E_BUSY` while a command runs. In run mode it also stops run mode: the response is `{released, mode: "test"}` and the board is in test mode afterwards (the stored config and `autostart` are unchanged). In test mode the response is `{released}`.
+
+**C-05. `oled_pattern` (F-05; replaces B-10).** The board sends the picture, then returns SDA and SCL to the safe state before the response, so CT-10 holds with no exception. The response adds `drawn` (bool). `hold_ms` > 0 sets a display-off timer, dropped if another command uses SDA or SCL or on `release_all`; while it runs it counts as held for the 10 s silence rule, and the silence release drops it without sending display-off. `hold_ms` 0 sets nothing and the picture stays.
+
+**C-06. Calibrations (F-06, B-11).** `two-point` is for `adc` devices and maps every reading not ending in `_mv`; `tare-and-scale` is for `hx711` devices, `(raw − offset) × scale`, on every reading except `raw`. A reading that needs a calibration is `null` until one is stored (fail closed; no percentage is derived from a fixed voltage). A kind that does not suit the driver is `E_BAD_PARAM` with `detail {param: "kind", reason: "driver", driver}`; `raw_lo = raw_hi` and `scale = 0` are `E_BAD_PARAM`. The run-mode `tare` action changes the offset in RAM only.
+
+**C-07. I2C bus check (F-07).** "Pull-ups off" is read with the internal pull-down on. A bus reported `no_pullups` is still probed, with the internal pull-ups, at the requested `khz`.
+
+**C-08. Rules (F-08).** A rule acts and sends its `rule` event only when its state changes. A condition with a `null` reading makes the state unknown: the event carries `state: false, unknown: true`, and every output that rule drives goes to its inactive level. `when` may nest `all` / `any` (2 to 4 children, depth 3, 48 conditions in all). Run mode samples once at once on entry, then every `sample_ms`.
+
+**C-09. Result details (F-09, B-03, B-06, B-09).** `wait_edge.edge_count` includes the first edge. `short_scan` reads input-only pins without a pull, never drives them and never lists them as stuck; `shorts` pairs are in request order. `count_pulses.stuck` is `null` when `count` is 0 but the level changed. `i2c_read` adds `bus`. `E_BUSY.detail.running` is the running request's `id`. In `E_CONFIG_INVALID`, `reason` is an error-code name for a refused GPIO (B-03) and otherwise one of the firmware's words (`missing`, `type`, `value`, `range`, `length`, `duplicate`, `unknown_role`, `unknown_driver`, `unknown_device`, `unknown_reading`, `unknown_action`, `no_readings`, `address_in_use`, `too_many_pulse_inputs`, `too_large`, ...); paths have no `config.` prefix (`devices[1].pins.signal`). Hex goes out lower case and is accepted in either case. An absent `rev` or `title` is `null` in `hello.config` and `config_get.config` (B-12).
+
+**C-10. Holds and silence (F-10).** A command that uses a held pin ends that hold first; holds on other pins survive. The 10 s silence rule runs only between commands and only in test mode.
+
+**C-11. An `id` still in flight (F-11).** A request whose `id` equals the running request's gets `E_BAD_PARAM` with `id: null` and `detail {param: "id", reason: "in_flight", value}`, so the running request never sees two responses.
+
+**C-12. Stored size (F-12).** The board stores the exact config text in two NVS slots and reads it back before switching. A stored record (the config text plus a small wrapper) is at most 6 000 bytes; a larger config is `E_CONFIG_INVALID` with `detail {path: "", reason: "too_large", max_bytes: 6000}` and nothing is stored. The 12 000-byte host line limit still applies to the request line. Real plans are 1 to 2 KB.
+
+**C-13. Config validation is the firmware's (B-13 widened).** In addition to section 8.7: `ref` matches `^[A-Z]{1,3}[0-9]{1,2}$`; reading ids `^[a-z][a-z0-9_]*$`, at most 31 characters, at most 8 per device; `plan_hash` 1..80 bytes, `title` ≤ 64, `rev` ≤ 8; `sample_ms` 50..600 000 [1 000]; `devices` 1..12; at most 3 `pulse-count` inputs; I2C devices may share a bus only with different addresses; a rule's `reading` must name a declared reading of its device; actions must suit the target's driver (`digital-out`: `on`, `off`, `beep`/`blink` with `on_ms`, `off_ms`, `count`, `mute` with `for_s`; `pwm-servo`: `release`, `set_angle`; `ssd1306`: `show`, `clear`; `hx711`: `tare`); `display` targets an `ssd1306` with 1..4 lines of ≤ 48 bytes and `{REF.reading[:d]}` placeholders. The simulator's validator is a port of the firmware's (`src/bridge/sim-config.ts`).
+
+**C-14. Values the board will not invent (F-14).** `pwm-servo` needs `opts.min_us` and `opts.max_us` (from the card); a `pulse-echo` reading not ending in `_us` needs `opts.us_per_unit` (from the card). Without them `config_set` is `E_CONFIG_INVALID`.
+
+**C-15. Known limits (F-13, F-15).** Decimal numbers in a config are kept to about 7 significant digits. In run mode a `ping` can answer up to about 300 ms late while a sample is taken; that is inside the host's timeout (maximum + 1 000 ms) and is accepted for v1.
+
+**C-16. Agreed as written.** B-01, B-04, B-07, B-14, B-15, B-16, B-17 and B-18 are confirmed as the contract's reading.
+

@@ -3,13 +3,13 @@
     {
       "request": "",
       "lines": [
-        "{\"evt\":\"boot\",\"fw\":\"igor\",\"fw_version\":\"0.1.0\",\"proto\":1,\"proto_minor\":0,\"board\":\"esp32-devkit-v1-30pin\",\"mode\":\"test\",\"reset_reason\":\"poweron\"}"
+        "{\"evt\":\"boot\",\"fw\":\"igor\",\"fw_version\":\"0.2.0\",\"proto\":1,\"proto_minor\":1,\"board\":\"esp32-devkit-v1-30pin\",\"mode\":\"test\",\"reset_reason\":\"poweron\"}"
       ]
     },
     {
       "request": "{\"id\":1,\"cmd\":\"hello\"}",
       "lines": [
-        "{\"id\":1,\"ok\":true,\"res\":{\"fw\":\"igor\",\"fw_version\":\"0.1.0\",\"proto\":1,\"proto_minor\":0,\"board\":\"esp32-devkit-v1-30pin\",\"chip\":\"ESP32-D0WD (fake)\",\"mac\":\"00:00:00:00:00:00\",\"mode\":\"test\",\"reset_reason\":\"poweron\",\"uptime_ms\":1,\"caps\":[\"hello\",\"ping\",\"cancel\",\"release_all\",\"mode_set\",\"gpio_read\",\"gpio_write\",\"gpio_pulse\",\"line_probe\",\"short_scan\",\"adc_read\",\"wait_edge\",\"i2c_scan\",\"i2c_id\",\"i2c_read\",\"oled_pattern\",\"hx711_read\",\"pulse_echo\",\"count_pulses\",\"servo_write\",\"servo_sweep\",\"config_set\",\"config_get\",\"config_clear\",\"read_now\",\"cal_set\"],\"config\":null}}"
+        "{\"id\":1,\"ok\":true,\"res\":{\"fw\":\"igor\",\"fw_version\":\"0.2.0\",\"proto\":1,\"proto_minor\":1,\"board\":\"esp32-devkit-v1-30pin\",\"chip\":\"ESP32-D0WD (fake)\",\"mac\":\"00:00:00:00:00:00\",\"mode\":\"test\",\"reset_reason\":\"poweron\",\"uptime_ms\":1,\"caps\":[\"hello\",\"ping\",\"cancel\",\"release_all\",\"mode_set\",\"gpio_read\",\"gpio_write\",\"gpio_pulse\",\"line_probe\",\"short_scan\",\"adc_read\",\"wait_edge\",\"i2c_scan\",\"i2c_id\",\"i2c_read\",\"oled_pattern\",\"hx711_read\",\"pulse_echo\",\"count_pulses\",\"servo_write\",\"servo_sweep\",\"config_set\",\"config_get\",\"config_clear\",\"read_now\",\"cal_set\"],\"config\":null}}"
       ]
     },
     {
@@ -63,7 +63,13 @@
     {
       "request": "{\"id\":10,\"cmd\":\"adc_read\",\"pin\":34,\"samples\":8}",
       "lines": [
-        "{\"id\":10,\"ok\":true,\"res\":{\"mv\":1800,\"mv_min\":1800,\"mv_max\":1800,\"raw\":2377,\"clipped\":false}}"
+        "{\"id\":10,\"ok\":true,\"res\":{\"mv\":1800,\"mv_min\":1800,\"mv_max\":1800,\"raw\":1890,\"clipped\":false}}"
+      ]
+    },
+    {
+      "request": "{\"id\":63,\"cmd\":\"adc_read\",\"pin\":34,\"samples\":4,\"atten_db\":0}",
+      "lines": [
+        "{\"id\":63,\"ok\":true,\"res\":{\"mv\":1100,\"mv_min\":1100,\"mv_max\":1100,\"raw\":4095,\"clipped\":true}}"
       ]
     },
     {
@@ -222,6 +228,20 @@
       ]
     },
     {
+      "request": "{\"id\":64,\"cmd\":\"release_all\"}",
+      "lines": [
+        "{\"id\":64,\"ok\":true,\"res\":{\"released\":4,\"mode\":\"test\"}}"
+      ]
+    },
+    {
+      "request": "{\"id\":65,\"cmd\":\"mode_set\",\"mode\":\"run\"}",
+      "lines": [
+        "{\"id\":65,\"ok\":true,\"res\":{\"mode\":\"run\"}}",
+        "{\"evt\":\"rule\",\"t_ms\":4752,\"index\":0,\"state\":false}",
+        "{\"evt\":\"reading\",\"t_ms\":4752,\"values\":{\"U1.moisture_mv\":1800,\"U1.moisture_pct\":57.1,\"SW1.pressed\":1}}"
+      ]
+    },
+    {
       "request": "{\"id\":36,\"cmd\":\"mode_set\",\"mode\":\"test\"}",
       "lines": [
         "{\"id\":36,\"ok\":true,\"res\":{\"mode\":\"test\"}}"
@@ -303,7 +323,7 @@
       "request": "{\"id\":47,\"cmd\":\"count_pulses\",\"pin\":27,\"pull\":\"up\",\"window_ms\":2000}",
       "lines": [
         "{\"id\":48,\"ok\":false,\"err\":{\"code\":\"E_BUSY\",\"msg\":\"another command is running\",\"detail\":{\"running\":47}}}",
-        "{\"id\":49,\"ok\":true,\"res\":{\"uptime_ms\":4812}}",
+        "{\"id\":49,\"ok\":true,\"res\":{\"uptime_ms\":4912}}",
         "{\"id\":47,\"ok\":false,\"err\":{\"code\":\"E_CANCELLED\",\"msg\":\"cancelled\",\"detail\":{\"count\":3,\"elapsed_ms\":70,\"hz\":42.9,\"period_us\":{\"min\":20000,\"avg\":20000,\"max\":20000},\"first_edge_ms\":13,\"level_start\":0,\"level_end\":1,\"rejected\":0,\"stuck\":null,\"overflow\":false}}}",
         "{\"id\":50,\"ok\":true,\"res\":{\"cancelled\":true}}"
       ]
@@ -316,17 +336,17 @@
       ]
     },
     {
-      "request": "{\"id\":60,\"cmd\":\"config_set\",\"autostart\":false,\"config\":{\"plan_hash\":\"imu\",\"sample_ms\":100,\"devices\":[{\"ref\":\"U1\",\"driver\":\"i2c-generic\",\"pins\":{\"sda\":21,\"scl\":22},\"opts\":{\"address\":\"0x68\",\"reads\":[{\"reading\":\"accel_x_g\",\"reg\":\"0x3B\",\"len\":2,\"signed\":true,\"scale\":0.00006103515625}]},\"readings\":[\"accel_x_g\"]},{\"ref\":\"LED1\",\"driver\":\"digital-out\",\"pins\":{\"signal\":26}}],\"rules\":[{\"when\":{\"reading\":\"U1.accel_x_g\",\"op\":\"gt\",\"value\":0.5},\"then\":[{\"target\":\"LED1\",\"action\":\"on\"}],\"otherwise\":[{\"target\":\"LED1\",\"action\":\"off\"}]}]}}",
+      "request": "{\"id\":60,\"cmd\":\"config_set\",\"autostart\":false,\"config\":{\"plan_hash\":\"imu\",\"sample_ms\":100,\"devices\":[{\"ref\":\"U1\",\"driver\":\"i2c-generic\",\"pins\":{\"sda\":21,\"scl\":22},\"opts\":{\"address\":\"0x68\",\"init\":[{\"reg\":\"0x6B\",\"value\":\"0x00\"}],\"init_delay_ms\":10,\"id\":{\"reg\":\"0x75\",\"expect\":[\"0x68\"]},\"reads\":[{\"reading\":\"accel_x_g\",\"reg\":\"0x3B\",\"len\":2,\"signed\":true,\"scale\":0.00006103515625}]},\"readings\":[\"accel_x_g\"]},{\"ref\":\"LED1\",\"driver\":\"digital-out\",\"pins\":{\"signal\":26}}],\"rules\":[{\"when\":{\"reading\":\"U1.accel_x_g\",\"op\":\"gt\",\"value\":0.5},\"then\":[{\"target\":\"LED1\",\"action\":\"on\"}],\"otherwise\":[{\"target\":\"LED1\",\"action\":\"off\"}]}]}}",
       "lines": [
-        "{\"id\":60,\"ok\":true,\"res\":{\"stored\":true,\"bytes\":470,\"plan_hash\":\"imu\",\"pins_echo\":[{\"ref\":\"U1\",\"role\":\"sda\",\"gpio\":21},{\"ref\":\"U1\",\"role\":\"scl\",\"gpio\":22},{\"ref\":\"LED1\",\"role\":\"signal\",\"gpio\":26}]}}"
+        "{\"id\":60,\"ok\":true,\"res\":{\"stored\":true,\"bytes\":566,\"plan_hash\":\"imu\",\"pins_echo\":[{\"ref\":\"U1\",\"role\":\"sda\",\"gpio\":21},{\"ref\":\"U1\",\"role\":\"scl\",\"gpio\":22},{\"ref\":\"LED1\",\"role\":\"signal\",\"gpio\":26}]}}"
       ]
     },
     {
       "request": "{\"id\":61,\"cmd\":\"mode_set\",\"mode\":\"run\"}",
       "lines": [
         "{\"id\":61,\"ok\":true,\"res\":{\"mode\":\"run\"}}",
-        "{\"evt\":\"rule\",\"t_ms\":1,\"index\":0,\"state\":true}",
-        "{\"evt\":\"reading\",\"t_ms\":1,\"values\":{\"U1.accel_x_g\":1}}",
+        "{\"evt\":\"rule\",\"t_ms\":12,\"index\":0,\"state\":true}",
+        "{\"evt\":\"reading\",\"t_ms\":12,\"values\":{\"U1.accel_x_g\":1}}",
         "{\"evt\":\"reading\",\"t_ms\":101,\"values\":{\"U1.accel_x_g\":1}}",
         "{\"evt\":\"reading\",\"t_ms\":201,\"values\":{\"U1.accel_x_g\":1}}"
       ]

@@ -72,6 +72,7 @@ TEST(transcript_for_the_bridge_codec) {
   rec(R"({"id":8,"cmd":"line_probe","pin":25})");
   rec(R"({"id":9,"cmd":"short_scan","pins":[13,14,16,25]})");
   rec(R"({"id":10,"cmd":"adc_read","pin":34,"samples":8})");
+  rec(R"({"id":63,"cmd":"adc_read","pin":34,"samples":4,"atten_db":0})");  // C-03: above 950 mV at 0 dB
   rec(R"({"id":11,"cmd":"wait_edge","pin":27,"pull":"up","edge":"falling","timeout_ms":500})");
   rec(R"({"id":12,"cmd":"wait_edge","pin":26,"pull":"up","edge":"falling","timeout_ms":100})");
   rec(R"({"id":13,"cmd":"i2c_scan","sda":21,"scl":22})");
@@ -97,6 +98,8 @@ TEST(transcript_for_the_bridge_codec) {
   rec(R"({"id":33,"cmd":"mode_set","mode":"run"})", 2500000);
   rec(R"({"id":34,"cmd":"read_now","refs":["U1"]})");
   rec(R"({"id":35,"cmd":"gpio_read","pin":4})");
+  rec(R"({"id":64,"cmd":"release_all"})");  // C-04: leaves run mode
+  rec(R"({"id":65,"cmd":"mode_set","mode":"run"})", 100000);
   rec(R"({"id":36,"cmd":"mode_set","mode":"test"})");
   rec(R"({"id":37,"cmd":"config_clear"})");
   rec(R"({"id":38,"cmd":"mode_set","mode":"run"})");
@@ -124,6 +127,7 @@ TEST(transcript_for_the_bridge_codec) {
   world(r);
   std::string imu = R"({"plan_hash":"imu","sample_ms":100,"devices":[
     {"ref":"U1","driver":"i2c-generic","pins":{"sda":21,"scl":22},"opts":{"address":"0x68",
+     "init":[{"reg":"0x6B","value":"0x00"}],"init_delay_ms":10,"id":{"reg":"0x75","expect":["0x68"]},
      "reads":[{"reading":"accel_x_g","reg":"0x3B","len":2,"signed":true,"scale":0.00006103515625}]},"readings":["accel_x_g"]},
     {"ref":"LED1","driver":"digital-out","pins":{"signal":26}}],
     "rules":[{"when":{"reading":"U1.accel_x_g","op":"gt","value":0.5},"then":[{"target":"LED1","action":"on"}],"otherwise":[{"target":"LED1","action":"off"}]}]})";

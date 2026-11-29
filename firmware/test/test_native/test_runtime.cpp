@@ -326,3 +326,69 @@ TEST(config_set_validates_driver_specific_options) {
   CHECK(ok(okd));
   CHECK(okd["res"]["pins_echo"][2]["role"] == "scl");  // order as parsed
 }
+
+// Clarifications to v1, C-01: the identity check after init. The MPU6050 card's runtime.i2c has
+// check_id, so the host copies interface.id_register (0x75, expect 0x68) into opts.id.
+static std::string withId(const char* expect) {
+  std::string cfg = kMpuCfg;
+  std::string at = "\"init_delay_ms\":10,";
+  cfg.replace(cfg.find(at), at.size(), at + "\"id\":{\"reg\":\"0x75\",\"expect\":[\"" + expect + "\"]},");
+  return cfg;
+}
+
+TEST(c01_identity_check_after_init_passes_for_the_right_chip) {
+  Bench b;
+  b.hal.pin[21].ext = 1;
+  b.hal.pin[22].ext = 1;
+  b.hal.i2c.push_back(mpu6050());
+  storeAndRun(b, withId("0x68"));
+  JsonDocument r = b.call(R"({"id":1,"cmd":"read_now"})");
+  CHECK(fabs(r["res"]["values"]["U1.accel_x_g"].as<double>() - 1.0) < 1e-3);
+  CHECK(b.allSafe());
+}
+
+TEST(c01_identity_check_refuses_a_different_chip_with_e_device_id) {
+  Bench b;
+  b.hal.pin[21].ext = 1;
+  b.hal.pin[22].ext = 1;
+  igor::FakeI2cDev other = mpu6050();
+  other.mem[0x75] = 0x70;  // an MPU-6500 answers at the same address
+  b.hal.i2c.push_back(other);
+  storeAndRun(b, withId("0x68"));
+  JsonDocument r = b.call(R"({"id":1,"cmd":"read_now"})");
+  CHECK(r["res"]["values"]["U1.accel_x_g"].isNull());
+  size_t mk = b.mark();
+  b.call(R"({"id":2,"cmd":"mode_set","mode":"run"})");
+  b.run(300000);
+  int faults = 0;
+  for (JsonDocument& e : b.since(mk))
+    if (e["evt"] == "fault") {
+      faults++;
+      CHECK(e["code"] == "E_DEVICE_ID");
+    }
+  CHECK_EQ(faults, 1);
+  CHECK_EQ(b.hal.pin[26].outLevel, 0);  // the rule's output stays inactive
+}
+
+TEST(c01_identity_check_is_validated) {
+  Bench b;
+  std::string cfg = withId("0x68");
+  std::string bad = cfg;
+  bad.replace(bad.find("\"expect\":[\"0x68\"]"), strlen("\"expect\":[\"0x68\"]"), "\"expect\":[]");
+  JsonDocument d = b.call("{\"id\":1,\"cmd\":\"config_set\",\"config\":" + minify(bad) + "}");
+  CHECK(code(d) == "E_CONFIG_INVALID" && d["err"]["detail"]["path"] == "devices[0].opts.id.expect");
+  std::string bad2 = cfg;
+  bad2.replace(bad2.find("\"reg\":\"0x75\""), strlen("\"reg\":\"0x75\""), "\"reg\":\"0x175\"");
+  JsonDocument d2 = b.call("{\"id\":2,\"cmd\":\"config_set\",\"config\":" + minify(bad2) + "}");
+  CHECK(code(d2) == "E_CONFIG_INVALID" && d2["err"]["detail"]["path"] == "devices[0].opts.id.reg");
+}
+
+TEST(b12_absent_rev_and_title_are_null_in_hello_and_config_get) {
+  Bench b;
+  storeAndRun(b, R"({"plan_hash":"h","devices":[{"ref":"LED1","driver":"digital-out","pins":{"signal":26}}]})");
+  JsonDocument h = b.call(R"({"id":1,"cmd":"hello"})");
+  CHECK(h["res"]["config"]["rev"].isNull() && h["res"]["config"]["title"].isNull());
+  JsonDocument g = b.call(R"({"id":2,"cmd":"config_get"})");
+  CHECK(g["res"]["config"]["rev"].isNull() && g["res"]["config"]["title"].isNull());
+  CHECK(g["res"]["config"]["plan_hash"] == "h");
+}

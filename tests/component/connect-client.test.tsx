@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ConnectClient from "../../app/connect/connect-client";
+import { FW_VERSION } from "../../src/bridge/sim-firmware";
+import { PROTO_MAJOR, PROTO_MINOR } from "../../src/bridge/protocol";
 
 afterEach(cleanup);
 
@@ -20,8 +22,8 @@ describe("/connect page", () => {
     render(<ConnectClient />);
     await user.click(screen.getByRole("button", { name: "No board: use the simulator" }));
     await waitFor(() => expect(screen.getByText("Connected to the simulator")).toBeTruthy(), { timeout: 3000 });
-    expect(screen.getByText("igor 0.1.0")).toBeTruthy();
-    expect(screen.getByText("1.0")).toBeTruthy();
+    expect(screen.getByText(`igor ${FW_VERSION}`)).toBeTruthy();
+    expect(screen.getByText(`${PROTO_MAJOR}.${PROTO_MINOR}`)).toBeTruthy();
     expect(screen.getByText("esp32-devkit-v1-30pin")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: /Read the board's status/ }));

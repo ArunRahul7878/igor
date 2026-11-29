@@ -116,6 +116,54 @@
               "params": { "type": "object" }
             }
           }
+        },
+        "i2c": {
+          "description": "Optional, for the i2c-generic driver: declarative register steps the host copies into the run-mode device opts (firmware contract, Clarifications to v1, C-01). There is no general I2C write; the board writes only these bytes, only to the device's own address.",
+          "type": "object",
+          "required": ["origin", "init", "reads"],
+          "additionalProperties": false,
+          "properties": {
+            "origin": { "enum": ["ai-draft", "measured"] },
+            "init": {
+              "description": "Single-byte register writes, done once before the first read and again after the device was silent.",
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "type": "object",
+                "required": ["reg", "value"],
+                "additionalProperties": false,
+                "properties": {
+                  "reg": { "$ref": "common.schema.json#/$defs/hexByte" },
+                  "value": { "$ref": "common.schema.json#/$defs/hexByte" },
+                  "why": { "type": "string" }
+                }
+              }
+            },
+            "init_delay_ms": { "type": "integer", "minimum": 0, "maximum": 500 },
+            "check_id": {
+              "description": "After init, read interface.id_register and require one of its expected values before any reading is trusted.",
+              "type": "boolean"
+            },
+            "reads": {
+              "description": "One entry per runtime reading: value = raw * scale + offset.",
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "object",
+                "required": ["reading", "reg"],
+                "additionalProperties": false,
+                "properties": {
+                  "reading": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                  "reg": { "$ref": "common.schema.json#/$defs/hexByte" },
+                  "len": { "enum": [1, 2, 4] },
+                  "signed": { "type": "boolean" },
+                  "big_endian": { "type": "boolean" },
+                  "scale": { "type": "number" },
+                  "offset": { "type": "number" }
+                }
+              }
+            }
+          }
         }
       }
     },

@@ -14,17 +14,19 @@ export type Json = null | boolean | number | string | Json[] | { [key: string]: 
 export type JsonObject = { [key: string]: Json };
 
 export const PROTO_MAJOR = 1;
-export const PROTO_MINOR = 0;
+/** 1: Clarifications to v1 (contract, 2026-11-29): i2c-generic init/id/reads, config_get summary, E_DEVICE_ID. */
+export const PROTO_MINOR = 1;
 export const BAUD_RATE = 115200;
 /** Longest line the host may send (contract section 2). */
 export const MAX_HOST_LINE_BYTES = 12_000;
 /** Longest line the board promises to send (contract section 2). */
 export const MAX_BOARD_LINE_BYTES = 4_096;
 /**
- * Longest board line the host accepts. The contract promises 4 096 but
- * `config_get` can carry a 12 000 byte config; see firmware-protocol-questions.md B-02.
+ * Longest board line the host accepts: the contract's 4 096. `config_get`
+ * returns a summary, not the body (Clarifications to v1, C-02), so no board
+ * line is longer.
  */
-export const MAX_BOARD_LINE_ACCEPTED_BYTES = 16_384;
+export const MAX_BOARD_LINE_ACCEPTED_BYTES = MAX_BOARD_LINE_BYTES;
 /** Contract section 3 and 5. */
 export const BOOT_WAIT_MS = 3_000;
 export const HELLO_WAIT_MS = 1_000;
@@ -84,6 +86,7 @@ export const ERROR_CODES = [
   "E_CONFIG_INVALID",
   "E_STORAGE",
   "E_DEVICE_SILENT",
+  "E_DEVICE_ID",
   "E_INTERNAL",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -317,7 +320,7 @@ export const RESULT_SPECS: Record<CommandName, Spec> = {
   },
   ping: { uptime_ms: req(int(0)) },
   cancel: { cancelled: req(bool) },
-  release_all: { released: req(int(0)) },
+  release_all: { released: req(int(0)), mode: opt(en("test")) },
   mode_set: { mode: req(en("test", "run")) },
   gpio_read: { level: req(level) },
   gpio_write: { level: req(level) },
@@ -336,8 +339,8 @@ export const RESULT_SPECS: Record<CommandName, Spec> = {
   wait_edge: { idle_level: req(level), edge_seen: req(bool), t_ms: req(nullable(num(0))), edge_count: req(int(0)) },
   i2c_scan: { found: req(arr(hex)), bus: req(en(...I2C_BUSES)) },
   i2c_id: { bus: req(en(...I2C_BUSES)), found: req(arr(hex)), address: req(nullable(hex)), data: req(hexArrayOrNull) },
-  i2c_read: { data: req(hexArrayOrNull) },
-  oled_pattern: { bus: req(en(...I2C_BUSES)), found: req(arr(hex)), address: req(nullable(hex)) },
+  i2c_read: { data: req(hexArrayOrNull), bus: opt(en(...I2C_BUSES)) },
+  oled_pattern: { bus: req(en(...I2C_BUSES)), found: req(arr(hex)), address: req(nullable(hex)), drawn: opt(bool) },
   hx711_read: {
     ready: req(bool),
     ready_ms: req(nullable(num(0))),
@@ -364,7 +367,11 @@ export const RESULT_SPECS: Record<CommandName, Spec> = {
   servo_write: { us: req(int(500, 2500)) },
   servo_sweep: { steps: req(int(0)), done: req(bool) },
   config_set: { stored: req(bool), bytes: req(int(0)), plan_hash: req(str), pins_echo: req(arr(pinsEchoEntry)) },
-  config_get: { config: req(nullable({ t: "object" })), autostart: req(bool), pins_echo: req(arr(pinsEchoEntry)) },
+  config_get: {
+    config: req(nullable({ t: "object", fields: { plan_hash: req(str), rev: opt(nullable(str)), title: opt(nullable(str)), sample_ms: opt(int(0)), bytes: opt(int(0)) } })),
+    autostart: req(bool),
+    pins_echo: req(arr(pinsEchoEntry)),
+  },
   config_clear: { cleared: req(bool) },
   read_now: { values: req({ t: "object", values: nullable(num()) }) },
   cal_set: { stored: req(bool) },
@@ -482,7 +489,8 @@ export interface ResultMap {
   hello: HelloResult;
   ping: { uptime_ms: number };
   cancel: { cancelled: boolean };
-  release_all: { released: number };
+  /** `mode: "test"` when the board was in run mode and left it (C-04). */
+  release_all: { released: number; mode?: "test" };
   mode_set: { mode: Mode };
   gpio_read: { level: Level };
   gpio_write: { level: Level };
@@ -497,8 +505,8 @@ export interface ResultMap {
   wait_edge: { idle_level: Level; edge_seen: boolean; t_ms: number | null; edge_count: number };
   i2c_scan: { found: string[]; bus: I2cBus };
   i2c_id: { bus: I2cBus; found: string[]; address: string | null; data: string[] | null };
-  i2c_read: { data: string[] | null };
-  oled_pattern: { bus: I2cBus; found: string[]; address: string | null };
+  i2c_read: { data: string[] | null; bus?: I2cBus };
+  oled_pattern: { bus: I2cBus; found: string[]; address: string | null; drawn?: boolean };
   hx711_read: {
     ready: boolean;
     ready_ms: number | null;
@@ -514,10 +522,20 @@ export interface ResultMap {
   servo_write: { us: number };
   servo_sweep: { steps: number; done: boolean };
   config_set: { stored: boolean; bytes: number; plan_hash: string; pins_echo: PinEcho[] };
-  config_get: { config: JsonObject | null; autostart: boolean; pins_echo: PinEcho[] };
+  /** `config` is the stored config's identity, never its body (C-02). */
+  config_get: { config: StoredConfigSummary | null; autostart: boolean; pins_echo: PinEcho[] };
   config_clear: { cleared: boolean };
   read_now: { values: Record<string, number | null> };
   cal_set: { stored: boolean };
+}
+
+export interface StoredConfigSummary {
+  plan_hash: string;
+  rev?: string | null;
+  title?: string | null;
+  sample_ms?: number;
+  /** Size of the stored config text in bytes. */
+  bytes?: number;
 }
 
 export type ParamsOf<C extends CommandName> = ParamsMap[C];

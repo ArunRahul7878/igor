@@ -89,7 +89,17 @@
       "attenuation_db": 11,
       "usable_min_mv": 150,
       "usable_max_mv": 2450,
-      "note": "Readings outside 150 to 2450 mV are not accurate at 11 dB attenuation. A signal may sit anywhere up to 3.3 V without harm, but gates on analog values must expect clipping above about 2.45 V."
+      "note": "Readings outside 150 to 2450 mV are not accurate at 11 dB attenuation. A signal may sit anywhere up to 3.3 V without harm, but gates on analog values must expect clipping above about 2.45 V.",
+      "attenuations": {
+        "origin": "ai-draft",
+        "source": "Usable ranges: ESP-IDF v4.4.2 ADC reference for ESP32, table 'Measurable input voltage range'. Full-scale voltages: ESP-IDF v3.3 adc1_config_channel_atten, at VDD_A 3.3 V. Both are typical figures for a chip with Vref near 1.1 V; a given board may differ. Hand check adc-attenuation-ranges.",
+        "ranges": [
+          { "atten_db": 0, "usable_min_mv": 100, "usable_max_mv": 950, "full_scale_mv": 1100 },
+          { "atten_db": 2.5, "usable_min_mv": 100, "usable_max_mv": 1250, "full_scale_mv": 1500 },
+          { "atten_db": 6, "usable_min_mv": 150, "usable_max_mv": 1750, "full_scale_mv": 2200 },
+          { "atten_db": 11, "usable_min_mv": 150, "usable_max_mv": 2450, "full_scale_mv": 3900 }
+        ]
+      }
     }
   },
   "headers": [
@@ -207,6 +217,7 @@
       { "title": "ESP32 Series Datasheet (Espressif)", "url": "https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Strapping pins, input-only pins, DC characteristics, ADC channels." },
       { "title": "ESP32-WROOM-32 Datasheet (Espressif)", "url": "https://www.espressif.com/sites/default/files/documentation/esp32-wroom-32_datasheet_en.pdf", "kind": "datasheet", "accessed": "2026-11-28", "note": "Module pin definitions; flash pins; strapping table." },
       { "title": "ESP-IDF ADC reference for ESP32 (attenuation and usable range)", "url": "https://docs.espressif.com/projects/esp-idf/en/v4.4.2/esp32/api-reference/peripherals/adc.html", "kind": "vendor-page", "accessed": "2026-11-28" },
+      { "title": "ESP-IDF v3.3 ADC reference (full-scale voltage per attenuation)", "url": "https://docs.espressif.com/projects/esp-idf/en/v3.3/api-reference/peripherals/adc.html", "kind": "vendor-page", "accessed": "2026-11-29", "note": "0 dB 1.1 V, 2.5 dB 1.5 V, 6 dB 2.2 V, 11 dB 3.9 V full scale at VDD_A 3.3 V." },
       { "title": "AMS1117 datasheet (Advanced Monolithic Systems)", "url": "https://files.waveshare.com/upload/b/b8/AMS1117-datasheet.pdf", "kind": "datasheet", "accessed": "2026-11-28" }
     ],
     "hand_checks": [
@@ -241,7 +252,8 @@
       { "id": "body-size", "what": "Board outline.", "how": "Vernier, length and width of the PCB.", "expect": "About 51.5 x 28.5 mm.", "affects": ["physical.body_mm"], "done": false, "result": null },
       { "id": "d14-boot-pulses", "what": "Whether D14, D5 and D15 really move at reset on this board.", "how": "LED plus 220 ohm from each pin to GND, press EN, watch for a flicker.", "expect": "A brief flicker on some or all. Record which.", "affects": ["pins[D14].boot_behaviour", "planner.rules[boot-pulses]"], "done": false, "result": null },
       { "id": "budget-3v3", "what": "The 200 mA external budget on 3V3 is safe.", "how": "Load 3V3 with a 16.5 ohm, 1 W resistor (about 200 mA) for one minute on USB and measure the rail. Touch-test the regulator.", "expect": "Rail stays above 3.2 V and the regulator is warm, not too hot to touch.", "affects": ["power.rails[3V3].external_budget_ma"], "safety": true, "done": false, "result": null },
-      { "id": "vin-diode", "what": "There is a diode between USB 5 V and VIN.", "how": "Unpowered, meter on diode mode: red on the USB socket 5 V pad, black on VIN.", "expect": "0.2 to 0.4 V one way, open the other way.", "affects": ["power.rails[VIN].as_input.note"], "safety": true, "done": false, "result": null }
+      { "id": "vin-diode", "what": "There is a diode between USB 5 V and VIN.", "how": "Unpowered, meter on diode mode: red on the USB socket 5 V pad, black on VIN.", "expect": "0.2 to 0.4 V one way, open the other way.", "affects": ["power.rails[VIN].as_input.note"], "safety": true, "done": false, "result": null },
+      { "id": "adc-attenuation-ranges", "what": "The ADC's usable range at each attenuation matches gpio_electrical.adc.attenuations.", "how": "Board flashed with IGOR, USB connected. Wire a 10 kilohm potentiometer: ends to 3V3 and GND, wiper to D34. On /connect run adc_read on GPIO34 at atten_db 0, 2.5, 6 and 11 while you turn the wiper slowly up from the GND end. At each attenuation measure the wiper voltage with the meter (black on GND) where the reported mv stops rising, and where clipped changes at the low and the high end.", "expect": "mv stops rising near 1100, 1500 and 2200 mV, and above 3100 mV at 11 dB. clipped is false between about 100 and 950, 100 and 1250, 150 and 1750, and 150 and 2450 mV. If a pair differs by more than 50 mV, write your values into the profile.", "affects": ["gpio_electrical.adc.attenuations"], "safety": false, "done": false, "result": null }
     ]
   },
   "notes": [

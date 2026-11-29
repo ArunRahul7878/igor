@@ -64,12 +64,14 @@ void cmdConfigGet(Core& c, JsonObjectConst, Reply& r) {
     return;
   }
   const RunConfig& cfg = c.store().config();
-  // A stored config can be up to 12 000 bytes but a board line is at most 4 096, so config_get
-  // returns the identity of the config, not its body (firmware-protocol-questions.md Q3).
+  // A board line is at most 4 096 bytes, so config_get returns the identity of the config, not
+  // its body (contract Clarifications to v1, C-02).
   JsonObject s = o["config"].to<JsonObject>();
   s["plan_hash"] = cfg.planHash;
-  s["rev"] = cfg.rev;
-  s["title"] = cfg.title;
+  if (cfg.rev.empty()) s["rev"] = nullptr;
+  else s["rev"] = cfg.rev;
+  if (cfg.title.empty()) s["title"] = nullptr;
+  else s["title"] = cfg.title;
   s["sample_ms"] = cfg.sampleMs;
   s["bytes"] = (long)c.store().json().size();
   o["autostart"] = c.store().autostart();

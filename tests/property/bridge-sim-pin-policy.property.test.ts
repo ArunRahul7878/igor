@@ -99,7 +99,7 @@ describe("simulator pin policy (property)", () => {
             if (cmd !== undefined) expect(parseResult(cmd, p.res).ok, `${cmd} result shape`).toBe(true);
           }
         }
-        expect(sim.maxLineBytes).toBeLessThanOrEqual(16_384);
+        expect(sim.maxLineBytes).toBeLessThan(4_096); // contract section 2, with the newline (C-02)
 
         // Back to the safe state: leave run mode, release everything, let time pass.
         void sim.send(JSON.stringify({ id: id++, cmd: "cancel" }));

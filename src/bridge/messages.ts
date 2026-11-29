@@ -21,6 +21,7 @@ const BOARD_ERROR_TEXT: Record<ErrorCode, string> = {
   E_CONFIG_INVALID: "The board refused the project settings. Nothing was stored.",
   E_STORAGE: "The board could not save to its memory.",
   E_DEVICE_SILENT: "A part stopped answering.",
+  E_DEVICE_ID: "A part answered, but it is not the chip the plan names. Check which board you have.",
   E_INTERNAL: "The board's firmware hit a bug. Unplug it, plug it in again and retry.",
 };
 

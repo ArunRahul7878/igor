@@ -195,6 +195,45 @@ attenuation_db?: number
 usable_min_mv: number
 usable_max_mv: number
 note?: string
+/**
+ * Optional. The ADC's usable input range and full-scale voltage at each attenuation the firmware offers. The firmware's adc_read.clipped and the simulator both read this; neither holds the numbers in code (firmware contract, Clarifications to v1, C-03).
+ */
+attenuations?: {
+origin: ("ai-draft" | "measured")
+source?: string
+/**
+ * @minItems 1
+ */
+ranges: [{
+atten_db: (0 | 2.5 | 6 | 11)
+/**
+ * Below this a reading is not accurate: adc_read reports clipped.
+ */
+usable_min_mv: number
+/**
+ * Above this a reading is not accurate: adc_read reports clipped.
+ */
+usable_max_mv: number
+/**
+ * Input voltage that gives the largest raw reading (4095 at 12 bits).
+ */
+full_scale_mv: number
+}, ...({
+atten_db: (0 | 2.5 | 6 | 11)
+/**
+ * Below this a reading is not accurate: adc_read reports clipped.
+ */
+usable_min_mv: number
+/**
+ * Above this a reading is not accurate: adc_read reports clipped.
+ */
+usable_max_mv: number
+/**
+ * Input voltage that gives the largest raw reading (4095 at 12 bits).
+ */
+full_scale_mv: number
+})[]]
+}
 }
 }
 /**

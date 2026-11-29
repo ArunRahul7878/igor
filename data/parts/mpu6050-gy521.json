@@ -244,7 +244,88 @@
         "calibration": "none"
       }
     ],
-    "actions": []
+    "actions": [],
+    "i2c": {
+      "check_id": true,
+      "init": [
+        {
+          "reg": "0x6B",
+          "value": "0x00",
+          "why": "PWR_MGMT_1: clear SLEEP (the chip powers up asleep, reset value 0x40) and use the internal 8 MHz oscillator."
+        },
+        {
+          "reg": "0x1B",
+          "value": "0x00",
+          "why": "GYRO_CONFIG: full scale +/-250 deg/s, so the gyro scale below holds even if a previous program changed it."
+        },
+        {
+          "reg": "0x1C",
+          "value": "0x00",
+          "why": "ACCEL_CONFIG: full scale +/-2 g, so the accel scale below holds."
+        }
+      ],
+      "init_delay_ms": 10,
+      "origin": "ai-draft",
+      "reads": [
+        {
+          "big_endian": true,
+          "len": 2,
+          "reading": "accel_x_g",
+          "reg": "0x3B",
+          "scale": 0.00006103515625,
+          "signed": true
+        },
+        {
+          "big_endian": true,
+          "len": 2,
+          "reading": "accel_y_g",
+          "reg": "0x3D",
+          "scale": 0.00006103515625,
+          "signed": true
+        },
+        {
+          "big_endian": true,
+          "len": 2,
+          "reading": "accel_z_g",
+          "reg": "0x3F",
+          "scale": 0.00006103515625,
+          "signed": true
+        },
+        {
+          "big_endian": true,
+          "len": 2,
+          "reading": "gyro_x_dps",
+          "reg": "0x43",
+          "scale": 0.007633587786259542,
+          "signed": true
+        },
+        {
+          "big_endian": true,
+          "len": 2,
+          "reading": "gyro_y_dps",
+          "reg": "0x45",
+          "scale": 0.007633587786259542,
+          "signed": true
+        },
+        {
+          "big_endian": true,
+          "len": 2,
+          "reading": "gyro_z_dps",
+          "reg": "0x47",
+          "scale": 0.007633587786259542,
+          "signed": true
+        },
+        {
+          "big_endian": true,
+          "len": 2,
+          "offset": 36.53,
+          "reading": "temperature_c",
+          "reg": "0x41",
+          "scale": 0.0029411764705882353,
+          "signed": true
+        }
+      ]
+    }
   },
   "physical": {
     "mount": "breadboard",
@@ -486,6 +567,13 @@
         "url": "https://github.com/adafruit/Adafruit_MPU6050",
         "kind": "library",
         "accessed": "2026-11-29"
+      },
+      {
+        "title": "ESPHome MPU6050 component source (register addresses, sleep bit, temperature formula)",
+        "url": "https://api-docs.esphome.io/mpu6050_8cpp_source",
+        "kind": "library",
+        "accessed": "2026-11-29",
+        "note": "WHO_AM_I 0x75, PWR_MGMT_1 0x6B with SLEEP at bit 6, ACCEL_XOUT_H 0x3B followed by accel Y, Z, temperature and gyro X, Y, Z as big-endian 16-bit words, 2 g range 0.000061 g per count, temperature raw/340 + 36.53."
       }
     ],
     "hand_checks": [
@@ -628,6 +716,18 @@
         "expect": "Matches physical.footprint.pins.",
         "affects": [
           "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "runtime-registers",
+        "what": "The run-mode register steps in runtime.i2c wake the chip and give sensible numbers.",
+        "how": "Check each register address, the wake value and the three scales against the RM-MPU-6000A register map (sections 4.4, 4.5, 4.17, 4.18, 4.28). Then wire the board, store a config with this device on /connect and press read_now with the board lying flat and still.",
+        "expect": "PWR_MGMT_1 is 0x6B and 0x00 wakes the chip; GYRO_CONFIG 0x1B and ACCEL_CONFIG 0x1C at 0x00 give +/-250 deg/s and +/-2 g; 16384 counts per g, 131 counts per deg/s, temperature raw/340 + 36.53. Flat and still: accel_z_g near 1 (or -1), accel_x_g and accel_y_g near 0, each gyro within +/-5 deg/s, temperature_c a few degrees above room temperature.",
+        "affects": [
+          "runtime.i2c"
         ],
         "safety": false,
         "done": false,

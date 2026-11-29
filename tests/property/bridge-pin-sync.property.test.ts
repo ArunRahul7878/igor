@@ -24,7 +24,8 @@ describe("P14: pin sync (property)", () => {
         expect(comparePinSync({ plan_hash: config.plan_hash, pins }, r.res.pins_echo, r.res.plan_hash)).toEqual([]);
         const got = await api.config_get({});
         expect(got.ok && got.res.pins_echo).toEqual(pins);
-        expect(got.ok && got.res.config).toEqual(config);
+        // C-02: config_get returns the stored config's identity, not its body.
+        expect(got.ok && got.res.config).toEqual({ plan_hash: config.plan_hash, rev: config.rev, title: config.title === "" ? null : config.title, sample_ms: config.sample_ms, bytes: new TextEncoder().encode(JSON.stringify(config)).length });
       }),
       fcParams(),
     );

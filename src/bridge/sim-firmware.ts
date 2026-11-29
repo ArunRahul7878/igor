@@ -21,12 +21,14 @@ import {
   parseRequestEnvelope,
   utf8Length,
 } from "./codec";
-import { checkConfig } from "./sim-config";
+import { CONFIG_STORE_MAX_BYTES, checkConfig, storedRecordBytes } from "./sim-config";
+import type { ParsedConfig, ParsedCond, ParsedDevice } from "./sim-config";
 import { buildPinPolicy } from "./pin-policy";
 import type { PinPolicy, PolicyProfileLike } from "./pin-policy";
 import {
   COMMAND_NAMES,
   HOST_SILENCE_RELEASE_MS,
+  MAX_BOARD_LINE_BYTES,
   PARAM_DEFAULTS,
   PROTO_MAJOR,
   PROTO_MINOR,
@@ -45,7 +47,6 @@ import type {
   Pull,
   ResetReason,
   ResultOf,
-  RunConfig,
 } from "./protocol";
 import { realTimers } from "./timers";
 import type { TimerHandle, Timers } from "./timers";
@@ -54,14 +55,24 @@ import { emptyWorld, simulateCount, trainLevel } from "./sim-world";
 import type { CountRun, PinTie, SimWorld } from "./sim-world";
 import boardJson from "../../data/boards/esp32-devkit-v1-30pin.json";
 
+/** The firmware version the simulator reports: the one in firmware/lib/igor_core/core.h (checked by a test). */
+export const FW_VERSION = "0.2.0";
+
 export const RUN_MODE_NOTE =
-  "Run mode in the simulator: outputs go inactive on entry, `reading` events every sample_ms, rules with for_ms, actions on/off (anything else counts as on). Readings: ADC `*_mv` is the pin voltage, `*_pct` is mv/3300*100, digital-in `pressed` is the active level. No other drivers.";
+  "Run mode in the simulator: outputs go inactive on entry, the first sample at once and then one every sample_ms, rules (all/any, for_ms) act when their state changes, a rule whose reading is null drives its outputs inactive. Actions: digital-out on/off (beep, blink count as on; mute as off). Readings: adc `*_mv` is the pin voltage and any other reading needs a two-point calibration (null without one), digital-in readings are the active level, i2c-generic follows its init, id and reads steps against the simulated registers. Other drivers read null.";
 
-/** ADC full-scale per attenuation in mV: an ESP32 fact, used only to scale the profile's 11 dB usable range. */
-const ADC_FULL_SCALE_MV: Record<string, number> = { "0": 1100, "2.5": 1500, "6": 2200, "11": 3900 };
-
+interface AdcRangeJson {
+  atten_db: number;
+  usable_min_mv: number;
+  usable_max_mv: number;
+  full_scale_mv: number;
+}
 interface ProfileJson extends PolicyProfileLike {
-  gpio_electrical: { vih_min_v: number; vil_max_v: number; adc: { usable_min_mv: number; usable_max_mv: number } };
+  gpio_electrical: {
+    vih_min_v: number;
+    vil_max_v: number;
+    adc: { bits: number; attenuation_db?: number; usable_min_mv: number; usable_max_mv: number; attenuations?: { ranges: AdcRangeJson[] } };
+  };
 }
 export const SIM_BOARD_PROFILE = boardJson as unknown as ProfileJson;
 
@@ -129,6 +140,38 @@ interface Slot {
 
 export type SimObservation = { type: "pin"; pin: number; driven: Level | null } | { type: "oled"; shown: boolean } | { type: "servo"; pin: number; us: number | null } | { type: "mode"; mode: Mode };
 
+interface RunState {
+  timer: TimerHandle | null;
+  condSince: Map<number, number>;
+  ruleState: Map<number, -1 | 0 | 1>;
+  faulted: Set<string>;
+  wrongId: Set<string>;
+  /** i2c-generic devices whose init (and id check) is done. */
+  ready: Set<string>;
+  driven: Set<number>;
+}
+
+/**
+ * `len` bytes from register `reg` on. A register map entry `"0x3b": [a, b, c]` holds registers
+ * 0x3b, 0x3c and 0x3d; a later single-byte entry wins over a block. `null` when a byte is unknown.
+ */
+function readRegs(dev: { regs: Record<string, number[]> }, reg: number, len: number): number[] | null {
+  const out: number[] = [];
+  for (let k = 0; k < len; k++) {
+    const a = reg + k;
+    let b: number | undefined = dev.regs[hexByte(a)]?.[0];
+    if (b === undefined) {
+      for (const [key, arr] of Object.entries(dev.regs)) {
+        const base = parseHex(key);
+        if (a > base && a < base + arr.length) b = arr[a - base];
+      }
+    }
+    if (b === undefined) return null;
+    out.push(b);
+  }
+  return out;
+}
+
 const hexByte = (n: number): string => `0x${(n & 0xff).toString(16).padStart(2, "0")}`;
 const parseHex = (s: string): number => parseInt(s.slice(2), 16);
 
@@ -141,9 +184,15 @@ export class SimFirmware implements Transport {
   /** Longest line the board has sent, in bytes. */
   maxLineBytes = 0;
   /** What the outside world would see: OLED pattern, servo positions. */
-  readonly observed: { oled: { address: string; pattern: string; width: number; height: number } | null; servo: Record<number, number> } = {
+  readonly observed: {
+    oled: { address: string; pattern: string; width: number; height: number } | null;
+    servo: Record<number, number>;
+    /** Every I2C register write the board made (only declared init steps can cause one, C-01). */
+    i2cWrites: { address: string; reg: string; value: string }[];
+  } = {
     oled: null,
     servo: {},
+    i2cWrites: [],
   };
   /** Test hook for CT-20: lose power at this stage of the next `config_set`. */
   failNextConfigWrite: "before-commit" | "after-commit" | null = null;
@@ -155,8 +204,7 @@ export class SimFirmware implements Transport {
   private readonly observers = new Set<(o: SimObservation) => void>();
   private readonly allTimers = new Set<TimerHandle>();
   private readonly pinState = new Map<number, PinState>();
-  private readonly holds = new Map<number, TimerHandle>();
-  private lingering = new Set<number>();
+  private readonly holds = new Map<number, { handle: TimerHandle; after?: () => void }>();
   private running: Running | null = null;
   private slots: { A: Slot; B: Slot; active: "A" | "B" | null };
   private cal: Record<string, JsonObject> = {};
@@ -165,9 +213,11 @@ export class SimFirmware implements Transport {
   private bootAt = 0;
   private lastRx = 0;
   private silenceTimer: TimerHandle | null = null;
+  /** C-05: the display-off timer of the last oled_pattern with hold_ms > 0. */
+  private oledTimer: { sda: number; scl: number; handle: TimerHandle } | null = null;
   private closed = false;
   private rngState: number;
-  private runState: { timer: TimerHandle | null; held: Map<number, number>; sinceTrue: Map<number, number>; ruleState: Map<number, boolean>; faulted: Set<string>; driven: Set<number> } | null = null;
+  private runState: RunState | null = null;
 
   constructor(options: SimOptions = {}) {
     this.opts = options;
@@ -304,7 +354,13 @@ export class SimFirmware implements Transport {
       return;
     }
     try {
-      this.emitLine(encodeOk(id as number, cmd as CommandName, d.res as never));
+      const line = encodeOk(id as number, cmd as CommandName, d.res as never);
+      if (utf8Length(line) + 1 > MAX_BOARD_LINE_BYTES) {
+        // As the firmware does: a response that would break the 4 096-byte line limit is an E_INTERNAL.
+        this.emitLine(encodeErr(id, { code: "E_INTERNAL", msg: "response too large", detail: { reason: "response_too_large", bytes: utf8Length(line) } }));
+        return;
+      }
+      this.emitLine(line);
     } catch (e) {
       this.emitLine(encodeErr(id, { code: "E_INTERNAL", msg: e instanceof Error ? e.message : "bad result" }));
     }
@@ -316,7 +372,7 @@ export class SimFirmware implements Transport {
     this.clearAllTimers();
     this.running = null;
     this.holds.clear();
-    this.lingering = new Set();
+    this.oledTimer = null;
     this.runState = null;
     this.silenceTimer = null;
     const hadPins = this.pinState.size > 0;
@@ -331,11 +387,11 @@ export class SimFirmware implements Transport {
     this.later(delayMs, () => {
       this.bootAt = this.now();
       const slot = this.activeSlot();
-      if (slot?.config != null && slot.autostart && checkConfig(slot.config, this.policy).ok) this.enterRun();
+      if (slot?.config != null && slot.autostart && this.parsedConfig() !== null) this.enterRun();
       this.emitEvent({
         evt: "boot",
         fw: "igor",
-        fw_version: this.opts.fwVersion ?? "0.1.0",
+        fw_version: this.opts.fwVersion ?? FW_VERSION,
         proto: this.opts.proto ?? PROTO_MAJOR,
         proto_minor: PROTO_MINOR,
         board: this.policy.boardId,
@@ -427,63 +483,87 @@ export class SimFirmware implements Transport {
   }
   private release(pins: Iterable<number>): void {
     for (const pin of pins) {
-      if (this.holds.has(pin) || this.lingering.has(pin)) continue;
+      if (this.holds.has(pin)) continue;
       if (this.pinState.delete(pin)) this.pinChanged(pin);
     }
   }
+  /** Release every pin (holds too) and stop the display-off timer. The picture stays (C-05). Returns the count of pins that were not safe. */
   private releaseAllPins(): number {
-    const pins = new Set<number>([...this.pinState.keys(), ...this.holds.keys(), ...this.lingering]);
-    for (const h of this.holds.values()) this.cancelTimer(h);
+    const pins = new Set<number>([...this.pinState.keys(), ...this.holds.keys()]);
+    for (const h of this.holds.values()) this.cancelTimer(h.handle);
     this.holds.clear();
-    this.lingering.clear();
     this.running?.claims.forEach((p) => pins.add(p));
+    let count = 0;
     for (const pin of pins) {
-      if (this.pinState.delete(pin)) this.pinChanged(pin);
+      if (this.pinState.delete(pin)) {
+        count++;
+        this.pinChanged(pin);
+      }
     }
-    this.clearHeldObservations();
-    return pins.size;
+    this.dropOledTimer();
+    this.clearServoObservations();
+    return count;
   }
-  private clearHeldObservations(): void {
-    if (this.observed.oled !== null) {
-      this.observed.oled = null;
-      for (const o of [...this.observers]) o({ type: "oled", shown: false });
+  /** C-10: end every hold on these pins (and the display-off timer if it uses one of them). */
+  private dropHoldsOn(pins: number[]): void {
+    for (const pin of pins) {
+      const h = this.holds.get(pin);
+      if (h !== undefined) {
+        this.cancelTimer(h.handle);
+        this.holds.delete(pin);
+        if (this.pinState.delete(pin)) this.pinChanged(pin);
+        h.after?.();
+      }
+      if (this.oledTimer !== null && (this.oledTimer.sda === pin || this.oledTimer.scl === pin)) this.dropOledTimer();
     }
+  }
+  private dropOledTimer(): void {
+    if (this.oledTimer === null) return;
+    this.cancelTimer(this.oledTimer.handle);
+    this.oledTimer = null;
+  }
+  private clearServoObservations(): void {
     for (const pin of Object.keys(this.observed.servo)) {
       delete this.observed.servo[Number(pin)];
       for (const o of [...this.observers]) o({ type: "servo", pin: Number(pin), us: null });
     }
   }
-  /** Keep `pins` as they are for `ms` (null: until released or the host goes silent). */
-  private holdPins(pins: number[], ms: number | null, after?: () => void): void {
+  /** Keep `pins` as they are for `ms` (gpio_write and servo_write, contract section 6). */
+  private holdPins(pins: number[], ms: number, after?: () => void): void {
     for (const pin of pins) {
       const prev = this.holds.get(pin);
-      if (prev !== undefined) this.cancelTimer(prev);
-      if (ms === null) {
-        this.lingering.add(pin);
+      if (prev !== undefined) this.cancelTimer(prev.handle);
+      const handle = this.later(ms, () => {
         this.holds.delete(pin);
-      } else {
-        this.holds.set(pin, this.later(ms, () => {
-          this.holds.delete(pin);
-          this.release([pin]);
-          after?.();
-        }));
-      }
+        this.release([pin]);
+        after?.();
+      });
+      this.holds.set(pin, { handle, ...(after !== undefined ? { after } : {}) });
     }
-    this.armSilence();
+  }
+  /** C-05: picture sent, pins already released; after `ms` the board sends display-off. */
+  private startOledTimer(sda: number, scl: number, ms: number): void {
+    this.dropOledTimer();
+    const handle = this.later(ms, () => {
+      this.oledTimer = null;
+      this._seenOled(null);
+    });
+    this.oledTimer = { sda, scl, handle };
   }
   private anyHeld(): boolean {
-    return this.holds.size > 0 || this.lingering.size > 0;
+    return this.holds.size > 0 || this.oledTimer !== null;
   }
+  /** C-10: the 10 s silence rule runs only between commands, and only in test mode. */
   private armSilence(): void {
     if (this.silenceTimer !== null || !this.anyHeld()) return;
     const wait = Math.max(0, this.lastRx + HOST_SILENCE_RELEASE_MS - this.now());
     this.silenceTimer = this.later(wait, () => {
       this.silenceTimer = null;
       if (!this.anyHeld()) return;
-      if (this.now() - this.lastRx >= HOST_SILENCE_RELEASE_MS) {
+      if (this.running === null && this.mode === "test" && this.now() - this.lastRx >= HOST_SILENCE_RELEASE_MS) {
         this.releaseAllPins();
         this.emitEvent({ evt: "released", reason: "host_silent" });
-      } else this.armSilence();
+      } else if (this.running === null) this.armSilence();
     });
   }
 
@@ -525,8 +605,13 @@ export class SimFirmware implements Transport {
     }
     const { id, cmd } = env;
     const params = env.params;
+    if (this.running !== null && id === this.running.id) {
+      // C-11: an id still in flight would give that request two responses.
+      this.respond(null, null, err("E_BAD_PARAM", "parameter id: in_flight", { param: "id", reason: "in_flight", value: id }));
+      return;
+    }
     if (this.running !== null && cmd !== "ping" && cmd !== "cancel") {
-      this.respond(id, cmd, err("E_BUSY", `${this.running.cmd} is running`, { running: this.running.cmd }));
+      this.respond(id, cmd, err("E_BUSY", "another command is running", { running: this.running.id }));
       return;
     }
     if (cmd === "ping") {
@@ -546,16 +631,12 @@ export class SimFirmware implements Transport {
       this.respond(id, cmd, err("E_BAD_PARAM", `bad parameter ${String(bad.param)}`, bad));
       return;
     }
-    if (this.lingering.size > 0 && usesAnyPin(params, this.lingering)) {
-      const was = [...this.lingering];
-      this.lingering.clear();
-      this.release(was);
-      this.clearHeldObservations();
-    }
+    // C-10: a command that uses a held pin ends that hold first; holds on other pins survive.
+    this.dropHoldsOn(pinsOf(params));
     const allowStrap = params.allow_strapping === true;
     let outcome: Done | Op;
     try {
-      outcome = (HANDLERS[cmd] as (this: SimFirmware, p: unknown, c: { id: number; allowStrap: boolean }) => Done | Op).call(this, params, { id, allowStrap });
+      outcome = (HANDLERS[cmd] as (this: SimFirmware, p: unknown, c: { id: number; allowStrap: boolean; raw: string }) => Done | Op).call(this, params, { id, allowStrap, raw: line });
     } catch (e) {
       outcome = err("E_INTERNAL", e instanceof Error ? e.message : "internal error");
     }
@@ -565,6 +646,7 @@ export class SimFirmware implements Transport {
     }
     this.respond(id, cmd, outcome);
     this.release(claimsOf(cmd, params));
+    this.armSilence();
   }
 
   private handleCancel(id: number): void {
@@ -578,6 +660,7 @@ export class SimFirmware implements Transport {
     this.endRun(r);
     this.respond(r.id, r.cmd, err("E_CANCELLED", `${r.cmd} was cancelled`, partial));
     this.respond(id, "cancel", ok({ cancelled: true }));
+    this.armSilence();
   }
 
   // -- long commands ----------------------------------------------------------
@@ -616,6 +699,7 @@ export class SimFirmware implements Transport {
     const done = r.op.finish(this.now() - r.startMs);
     this.endRun(r);
     this.respond(r.id, r.cmd, done);
+    this.armSilence();
   }
 
   // -- handlers (called with `this` bound to the board) -----------------------
@@ -635,14 +719,29 @@ export class SimFirmware implements Transport {
     return h !== null && h.dout === dout && h.sck === sck ? h : null;
   }
 
-  /** @internal */
-  _adcMv(pin: number, atten: number): { mv: number; clipped: boolean; raw: number } {
-    const base = this.analogMv(pin);
-    const fs = ADC_FULL_SCALE_MV[String(atten)] ?? 3900;
-    const { usable_min_mv, usable_max_mv } = this.profile.gpio_electrical.adc;
-    const lo = usable_min_mv;
-    const hi = (usable_max_mv * fs) / 3900;
-    return { mv: base, clipped: base < lo || base > hi, raw: Math.round((Math.min(base, fs) / fs) * 4095) };
+  /**
+   * @internal The ADC range for an attenuation, from the board profile only
+   * (gpio_electrical.adc.attenuations, C-03). `null` when the profile has none.
+   */
+  _adcRange(atten: number): { usable_min_mv: number; usable_max_mv: number; full_scale_mv: number | null } | null {
+    const adc = this.profile.gpio_electrical.adc;
+    const row = adc.attenuations?.ranges.find((r) => Math.round(r.atten_db * 10) === Math.round(atten * 10));
+    if (row !== undefined) return row;
+    if (adc.attenuation_db !== undefined && Math.round(adc.attenuation_db * 10) === Math.round(atten * 10)) {
+      return { usable_min_mv: adc.usable_min_mv, usable_max_mv: adc.usable_max_mv, full_scale_mv: null };
+    }
+    return null;
+  }
+
+  /** @internal One ADC sample: the pin voltage, saturating at the profile's full scale. */
+  _adcSample(pin: number, atten: number, noiseMv: number): { mv: number; raw: number } {
+    const fs = this._adcRange(atten)?.full_scale_mv ?? null;
+    let v = Math.max(0, this.analogMv(pin) + noiseMv);
+    if (fs !== null) v = Math.min(v, fs);
+    const top = 2 ** this.profile.gpio_electrical.adc.bits - 1;
+    // Without a full-scale voltage in the profile the raw count is unknown: 0 (clipped then falls back to saturation).
+    const raw = fs === null ? 0 : Math.min(top, Math.floor((v * top) / fs));
+    return { mv: v, raw };
   }
 
   /** @internal */
@@ -654,153 +753,238 @@ export class SimFirmware implements Transport {
 
   /** @internal */
   _setMode(mode: Mode): Done {
-    if (mode === this.mode) return ok({ mode });
     if (mode === "run") {
-      const slot = this.activeSlot();
-      if (slot?.config == null) return err("E_NO_CONFIG", "no stored config");
-      this.enterRun();
-    } else {
-      this.leaveRun();
+      if (this.parsedConfig() === null) return err("E_NO_CONFIG", "no valid config is stored");
+      if (this.mode !== "run") this.enterRun();
+      return ok({ mode: "run" });
     }
-    return ok({ mode: this.mode });
+    this.leaveRun();
+    return ok({ mode: "test" });
   }
 
-  private runConfig(): RunConfig | null {
-    return (this.activeSlot()?.config ?? null) as RunConfig | null;
+  private parsedConfig(): ParsedConfig | null {
+    const c = this.activeSlot()?.config ?? null;
+    if (c === null) return null;
+    const r = checkConfig(c, this.policy);
+    return r.ok ? r.parsed : null;
   }
 
   private enterRun(): void {
-    const cfg = this.runConfig();
+    const cfg = this.parsedConfig();
     if (cfg === null) return;
     this.releaseAllPins();
     this.mode = "run";
     for (const o of [...this.observers]) o({ type: "mode", mode: "run" });
-    const state = { timer: null as TimerHandle | null, held: new Map<number, number>(), sinceTrue: new Map<number, number>(), ruleState: new Map<number, boolean>(), faulted: new Set<string>(), driven: new Set<number>() };
+    const state: RunState = { timer: null, condSince: new Map(), ruleState: new Map(), faulted: new Set(), wrongId: new Set(), ready: new Set(), driven: new Set() };
     this.runState = state;
-    // Every output goes to its inactive level before the first sample.
+    // Every output goes to its inactive level before the first sample (contract 10, CT-21);
+    // inputs are set up as the firmware does (pulls on, ADC pins as plain inputs).
+    cfg.devices.forEach((d, i) => this.runInactive(cfg, i));
     for (const d of cfg.devices) {
-      if (d.driver === "digital-out") this.runDrive(d.ref, "off");
+      const sig = d.pins.find((x) => x.role === "signal")?.gpio;
+      if (sig === undefined) continue;
+      if (d.driver === "adc" || d.driver === "digital-in" || d.driver === "pulse-count") {
+        this.pinState.set(sig, { kind: "in", pull: d.pull });
+        state.driven.add(sig);
+      }
     }
     const sample = (): void => {
       if (this.runState !== state) return;
       this.runSample(cfg, state);
-      state.timer = this.later(cfg.sample_ms ?? 1000, sample);
+      state.timer = this.later(cfg.sampleMs, sample);
     };
-    state.timer = this.later(cfg.sample_ms ?? 1000, sample);
+    // The firmware samples at once on entering run mode, then every sample_ms.
+    state.timer = this.later(0, sample);
   }
 
   private leaveRun(): void {
     const st = this.runState;
-    if (st !== null) {
-      this.cancelTimer(st.timer);
-      for (const p of st.driven) {
-        this.pinState.delete(p);
-        this.pinChanged(p);
-      }
-    }
+    if (st !== null) this.cancelTimer(st.timer);
     this.runState = null;
+    const was = this.mode;
     this.mode = "test";
-    for (const o of [...this.observers]) o({ type: "mode", mode: "test" });
+    this.releaseAllPins();
+    if (was === "run") for (const o of [...this.observers]) o({ type: "mode", mode: "test" });
   }
 
-  private runDevice(ref: string): RunConfig["devices"][number] | undefined {
-    return this.runConfig()?.devices.find((d) => d.ref === ref);
+  private runInactive(cfg: ParsedConfig, i: number): void {
+    const d = cfg.devices[i]!;
+    if (d.driver !== "digital-out") return;
+    this.runDriveOut(d, false);
   }
-
-  private runDrive(ref: string, action: "on" | "off"): void {
-    const d = this.runDevice(ref);
-    if (d === undefined || d.driver !== "digital-out") return;
-    const pin = d.pins.signal!;
-    const activeHigh = (d.opts?.active ?? "high") !== "low";
-    const level: Level = (action === "on") === activeHigh ? 1 : 0;
-    this.drive(pin, level, false);
+  private runDriveOut(d: ParsedDevice, on: boolean): void {
+    const pin = d.pins.find((x) => x.role === "signal")!.gpio;
+    this.drive(pin, on === d.activeHigh ? 1 : 0, false);
     this.runState?.driven.add(pin);
   }
 
-  private deviceValues(d: RunConfig["devices"][number]): Record<string, number | null> {
-    const out: Record<string, number | null> = {};
-    const names = d.readings ?? (d.driver === "digital-in" ? ["pressed"] : []);
-    const silent = this.world.silentDevices.includes(d.ref);
-    for (const name of names) {
-      let v: number | null = null;
-      if (!silent) {
-        if (d.driver === "adc") {
-          const mv = this.analogMv(d.pins.signal!);
-          if (name.endsWith("_mv")) v = mv;
-          else if (name.endsWith("_pct")) v = Math.round((mv / 3300) * 1000) / 10;
-        } else if (d.driver === "digital-in" && (name === "pressed" || name === "level")) {
-          const activeLow = (d.opts?.active ?? "low") === "low";
-          const pull = (d.opts?.pull ?? "none") as Pull;
-          const lvl = this.levelOf(d.pins.signal!, pull);
-          v = name === "level" ? lvl : (lvl === 0) === activeLow ? 1 : 0;
+  /** Values of one device's readings, as the firmware computes them; `alive` false means the device did not answer. */
+  private sampleDevice(d: ParsedDevice, st: RunState | null): { values: (number | null)[]; alive: boolean; wrongId: boolean } {
+    const nulls = d.readings.map(() => null);
+    if (this.world.silentDevices.includes(d.ref)) return { values: nulls, alive: false, wrongId: false };
+    const pin = (role: string): number => d.pins.find((x) => x.role === role)!.gpio;
+    switch (d.driver) {
+      case "adc": {
+        let sum = 0;
+        const atten = d.attenTenths / 10;
+        for (let k = 0; k < d.samples; k++) sum += this._adcSample(pin("signal"), atten, 0).mv;
+        const mv = sum / d.samples;
+        const cal = this.cal[d.ref];
+        return {
+          values: d.readings.map((id) => {
+            if (id.endsWith("_mv")) return Math.round(mv);
+            if (cal?.kind !== "two-point") return null; // C-06: fail closed
+            const lo = cal.raw_lo as number, hi = cal.raw_hi as number, ol = cal.out_lo as number, oh = cal.out_hi as number;
+            return round1(ol + ((mv - lo) * (oh - ol)) / (hi - lo));
+          }),
+          alive: true,
+          wrongId: false,
+        };
+      }
+      case "digital-in": {
+        const lvl = this.levelOf(pin("signal"), d.pull);
+        const active = lvl === (d.activeHigh ? 1 : 0) ? 1 : 0;
+        return { values: d.readings.map(() => active), alive: true, wrongId: false };
+      }
+      case "i2c-generic": {
+        const bus = this._i2c(pin("sda"), pin("scl"), d.khz);
+        const dev = bus.bus === "sda_low" || bus.bus === "scl_low" ? undefined : bus.devices.find((x) => parseHex(x.address) === d.address);
+        if (dev === undefined) {
+          st?.ready.delete(d.ref);
+          return { values: nulls, alive: false, wrongId: false };
         }
+        if (st === null || !st.ready.has(d.ref)) {
+          for (const step of d.init) this.i2cWrite(dev, step.reg, step.value);
+          if (d.id !== null) {
+            const v = readRegs(dev, d.id.reg, 1);
+            if (v === null) return { values: nulls, alive: false, wrongId: false };
+            if (!d.id.expect.includes(v[0]!)) return { values: nulls, alive: false, wrongId: true };
+          }
+          st?.ready.add(d.ref);
+        }
+        const byReading = new Map<string, number | null>();
+        for (const r of d.reads) {
+          const b = readRegs(dev, r.reg, r.len);
+          if (b === null) {
+            st?.ready.delete(d.ref);
+            return { values: nulls, alive: false, wrongId: false };
+          }
+          let u = 0;
+          for (let k = 0; k < r.len; k++) u = r.bigEndian ? u * 256 + b[k]! : u + b[k]! * 256 ** k;
+          const bits = r.len * 8;
+          const raw = r.signed && u >= 2 ** (bits - 1) ? u - 2 ** bits : u;
+          byReading.set(r.reading, Math.round((raw * r.scale + r.offset) * 1000) / 1000);
+        }
+        return { values: d.readings.map((id) => byReading.get(id) ?? null), alive: true, wrongId: false };
       }
-      if (v !== null) v = this.applyCal(d.ref, v);
-      out[`${d.ref}.${name}`] = v;
+      default:
+        return { values: nulls, alive: true, wrongId: false };
     }
-    return out;
   }
 
-  private applyCal(ref: string, raw: number): number {
-    const c = this.cal[ref];
-    if (c === undefined) return raw;
-    if (c.kind === "two-point") {
-      const lo = c.raw_lo as number, hi = c.raw_hi as number, ol = c.out_lo as number, oh = c.out_hi as number;
-      return hi === lo ? ol : ol + ((raw - lo) * (oh - ol)) / (hi - lo);
-    }
-    return (raw - (c.offset as number)) * (c.scale as number);
+  private i2cWrite(dev: { address: string; regs: Record<string, number[]> }, reg: number, value: number): void {
+    dev.regs[hexByte(reg)] = [value];
+    this.observed.i2cWrites.push({ address: dev.address, reg: hexByte(reg), value: hexByte(value) });
   }
 
-  private runSample(cfg: RunConfig, st: NonNullable<SimFirmware["runState"]>): void {
-    const values: Record<string, number | null> = {};
-    for (const d of cfg.devices) Object.assign(values, this.deviceValues(d));
-    for (const d of cfg.devices) {
-      if (this.world.silentDevices.includes(d.ref) && !st.faulted.has(d.ref)) {
-        st.faulted.add(d.ref);
-        this.emitEvent({ evt: "fault", t_ms: this.uptimeMs(), ref: d.ref, code: "E_DEVICE_SILENT" });
-      }
-    }
+  private runSample(cfg: ParsedConfig, st: RunState): void {
     const t = this.uptimeMs();
-    (cfg.rules ?? []).forEach((rule, i) => {
-      const when = rule.when as { reading: string; op: string; value: number; for_ms?: number };
-      const ref = when.reading.split(".")[0]!;
-      const v = values[when.reading];
-      const targets = [...((rule.then as { target: string }[] | undefined) ?? []), ...((rule.otherwise as { target: string }[] | undefined) ?? [])];
-      if (v === null || v === undefined) {
-        if (this.world.silentDevices.includes(ref)) for (const a of targets) this.runDrive(a.target, "off");
-        return;
+    const values: Record<string, number | null> = {};
+    const devValues: (number | null)[][] = [];
+    cfg.devices.forEach((d) => {
+      const r = this.sampleDevice(d, st);
+      devValues.push(r.values);
+      if (!r.alive) {
+        if (!st.faulted.has(d.ref)) {
+          st.faulted.add(d.ref);
+          this.emitEvent({ evt: "fault", t_ms: t, ref: d.ref, code: r.wrongId ? "E_DEVICE_ID" : "E_DEVICE_SILENT" });
+        }
+      } else st.faulted.delete(d.ref);
+      d.readings.forEach((id, k) => { values[`${d.ref}.${id}`] = r.values[k]!; });
+    });
+    // Rules (firmware evaluateRules): act and report only when the state changes.
+    const condSince = st.condSince;
+    let leafIndex = 0;
+    const evalCond = (c: ParsedCond): -1 | 0 | 1 => {
+      if (c.kind === "leaf") {
+        const key = leafIndex++;
+        const dev = cfg.devices[c.dev]!;
+        const k = dev.readings.indexOf(c.reading.slice(c.reading.indexOf(".") + 1));
+        const v = k < 0 ? null : devValues[c.dev]![k]!;
+        if (v === null) {
+          condSince.delete(key);
+          return -1;
+        }
+        if (!compare(v, c.op, c.value)) {
+          condSince.delete(key);
+          return 0;
+        }
+        if (c.forMs === 0) return 1;
+        if (!condSince.has(key)) condSince.set(key, t);
+        return t - condSince.get(key)! >= c.forMs ? 1 : 0;
       }
-      const holds = compare(v, when.op, when.value);
-      if (holds && !st.sinceTrue.has(i)) st.sinceTrue.set(i, t);
-      if (!holds) st.sinceTrue.delete(i);
-      const state = holds && t - (st.sinceTrue.get(i) ?? t) >= (when.for_ms ?? 0);
-      if (st.ruleState.get(i) !== state) {
-        st.ruleState.set(i, state);
-        this.emitEvent({ evt: "rule", t_ms: t, index: i, state });
+      let unknown = false;
+      let result: 0 | 1 | 2 = c.kind === "all" ? 1 : 0;
+      for (const ch of c.children) {
+        const v = evalCond(ch);
+        if (v < 0) unknown = true;
+        else if (c.kind === "all" && v === 0) result = 0;
+        else if (c.kind === "any" && v === 1) result = 2;
       }
-      const branch = (state ? rule.then : rule.otherwise) as { target: string; action: string }[] | undefined;
-      for (const a of branch ?? []) this.runDrive(a.target, a.action === "off" ? "off" : "on");
+      if (c.kind === "all") return result === 0 ? 0 : unknown ? -1 : 1;
+      return result === 2 ? 1 : unknown ? -1 : 0;
+    };
+    cfg.rules.forEach((rule, i) => {
+      const state = evalCond(rule.cond);
+      if (st.ruleState.get(i) === state) return;
+      st.ruleState.set(i, state);
+      const act = (list: typeof rule.then, inactive: boolean): void => {
+        for (const a of list) {
+          const dev = cfg.devices[a.dev]!;
+          if (dev.driver !== "digital-out") continue;
+          this.runDriveOut(dev, inactive ? false : a.act === "on" || a.act === "beep");
+        }
+      };
+      if (state === 1) act(rule.then, false);
+      else if (state === 0) act(rule.otherwise, false);
+      else {
+        act(rule.then, true);
+        act(rule.otherwise, true);
+      }
+      this.emitEvent({ evt: "rule", t_ms: t, index: i, state: state === 1, ...(state < 0 ? { unknown: true } : {}) } as KnownEvent);
     });
     this.emitEvent({ evt: "reading", t_ms: t, values });
   }
 
   /** @internal */
-  _readNow(refs: string[] | undefined): Done {
-    const cfg = this.runConfig();
-    if (cfg === null) return err("E_NO_CONFIG", "no stored config");
+  _readNow(refs: unknown): Done {
+    const cfg = this.parsedConfig();
+    if (cfg === null) return err("E_NO_CONFIG", "no valid config is stored");
+    let wanted: string[] | null = null;
     if (refs !== undefined) {
-      const known = new Set(cfg.devices.map((d) => d.ref));
-      const unknown = refs.find((r) => !known.has(r));
-      if (unknown !== undefined) return err("E_BAD_PARAM", `no device ${unknown}`, { param: "refs", ref: unknown });
+      if (!Array.isArray(refs)) return err("E_BAD_PARAM", "parameter refs: type", { param: "refs", reason: "type" });
+      for (const r of refs) {
+        if (typeof r !== "string") return err("E_BAD_PARAM", "parameter refs: type", { param: "refs", reason: "type" });
+        if (!cfg.devices.some((d) => d.ref === r)) return err("E_BAD_PARAM", "parameter refs: unknown_ref", { param: "refs", reason: "unknown_ref", ref: r });
+      }
+      wanted = refs as string[];
     }
     const values: Record<string, number | null> = {};
-    for (const d of cfg.devices) if (refs === undefined || refs.includes(d.ref)) Object.assign(values, this.deviceValues(d));
+    for (const d of cfg.devices) {
+      if (wanted !== null && wanted.length > 0 && !wanted.includes(d.ref)) continue;
+      const r = this.sampleDevice(d, this.runState);
+      d.readings.forEach((id, k) => { values[`${d.ref}.${id}`] = r.values[k]!; });
+    }
     return ok({ values });
   }
 
   /** @internal */
-  _storeConfig(config: JsonObject, autostart: boolean, echo: PinEcho[]): Done {
-    const bytes = utf8Length(JSON.stringify(config));
+  _storeConfig(config: JsonObject, autostart: boolean, echo: PinEcho[], text: string): Done {
+    const bytes = utf8Length(text);
+    // C-12: the stored record (config text plus wrapper) is at most 6 000 bytes.
+    if (storedRecordBytes(text, autostart) > CONFIG_STORE_MAX_BYTES) {
+      return err("E_CONFIG_INVALID", "config too large to store", { path: "", reason: "too_large", max_bytes: CONFIG_STORE_MAX_BYTES });
+    }
     const spare: "A" | "B" = this.slots.active === "A" ? "B" : "A";
     // Write to the spare slot, verify, then switch. A power loss can land between the steps.
     this.slots[spare] = { config: null, autostart: false, partial: true };
@@ -821,29 +1005,48 @@ export class SimFirmware implements Transport {
 
   /** @internal */
   _clearConfig(): Done {
+    const had = this.parsedConfig() !== null;
     this.slots = { A: { config: null, autostart: false, partial: false }, B: { config: null, autostart: false, partial: false }, active: null };
     this.cal = {};
-    return ok({ cleared: true });
+    return ok({ cleared: had });
   }
   /** @internal */
-  _setCal(ref: string, cal: JsonObject): Done {
-    const cfg = this.runConfig();
-    if (cfg === null) return err("E_NO_CONFIG", "no stored config");
-    if (!cfg.devices.some((d) => d.ref === ref)) return err("E_BAD_PARAM", `no device ${ref}`, { param: "ref" });
-    this.cal[ref] = cal;
+  _setCal(p: JsonObject): Done {
+    const cfg = this.parsedConfig();
+    if (cfg === null) return err("E_NO_CONFIG", "no valid config is stored");
+    const badParam = (param: string, reason: string, extra: JsonObject = {}): Done => err("E_BAD_PARAM", `parameter ${param}: ${reason}`, { param, reason, ...extra });
+    if (typeof p.ref !== "string") return badParam("ref", p.ref === undefined || p.ref === null ? "missing" : "type");
+    const dev = cfg.devices.find((d) => d.ref === p.ref);
+    if (dev === undefined) return badParam("ref", "unknown_ref");
+    if (p.kind === undefined || p.kind === null) return badParam("kind", "missing");
+    if (typeof p.kind !== "string") return badParam("kind", "type");
+    if (p.kind !== "two-point" && p.kind !== "tare-and-scale") return badParam("kind", "value");
+    // C-06: two-point calibrates an adc device, tare-and-scale an hx711.
+    if ((p.kind === "two-point" && dev.driver !== "adc") || (p.kind === "tare-and-scale" && dev.driver !== "hx711")) return badParam("kind", "driver", { driver: dev.driver });
+    const keys = p.kind === "two-point" ? ["raw_lo", "raw_hi", "out_lo", "out_hi"] : ["offset", "scale"];
+    for (const k of keys) {
+      const v = p[k];
+      if (v === undefined || v === null) return badParam(k, "missing");
+      if (typeof v !== "number") return badParam(k, "type");
+    }
+    if (p.kind === "two-point" && p.raw_lo === p.raw_hi) return badParam("raw_hi", "equals_raw_lo");
+    if (p.kind === "tare-and-scale" && p.scale === 0) return badParam("scale", "zero");
+    const cal: JsonObject = { kind: p.kind };
+    for (const k of keys) cal[k] = p[k] as number;
+    this.cal[dev.ref] = cal;
     return ok({ stored: true });
   }
   /** @internal */
   _helloConfig(): ResultOf<"hello">["config"] {
-    const c = this.activeSlot()?.config;
-    if (c == null) return null;
-    return { plan_hash: c.plan_hash as string, rev: (c.rev as string | undefined) ?? null, title: (c.title as string | undefined) ?? null };
+    const c = this.parsedConfig();
+    if (c === null) return null;
+    return { plan_hash: c.planHash, rev: c.rev === "" ? null : c.rev, title: c.title === "" ? null : c.title };
   }
   /** @internal */
   _hello(): ResultOf<"hello"> {
     return {
       fw: "igor",
-      fw_version: this.opts.fwVersion ?? "0.1.0",
+      fw_version: this.opts.fwVersion ?? FW_VERSION,
       proto: this.opts.proto ?? PROTO_MAJOR,
       proto_minor: PROTO_MINOR,
       board: this.policy.boardId,
@@ -858,26 +1061,40 @@ export class SimFirmware implements Transport {
   }
   /** @internal */
   _configEcho(): PinEcho[] {
-    const c = this.activeSlot()?.config;
-    if (c == null) return [];
-    const r = checkConfig(c, this.policy);
-    return r.ok ? r.pinsEcho : [];
+    return this.parsedConfig()?.devices.flatMap((d) => d.pins) ?? [];
+  }
+  /** @internal C-02: the identity of the stored config, never its body. */
+  _configSummary(): ResultOf<"config_get">["config"] {
+    const c = this.parsedConfig();
+    if (c === null) return null;
+    const text = JSON.stringify(this.activeSlot()!.config);
+    return { plan_hash: c.planHash, rev: c.rev === "" ? null : c.rev, title: c.title === "" ? null : c.title, sample_ms: c.sampleMs, bytes: utf8Length(text) };
   }
   /** @internal */
   _autostart(): boolean {
     return this.activeSlot()?.autostart ?? false;
   }
   /** @internal */
-  _releaseAll(): number {
-    return this.releaseAllPins();
+  _releaseAll(): Done {
+    // C-04: in run mode the rules would drive the outputs again, so release_all also leaves run mode.
+    if (this.mode === "run") {
+      const n = this.unsafePins.length;
+      this.leaveRun();
+      return ok({ released: n, mode: "test" });
+    }
+    return ok({ released: this.releaseAllPins() });
   }
   /** @internal */
   _brownout(): void {
     this.hardReset("brownout", this.opts.bootDelayMs ?? 100);
   }
   /** @internal */
-  _doHold(pins: number[], ms: number | null, after?: () => void): void {
+  _doHold(pins: number[], ms: number, after?: () => void): void {
     this.holdPins(pins, ms, after);
+  }
+  /** @internal */
+  _oledTimer(sda: number, scl: number, ms: number): void {
+    this.startOledTimer(sda, scl, ms);
   }
   /** @internal */
   _policy(uses: PinUse[], allowStrap: boolean, named?: [string, number][]): Done | null {
@@ -948,9 +1165,6 @@ function pinsOf(params: JsonObject): number[] {
   if (Array.isArray(params.pins)) for (const p of params.pins) if (typeof p === "number") out.push(p);
   return out;
 }
-function usesAnyPin(params: JsonObject, set: Set<number>): boolean {
-  return pinsOf(params).some((p) => set.has(p));
-}
 function claimsOf(cmd: CommandName, params: JsonObject): number[] {
   return TEST_ONLY.has(cmd) && cmd !== "config_set" && cmd !== "config_clear" ? pinsOf(params) : [];
 }
@@ -983,7 +1197,7 @@ const HANDLERS: { [C in CommandName]: (this: SimFirmware, p: ParamsOf<C>, c: { i
     return ok({ cancelled: false });
   },
   release_all() {
-    return ok({ released: this._releaseAll() });
+    return this._releaseAll();
   },
   mode_set(p) {
     return this._setMode(p.mode);
@@ -1041,19 +1255,29 @@ const HANDLERS: { [C in CommandName]: (this: SimFirmware, p: ParamsOf<C>, c: { i
     const named = p.pins.map((pin, i): [string, number] => [`pins[${i}]`, pin]);
     const e = this._policy(p.pins.map((pin, i) => ({ pin, name: `pins[${i}]`, use: "in" as const })), c.allowStrap, named);
     if (e) return e;
-    const pullable = p.pins.filter((pin) => this.policy.classOf(pin) !== "input_only");
-    const stuck_low = pullable.filter((pin) => this._level(pin, "up") === 0);
-    const stuck_high = pullable.filter((pin) => this._level(pin, "down") === 1);
-    const pairs = new Map<string, [number, number]>();
-    for (const a of pullable) {
+    // Firmware order: stuck lines first (input-only pins are read without a pull and never judged
+    // stuck), then each pullable pin driven low in turn while the others read with pull-ups.
+    const inOnly = (pin: number): boolean => this.policy.classOf(pin) === "input_only";
+    const pullOf = (pin: number, pull: Pull): Pull => (inOnly(pin) ? "none" : pull);
+    const pins = p.pins;
+    const stuck_low = pins.filter((pin) => !inOnly(pin) && this._level(pin, "up") === 0);
+    const stuck_high = pins.filter((pin) => !inOnly(pin) && this._level(pin, "down") === 1);
+    // An input-only pin sees a pull-up through a wire to a pulled-up neighbour.
+    const readUp = (pin: number): Level => (inOnly(pin) && this._net(pin).some((q) => q !== pin && pins.includes(q) && !inOnly(q)) ? this._level(pin, "up") : this._level(pin, pullOf(pin, "up")));
+    const withUp = pins.map(readUp);
+    const pair: boolean[][] = pins.map(() => pins.map(() => false));
+    pins.forEach((a, di) => {
+      if (inOnly(a)) return; // never a driver
       this._drive(a, 0, c.allowStrap); // one pin at a time, never two
-      for (const b of pullable) {
-        if (b === a || stuck_low.includes(b)) continue;
-        if (this._level(b, "up") === 0) pairs.set([a, b].sort((x, y) => x - y).join(","), [Math.min(a, b), Math.max(a, b)]);
-      }
+      pins.forEach((b, i) => {
+        if (i === di || withUp[i] === 0) return;
+        if (readUp(b) === 0) pair[Math.min(di, i)]![Math.max(di, i)] = true;
+      });
       this._release([a]);
-    }
-    return ok({ shorts: [...pairs.values()], stuck_low, stuck_high });
+    });
+    const shorts: [number, number][] = [];
+    for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) if (pair[i]![j]) shorts.push([pins[i]!, pins[j]!]);
+    return ok({ shorts, stuck_low, stuck_high });
   },
   adc_read(p, c) {
     const e = this._policy([{ pin: p.pin, name: "pin", use: "in" }], c.allowStrap);
@@ -1061,15 +1285,21 @@ const HANDLERS: { [C in CommandName]: (this: SimFirmware, p: ParamsOf<C>, c: { i
     if (!this.policy.hasAdc(p.pin)) return err("E_BAD_PARAM", `GPIO${p.pin} has no ADC`, { param: "pin" });
     const n = d(p, "samples", PARAM_DEFAULTS.adc_read.samples);
     const atten = d(p, "atten_db", PARAM_DEFAULTS.adc_read.atten_db);
-    const base = this._adcMv(p.pin, atten);
-    let sum = 0, min = Infinity, max = -Infinity;
+    let sum = 0, rawSum = 0, min = Infinity, max = -Infinity, rawMin = Infinity, rawMax = -Infinity;
     for (let i = 0; i < n; i++) {
-      const v = base.mv + Math.round((this._noise() - 0.5) * 6);
-      sum += v;
-      min = Math.min(min, v);
-      max = Math.max(max, v);
+      const s = this._adcSample(p.pin, atten, Math.round((this._noise() - 0.5) * this.world.adcNoiseMv));
+      sum += s.mv;
+      rawSum += s.raw;
+      min = Math.min(min, s.mv);
+      max = Math.max(max, s.mv);
+      rawMin = Math.min(rawMin, s.raw);
+      rawMax = Math.max(rawMax, s.raw);
     }
-    return ok({ mv: Math.round(sum / n), mv_min: min, mv_max: max, raw: base.raw, clipped: base.clipped });
+    // Same rule as the firmware: the profile's usable range for this attenuation, else saturation only.
+    const range = this._adcRange(atten);
+    const top = 2 ** this.profile.gpio_electrical.adc.bits - 1;
+    const clipped = range !== null ? min < range.usable_min_mv || max > range.usable_max_mv : rawMin <= 0 || rawMax >= top;
+    return ok({ mv: Math.round(sum / n), mv_min: min, mv_max: max, raw: Math.round(rawSum / n), clipped });
   },
   wait_edge(p, c) {
     const e = this._policy([{ pin: p.pin, name: "pin", use: { pull: p.pull } }], c.allowStrap);
@@ -1125,8 +1355,8 @@ const HANDLERS: { [C in CommandName]: (this: SimFirmware, p: ParamsOf<C>, c: { i
     const address = found[0] ?? null;
     let data: string[] | null = null;
     if (address !== null) {
-      const bytes = present.get(parseHex(address))!.regs[hexByte(parseHex(p.reg))];
-      if (bytes !== undefined) data = bytes.slice(0, d(p, "len", PARAM_DEFAULTS.i2c_id.len)).map(hexByte);
+      const bytes = readRegs(present.get(parseHex(address))!, parseHex(p.reg), d(p, "len", PARAM_DEFAULTS.i2c_id.len));
+      if (bytes !== null) data = bytes.map(hexByte);
     }
     return ok({ bus: bus.bus, found, address, data });
   },
@@ -1135,8 +1365,8 @@ const HANDLERS: { [C in CommandName]: (this: SimFirmware, p: ParamsOf<C>, c: { i
     if (e) return e;
     const bus = this._i2c(p.sda, p.scl, 100);
     const dev = bus.devices.find((x) => parseHex(x.address) === parseHex(p.address));
-    const bytes = dev?.regs[hexByte(parseHex(p.reg))];
-    return ok({ data: bytes === undefined ? null : bytes.slice(0, p.len).map(hexByte) });
+    const bytes = dev === undefined ? null : readRegs(dev, parseHex(p.reg), p.len);
+    return ok({ bus: bus.bus, data: bytes === null ? null : bytes.map(hexByte) });
   },
   oled_pattern(p, c) {
     const e = this._policy([{ pin: p.sda, name: "sda", use: "out" }, { pin: p.scl, name: "scl", use: "out" }], c.allowStrap, [["sda", p.sda], ["scl", p.scl]]);
@@ -1145,14 +1375,15 @@ const HANDLERS: { [C in CommandName]: (this: SimFirmware, p: ParamsOf<C>, c: { i
     const present = new Set(bus.devices.map((x) => parseHex(x.address)));
     const found = p.addresses.filter((a) => present.has(parseHex(a))).map((a) => hexByte(parseHex(a)));
     const address = found[0] ?? null;
-    if (address !== null) {
+    // C-05: the picture is sent, SDA and SCL go back to the safe state at once (the SSD1306 keeps
+    // its picture); hold_ms > 0 only arms a display-off timer.
+    const drawn = address !== null && bus.bus !== "sda_low" && bus.bus !== "scl_low";
+    if (drawn) {
       const hold = d(p, "hold_ms", PARAM_DEFAULTS.oled_pattern.hold_ms);
       this._seenOled({ address, pattern: d(p, "pattern", PARAM_DEFAULTS.oled_pattern.pattern), width: d(p, "width", PARAM_DEFAULTS.oled_pattern.width), height: d(p, "height", PARAM_DEFAULTS.oled_pattern.height) });
-      this._pull(p.sda, "up");
-      this._pull(p.scl, "up");
-      this._doHold([p.sda, p.scl], hold === 0 ? null : hold, () => this._seenOled(null));
+      if (hold > 0) this._oledTimer(p.sda, p.scl, hold);
     }
-    return ok({ bus: bus.bus, found, address });
+    return ok({ bus: bus.bus, found, address, drawn });
   },
 
   hx711_read(p, c) {
@@ -1280,13 +1511,13 @@ const HANDLERS: { [C in CommandName]: (this: SimFirmware, p: ParamsOf<C>, c: { i
   config_set(p) {
     const checked = checkConfig(p.config, this.policy);
     if (!checked.ok) {
-      return err("E_CONFIG_INVALID", `config invalid at ${checked.path}`, { path: checked.path, reason: checked.reason, ...(checked.pin !== undefined ? { pin: checked.pin } : {}) } as JsonObject);
+      return err("E_CONFIG_INVALID", "config failed validation", { path: checked.path, reason: checked.reason, ...(checked.pin !== undefined ? { pin: checked.pin } : {}) } as JsonObject);
     }
-    return this._storeConfig(p.config as JsonObject, d(p, "autostart", PARAM_DEFAULTS.config_set.autostart), checked.pinsEcho);
+    return this._storeConfig(p.config as JsonObject, d(p, "autostart", PARAM_DEFAULTS.config_set.autostart), checked.pinsEcho, JSON.stringify(p.config));
   },
   config_get() {
-    const cfg = this.storedConfig;
-    return ok({ config: cfg, autostart: this._autostart(), pins_echo: this._configEcho() });
+    const summary = this._configSummary();
+    return ok({ config: summary, autostart: summary === null ? false : this._autostart(), pins_echo: this._configEcho() });
   },
   config_clear() {
     return this._clearConfig();
@@ -1295,8 +1526,7 @@ const HANDLERS: { [C in CommandName]: (this: SimFirmware, p: ParamsOf<C>, c: { i
     return this._readNow(p.refs);
   },
   cal_set(p) {
-    const { ref, ...rest } = p as { ref: string } & JsonObject;
-    return this._setCal(ref, rest as JsonObject);
+    return this._setCal(p as unknown as JsonObject);
   },
 };
 

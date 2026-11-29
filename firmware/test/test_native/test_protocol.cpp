@@ -14,7 +14,7 @@ TEST(boot_event_is_first_line_and_within_2000_ms) {
   CHECK_STR(d["evt"].as<const char*>(), "boot");
   CHECK_STR(d["fw"].as<const char*>(), "igor");
   CHECK_EQ(d["proto"].as<int>(), 1);
-  CHECK_EQ(d["proto_minor"].as<int>(), 0);
+  CHECK_EQ(d["proto_minor"].as<int>(), 1);  // Clarifications to v1
   CHECK_STR(d["board"].as<const char*>(), "esp32-devkit-v1-30pin");
   CHECK_STR(d["mode"].as<const char*>(), "test");
   CHECK_STR(d["reset_reason"].as<const char*>(), "poweron");
@@ -27,7 +27,8 @@ TEST(hello_reports_caps_and_null_config) {
   JsonDocument d = b.call(R"({"id":1,"cmd":"hello"})");
   CHECK(ok(d));
   JsonObject r = d["res"];
-  CHECK_STR(r["fw_version"].as<const char*>(), "0.1.0");
+  CHECK_STR(r["fw_version"].as<const char*>(), igor::kFwVersion);
+  CHECK_STR(r["fw_version"].as<const char*>(), "0.2.0");
   CHECK(r["config"].isNull());
   CHECK_STR(r["mode"].as<const char*>(), "test");
   CHECK(r["uptime_ms"].is<long>());

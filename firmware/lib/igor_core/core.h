@@ -15,9 +15,9 @@
 namespace igor {
 
 constexpr const char* kFwName = "igor";
-constexpr const char* kFwVersion = "0.1.0";
+constexpr const char* kFwVersion = "0.2.0";
 constexpr int kProto = 1;
-constexpr int kProtoMinor = 0;
+constexpr int kProtoMinor = 1;  // 1: Clarifications to v1 (i2c-generic init/id/reads, config_get summary)
 
 constexpr size_t kMaxLineIn = 12000;    // contract section 2
 constexpr size_t kMaxLineOut = 4096;    // contract section 2, including the '\n'

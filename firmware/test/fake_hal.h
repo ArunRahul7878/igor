@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "hal.h"
+#include "pins_generated.h"
 
 namespace igor {
 
@@ -188,10 +189,16 @@ class FakeHal : public Hal {
 
   // ---- ADC ----
   int adcMv[40] = {0};
-  bool adcRead(uint8_t g, AttenTenthsDb, int* raw, int* mv) override {
+  // The pin voltage, saturating at the profile's full scale for that attenuation (pins_generated.h).
+  bool adcRead(uint8_t g, AttenTenthsDb atten, int* raw, int* mv) override {
     pin[g].calls++;
-    *mv = adcMv[g];
-    int r = adcMv[g] * 4095 / 3100;
+    int fs = 0;
+    for (int k = 0; k < igor_pins::kAdcRangeCount; k++)
+      if (igor_pins::kAdcRanges[k].atten_tenths_db == atten) fs = igor_pins::kAdcRanges[k].full_scale_mv;
+    int v = adcMv[g] < 0 ? 0 : adcMv[g];
+    if (fs > 0 && v > fs) v = fs;
+    *mv = v;
+    int r = fs > 0 ? (int)((long)v * 4095 / fs) : v * 4095 / 3900;
     *raw = r > 4095 ? 4095 : (r < 0 ? 0 : r);
     return true;
   }

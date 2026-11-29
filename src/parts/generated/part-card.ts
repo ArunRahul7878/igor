@@ -312,6 +312,525 @@ params?: {
 
 }
 }[]
+/**
+ * Optional, for the i2c-generic driver: declarative register steps the host copies into the run-mode device opts (firmware contract, Clarifications to v1, C-01). There is no general I2C write; the board writes only these bytes, only to the device's own address.
+ */
+i2c?: {
+origin: ("ai-draft" | "measured")
+/**
+ * Single-byte register writes, done once before the first read and again after the device was silent.
+ * 
+ * @maxItems 4
+ */
+init: []|[{
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}]|[{
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}, {
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}]|[{
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}, {
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}, {
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}]|[{
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}, {
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}, {
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}, {
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+value: string
+why?: string
+}]
+init_delay_ms?: number
+/**
+ * After init, read interface.id_register and require one of its expected values before any reading is trusted.
+ */
+check_id?: boolean
+/**
+ * One entry per runtime reading: value = raw * scale + offset.
+ * 
+ * @maxItems 8
+ */
+reads: []|[{
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}]|[{
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}]|[{
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}]|[{
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}]|[{
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}]|[{
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}]|[{
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}]|[{
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}, {
+reading: string
+/**
+ * One byte as upper-case hex, e.g. 0x3C. I2C addresses are always the 7-bit form.
+ */
+reg: string
+len?: (1 | 2 | 4)
+signed?: boolean
+big_endian?: boolean
+scale?: number
+offset?: number
+}]
+}
 }
 physical: {
 mount: ("breadboard" | "flying-leads" | "off-board")

@@ -44,6 +44,7 @@ class Runtime {
     std::vector<bool> ok;
     bool faulted = false;
     bool ready = false;  // i2c init done / hx711 primed
+    bool wrongId = false;  // i2c-generic: opts.id did not match (fault E_DEVICE_ID)
     Out out;
     // digital-in debounce
     int stable = -1, lastRaw = -1;

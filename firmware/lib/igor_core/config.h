@@ -58,6 +58,9 @@ struct Device {
   int width = 128, height = 64;
   std::vector<I2cInitStep> init;
   uint32_t initDelayMs = 0;
+  bool hasId = false;               // opts.id: identity check after init (C-01)
+  uint8_t idReg = 0;
+  std::vector<uint8_t> idExpect;
   std::vector<I2cReadSpec> reads;
 };
 
