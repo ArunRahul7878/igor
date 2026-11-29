@@ -105,6 +105,8 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
   const [powered, setPowered] = useState<boolean>(() => params?.get("alive") === "1");
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
   const [whole, setWhole] = useState<boolean>(() => params?.get("whole") === "1");
+  // Blind framing (the meter, and "Let me try"): the first tap only zooms to the tapped spot, the next picks the hole.
+  const [zoomTap, setZoomTap] = useState<{ p: Point; key: string } | null>(null);
   const loaded = useRef(false);
 
   // Restore from localStorage when the URL carries no state.
@@ -206,6 +208,9 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
   const hasPending = pendingEnd !== null;
   const reactionId = reaction?.id ?? null;
   const workStage = left.length > 0 ? left[0].stageIndex : -1;
+  const blind = tool === "meter" || (!real && selItem !== undefined && !state.hints && fixFor === null);
+  const blindKey = `${tool}|${selected}|${state.hints}|${fixFor === null}`;
+  const zoomPoint = blind && zoomTap !== null && zoomTap.key === blindKey ? zoomTap.p : null;
   const camera: Box = useMemo(() => {
     const grid = spec.grid;
     const pts = (holes: readonly string[]) => holes.map(holeXY);
@@ -224,16 +229,13 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     else if (sheet && pointRow !== null && check !== null) {
       const row = check.rows.find((r) => r.gateId === pointRow);
       focusBox = row === undefined || row.holes.length === 0 ? buildBox() : boundsOf(pts(row.holes), 4 * PITCH, sceneBox(grid));
-    } else if (tool === "meter") {
-      tapping = true;
+    } else if (blind) {
+      // Whole board until the first tap; then a 32 px view of the tapped spot (nothing about the answer is shown).
       focusBox = buildBox();
-      if (meter.red !== null && meter.black === null) prefer = holeXY(meter.red);
-      else {
-        const all = Object.values(state.placed).flatMap(holesOf);
-        if (all.length > 0) {
-          const b = boundsOf(pts(all), 0, sceneBox(grid));
-          prefer = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
-        }
+      if (zoomPoint !== null) {
+        tapping = true;
+        prefer = zoomPoint;
+        focusBox = { x: zoomPoint.x, y: zoomPoint.y, w: 0, h: 0 };
       }
     } else if (powered) focusBox = buildBox();
     else if (selItem !== undefined) {
@@ -255,7 +257,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
     return tapping && !whole && !sheet ? tapFrame(grid, natural, focusBox, prefer, size) : natural;
     // The camera follows what the person is doing, not every reading.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [whole, sheet, pointRow, powered, selected, hasPending, pendingEnd, fixFor, reactionId, workStage, aspect, state.hints, spec, tool, meter.red, meter.black, size.w, real]);
+  }, [whole, sheet, pointRow, powered, selected, hasPending, pendingEnd, fixFor, reactionId, workStage, aspect, state.hints, spec, tool, meter.red, meter.black, size.w, real, blind, zoomPoint?.x, zoomPoint?.y]);
 
   // ---- actions -------------------------------------------------------------
   const clearTransient = () => {
@@ -302,6 +304,12 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
 
   const onTap = (p: Point) => {
     setWhole(false);
+    if (blind && zoomPoint === null) {
+      // The first tap only zooms to the spot; it never picks a hole.
+      setZoomTap({ p, key: blindKey });
+      return;
+    }
+    if (blind) setZoomTap(null);
     if (tool === "meter") {
       const hole = tapHole(spec, p);
       if (hole === null) return;
@@ -527,16 +535,17 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
           />
           </div>
           <div className="pointer-events-none absolute left-2 top-2 flex gap-1.5">
-            {tool === "meter" && <Badge tone="accent">Meter: tap two holes</Badge>}
+            {tool === "meter" && <Badge tone="accent">{zoomPoint === null ? "Meter: tap near a hole to zoom" : "Meter: now tap the hole"}</Badge>}
+            {blind && tool !== "meter" && <Badge tone="accent">{zoomPoint === null ? "Tap near the spot to zoom" : "Now tap the hole"}</Badge>}
             {powered && <Badge tone="ok">USB in (simulated)</Badge>}
             {real && <Badge tone="muted">Real parts: mark what you build</Badge>}
           </div>
           <button
             type="button"
-            onClick={(e) => { e.stopPropagation(); setWhole((w) => !w); }}
+            onClick={(e) => { e.stopPropagation(); if (zoomPoint !== null) setZoomTap(null); else setWhole((w) => !w); }}
             className="absolute bottom-2 right-2 rounded-md border border-[#3a443f] bg-[#151a18]/90 px-2.5 py-1.5 text-[13px] font-semibold text-[#ebe7db]"
           >
-            {whole ? "Zoom in" : "Whole board"}
+            {whole && zoomPoint === null ? "Zoom in" : "Whole board"}
           </button>
         </div>
       </div>

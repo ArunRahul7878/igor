@@ -98,22 +98,40 @@ describe("Workbench on a phone: the view frames itself for the next tap", () => 
     expect(camera()).toEqual(whole);
   });
 
-  it("the meter frames itself too: first probe, then the area of the red probe for the second", async () => {
+  it("the meter starts on the whole board; the first tap zooms to the spot, the next picks, even for two holes far apart", async () => {
     await start();
+    const whole = camera();
     fireEvent.click(screen.getByRole("button", { name: "Meter" }));
-    const [, , cw] = camera();
-    expect(W / cw * PITCH).toBeGreaterThanOrEqual(MIN_HOLE_PX - 0.01);
+    expect(camera()).toEqual(whole);
+    // Far apart: the board's GND pin and a hole at the other end of the build.
+    const holes = [SPEC.boardPins[0].hole, SPEC.items.flatMap((i) => (i.kind === "part" ? i.legs.map((l) => l.hole) : [i.from, i.to])).at(-1) as string];
+    for (const h of holes) {
+      const before = camera();
+      const p = holeXY(h);
+      fireEvent.click(board(), { clientX: (p.x - before[0]) * (W / before[2]), clientY: (p.y - before[1]) * (W / before[2]) });
+      expect(W / camera()[2] * PITCH, "zoomed to 32 px").toBeGreaterThanOrEqual(MIN_HOLE_PX - 0.01);
+      tapHole(h);
+      expect(camera(), "back to the whole board after a pick").toEqual(whole);
+    }
+    expect(screen.getByTestId("meter-reading").textContent).not.toBe("– – –");
     fireEvent.click(screen.getByRole("button", { name: "Meter" }));
-    expect(W / camera()[2] * PITCH).toBeLessThan(MIN_HOLE_PX);
+    expect(camera()).toEqual(whole);
   });
 
-  it("Let me try (no ghosts): the item's own working area is framed at 32 px or more, and its holes are in view", async () => {
+  it("Let me try: starts on the whole board and the zoom shows only the tapped spot, never the planned holes", async () => {
     await start();
     fireEvent.click(screen.getByRole("checkbox", { name: "Show me where" }));
+    const whole = camera();
     for (const item of SPEC.items) {
       pick(item.id);
+      expect(camera(), `whole board while ${item.id} is selected, before any tap`).toEqual(whole);
       const taps = item.kind === "part" ? [item.legs[0].hole] : [item.from, item.to];
-      for (const h of taps) tapHole(h);
+      for (const h of taps) {
+        const before = camera();
+        const p = holeXY(h);
+        fireEvent.click(board(), { clientX: (p.x - before[0]) * (W / before[2]), clientY: (p.y - before[1]) * (W / before[2]) });
+        tapHole(h);
+      }
       expect(screen.getByTestId("reaction").textContent).toMatch(/Right where it goes/);
       const ok = screen.queryByRole("button", { name: "OK" });
       if (ok !== null) fireEvent.click(ok);

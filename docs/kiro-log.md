@@ -752,3 +752,9 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - Power is now refused from two exact sources before any lab reading counts: the planner's `damage` (the harm in words), and the planner's replay (`wrongItems` / `isComplete`): any placed item whose connection is not where the plan joins it is listed in plain words with "Move it" and "Show me", and a bench whose nets differ from the planned nets is refused even when no single item looks wrong. The lab's "unknown" only changes how a reading is shown; it can no longer turn a structurally wrong build into a pass. This fixes the regression from the adapter swap (a wire end on an empty strip on the dual-MPU6050 said "Safe to power").
 - Wording: "Built as planned. Safe to power. N checks IGOR cannot simulate yet." (or "Built as planned. Every check passes. Safe to power.").
 - Tests: `tests/fixtures/workbench-power.test.ts` (a wire end on an empty strip is blocked and named on every example; a part one column over is blocked; a same-strip hole is fine) and property W5 in `tests/property/workbench.property.test.ts` (any single placement that changes the nets is never safe to power; W4 tightened so no harm means refused exactly when the bench is not the planned one).
+
+## 2026-11-29 - workbench 3 follow-up, item 2: reach any hole without giving the answer away
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- The meter, and "Let me try", now start on the whole board. The first tap only zooms the view to the tapped spot (32 px a hole, nothing about the planned holes shown); the next tap picks the hole and the view returns to the whole board; "Whole board" steps back out. With "Show me where" on, the automatic framing from task 3 is unchanged. No drag or pinch gesture. Tests in `tests/component/workbench-phone.test.tsx` (two far-apart meter holes; every blink-button item placed blind).

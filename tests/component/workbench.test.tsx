@@ -166,8 +166,11 @@ describe("Workbench, Blink + button, 390 px", () => {
     // A free hole beside each leg, in the leg's strip.
     const all = { [r1.id]: plannedAll(SPEC)[r1.id] };
     const beside = (h: string) => stripHoles(SPEC, h).find((x) => occupant(SPEC, all, x) === null) as string;
-    tapHole(beside(r1.legs[0].hole));
-    tapHole(beside(r1.legs[1].hole));
+    // The meter starts on the whole board: the first tap zooms to the spot, the next picks the hole.
+    for (const h of [beside(r1.legs[0].hole), beside(r1.legs[1].hole)]) {
+      tapHole(h);
+      tapHole(h);
+    }
     expect(screen.getByTestId("meter-reading").textContent).toMatch(/No beep/);
     fireEvent.click(screen.getByRole("button", { name: "Ω" }));
     expect(screen.getByTestId("meter-reading").textContent).toBe("220 Ω");
