@@ -24,14 +24,14 @@ before warnings, then code, then first endpoint.
 | PIN_RESERVED, PIN_NOT_ON_BOARD, PIN_ROLE_UNSUPPORTED, PIN_NOT_ANALOG, NO_PIN_AVAILABLE | The pin cannot do the job | 2 | blocker | Mostly. See open item 2 (I2C and remapping). |
 | PIN_INPUT_ONLY | An input-only pin used as an output | 2 | blocker | Yes. |
 | PULLUP_MISSING | A switch-type output on a pin with no internal pull | 2 | blocker | Yes (GPIO34 to 39 have none). |
-| STRAPPING_PIN | The attached circuit pulls a boot-strapping pin against what the boot mode needs, or can drive it | 2 | blocker (conflict), warning (high-impedance input only), nothing (pull the boot mode wants) | Fixed. It used to call any LED to GND on D2 a blocker. D2 and D12 want low at reset, D5 and D15 want high; the rule now follows the path through resistors and LEDs and compares direction with `must_be_at_boot` per pin. |
+| STRAPPING_PIN | The attached circuit pulls a boot-strapping pin against what the boot mode needs, or can drive it | by pin: 2 / 3 | Severity comes from the pin's `strapping.consequence` in the profile: blocker for `will-not-boot` (D12), warning for `cannot-upload` (D2), info for `cosmetic` (D5, D15); a pin with no consequence recorded is a warning that says "not confirmed". A resistor must beat the internal pull by the profile's own numbers (divider on `vdd_v` and `pullup_ohm_typ` / `pulldown_ohm_typ`, read against `vih_min_v` / `vil_max_v`); an LED does not hold a level, so it counts as a full pull whatever its series resistor. A pull the boot mode wants, or one too weak to win, says nothing. | Fixed in round 2. See changed 9. |
 | ADC2_WITH_WIFI | Analog read on ADC2 with Wi-Fi on | 2 | blocker | Yes. |
 | ADC1_PREFERRED | A better ADC pin is free | 2 | warning | Yes. |
 | PIN_SHARED | Two non-bus signals on one pin | 2 | blocker | Yes. |
 | BOOT_PULSE_PIN | A load that must stay off on a pin that twitches at reset | 2 | warning | Yes. |
 | SUPPLY_OVERVOLTAGE | A rail above the card's top voltage | 0 | blocker | Yes. |
 | SUPPLY_MARGINAL | The card's stated minimum is above the rail's stated minimum | 2 | warning, note (module that sometimes has its own regulator), nothing (card says it regulates its own supply), blocker (the rail never reaches the minimum) | Fixed. It fired on every 3.3 V module with a regulator, and called a 4.8 V servo on 3V3 "barely enough". The new field `regulates_own_supply` on the card says which. |
-| POWER_FROM_GPIO | A part powered from a signal pin | 0 | blocker | Overstated for a part that draws a few mA (see open item 3). The current budget rule covers the heavy case separately. |
+| POWER_FROM_GPIO | A part powered from a signal pin | 0 over the limit, 2 under it | blocker when the card's worst-case supply current is above the profile's per-pin limit (or not on the card), warning when it is under | Fixed in round 2. Under the limit the pin can still supply it, but its voltage sags under load and the part can reset or misread, so it is poor practice, not damage. The fix (move the wire to a rail) is the same either way. |
 | RAIL_BACKFEED | A supply output wired to 3V3 | 0 | blocker | Yes. |
 | GROUND_MISSING, SUPPLY_ON_GROUND | Ground pin not on ground, power pin on ground | 2 / 0 | blocker | Yes. |
 | EXTERNAL_V_MISSING, EXTERNAL_V_OUT_OF_RANGE | External supply voltage not given or outside the board's range | 2 / 0 | blocker | Yes. |
@@ -48,7 +48,7 @@ before warnings, then code, then first endpoint.
 | SURGE_ABOVE_BUDGET | A brief start-up or stall peak above the rail budget | 2 | warning | Yes. |
 | RAIL_OVER_BUDGET | The parts on a rail together draw more than its budget, or one part's running current alone exceeds it | 1 | blocker, with a fix when another rail can carry the load | Fixed. A single load over the pin's budget (a servo on 3V3: 250 mA against 200 mA) used to be a warning only. |
 | RESISTOR_OVERPOWER | A resistor dissipates more than its rating | 1 | blocker | Yes. |
-| I2C_PINS | I2C wires not on pins with the I2C role | 2 | blocker | Overstated (open item 2): the ESP32 can route I2C to other pins in software. |
+| I2C_PINS | I2C wires not on the board's usual I2C pins | 2 | blocker (an input-only pin, no board pin, or a line split over several wires); info with no fix (any other pin that can be driven and read) | Fixed in round 2. IGOR's firmware sets the I2C pins from the plan (`Wire.begin(sda, scl, hz)` in `firmware/src/arduino_hal.cpp`, and the I2C commands in `docs/contracts/firmware-serial-protocol.md` carry `sda` and `scl`), so another pin works. |
 | I2C_ADDRESS_CLASH | Two parts at one address | 2 | blocker | Yes. |
 | I2C_PULLUPS_MISSING | No pull-up on a line | 2 | blocker (card says none), note (card says "varies") | Fixed. It blamed the AI for a missing pull-up on modules that usually have them; the card says `present: varies`. |
 | I2C_PULLUPS_STRONG | Parallel pull-ups below 1500 ohm | 2 | warning | Yes. |
@@ -73,12 +73,35 @@ before warnings, then code, then first endpoint.
 6. Problems are ordered by harm; `harmRank`, `HARM_ORDER`, `HARM_RANK` and `harmLabel` are exported from `src/rules`.
 7. Fix sentences no longer print the reference of a part that does not exist yet (capacitor, diode, transistor); the double full stop after an address-select text and the "SW1 pin one side" wording are gone.
 8. The example `blink-button` is titled "LED on while the button is held" (the plan never blinked).
+9. (Round 2) STRAPPING_PIN severity follows the consequence recorded for each pin in the board profile (`strapping.consequence`, with `strapping.source`): D12 will-not-boot is a blocker, D2 cannot-upload is a warning, D5 and D15 cosmetic are info or nothing. The check is numeric. A resistor against the weak internal pull is a divider on the profile's supply and typical internal resistance, read against the profile's input thresholds: 10k to ground on D5 pulls it low (info), 1M does not (nothing); 10k to 3V3 on D12 is a blocker, 1M is nothing. An LED in series is treated as a full pull whichever way it faces and whatever its resistor, because an LED conducts and sits near its own forward drop instead of holding a level against a 45k pull. A pin with no consequence recorded is a warning that says it has not been confirmed.
+10. (Round 2) POWER_FROM_GPIO compares the card's worst-case supply current with the profile's per-pin limit: over it is a blocker, under it a warning (rank 2, will not work reliably) that explains the sag and reset risk. The fix is unchanged.
+11. (Round 2) Every message that cites a current limit says whose it is. The profile marks each limit with an origin (`gpio_electrical.limit_origins`, and `external_budget_origin` on each rail): `igor-design-limit` or `datasheet`, with a source. Messages read "IGOR keeps each pin under 12 mA" and "IGOR's 200 mA budget for 3V3" for a design limit, and "the datasheet limit for a pin is ..." only where the origin is `datasheet`. The helpers are in `src/rules/limits.ts`.
+12. (Round 2) I2C_PINS is info with no fix when the wire is on a pin that can be driven and read but is not the usual I2C pin, and still a blocker for an input-only pin, a wire that reaches no board pin, or a line split over several wires.
 
 ## Still open
 
-1. SURGE_ABOVE_BUDGET stays a warning for a servo on VIN (700 mA stall peak against a 250 mA budget). That is the honest reading of the profile and the card, and the capacitor is the mitigation; a stalled servo on USB power can still brown out the board. A figure for the peak the USB path can give is not in the profile; it is missing, not invented.
-2. I2C_PINS says an I2C wire must be on the pin with the I2C role. The ESP32 can route I2C to most output pins; the rule is true for IGOR's generated firmware only if that firmware sets the pins. Needs a decision from the owner of `src/bridge`.
-3. POWER_FROM_GPIO is a blocker for any part, including a few-milliamp sensor within the 12 mA design limit. Conservative; the budget rules already catch the heavy case.
-4. The 12 mA per-pin design limit and the 200 mA and 250 mA rail budgets are IGOR design limits in the board profile, not datasheet figures. The AMS1117 and USB figures the profile cites (800 mA, 500 mA) are there but not used as a ceiling for a short peak.
-5. `regulates_own_supply` is set from each card's own text and sources (GY-521: ProtoSupplies and Earth People Technology pages cited on the card; soil sensor and SSD1306: the card's own note that some modules have a regulator and some do not). None of it is verified against a unit.
-6. The strapping `source` strings name the datasheet section but the section was not re-read against the document in this pass.
+1. SURGE_ABOVE_BUDGET stays a warning for a servo on VIN (700 mA stall peak against a 250 mA budget). That is the honest reading of the profile and the card, and the capacitor is the mitigation; a stalled servo on USB power can still brown out the board.
+2. The 12 mA per-pin limit, the 100 mA all-pins limit and the 200 mA and 250 mA rail budgets are IGOR design limits (origin `igor-design-limit` in the profile), not datasheet figures. The AMS1117 and USB figures the profile cites (800 mA, 500 mA) are there but not used as a ceiling for a short peak.
+3. `regulates_own_supply` is set from each card's own text and sources (GY-521: ProtoSupplies and Earth People Technology pages cited on the card; soil sensor and SSD1306: the card's own note that some modules have a regulator and some do not). None of it is verified.
+4. The strapping `source` and `consequence` entries came from the profile's own earlier text. The datasheet section was not re-read in this pass (no web access was used, as instructed), so the lines are "consistent with the profile", not "confirmed". The profile says so in each `source`.
+5. The numeric strapping check uses typical internal pull resistances (45 kohm from the profile). The datasheet gives a range, so a resistor near the crossover (about 15 kohm to ground on D5, about 15 kohm to 3V3 on D12) may fall either side on a real chip. IGOR treats the typical figure as the line; nothing was measured.
+6. An LED on a strapping pin is counted as a full pull. For a blue or white LED (higher forward drop) at the tiny current the internal pull gives, the pin might still read high on D5 or D15; the result there is info only, so the over-caution costs a note, not a block.
+7. The I2C advice relies on `Wire.begin` taking the pins from the plan. I read the firmware and contract text only; the sketch export under `src/bridge` was not run on hardware with non-default pins.
+
+## Verdicts after round 2 (every example plan, then `tests/fixtures/paste-parking-sensor.txt`)
+
+Findings are in harm order, as `checkPlan` returns them; "after fixes" is the result of `acceptFixes`. Only the two plans that used to carry a strapping finding changed since round 1; the others are identical.
+
+| Plan | Buildable as written | Findings in harm order | After accepting all fixes |
+|---|---|---|---|
+| blink-button | no | 0 SERIES_RESISTOR_MISSING (blocker, fix) | buildable, nothing left |
+| dual-mpu6050 | no | 2 I2C_ADDRESS_CLASH (blocker, fix) | buildable, nothing left |
+| loadcell-scale | yes | 3 HX711_RATE_INFO; 3 I2C_PULLUPS_MISSING (info: check whether your module has pull-ups) | same two notes |
+| plant-alarm | yes | 3 ADC_CLIPPING; 3 BUZZER_ACTIVE_LOW; 3 SUPPLY_MARGINAL (info) | same three notes |
+| servo-pot-vin | no | 0 ANALOG_OVER_RANGE (blocker, fix); 2 BULK_CAP_MISSING (warning, fix); 2 SUPPLY_MARGINAL (warning, servo wants 4.8 V, VIN can drop to 4.3 V); 2 SURGE_ABOVE_BUDGET (warning) | buildable; SUPPLY_MARGINAL and SURGE_ABOVE_BUDGET remain as warnings |
+| servo-pot | yes | 2 BULK_CAP_MISSING; 2 SUPPLY_MARGINAL; 2 SURGE_ABOVE_BUDGET (all warnings) | the two warnings without a fix remain |
+| ultrasonic-distance | yes | 2 SUPPLY_MARGINAL (warning, HC-SR04 wants 4.5 V, VIN can drop to 4.3 V); 3 MARGIN_TIGHT (0.757 mV) | same |
+| ultrasonic-no-divider | no | 0 LEVEL_5V_ON_3V3 (blocker, fix: divider); 2 SUPPLY_MARGINAL (warning) | buildable; SUPPLY_MARGINAL warning and MARGIN_TIGHT note |
+| weather-station | no | 2 VARIANT_UNCONFIRMED (blocker, no fix; the user must say which OLED header order they have) | unchanged: still waiting on the user |
+| B-mistakes (scratch plan with several mistakes) | no | 0 LEVEL_5V_ON_3V3; 0 SERIES_RESISTOR_MISSING; 1 RAIL_OVER_BUDGET (servo, 250 mA against IGOR's 200 mA budget for 3V3, fix: move to VIN); 2 SUPPLY_MARGINAL (blocker, servo on 3V3); 2 BULK_CAP_MISSING; 2 SUPPLY_MARGINAL (HC-SR04); 2 SURGE_ABOVE_BUDGET | buildable; two SUPPLY_MARGINAL and SURGE_ABOVE_BUDGET warnings and a MARGIN_TIGHT note remain. The soft STRAPPING_PIN warning from round 1 is gone: it was on the trigger wire to D5, whose recorded consequence is cosmetic (both plans wire the trigger to D5). |
+| paste-parking-sensor | no | the same seven lines as B-mistakes (the servo is on 3V3 in both): 0 LEVEL_5V_ON_3V3; 0 SERIES_RESISTOR_MISSING; 1 RAIL_OVER_BUDGET; 2 SUPPLY_MARGINAL (blocker); 2 BULK_CAP_MISSING; 2 SUPPLY_MARGINAL (HC-SR04, warning); 2 SURGE_ABOVE_BUDGET | same as B-mistakes |
