@@ -22,7 +22,7 @@ import type { AssumedFact, Circuit, NodeId } from "./circuit";
 import { interfaceOf } from "./circuit";
 import type { PlannerFault } from "./fault-apply";
 import { nodeOfKey, readAllGates } from "./gate-read";
-import type { LabContext } from "./gate-read";
+import type { GateRead, LabContext } from "./gate-read";
 import { measure } from "./meter";
 import { solveDC } from "./solve";
 import type { Solution } from "./solve";
@@ -34,6 +34,13 @@ export type SelfTestResult =
   | { readonly ok: true; readonly value: Readonly<Record<string, unknown>>; readonly simulated: true }
   | { readonly ok: false; readonly if_fail: FailureHint; readonly broken: string; readonly simulated: true }
   | { readonly ok: "unknown"; readonly reason: string; readonly simulated: true };
+
+/** A gate the lab cannot decide (listed only with `LabContext.unknown = "report"`). It never counts as passed. */
+export interface UnknownGate {
+  readonly gateId: string;
+  /** The missing fact, in a sentence. */
+  readonly missing: string;
+}
 
 export interface RunState {
   readonly simulated: true;
@@ -48,6 +55,8 @@ export interface RunState {
   readonly basis: "solved" | "assumed-healthy";
   /** The assumptions the powered circuit rests on; empty unless the basis is assumed-healthy. */
   readonly assumed: readonly AssumedFact[];
+  /** With `LabContext.unknown = "report"`: the gates the lab cannot decide, in step order; they do not stop `alive`. Always empty otherwise (they stop `alive` instead). */
+  readonly unknownGates: readonly UnknownGate[];
 }
 
 function cardOf(ctx: Pick<LabContext, "plan" | "library">, ref: string) {
@@ -191,7 +200,7 @@ export function runOf(
   stepIndex?: number,
   /** Output pin levels to use instead of the ones the plan's behaviour gives (tests, and what-if). */
   drive?: ReadonlyMap<string, "high" | "low">,
-): Omit<RunState, "alive"> {
+): Omit<RunState, "alive" | "unknownGates"> {
   const last = stepIndex ?? flatSteps(ctx.guide).length - 1;
   const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: drive ?? driveFor(ctx, held), ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
   const assumed: readonly AssumedFact[] = ctx.assume === "healthy" && built.ok ? (built.circuit.assumed ?? []) : [];
@@ -232,7 +241,7 @@ export function runOf(
   return { ...base, simulated: true, solved: true, reason: "", leds, buzzers, soil };
 }
 
-function activeOf(run: Omit<RunState, "alive">, ref: string): boolean | null {
+function activeOf(run: Omit<RunState, "alive" | "unknownGates">, ref: string): boolean | null {
   const led = run.leds.get(ref);
   if (led !== undefined) return led.lit;
   const bz = run.buzzers.get(ref);
@@ -241,8 +250,13 @@ function activeOf(run: Omit<RunState, "alive">, ref: string): boolean | null {
 
 /** The first thing that stops the build being alive, or null: a gate not passed, a self-test not passed, or a run that contradicts the plan's button rules. */
 export function notAlive(ctx: LabContext, fault: PlannerFault | null): string | null {
-  const gates = readAllGates(ctx, fault);
-  const bad = gates.find((g) => g.pass === false);
+  return aliveCheck(ctx, fault, readAllGates(ctx, fault));
+}
+
+const isUnknown = (g: GateRead): boolean => g.pass !== true && g.reading !== null && g.reading.kind === "unknown";
+
+function aliveCheck(ctx: LabContext, fault: PlannerFault | null, gates: readonly GateRead[]): string | null {
+  const bad = gates.find((g) => g.pass === false && !(ctx.unknown === "report" && isUnknown(g)));
   if (bad !== undefined) return `Check ${bad.gateId} did not pass.${bad.note === "" ? "" : ` ${bad.note}`}`;
   const full = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, flatSteps(ctx.guide).length - 1, fault, { powered: true, ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
   if (!full.ok) return full.reasons.join(" ");
@@ -266,5 +280,7 @@ export function notAlive(ctx: LabContext, fault: PlannerFault | null): string | 
 /** The run with `held` buttons down, with every value simulated and `alive` derived. */
 export function simulateRun(ctx: LabContext, held: ReadonlySet<string> = new Set(), fault: PlannerFault | null = null): RunState {
   const run = runOf(ctx, held, fault);
-  return { ...run, alive: notAlive(ctx, fault) === null };
+  const gates = readAllGates(ctx, fault);
+  const unknownGates = ctx.unknown === "report" ? gates.filter(isUnknown).map((g) => ({ gateId: g.gateId, missing: g.missing ?? g.note })) : [];
+  return { ...run, unknownGates, alive: aliveCheck(ctx, fault, gates) === null };
 }

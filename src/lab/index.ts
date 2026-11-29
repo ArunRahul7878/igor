@@ -7,6 +7,7 @@
  * A probe is `part:REF.PIN`, `board:LABEL`, `rail:GND` or a hole id; mode is continuity | resistance | dc-voltage | diode.
  * unknown never passes. Opt in with `{ ...ctx, assume: "healthy" }` to let a card's own stated healthy reading stand in for a
  * missing model: a reading it decides says `basis: "assumed-healthy"`, names `missing`, lists `assumed`; nothing is written back.
+ * Opt in with `unknown: "report"` and `runState` returns the undecidable gates in `unknownGates` and decides `alive` from decided gates only.
  */
 /**
  * Public API of src/lab (spec 5, virtual-lab). Pure: no React, DOM, clock,
@@ -55,4 +56,4 @@ export type { BasedReading, Basis, GateRead, LabContext } from "./gate-read";
 export { applyFault, injectableFaults, injectableLegFaults, judgeFault, plannerFaults } from "./faults-planner";
 export type { Fault, InjectableFault, JudgeFault, PlannerFault } from "./faults-planner";
 export { notAlive, runOf, simulateRun, simulateSelfTest } from "./devices";
-export type { RunState, SelfTestResult } from "./devices";
+export type { RunState, SelfTestResult, UnknownGate } from "./devices";

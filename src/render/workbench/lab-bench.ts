@@ -312,6 +312,6 @@ export function buttonRefs(spec: BenchSpec): string[] {
 }
 
 /** The lab's powered run of the bench as built, with `held` buttons down. */
-export function runBench(spec: BenchSpec, placed: PlacedMap, held: ReadonlySet<string>): Omit<RunState, "alive"> {
+export function runBench(spec: BenchSpec, placed: PlacedMap, held: ReadonlySet<string>): Omit<RunState, "alive" | "unknownGates"> {
   return runOf(labContext(spec, placed), held, null);
 }

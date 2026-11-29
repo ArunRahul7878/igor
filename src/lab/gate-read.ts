@@ -31,6 +31,12 @@ export interface LabContext {
    * and an unknown reading never passes.
    */
   readonly assume?: "healthy";
+  /**
+   * Opt-in. `"report"`: `runState` lists the gates the lab cannot decide in `unknownGates` and decides
+   * `alive` from the decided gates only. Default: none, and an unknown gate still keeps the build from being alive.
+   * An unknown gate is never reported as passed either way.
+   */
+  readonly unknown?: "report";
 }
 
 /** How a reading was reached: from the model alone, or with a card's stated healthy reading standing in for a missing one. */

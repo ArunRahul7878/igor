@@ -150,3 +150,52 @@ describe("assumed-healthy basis (opt-in)", () => {
     expect(JSON.stringify([...plant.ctx.library.partCards.entries()].map(([k, v]) => [k, v.card]))).toBe(before);
   });
 });
+
+describe("unknown: report (opt-in)", () => {
+  const report = { ...plant.ctx, assume: "healthy" as const, unknown: "report" as const };
+  const blinkReport = { ...blink.ctx, unknown: "report" as const };
+
+  it("default unchanged: unknown gates keep the plant alarm not alive and nothing is listed", () => {
+    expect(runState(plant.ctx).alive).toBe(false);
+    expect(runState({ ...plant.ctx, assume: "healthy" }).alive).toBe(false);
+    expect(runState(plant.ctx).unknownGates).toEqual([]);
+  });
+
+  it("with the option the correct plant alarm is alive and lists the unknown gates, first board-short:3V3", () => {
+    const run = runState(report);
+    expect(run.alive).toBe(true);
+    expect(run.unknownGates.length).toBeGreaterThan(0);
+    expect(run.unknownGates[0]?.gateId).toBe("board-short:3V3");
+    for (const u of run.unknownGates) expect(u.missing).toMatch(/\S/);
+  });
+
+  it("an unknown gate is never reported as passed, and the unknown list is exactly the gates readGateAt calls unknown", () => {
+    const run = runState(report);
+    const ids = run.unknownGates.map((u) => u.gateId);
+    for (const id of ids) expect(readGateAt(report, id).verdict).toBe("unknown");
+    const expected = report.guide.gates.filter((g) => {
+      const r = readGateAt(report, g.id);
+      return r.verdict === "unknown" && r.reading !== null;
+    });
+    expect(new Set(ids)).toEqual(new Set(expected.map((g) => g.id)));
+  });
+
+  it("a decided failing gate (the judge fault) still stops alive, with the option on", () => {
+    for (const rig of [blink, plant]) {
+      const ctx = rig === blink ? blinkReport : report;
+      const j = judgeFault(ctx);
+      expect(j.ok).toBe(true);
+      if (!j.ok) continue;
+      expect(readGateAt(ctx, j.gateId, { fault: j.fault.fault }).verdict).toBe("fail");
+      expect(runState(ctx, { fault: j.fault.fault }).alive).toBe(false);
+    }
+  });
+
+  it("the option changes only alive and the unknown list, never the run itself", () => {
+    const off = runState(plant.ctx);
+    const on = runState({ ...plant.ctx, unknown: "report" });
+    expect(on.leds).toEqual(off.leds);
+    expect(on.buzzers).toEqual(off.buzzers);
+    expect(on.basis).toBe(off.basis);
+  });
+});

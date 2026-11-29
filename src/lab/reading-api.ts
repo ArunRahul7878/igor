@@ -10,7 +10,9 @@
  * fault injected) and `powered`. Readings of an unknown path are `unknown` and never pass. With
  * `ctx.assume = "healthy"` a reading the model cannot decide is retried on a card's own stated healthy
  * reading and comes back with `basis: "assumed-healthy"`, the missing fact and the assumptions; nothing is
- * written to a card and no hand check is ticked.
+ * written to a card and no hand check is ticked. With `ctx.unknown = "report"`, `runState` lists the gates the lab
+ * cannot decide in `unknownGates` and decides `alive` from the decided gates only (default: an unknown gate keeps
+ * the build from being alive). An unknown gate is never reported as passed.
  */
 import type { GuideGate } from "../parts";
 import { gridOf } from "../planner";

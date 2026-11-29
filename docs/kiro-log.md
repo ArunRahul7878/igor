@@ -695,3 +695,10 @@ Built by a Claude Sonnet 5.5 agent (not Kiro), on the director's follow-up to th
 - **Reading API** (`src/lab/reading-api.ts`, exported from `src/lab/index.ts` with a ten-line usage note at its top): `readGateAt` (one gate: reading, pass/fail/unknown, basis, missing fact), `readProbes` (two probes, a chosen mode, a chosen bench state), `runState`. The render files and app/build, app/bench were not touched.
 - **Hand checks added** (all open, none ticked): the board profile `internal-power-pins-unpowered` and `internal-en-pin`; `soil-moisture-capacitive` `pins-unpowered`; `active-buzzer` `checks.meter` and `variants.module-low-trigger`; `hc-sr04` `us_per_unit`.
 - **Speed.** The generated-plan P9 and P6 properties use `arbRulePlan(library, 1)`, the same 500 runs; each run is now about 27 to 36 s with the other properties running beside it.
+
+## 2026-11-29 - workbench 3, task 1: unknown gates do not block the virtual bench (lab)
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- `LabContext.unknown = "report"` (opt-in; default unchanged: an unknown gate still keeps a build from being alive). With it, `runState` returns the gates the lab cannot decide in the new `unknownGates` list (gate id and missing fact, step order) and decides `alive` from the decided gates, the self-tests and the powered run only. A wrong (decided) reading still stops `alive`; an unknown gate is never reported as passed. `basis` and `assumed` are untouched; the run itself (LEDs, buzzers) is identical with or without the option.
+- Tests in `src/lab/reading-api.test.ts`: default unchanged, plant alarm alive with the option and first unknown `board-short:3V3`, judge fault still refuses on blink-button and plant-alarm, list equals the gates `readGateAt` calls unknown. L1-L4, P6 and P9 property files pass unchanged.
