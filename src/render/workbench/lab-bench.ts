@@ -295,13 +295,16 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
   const open = rows.filter((r) => r.pass === null).length;
   const block = powerBlock(spec, state);
   const canPower = block === null && wrongReads === 0 && (!real || open === 0);
+  const assumedRows = rows.filter((r) => r.pass === true && r.basis === "assumed-healthy").length;
   let summary: string;
   if (block !== null) summary = block;
   else if (wrongReads > 0 && real) summary = `Not yet: you marked ${wrongReads} ${wrongReads === 1 ? "check" : "checks"} "not what I see". Open ${wrongReads === 1 ? "it" : "each"} for the likely causes and fix ${wrongReads === 1 ? "that" : "those"} first.`;
   else if (wrongReads > 0) summary = `Not yet: ${wrongReads} ${wrongReads === 1 ? "check reads" : "checks read"} wrong on the bench as built.`;
   else if (real && open > 0) summary = `Do the ${open} meter ${open === 1 ? "check" : "checks"} below first.`;
   else if (open > 0) summary = `Built as planned. ${open} ${open === 1 ? "check needs" : "checks need"} real parts to confirm.`;
-  else summary = real ? "Every check passes on your bench. Safe to power." : "Built as planned. Every check passes. Safe to power.";
+  else if (real) summary = "Every check passes on your bench. Safe to power.";
+  else if (assumedRows > 0) summary = `Built as planned. Safe to power. ${assumedRows} ${assumedRows === 1 ? "check assumes" : "checks assume"} healthy parts.`;
+  else summary = "Built as planned. Every check passes. Safe to power.";
   return {
     rows,
     passing: rows.filter((r) => r.pass === true),
