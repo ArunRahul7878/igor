@@ -253,3 +253,12 @@ What each example shows (real `checkPlan` output, nothing hard-coded):
 - Desk weather station: not buildable. 1 Blocker `VARIANT_UNCONFIRMED` on DS1 (the plan names no SSD1306 variant). No fix offered. Known open decision above.
 - Ultrasonic distance (with divider): buildable. 0 Blockers, 1 Warning (`SUPPLY_MARGINAL`, VIN can drop to 4.3 V against 4.5 V needed), 1 Note (`MARGIN_TIGHT`, 0.757 mV margin on D19). The brief expected a 5 V ECHO finding here; the plan already has the divider, so there is none and no fix.
 - Ultrasonic, no divider (added so Apply fixes has something to do): not buildable. 1 Blocker `LEVEL_5V_ON_3V3` with fix "Add a 2k2 and 3k3 divider between U1 Echo and D19", 1 Warning. After Apply fixes: Revision A, 0 Blockers.
+
+## 2026-11-29, operator note and brief 002 example-plan findings
+
+> Operator note (written by Claude). On the night of 27–28 Nov, while Arun slept, a Claude session operated Kiro's window on Arun's laptop: it pasted brief 001, answered six Analyze Requirements questions for spec 1, and approved or denied each shell command Kiro asked to run. It wrote no application code. On 28 Nov daytime Arun approved commands himself and answered five Analyze Requirements questions for spec 2, choosing the stricter option each time on Claude's advice. Briefs in `docs/briefs/` and the draft `requirements.md` for spec 2 were written by Claude; Kiro revised the requirements and wrote the design, tasks, code and tests.
+
+**Brief 002 "Done when", three example plans, actual `checkPlan` results on the real library (run 2026-11-29):**
+- `plant-alarm`: buildable, 44 gates. `SUPPLY_MARGINAL` (warning, U1 VCC on 3V3), `ADC_CLIPPING` (info, U1.AOUT on D34), `BUZZER_ACTIVE_LOW` (info, BZ1). No blockers.
+- `ultrasonic-distance`: buildable, 38 gates. `SUPPLY_MARGINAL` (warning, U1 VCC on VIN), `MARGIN_TIGHT` (info, R1, R2, U1.Echo to D19). The plan already contains the echo divider, so no divider fix is offered; the brief's "HC-SR04 echo divider" finding appears only as the tight-margin report on the existing divider.
+- `weather-station`: not buildable, 31 gates. One blocker, `VARIANT_UNCONFIRMED` on DS1 (no SSD1306 variant named). The brief expected no false findings; this is the open decision already logged in the spec 2 closing entry.

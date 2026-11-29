@@ -25,7 +25,7 @@ The folder `.kiro/specs/rules-and-recipes/` already holds a draft `requirements.
 - Never set `trust.verified`, never write `verified_by`, never tick a hand check. An unverified card must get at least the gates a verified card would get (P12).
 - Every electrical limit comes from a part card or the board profile, never from a constant in code. Worst case means all tolerance corners (P4).
 - Shell: only `npm`, `npx`, `node`, `git`, plus read-only PowerShell reads. Create, edit and delete files with the file tools.
-- Tests: keep the 500-run floor in `tests/property/helpers/fc-config.ts`. No timeout above 60 000 ms. Whole `npm test` under 120 s on this laptop; report the time in each group's commit body. If a property is slow, shrink the generated documents, not the run count.
+- Tests: keep the 500-run floor in `tests/property/helpers/fc-config.ts`. No timeout above 60 000 ms. Whole `npm test` under 300 s on this laptop (do not spend effort tuning below that); report the time in each group's commit body. If a property is slow, shrink the generated documents, not the run count.
 - Credits: profile with one test file, not the whole suite. Run the full gate (`validate:data`, `typecheck`, `lint`, `test`) once per task group, just before its commit.
 - One commit per task group: `type(rules): what changed [spec rules-and-recipes task N]`, then push.
 - Log in `docs/kiro-log.md`: each design decision that differs from the draft, and at least one real property-test counterexample with its seed.
