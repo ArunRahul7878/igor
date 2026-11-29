@@ -40,17 +40,50 @@ describe("home page", () => {
     expect(details.open).toBe(true);
     expect(within(details).getAllByText("Blocker").length).toBeGreaterThan(0);
     expect(within(details).getByText(/What IGOR changed/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Build it" }).getAttribute("href")).toBe("/build/preview");
+    const build = screen.getByRole("link", { name: "Build it" });
+    expect(build.getAttribute("href")).toBe("/build/blink-button");
+    // The fixed plan is handed to the build page.
+    build.addEventListener("click", (e) => e.preventDefault());
+    await user.click(build);
+    expect(JSON.parse(sessionStorage.getItem("igor.guide-plan") ?? "null")?.title).toBe((blink as { title: string }).title);
   });
 
-  it("a plan with no guided build yet says so in one line and offers the demo", async () => {
+  it("Build it works for a plan that is not the fixture: an example opens its own build, any other plan /build/plan", async () => {
     const user = userEvent.setup();
     render(<HomeClient prompt={prompt} />);
     paste(JSON.stringify(EXAMPLES.find((e) => e.id === "ultrasonic-no-divider")!.plan));
     await user.click(screen.getByRole("button", { name: "Check it" }));
     expect(screen.getByTestId("verdict-line").textContent).toMatch(/fixed it$/);
+    expect(screen.getByRole("link", { name: "Build it" }).getAttribute("href")).toBe("/build/ultrasonic-no-divider");
+
+    // The plant alarm with its LED given another ref is no example: it is built from the pasted plan.
+    const plant = JSON.parse(JSON.stringify(EXAMPLES.find((e) => e.id === "plant-alarm")!.plan).replaceAll('"LED1', '"LED7'));
+    paste(JSON.stringify(plant));
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    const link = screen.getByRole("link", { name: "Build it" });
+    expect(link.getAttribute("href")).toBe("/build/plan");
+    link.addEventListener("click", (e) => e.preventDefault());
+    await user.click(link);
+    expect(JSON.parse(sessionStorage.getItem("igor.guide-plan") ?? "null")?.parts.some((p: { ref: string }) => p.ref === "LED7")).toBe(true);
+  });
+
+  it("a plan the planner cannot lay out yet says so in one line and offers the demo", async () => {
+    const user = userEvent.setup();
+    render(<HomeClient prompt={prompt} />);
+    paste(JSON.stringify(EXAMPLES.find((e) => e.id === "loadcell-scale")!.plan));
+    await user.click(screen.getByRole("button", { name: "Check it" }));
     expect(screen.getByText(/guided build for this plan is still being finished/)).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Build it" })).toBeNull();
+  });
+
+  it("weather station: choose the display's version, then Build it opens its build", async () => {
+    const user = userEvent.setup();
+    render(<HomeClient prompt={prompt} />);
+    paste(JSON.stringify(EXAMPLES.find((e) => e.id === "weather-station")!.plan));
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(screen.queryByRole("link", { name: "Build it" })).toBeNull();
+    await user.click(screen.getAllByRole("radio")[0]);
+    expect(screen.getByRole("link", { name: "Build it" }).getAttribute("href")).toBe("/build/weather-station");
   });
 
   it("paste garbage: a friendly message, no crash", async () => {
@@ -79,12 +112,17 @@ describe("home page", () => {
     expect(screen.getByRole("button", { name: /Copied/ })).toBeTruthy();
   });
 
-  it("starter builds: Blink + button is ready, the others are check only", () => {
+  it("starter builds: every plan the planner builds is ready and opens /build/<id>; the rest are check only", () => {
     render(<HomeClient prompt={prompt} />);
     const list = screen.getByRole("heading", { name: "Starter builds" }).parentElement!.querySelector("ul")!;
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(EXAMPLES.length);
     expect(within(items[0]).getByText("Guided build ready")).toBeTruthy();
-    expect(within(list).getAllByText("Check only for now")).toHaveLength(EXAMPLES.length - 1);
+    const ready = ["blink-button", "dual-mpu6050", "plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider"];
+    expect(within(list).getAllByText("Guided build ready")).toHaveLength(ready.length);
+    // Weather station waits for the display's version; load cell and both servo plans for footprints.
+    expect(within(list).getAllByText("Check only for now")).toHaveLength(EXAMPLES.length - ready.length);
+    const hrefs = within(list).getAllByRole("link").map((a) => a.getAttribute("href"));
+    for (const id of ready) expect(hrefs).toContain(`/build/${id}`);
   });
 });

@@ -10,12 +10,13 @@ import { buildReel } from "../../src/render/home-reel";
 import { HomeReel } from "../../src/render/home-reel-view";
 import { readPastedPlan, planVerdict } from "../../src/render/plan-verdict";
 import type { PlanVerdict } from "../../src/render/plan-verdict";
-import { buildLink, GUIDE_PLAN_KEY } from "../../src/render/build-link";
+import { buildLink, GUIDE_PLAN_KEY, plannerGuideFor } from "../../src/render/build-link";
 import { starterCards } from "../../src/render/starter-cards";
 import type { PartGlyph, StarterCard } from "../../src/render/starter-cards";
 import { fillPromptUrl } from "../../src/render/igor-prompt";
 import type { IGORPlan } from "../../src/parts";
-import { Report } from "../check/check-client";
+import { Report, VariantChooser } from "../check/check-client";
+import { variantQuestions, withVariant } from "../../src/render/variant-choice";
 import { EXAMPLES } from "../check/examples";
 import { context } from "../check/library";
 
@@ -35,7 +36,8 @@ const reel =
         aiBlinkPlan,
         REEL_FRAME.w / REEL_FRAME.h,
       );
-const STARTERS = starterCards(EXAMPLES, context);
+const GUIDE_FOR = plannerGuideFor(context, EXAMPLES);
+const STARTERS = starterCards(EXAMPLES, context, GUIDE_FOR);
 
 const btnPrimary =
   "flex min-h-14 w-full items-center justify-center rounded-lg bg-[#f2b33d] px-5 text-lg font-bold text-[#1a1405]";
@@ -265,19 +267,28 @@ function VerdictMark({ tone }: { tone: PlanVerdict["tone"] }) {
 }
 
 function PasteResult({ text }: { text: string }) {
+  return <PasteOutcome key={text} text={text} />;
+}
+
+function PasteOutcome({ text }: { text: string }) {
+  // Which version of a part the person holds, when the card has several (written into a copy of the plan).
+  const [picks, setPicks] = useState<Record<string, string>>({});
   const outcome = useMemo(() => {
     const read = readPastedPlan(text, context.validator);
     if (!read.ok) return { kind: "unreadable", read } as const;
     try {
-      const verdict = planVerdict(read.plan, context);
-      return { kind: "verdict", plan: read.plan, verdict } as const;
+      const questions = variantQuestions(read.plan, checkPlan(read.plan, context), context.library);
+      let plan = read.plan;
+      for (const [ref, id] of Object.entries(picks)) plan = withVariant(plan, ref, id);
+      const verdict = planVerdict(plan, context);
+      return { kind: "verdict", plan, verdict, questions } as const;
     } catch {
       return {
         kind: "unreadable",
         read: { ok: false, headline: "IGOR could not check this plan.", issues: ["Try the raw checker for the full report."], more: 0 },
       } as const;
     }
-  }, [text]);
+  }, [text, picks]);
 
   if (outcome.kind === "unreadable") {
     const r = outcome.read;
@@ -296,14 +307,21 @@ function PasteResult({ text }: { text: string }) {
       </div>
     );
   }
-  return <VerdictBlock plan={outcome.plan} verdict={outcome.verdict} />;
+  return (
+    <div className="space-y-3">
+      {outcome.questions.map((q) => (
+        <VariantChooser key={q.ref} question={q} chosen={picks[q.ref]} onChoose={(id) => setPicks((p) => ({ ...p, [q.ref]: id }))} />
+      ))}
+      <VerdictBlock plan={outcome.plan} verdict={outcome.verdict} />
+    </div>
+  );
 }
 
 function VerdictBlock({ plan, verdict }: { plan: IGORPlan; verdict: PlanVerdict }) {
   const t = TONE[verdict.tone];
   const before = buildCheckView(plan, verdict.check, context.library);
   const revision = verdict.accepted === null ? null : buildRevisionView(verdict.check, verdict.accepted, context.library);
-  const link = verdict.open === 0 && verdict.tone !== "refused" ? buildLink(verdict.plan) : { ready: false as const };
+  const link = verdict.open === 0 && verdict.tone !== "refused" ? buildLink(verdict.plan, GUIDE_FOR) : { ready: false as const };
   return (
     <div className="space-y-3">
       <div className={`flex gap-2.5 rounded-lg border-2 p-3 ${t.ring}`}>

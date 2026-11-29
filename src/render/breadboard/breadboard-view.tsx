@@ -10,6 +10,7 @@ import type { IGORBoardProfile, Library } from "../../parts";
 import { parseValue } from "../../parts";
 import type { BuildGuide, PartPlacement, Suspect, WirePlacement } from "../guide";
 import { resistorSpec } from "../guide-view";
+import { heldJoins } from "../../lab";
 import { placeDevkit } from "./devkit";
 import type { PlacedPin } from "./devkit";
 import { gridOf, isRailHole, parseHoleId } from "../../planner";
@@ -134,7 +135,23 @@ function roundedPath(points: Point[], radius: number): string {
   return `${d} L${last.x},${last.y}`;
 }
 
+/** Colours the planner names (`SIGNAL_PALETTE` and the fixed supply colours), drawn as wire insulation. */
+const NAMED_HEX: Record<string, string> = {
+  red: "#d6402e",
+  orange: "#ec8722",
+  black: "#262422",
+  green: "#2c9f5a",
+  white: "#e8e6df",
+  purple: "#9a5fe0",
+  grey: "#8e9497",
+  brown: "#8a5a35",
+  pink: "#df5a9c",
+  blue: "#2f84de",
+  yellow: "#d9b92c",
+};
+
 function wireHex(w: WirePlacement): string {
+  if (w.named !== undefined && NAMED_HEX[w.named] !== undefined) return NAMED_HEX[w.named];
   if (w.colour === "signal") return SIGNAL_HEX[(w.signalIndex ?? 0) % SIGNAL_HEX.length];
   return WIRE_HEX[w.colour];
 }
@@ -415,6 +432,121 @@ function Led({ part, guide, library, current, on, blurId }: { part: PartPlacemen
   );
 }
 
+/** Whether the bench draws this part with its generic, card-only drawing. */
+function isGeneric(part: PartPlacement, library: Library): boolean {
+  const card = library.partCards.get(part.part)?.card;
+  const k = card?.interface as { passive_kind?: string; load_kind?: string } | undefined;
+  if (k?.passive_kind === "resistor" || k?.load_kind === "led") return false;
+  return !(card !== undefined && heldJoins(card).length > 0 && part.legs.length === 4);
+}
+
+/** A tag with dark ground and light text, readable over wires and holes. */
+function Tag({ x, y, text, anchor, size = 4.6 }: { x: number; y: number; text: string; anchor: "start" | "end" | "middle"; size?: number }) {
+  const w = text.length * size * 0.62 + 3;
+  const h = size + 2.6;
+  const left = anchor === "start" ? x - 1.5 : anchor === "end" ? x - w + 1.5 : x - w / 2;
+  return (
+    <g>
+      <rect x={left} y={y - h / 2} width={w} height={h} rx={1.6} fill="#13263b" opacity={0.92} />
+      <text x={left + w / 2} y={y + size * 0.36} className="gp-pin" textAnchor="middle" style={{ fontSize: size }}>{text}</text>
+    </g>
+  );
+}
+
+/**
+ * A part with no drawing of its own, drawn only from its card: a labelled
+ * rectangle the size of the card's body (`physical.body_mm`, or just around its
+ * pins when the card gives none) with every pin in its hole, labelled exactly
+ * as the card prints it, and the part's name. The body is translucent and sits
+ * under the wires; the pin labels and the name are drawn after the wires
+ * (`layer="labels"`), in the free centre channel beside the pins where they can.
+ * A part on flying leads or off the board gets no body (the card puts it off the
+ * breadboard): each lead end is drawn in its hole with its printed label.
+ */
+function GenericPart({ part, library, name, current, layer }: { part: PartPlacement; library: Library; name: string; current: boolean; layer: "body" | "labels" }) {
+  const card = library.partCards.get(part.part)?.card;
+  const label = (pin: string) => card?.pins.find((p) => p.id === pin)?.label ?? pin;
+  const pts = part.legs.map((l) => holeXY(l.hole));
+  if (pts.length === 0) return null;
+  const mm = PITCH / 2.54;
+  const xs = pts.map((p) => p.x);
+  const ys = pts.map((p) => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const seen = new Set<string>();
+  const tags = part.legs.flatMap((l, i) => {
+    if (seen.has(l.pin)) return [];
+    seen.add(l.pin);
+    const h = parseHoleId(l.hole);
+    return [{ p: pts[i], text: label(l.pin), half: h !== null && !isRailHole(h) ? h.half : "t" }];
+  });
+  if (part.kind === "lead-terminal") {
+    if (layer === "body") {
+      return (
+        <g>
+          {pts.map((p, i) => (
+            <circle key={i} cx={p.x} cy={p.y} r={2.6} fill="#3b3f44" stroke={current ? INK.accent : "#1c1d20"} strokeWidth={current ? 1.4 : 0.8} />
+          ))}
+        </g>
+      );
+    }
+    // Labels toward the centre channel, the part's name above its first lead.
+    return (
+      <g>
+        {tags.map((t, i) => (
+          <Tag key={i} x={t.half === "t" ? t.p.x + 4 : t.p.x - 4} y={t.p.y} text={t.text} anchor={t.half === "t" ? "start" : "end"} />
+        ))}
+        <Tag x={tags[0].half === "t" ? x0 + 3 : x1 - 3} y={y0 - 6.5} text={`${name} leads`} anchor={tags[0].half === "t" ? "start" : "end"} size={3.8} />
+      </g>
+    );
+  }
+  // Along the pin line (columns run down the screen) the body is its length; across, its width.
+  const body = card?.physical.body_mm ?? null;
+  const vertical = y1 - y0 >= x1 - x0;
+  const spanAlong = (vertical ? y1 - y0 : x1 - x0) + PITCH;
+  const along = Math.max(spanAlong, (body?.l ?? 0) * mm);
+  const across = Math.max((vertical ? x1 - x0 : y1 - y0) + PITCH, (body?.w ?? 0) * mm, PITCH * 1.6);
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  // The body hangs away from the centre gap: toward row a on the top half, toward row j on the bottom half.
+  const first = parseHoleId(part.legs[0].hole);
+  const half = first !== null && !isRailHole(first) ? first.half : "t";
+  const outward = half === "b" ? 1 : -1;
+  const crossPins = vertical ? x1 - x0 : y1 - y0;
+  const shift = crossPins > 0 ? 0 : outward * (across / 2 - PITCH * 0.7);
+  const box = vertical
+    ? { x: cx + shift - across / 2, y: cy - along / 2, w: across, h: along }
+    : { x: cx - along / 2, y: cy + shift - across / 2, w: along, h: across };
+  if (layer === "body") {
+    return (
+      <g>
+        {current && <rect x={box.x - 3} y={box.y - 3} width={box.w + 6} height={box.h + 6} rx={4} fill="none" stroke={INK.accent} strokeWidth={1.6} className="bb-glow" />}
+        <rect x={box.x} y={box.y} width={box.w} height={box.h} rx={2.5} fill="#1f3b5c" fillOpacity={0.22} stroke="#1f3b5c" strokeOpacity={0.8} strokeWidth={0.9} />
+        {pts.map((p, i) => (
+          <rect key={i} x={p.x - 1.7} y={p.y - 1.7} width={3.4} height={3.4} rx={0.5} fill={INK.pinGold} stroke="#6b5520" strokeWidth={0.5} />
+        ))}
+      </g>
+    );
+  }
+  // Pin labels on the side of the pins that faces the centre channel (wires come in from the other side).
+  const inward = -outward;
+  const nameX = vertical ? box.x + (outward > 0 ? box.w - 3.5 : 3.5) : box.x + box.w / 2;
+  const nameY = vertical ? box.y + box.h / 2 : box.y + (outward > 0 ? box.h - 3.5 : 3.5);
+  return (
+    <g>
+      {tags.map((t, i) =>
+        vertical ? (
+          <Tag key={i} x={t.p.x + inward * 3.6} y={t.p.y} text={t.text} anchor={inward > 0 ? "start" : "end"} />
+        ) : (
+          <Tag key={i} x={t.p.x} y={t.p.y + inward * 6} text={t.text} anchor="middle" />
+        ),
+      )}
+      <g transform={vertical ? `rotate(-90 ${nameX} ${nameY})` : undefined}>
+        <Tag x={nameX} y={nameY} text={name} anchor="middle" size={4.4} />
+      </g>
+    </g>
+  );
+}
+
 function shade(hex: string): string {
   const n = parseInt(hex.slice(1), 16);
   const f = 0.62;
@@ -606,6 +738,7 @@ const STYLE = `
 .dk-mod-small{font:500 3.6px var(--font-plex-sans),system-ui,sans-serif;fill:#4a4e55;text-anchor:middle}
 .dk-end{font:600 4px var(--font-plex-sans),system-ui,sans-serif;fill:${INK.silk};text-anchor:middle;opacity:.85}
 .dk-tiny{font:600 3.2px var(--font-plex-sans),system-ui,sans-serif;fill:${INK.silk};text-anchor:middle}
+.gp-pin{font:700 4.6px var(--font-plex-mono),ui-monospace,monospace;fill:#eef0e8}
 .part-mark{font:800 7px var(--font-plex-sans),system-ui,sans-serif;fill:#b3261b;text-anchor:middle}
 .bb-callout-text{font:700 6px var(--font-plex-mono),ui-monospace,monospace;text-anchor:middle}
 .bb-cam{transition:transform 480ms cubic-bezier(.3,.7,.2,1)}
@@ -666,7 +799,11 @@ export function BreadboardView(props: BreadboardViewProps) {
         const k = kind as { passive_kind?: string; load_kind?: string; type?: string } | undefined;
         if (k?.passive_kind === "resistor") return <Resistor key={p.ref} part={p} guide={guide} library={library} current={isCur} />;
         if (k?.load_kind === "led") return <Led key={p.ref} part={p} guide={guide} library={library} current={isCur} on={alive?.ledOn ?? false} blurId={blurId} />;
-        return <Button key={p.ref} part={p} current={isCur} alive={p.ref === guide.alive.buttonRef ? alive : undefined} />;
+        const card = library.partCards.get(p.part)?.card;
+        if (card !== undefined && heldJoins(card).length > 0 && p.legs.length === 4) {
+          return <Button key={p.ref} part={p} current={isCur} alive={p.ref === guide.alive?.buttonRef ? alive : undefined} />;
+        }
+        return <GenericPart key={p.ref} part={p} library={library} current={isCur} name={p.name ?? card?.identity.name.split(/,| \(/)[0] ?? p.ref} layer="body" />;
       })}
       {pins.length > 0 && (
         <Devkit pins={pins} profile={profile} current={cur?.kind === "devkit"} usbPlugged={scene.usbPlugged} detail={detail} pulse={false} />
@@ -675,6 +812,10 @@ export function BreadboardView(props: BreadboardViewProps) {
       {scene.wires.map((w) => (
         <Wire key={w.id} wire={w} current={cur?.kind === "wire" && cur.id === w.id}
           dim={overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)} />
+      ))}
+      {detail && scene.parts.filter((p) => isGeneric(p, library)).map((p) => (
+        <GenericPart key={`${p.ref}-labels`} part={p} library={library} current={false}
+          name={p.name ?? library.partCards.get(p.part)?.card.identity.name.split(/,| \(/)[0] ?? p.ref} layer="labels" />
       ))}
       {detail && overlay?.suspect !== undefined && <SuspectMark suspect={overlay.suspect} guide={guide} pins={pins} scene={scene} />}
       {detail && overlay?.probes?.red != null && <Probe hole={overlay.probes.red} colour="red" />}

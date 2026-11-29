@@ -142,16 +142,15 @@ export function holeShortLabel(id: string): string {
 }
 
 /**
- * Plain words for a hole, for example `right breadboard, row 20, column c`.
- * The on-screen words still use the preview's older terms (row = number,
- * column = letter) so the live page does not change; planner-3 switches them
- * to the design's terms when the planner's words replace the fixture's.
+ * Plain words for a hole, in the breadboard's printed terms (the planner's):
+ * the number is the column, the letter the row, for example
+ * `right breadboard, column 20, row c`.
  */
 export function holeWords(id: string): string {
   const h = mustParse(id);
-  if (!isRailHole(h)) return `${BOARD_WORD[h.breadboard]}, row ${h.column}, column ${h.row}`;
+  if (!isRailHole(h)) return `${BOARD_WORD[h.breadboard]}, column ${h.column}, row ${h.row}`;
   const side = h.rail.startsWith("L") ? "left" : "right";
-  return `${BOARD_WORD[h.breadboard]}, ${side} ${POLARITY_WORD[h.rail.slice(1)] ?? h.rail}, beside row ${h.index}`;
+  return `${BOARD_WORD[h.breadboard]}, ${side} ${POLARITY_WORD[h.rail.slice(1)] ?? h.rail}, at column ${h.index}`;
 }
 
 /** Smallest box holding all points, grown by `pad` on every side; `whenEmpty` when there are none. */

@@ -13,7 +13,7 @@ import { boundsOf, cameraFrame, holeXY, PITCH, sceneBox } from "./breadboard/geo
 import type { Box, Point } from "./breadboard/geometry";
 import { flattenGuide, probeHole, sceneAt } from "./breadboard/scene";
 import type { SceneState } from "./breadboard/scene";
-import type { BuildGuide, Gate } from "./guide";
+import type { FixtureGuide, Gate } from "./guide";
 import { meterDisplay, readGate } from "./virtual-bench";
 import type { BenchContext } from "./virtual-bench";
 
@@ -64,7 +64,7 @@ const partName = (plan: IGORPlan, ref: string): string =>
  * guide that it lacks is tagged "Added by IGOR".
  */
 export function buildReel(
-  guide: BuildGuide,
+  guide: FixtureGuide,
   profile: IGORBoardProfile,
   bench: BenchContext,
   original: IGORPlan | null,

@@ -6367,7 +6367,7 @@
       "kind": "self-test",
       "source": "gates",
       "title": "Board self-test: Capacitive soil moisture sensor v1.2",
-      "text": "With USB plugged in, IGOR tests the capacitive soil moisture sensor v1.2 from the board: first hold the sensor in the air. When asked, dip the blade in a glass of water up to the white line.",
+      "text": "With USB plugged in, IGOR tests the capacitive soil moisture sensor v1.2 from the board: first hold the sensor in the air, then when asked, dip the blade in a glass of water up to the white line.",
       "red": {
         "breadboard": "A",
         "column": 22,

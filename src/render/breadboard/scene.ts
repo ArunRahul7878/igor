@@ -34,7 +34,7 @@ export interface Screen {
   stageIndex: number;
   stageCount: number;
   stageName: string;
-  /** True for every screen before the USB step: the "USB stays unplugged" marker. */
+  /** True while USB is out (from an unplug step to the next plug-in step): the "USB stays unplugged" marker. */
   usbUnplugged: boolean;
 }
 
@@ -44,6 +44,7 @@ export function flattenGuide(guide: BuildGuide): Screen[] {
   guide.stages.forEach((stage, stageIndex) => {
     for (const item of stage.items) {
       if (item.type === "step" && item.action.kind === "plug-usb") unplugged = false;
+      if (item.type === "step" && item.action.kind === "unplug") unplugged = true;
       screens.push({
         index: screens.length,
         item,
@@ -108,6 +109,12 @@ export function sceneAt(screens: readonly Screen[], screenIndex: number): SceneS
       case "alive":
         s.usbPlugged = true;
         s.alive = true;
+        break;
+      case "unplug":
+        s.usbPlugged = false;
+        break;
+      case "note":
+      case "check":
         break;
     }
   }
@@ -249,6 +256,10 @@ export function focusBox(
       return boundsOf([...a.part.legs.map((l) => holeXY(l.hole)), ...item.callouts.map(holeXY)], pad, sceneBox(grid));
     case "wire":
       return boundsOf(wirePath(a.wire), pad, sceneBox(grid));
+    case "unplug":
+    case "note":
+    case "check":
+      return item.callouts.length > 0 ? boundsOf(item.callouts.map(holeXY), 4 * PITCH, sceneBox(grid)) : sceneBox(grid);
   }
 }
 

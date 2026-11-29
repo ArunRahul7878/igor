@@ -1,9 +1,10 @@
 /**
  * Shape of a guided build as the screen guide reads it.
  *
- * Today the only guide is a hand-authored fixture
- * (`src/render/fixtures/blink-button-guide.ts`). The planner (spec 3) is meant
- * to produce this same shape from a plan, and then the fixture goes away.
+ * Guides on screen come from the planner (spec 3): `src/render/planner-guide.ts`
+ * turns the planner's `BuildGuide` into this shape. The hand-authored fixture
+ * (`src/render/fixtures/blink-button-guide.ts`) stays as a drawing-only
+ * regression check (spec render-guide-print, 1.5).
  *
  * Shape: build -> stages -> items (steps and gates, in build order) -> fault signatures.
  * The physical layout (where each part leg and wire end goes) lives on the
@@ -36,6 +37,8 @@ export interface WirePlacement {
   from: HoleId;
   to: HoleId;
   colour: WireColour;
+  /** The planner's colour name for a signal wire ("green", "white", ...), drawn by name. */
+  named?: string;
   net: NetName;
   /** Index into the fixed signal palette when `colour` is `signal`. */
   signalIndex?: number;
@@ -56,6 +59,10 @@ export interface PartPlacement {
   /** Card id, for example `led-5mm`. */
   part: string;
   legs: LegPlacement[];
+  /** How the part sits: on its footprint (default) or as single lead ends (flying leads, off-board). */
+  kind?: "footprint" | "lead-terminal";
+  /** Short name to print on a generic drawing. */
+  name?: string;
 }
 
 export type StepAction =
@@ -64,7 +71,13 @@ export type StepAction =
   | { kind: "part"; part: PartPlacement }
   | { kind: "wire"; wire: WirePlacement }
   | { kind: "plug-usb" }
-  | { kind: "alive" };
+  | { kind: "alive" }
+  /** USB comes out again at the start of a later stage. */
+  | { kind: "unplug" }
+  /** Words only: labels to read, a stage done. */
+  | { kind: "note" }
+  /** A check that is not read on the virtual bench's meter: on the part alone, with power, or a board self-test. */
+  | { kind: "check"; gate: string; phase: "part-alone" | "powered" | "self-test" };
 
 export interface Step {
   type: "step";
@@ -96,6 +109,10 @@ export interface FaultSignature {
   suspect: Suspect;
   /** The correct hole, shown on the drawing beside the suspect. */
   shouldBe?: HoleId;
+  /** Where the faulty end sits (planner faults). */
+  movedTo?: HoleId;
+  /** Requirement 10.5 rank of the fault kind (planner faults). */
+  rank?: number;
 }
 
 /**
@@ -111,7 +128,11 @@ export interface Gate {
   title: string;
   /** Unpowered gates come before the USB step. */
   phase: "unpowered";
-  mode: "continuity" | "resistance";
+  mode: "continuity" | "resistance" | "diode";
+  /** One plain sentence: meter setting, probes, reading (planner gates). */
+  text?: string;
+  /** The planner gate id this screen reads (planner guides). */
+  plannerGate?: string;
   red: ProbeAt;
   black: ProbeAt;
   /** Words for where each probe goes. */
@@ -120,9 +141,13 @@ export interface Gate {
   /**
    * Where the expected reading comes from:
    * - `rule`: the gate with this id in `checkPlan(plan).gates`;
-   * - `layout`: a fact of the breadboard layout itself (rails, strips).
+   * - `layout`: a fact of the breadboard layout itself (rails, strips);
+   * - `planner`: the planner's own expectation for the gate (from the rule check).
    */
-  expectFrom: { rule: string } | { layout: "continuity" | "no-continuity" };
+  expectFrom:
+    | { rule: string }
+    | { layout: "continuity" | "no-continuity" }
+    | { planner: { state: "continuity" | "no-continuity" } | { min: number; max: number; unit: string } };
   /** Part ref whose card gives the tolerance shown with a resistance reading. */
   toleranceFrom?: string;
   why: string;
@@ -139,6 +164,9 @@ export interface Stage {
   items: GuideItem[];
 }
 
+/** The fixture's guide: its "alive" moment always exists and blinks. */
+export type FixtureGuide = BuildGuide & { alive: { blinkMs: number; buttonRef: string; ledRef: string; whilePressed: "on" } };
+
 export interface BuildGuide {
   id: string;
   title: string;
@@ -149,8 +177,14 @@ export interface BuildGuide {
   /** One line about trust, shown on the page. */
   trustNote: string;
   stages: Stage[];
-  /** Behaviour shown in the final "it's alive" moment. */
-  alive: { blinkMs: number; buttonRef: string; ledRef: string; whilePressed: "on" };
+  /**
+   * Behaviour shown in the final "it's alive" moment: a button that lights an
+   * LED while held (from the plan's behaviour rules), or null when the plan's
+   * behaviour is not one the drawing can act out. `blinkMs` only for the fixture.
+   */
+  alive: { blinkMs?: number; buttonRef: string; ledRef: string; whilePressed: "on" } | null;
+  /** The plan's behaviour summary, shown on the last screen. */
+  aliveText?: string;
   /**
    * The 30-second judge path: the screen it starts on (an item id) and the
    * fault already injected, by its id from `src/lab/faults.ts`.

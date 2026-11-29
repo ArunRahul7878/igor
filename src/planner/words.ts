@@ -312,7 +312,8 @@ export function gateText(gate: GuideGate, w: Words): string {
     return `Read the labels printed on ${part} and check each one against the drawing before it goes in; if one differs, stop and do not wire it.`;
   }
   if (gate.kind === "self-test") {
-    const ask = gate.user_action ?? "did it work?";
+    // The card's action can be several sentences; on screen it is one, joined with "then".
+    const ask = (gate.user_action ?? "did it work?").replace(/\.\s+([A-Z])/g, (_m, c: string) => `, then ${c.toLowerCase()}`);
     return `With USB plugged in, IGOR tests ${part} from the board: ${ask.charAt(0).toLowerCase()}${ask.slice(1)}`;
   }
   const samePart = gate.red_node !== null && gate.black_node !== null && gate.ref !== null && gate.red_node.startsWith(`part:${gate.ref}.`) && gate.black_node.startsWith(`part:${gate.ref}.`);

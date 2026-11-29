@@ -39,17 +39,20 @@ function byEndpoints(guide: IGORBuildGuide, plan: IGORPlan): string {
   });
 }
 
+/** A generated plan the rules pass (after fixes), or null. */
+function checkedPlan(generated: IGORPlan): IGORPlan | null {
+  if (checkPlan(generated, context).buildable) return generated;
+  const accepted = acceptFixes(generated, context);
+  return accepted.result.buildable ? accepted.plan : null;
+}
+
 describe("planner P15: determinism", () => {
-  it("same plan, same guide; same bytes; order of parts and connections does not matter", () => {
+  it("same plan, same result; the guide serializes to the same bytes, also after a parse", () => {
     let guides = 0;
     fc.assert(
       fc.property(arbRulePlan(real.library, 0), (generated) => {
-        let plan = generated;
-        if (!checkPlan(plan, context).buildable) {
-          const accepted = acceptFixes(plan, context);
-          if (!accepted.result.buildable) return;
-          plan = accepted.plan;
-        }
+        const plan = checkedPlan(generated);
+        if (plan === null) return;
         const a = planBuild(plan, context);
         const b = planBuild(plan, context);
         expect(b).toEqual(a);
@@ -58,6 +61,21 @@ describe("planner P15: determinism", () => {
         const t = text(a.guide);
         expect(text(b.guide)).toBe(t);
         expect(text(JSON.parse(t) as IGORBuildGuide)).toBe(t);
+      }),
+      fcParams(),
+    );
+    expect(guides).toBeGreaterThan(0);
+  }, 60000);
+
+  it("the order of parts and connections does not matter", () => {
+    let guides = 0;
+    fc.assert(
+      fc.property(arbRulePlan(real.library, 0), (generated) => {
+        const plan = checkedPlan(generated);
+        if (plan === null) return;
+        const a = planBuild(plan, context);
+        if (!a.ok) return;
+        guides++;
         const reordered = { ...plan, parts: [...plan.parts].reverse(), connections: [...plan.connections].reverse() } as IGORPlan;
         const c = planBuild(reordered, context);
         expect(c.ok, plan.title).toBe(true);

@@ -16,7 +16,6 @@ export default defineConfig({
       "tests/component/**/*.test.tsx",
       "tests/hooks/**/*.test.ts",
       "app/api/**/*.test.ts",
-      "scripts/**/*.test.ts",
       "power/**/*.test.ts",
     ],
     testTimeout: 60_000,

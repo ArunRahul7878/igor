@@ -71,6 +71,10 @@ export function applyFaultToScene(scene: SceneState, fault: Fault | null, ctx: B
 /** The plain expectation of a gate: from the rule check's gate, or a layout fact. */
 export function gateMeterExpect(gate: Gate, ruleGates: readonly GateRequirement[]): MeterExpect | null {
   if ("layout" in gate.expectFrom) return { state: gate.expectFrom.layout };
+  if ("planner" in gate.expectFrom) {
+    const p = gate.expectFrom.planner;
+    return "state" in p ? { state: p.state } : { min: p.min, max: p.max };
+  }
   const ruleId = gate.expectFrom.rule;
   const e = ruleGates.find((g) => g.id === ruleId)?.check.expect as
     | { state?: string; min?: number; max?: number }
@@ -240,14 +244,15 @@ export type CoachState =
 export function judgeCoach(s: CoachState): string {
   if (s.screen === "alive") return "It's alive! Hold the button on the drawing and the LED stays lit.";
   if (s.screen === "step") {
-    if (s.isPlug) return "Every meter check passed, so power is safe now. Tap “Run it”.";
+    if (s.isPlug) return s.nextIsAlive ? "Every meter check passed, so power is safe now. Tap “Run it”." : "Every meter check passed, so power is safe now. Tap “Next”.";
+    if (s.nextIsAlive) return "Power is on and the board has tested the part. Tap “Run it”.";
     if (s.nextIsGate) return "The last wire is in. Before power, IGOR tests it with a meter. Tap “Next: meter check”.";
     return "Tap “Next”.";
   }
   if (s.mode === "fixed") return "IGOR moved it back. Tap “Re-test”.";
   if (s.mode === "diagnose") {
     return s.trueCause
-      ? "Found it: the marked wire is in the wrong hole. Tap “Fix it”."
+      ? "Found it: this is the mistake, marked on the drawing. Tap “Fix it”."
       : "IGOR walks through the likely causes. Tap “Next cause”.";
   }
   if (s.mode === "stuck") return "Tap “Re-test”.";

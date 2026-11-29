@@ -112,7 +112,7 @@ export function Report({ view }: { view: CheckView }) {
   );
 }
 
-function VariantChooser({
+export function VariantChooser({
   question,
   chosen,
   onChoose,

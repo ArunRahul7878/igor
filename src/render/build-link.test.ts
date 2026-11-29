@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { loadRealLibrary } from "../../tests/property/helpers/real-library";
 import type { IGORPlan } from "../parts";
 import { EXAMPLES } from "../../app/check/examples";
-import { buildLink, sameCircuit } from "./build-link";
+import { buildLink, plannerGuideFor, sameCircuit } from "./build-link";
 import { BLINK_BUTTON_GUIDE } from "./fixtures/blink-button-guide";
 import { planVerdict } from "./plan-verdict";
 import { starterCards } from "./starter-cards";
@@ -30,6 +30,20 @@ describe("buildLink", () => {
     expect(link.ready).toBe(true);
     if (link.ready) expect(link.handOver).toBe(true);
     expect(buildLink(plant, () => { throw new Error("boom"); }).ready).toBe(false);
+  });
+
+  it("with the planner's guideFor, every example the planner builds opens /build/<id> and hands the plan over", () => {
+    const guideFor = plannerGuideFor(context, EXAMPLES);
+    const built = EXAMPLES.filter((ex) => {
+      const v = planVerdict(ex.plan as IGORPlan, context);
+      return v.open === 0 && buildLink(v.plan, guideFor).ready;
+    }).map((ex) => ex.id);
+    expect(built).toEqual(["plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider", "blink-button", "dual-mpu6050"]);
+    const blinkPlan = planVerdict(EXAMPLES.find((e) => e.id === "blink-button")!.plan as IGORPlan, context).plan;
+    expect(buildLink(blinkPlan, guideFor)).toEqual({ ready: true, href: "/build/blink-button", guideId: "blink-button", handOver: true });
+    // A plan that is no example builds at /build/plan.
+    const other = { ...blinkPlan, parts: blinkPlan.parts.map((p) => (p.ref === "R1" ? { ...p, value: "330R" } : p)) } as IGORPlan;
+    expect(buildLink(other, guideFor)).toMatchObject({ ready: true, href: "/build/plan" });
   });
 
   it("starter cards: Blink + button is guided and first, the rest check only", () => {

@@ -9,7 +9,7 @@ import type { FaultSignature, Gate } from "./guide";
 
 export interface GateExpectation {
   /** Meter setting shown as a word beside the icon. */
-  setting: "Continuity (beep)" | "Resistance (Ω)";
+  setting: "Continuity (beep)" | "Resistance (Ω)" | "Diode (▶|)";
   /** The reading to expect, for example `Beeps` or `209 to 231 Ω`. */
   reading: string;
   /** Where the numbers come from, for example `220 Ω ± 5 %, from the resistor card`. */
@@ -33,7 +33,7 @@ export function gateExpectation(
   library: Library,
   plan: { parts: { ref: string; part: string; value?: string; variant?: string }[] },
 ): GateExpectation | null {
-  const setting = gate.mode === "continuity" ? "Continuity (beep)" : "Resistance (Ω)";
+  const setting = gate.mode === "continuity" ? "Continuity (beep)" : gate.mode === "diode" ? "Diode (▶|)" : "Resistance (Ω)";
   if ("layout" in gate.expectFrom) {
     return {
       setting,
@@ -42,6 +42,7 @@ export function gateExpectation(
       band: null,
     };
   }
+  if ("planner" in gate.expectFrom) return plannerExpectation(gate, gate.expectFrom.planner);
   const ruleId = gate.expectFrom.rule;
   const rule = ruleGates.find((g) => g.id === ruleId);
   if (rule === undefined || rule.check.expect === undefined) return null;
@@ -70,6 +71,22 @@ export function gateExpectation(
     }
   }
   return { setting, reading: `${ohmText(e.min)} to ${ohmText(e.max)}`, basis, band };
+}
+
+/** A planner gate's expectation in words: the planner carries the rule check's interval itself. */
+function plannerExpectation(
+  gate: Gate,
+  e: { state: "continuity" | "no-continuity" } | { min: number; max: number; unit: string },
+): GateExpectation {
+  const setting = gate.mode === "continuity" ? "Continuity (beep)" : gate.mode === "diode" ? "Diode (▶|)" : "Resistance (Ω)";
+  const basis = "From IGOR's rule check, placed in the build by the planner.";
+  if ("state" in e) {
+    const reading =
+      gate.mode === "diode" ? (e.state === "continuity" ? "A reading, not OL" : "OL") : e.state === "continuity" ? "Beeps" : "Silent, no beep";
+    return { setting, reading, basis, band: null };
+  }
+  const fmt = (v: number) => (e.unit === "ohm" ? ohmText(v) : `${Number(v.toFixed(2))} ${e.unit}`);
+  return { setting, reading: `${fmt(e.min)} to ${fmt(e.max)}`, basis, band: null };
 }
 
 /** Cause-and-fix words for a fault signature, from the fixture or from a card. */

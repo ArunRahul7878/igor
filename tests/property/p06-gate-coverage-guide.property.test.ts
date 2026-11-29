@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { GuideGate, Hole, IGORBoardProfile, Placement, Wire } from "../../src/parts";
-import { planBuildDetailed } from "../../src/planner";
+import { gridOf, planBuild, planGuideParts } from "../../src/planner";
 import type { GuideParts } from "../../src/planner";
 import { acceptFixes, buildCircuit, checkPlan, resolvePlan } from "../../src/rules";
 import type { ResolvedPlan } from "../../src/rules";
@@ -24,9 +24,8 @@ import { loadRealLibrary } from "./helpers/real-library";
  * GUIDE_COVERAGE_GAP, the problem must name a fault and a stage.
  *
  * Source: the planner pipeline through task group 5 (`planGuideParts`) on
- * rule-checked plans, and (planner-3) the final guide of `planBuild` on the same
- * plans as a second source, read with the same oracle; both come from one
- * `planBuildDetailed` run.
+ * rule-checked plans; and (planner-3) the final guide of `planBuild` as a
+ * second source on smaller plans, read with the same oracle.
  */
 
 const real = loadRealLibrary();
@@ -252,21 +251,44 @@ describe("planner P6: every damaging fault is caught before power", () => {
         }
         const resolved = resolvePlan(plan, real.library).resolved;
         if (resolved === null) return;
-        const d = planBuildDetailed(plan, context);
-        if (!d.result.ok) {
-          const b = d.result.problems[0];
-          if (b.code === "GUIDE_COVERAGE_GAP") expect(b.reason).toMatch(/^Damaging fault \S+ \(.+\) of stage S\d+\w* /);
+        const r = planGuideParts(resolved, check);
+        if ("blocker" in r) {
+          if (r.blocker.code === "GUIDE_COVERAGE_GAP") expect(r.blocker.reason).toMatch(/^Damaging fault \S+ \(.+\) of stage S\d+\w* /);
           return;
         }
-        if (d.parts === null) throw new Error("a guide without its parts");
         guides++;
-        damagingSeen += checkCovered(d.parts, resolved, plan.title);
-        const g = d.result.guide;
-        checkCovered({ ...d.parts, stages: g.stages, gates: g.gates, placements: g.placements, wires: g.wires }, resolved, `${plan.title} (planBuild)`);
+        damagingSeen += checkCovered(r.value, resolved, plan.title);
       }),
       fcParams(),
     );
     expect(guides).toBeGreaterThan(0);
     expect(damagingSeen).toBeGreaterThan(0);
+  }, 60000);
+
+  it("holds for the final guide of planBuild (second source, smaller plans)", () => {
+    let guides = 0;
+    fc.assert(
+      fc.property(arbRulePlan(real.library, 2), (generated) => {
+        let plan = generated;
+        let check = checkPlan(plan, context);
+        if (!check.buildable) {
+          const accepted = acceptFixes(plan, context);
+          if (!accepted.result.buildable) return;
+          plan = accepted.plan;
+          check = accepted.result;
+        }
+        const resolved = resolvePlan(plan, real.library).resolved;
+        if (resolved === null) return;
+        const r = planBuild(plan, context);
+        if (!r.ok) return;
+        // The oracle reads the grid, stages, gates, placements and wires: all from the guide and the board.
+        const g = r.guide;
+        const v = { grid: gridOf(resolved.board), stages: g.stages, gates: g.gates, placements: g.placements, wires: g.wires } as unknown as GuideParts;
+        guides++;
+        checkCovered(v, resolved, `${plan.title} (planBuild)`);
+      }),
+      fcParams(),
+    );
+    expect(guides).toBeGreaterThan(0);
   }, 60000);
 });

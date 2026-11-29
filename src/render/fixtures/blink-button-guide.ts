@@ -28,7 +28,7 @@
  * itself, so a leg in the wrong hole or an LED turned round reads wrong.
  */
 import type { IGORPlan } from "../../parts";
-import type { BuildGuide } from "../guide";
+import type { FixtureGuide } from "../guide";
 
 const plan: IGORPlan = {
   igor_plan: "1.0",
@@ -52,7 +52,7 @@ const plan: IGORPlan = {
   behavior: { summary: "Blink the LED every half second. While the button is held, keep it lit." },
 } as IGORPlan;
 
-export const BLINK_BUTTON_GUIDE: BuildGuide = {
+export const BLINK_BUTTON_GUIDE: FixtureGuide = {
   id: "blink-button-preview",
   title: "Blink + button",
   plan,
