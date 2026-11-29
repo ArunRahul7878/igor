@@ -4,7 +4,7 @@
  * No part is named here. A reading whose card states no range cannot be driven honestly, so its
  * control is `simulated: false` with one plain line; the screen shows it disabled.
  */
-import { actionWords, behaviourOptions, conditionWords, defaultValue } from "../../compose";
+import { behaviourOptions, conditionWords, defaultValue } from "../../compose";
 import type { ActionOption, ReadingOption } from "../../compose";
 import type { Cmp } from "../../compose/types";
 import type { RuleFire } from "../../lab";
@@ -82,8 +82,46 @@ export interface RuleView {
   readonly otherwise: string | null;
   /** The half that is true now, or null when the rule cannot be evaluated. */
   readonly active: "then" | "otherwise" | null;
-  /** The plan waits this long before acting; the bench shows the steady state. */
+  /** The plan waits this long before acting. */
   readonly holdMs: number;
+  /** The condition holds but the wait is not over: the rule has not acted yet. */
+  readonly waiting: boolean;
+}
+
+/** A length of time in the plainest unit ("500 ms", "2 s", "10 minutes"). */
+export function durationWords(ms: number): string {
+  const n = (x: number) => String(Number(x.toFixed(1)));
+  if (ms < 1000) return `${n(ms)} ms`;
+  if (ms < 120_000) return `${n(ms / 1000)} s`;
+  if (ms < 7_200_000) return `${n(ms / 60_000)} minutes`;
+  return `${n(ms / 3_600_000)} hours`;
+}
+
+const UNIT_MS: Record<string, number> = { ms: 1, s: 1000, min: 60_000, h: 3_600_000 };
+const UNIT_TEXT: Record<string, string> = { deg: "°", pct: "%", mv: " mV", v: " V", hz: " Hz", cm: " cm" };
+
+/**
+ * An action in plain words with units, read from the parameter keys of the card's action ("off_ms", "for_s", "count"):
+ * "buzzer beeps every 2 s", "buzzer beeps 3 times, every 2 s", "buzzer quiet for 10 minutes", "servo set angle to 90°".
+ * No raw parameter lists.
+ */
+export function plainAction(opt: ActionOption, params: Readonly<Record<string, number>> = {}): string {
+  const value = (key: string): number => params[key] ?? opt.params.find((p) => p.key === key)?.default ?? 0;
+  const keys = new Set(opt.params.map((p) => p.key));
+  const verb = opt.action === "mute" ? "quiet" : opt.action === "beep" ? "beeps" : opt.label;
+  const parts: string[] = [];
+  if (keys.has("count") && value("count") > 0) parts.push(`${trim(value("count"))} ${value("count") === 1 ? "time" : "times"}`);
+  if (keys.has("on_ms") && keys.has("off_ms")) parts.push(`every ${durationWords(value("on_ms") + value("off_ms"))}`);
+  for (const p of opt.params) {
+    if (p.key === "count" || p.key === "on_ms" || p.key === "off_ms") continue;
+    const m = /^(.*)_(ms|s|min|h|deg|pct|mv|v|hz|cm)$/.exec(p.key);
+    const v = value(p.key);
+    if (m === null) { parts.push(`${p.label.replace(/ \(.*\)$/, "")} ${trim(v)}`); continue; }
+    const [, name, unit] = m;
+    if (UNIT_MS[unit] !== undefined) parts.push(name === "for" ? `for ${durationWords(v * UNIT_MS[unit])}` : `${name.replace(/_/g, " ")} ${durationWords(v * UNIT_MS[unit])}`);
+    else parts.push(`${name === "angle" ? "to " : `${name.replace(/_/g, " ")} `}${trim(v)}${UNIT_TEXT[unit]}`);
+  }
+  return `${opt.partName} ${verb}${parts.length === 0 ? "" : ` ${parts.join(", ")}`}`;
 }
 
 interface RuleShape {
@@ -101,7 +139,7 @@ export function ruleViews(spec: BenchSpec, fires: readonly RuleFire[]): RuleView
     (list ?? [])
       .map((a) => {
         const opt: ActionOption | undefined = opts.actions.find((x) => x.ref === a.target && x.action === a.action);
-        return opt === undefined ? `${a.target ?? "?"} ${a.action ?? "?"}` : actionWords(opt, { target: opt.ref, action: opt.action, ...(a.params === undefined ? {} : { params: a.params }) });
+        return opt === undefined ? `${a.target ?? "?"} ${a.action ?? "?"}` : plainAction(opt, a.params);
       })
       .join(", ");
   return rules.flatMap((rule, index) => {
@@ -116,8 +154,15 @@ export function ruleViews(spec: BenchSpec, fires: readonly RuleFire[]): RuleView
       live,
       then: words(rule.then),
       otherwise: rule.otherwise === undefined || rule.otherwise.length === 0 ? null : words(rule.otherwise),
-      active: fire?.holds === null || fire === undefined ? null : fire.holds ? "then" : "otherwise",
+      active: fire?.holds === null || fire === undefined ? null : fire.holds && !fire.waiting ? "then" : "otherwise",
       holdMs: fire?.holdMs ?? 0,
+      waiting: fire?.waiting ?? false,
     } satisfies RuleView];
   });
+}
+
+/** The longest wait any rule of the plan has before it acts, in ms (0 when none waits). */
+export function maxHoldMs(spec: BenchSpec): number {
+  const rules = (spec.plan.behavior as { rules?: RuleShape[] } | undefined)?.rules ?? [];
+  return Math.max(0, ...rules.map((r) => (typeof r.when?.for_ms === "number" ? r.when.for_ms : 0)));
 }

@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
+import { WAITED_MS } from "../../src/lab";
 import type { MeterMode, RunState } from "../../src/lab";
 import type { BuildGuide, PartPlacement, WirePlacement } from "../../src/render/guide";
 import { BreadboardView, devkitBounds } from "../../src/render/breadboard/breadboard-view";
@@ -23,6 +24,7 @@ import type { SceneState } from "../../src/render/breadboard/scene";
 import {
   buttonRefs,
   controlsOf,
+  maxHoldMs,
   decodeState,
   initialReadings,
   emptyState,
@@ -193,7 +195,19 @@ export default function Workbench({ spec, screen, storageKey, params, runner = r
   const controls = useMemo(() => controlsOf(spec), [spec]);
   const [readings, setReadings] = useState<ReadonlyMap<string, number>>(() => initialReadings(controlsOf(spec)));
   const [muted, setMuted] = useState(false);
-  const run = useMemo(() => (powered ? runner(spec, runPlaced, held, readings) : null), [powered, spec, runPlaced, held, readings, runner]);
+  // A rule that waits before it acts (`for_ms`) is run on screen: the clock starts again whenever an input changes, and "Skip" ends the wait.
+  const maxHold = useMemo(() => maxHoldMs(spec), [spec]);
+  const inputs = useMemo(() => ({ readings, held, powered }), [readings, held, powered]);
+  const [wait, setWait] = useState<{ inputs: unknown; ms: number }>({ inputs: null, ms: 0 });
+  const waitedMs = wait.inputs === inputs ? wait.ms : 0;
+  const setWaitedMs = (ms: number) => setWait({ inputs, ms });
+  useEffect(() => {
+    if (!powered || maxHold === 0 || waitedMs >= maxHold) return;
+    const t = window.setInterval(() => setWait((w) => ({ inputs, ms: Math.min(maxHold, (w.inputs === inputs ? w.ms : 0) + 250) })), 250);
+    return () => window.clearInterval(t);
+  }, [powered, maxHold, inputs, waitedMs >= maxHold]);
+  const timedReadings = useMemo(() => (maxHold > 0 ? new Map(readings).set(WAITED_MS, waitedMs) : readings), [readings, maxHold, waitedMs]);
+  const run = useMemo(() => (powered ? runner(spec, runPlaced, held, timedReadings) : null), [powered, spec, runPlaced, held, timedReadings, runner]);
   const sounder = run === null ? undefined : [...run.buzzers.values()].find((b) => b.sounding);
   const beat = useBeat(sounder?.pattern ?? null);
   const tone = useTone(sounder !== undefined && beat, muted);
@@ -486,6 +500,8 @@ export default function Workbench({ spec, screen, storageKey, params, runner = r
         setMuted={setMuted}
         armed={tone.armed}
         onReal={() => { dispatch({ type: "mode", mode: "real" }); setSelected(null); setReaction(null); setFocus(null); setSheet(false); setPowered(false); }}
+        waitedMs={waitedMs}
+        onSkip={() => setWaitedMs(maxHold)}
         allPass={check === null ? null : !check.rows.some((r) => r.pass === false)}
       />
     );
@@ -1134,8 +1150,8 @@ function cannotLine(spec: BenchSpec, c: RunState["cannot"]): string {
   }
 }
 
-function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, readings, setReading, muted, setMuted, armed, onReal }: {
-  onReal: () => void;
+function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, readings, setReading, muted, setMuted, armed, onReal, waitedMs, onSkip }: {
+  onReal: () => void; waitedMs: number; onSkip: () => void;
   spec: BenchSpec; run: ReturnType<typeof runBench>; buttons: string[]; held: ReadonlySet<string>; setHeld: (s: ReadonlySet<string>) => void; allPass: boolean | null;
   controls: Control[]; readings: ReadonlyMap<string, number>; setReading: (key: string, v: number) => void; muted: boolean; setMuted: (m: boolean) => void; armed: boolean;
 }) {
@@ -1157,17 +1173,49 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
   for (const [ref, sv] of run.servos) lines.push(`${cap(spec.words.part(ref).replace(/^the /, ""))}: ${sv.angle_deg === null ? "no angle commanded" : `at ${Number(sv.angle_deg.toFixed(0))} degrees`}`);
   const summary = (spec.plan.behavior as { summary?: string } | undefined)?.summary ?? "";
   const views: RuleView[] = ruleViews(spec, run.rules);
-  const waits = views.find((v) => v.holdMs > 0);
   const anySound = [...run.buzzers.values()].length > 0;
+  const harmed = run.harms.length > 0;
+  const holdBtn = (b: string) => (
+    <button
+      key={b}
+      type="button"
+      className={`min-h-11 select-none rounded-lg border-2 px-3 text-[14px] font-bold ${held.has(b) ? "border-[#f2b33d] bg-[#f2b33d] text-[#1a1405]" : "border-[#f2b33d] text-[#f2b33d]"}`}
+      onPointerDown={(e) => { e.preventDefault(); setHeld(new Set([b])); }}
+      onPointerUp={() => setHeld(new Set())}
+      onPointerLeave={() => setHeld(new Set())}
+      onPointerCancel={() => setHeld(new Set())}
+      onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setHeld(new Set([b])); } }}
+      onKeyUp={() => setHeld(new Set())}
+      aria-pressed={held.has(b)}
+    >
+      {held.has(b) ? `Holding ${spec.words.part(b).replace(/^the /, "")}` : `Hold ${spec.words.part(b).replace(/^the /, "")}`}
+    </button>
+  );
   return (
-    <Panel tone={allPass === false || run.harms.length > 0 ? "warn" : "ok"} title={run.harms.length > 0 ? "Powered, but a part would be harmed (simulated)" : allPass === false ? "Powered, but a check failed (simulated)" : "It's alive! (simulated)"}>
+    <Panel tone={allPass === false || harmed ? "warn" : "ok"} title={harmed ? "Powered, but a part would be harmed (simulated)" : allPass === false ? "Powered, but a check failed (simulated)" : "It's alive! (simulated)"}>
       {run.harms.map((h) => <p key={h.ref} className="mb-1 text-[15px] font-semibold leading-snug text-[#f6a58a]" data-testid="lab-harm">{h.words}</p>)}
-      {views.length === 0 ? <p className="text-[15px] leading-snug text-[#ebe7db]">{summary}</p> : (
-        <ul className="space-y-1.5" data-testid="rules">
+      {controls.length > 0 && (
+        <ul className="space-y-1" data-testid="controls">
+          {controls.map((c) => <ControlRow key={c.key} c={c} value={readings.get(c.key) ?? c.initial} run={run} onChange={(v) => setReading(c.key, v)} />)}
+        </ul>
+      )}
+      {(buttons.length > 0 || anySound) && (
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          {buttons.map(holdBtn)}
+          {anySound && (
+            <button type="button" className="min-h-11 rounded-lg border border-[#3a443f] px-3 text-[14px] font-bold text-[#ebe7db]" aria-pressed={muted} onClick={() => setMuted(!muted)} data-testid="mute">
+              {muted ? "Sound off" : armed ? "Sound on" : "Sound on after a tap"}
+            </button>
+          )}
+        </div>
+      )}
+      <ul className="mt-1.5 flex flex-wrap gap-x-4 text-[14px] font-semibold text-[#9fe08c]" data-testid="run-state">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
+      {views.length === 0 ? <p className="mt-1 text-[14px] leading-snug text-[#ebe7db]">{summary}</p> : (
+        <ul className="mt-1 space-y-1 border-t border-[#2a322e] pt-1" data-testid="rules">
           {views.map((v) => (
-            <li key={v.index} className="text-[15px] leading-snug text-[#ebe7db]" data-testid={`rule-${v.index}`} data-active={v.active ?? "none"}>
+            <li key={v.index} className="text-[13px] leading-snug text-[#d9d5c9]" data-testid={`rule-${v.index}`} data-active={v.active ?? "none"}>
               <span>When {v.condition}</span>
-              {v.live !== null && <span className="ml-1.5 inline-block whitespace-nowrap rounded-md bg-[#0f1311] px-1.5 py-0.5 text-[13px] font-bold text-[#f6d48a]" data-testid={`live-${v.index}`}>now {v.live}</span>}
+              {v.live !== null && <span className="ml-1 inline-block whitespace-nowrap rounded bg-[#0f1311] px-1 text-[12px] font-bold text-[#f6d48a]" data-testid={`live-${v.index}`}>now {v.live}</span>}
               <span className="block pl-2">
                 <span data-half="then" className={v.active === "then" ? "rounded bg-[#2d4a26] px-1 font-bold text-[#c8f2b8]" : "text-[#9ba39c]"}>then {v.then}</span>
                 {v.otherwise !== null && <>
@@ -1175,40 +1223,16 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
                   <span data-half="otherwise" className={v.active === "otherwise" ? "rounded bg-[#2d4a26] px-1 font-bold text-[#c8f2b8]" : "text-[#9ba39c]"}>otherwise {v.otherwise}</span>
                 </>}
               </span>
+              {v.waiting && (
+                <span className="mt-0.5 flex items-center gap-2 pl-2 text-[13px] font-semibold text-[#f6d48a]" data-testid={`waiting-${v.index}`}>
+                  Waiting {Math.max(1, Math.ceil((v.holdMs - waitedMs) / 1000))} s of {Math.round(v.holdMs / 1000)} s
+                  <button type="button" className="min-h-9 rounded-md border border-[#f2b33d] px-3 text-[13px] font-bold text-[#f2b33d]" onClick={onSkip} data-testid="skip-wait">Skip</button>
+                </span>
+              )}
             </li>
           ))}
         </ul>
       )}
-      {waits !== undefined && <p className="mt-0.5 text-[12px] text-[#9ba39c]">The plan waits {Number((waits.holdMs / 1000).toFixed(1))} s before acting; this shows it as if it already has.</p>}
-      <ul className="mt-1 text-[14px] font-semibold text-[#9fe08c]" data-testid="run-state">{lines.map((l) => <li key={l}>{l}</li>)}</ul>
-      {controls.length > 0 && (
-        <ul className="mt-1.5 space-y-1" data-testid="controls">
-          {controls.map((c) => <ControlRow key={c.key} c={c} value={readings.get(c.key) ?? c.initial} run={run} onChange={(v) => setReading(c.key, v)} />)}
-        </ul>
-      )}
-      <Buttons>
-        {buttons.map((b) => (
-          <button
-            key={b}
-            type="button"
-            className={`min-h-12 select-none rounded-lg border-2 px-4 text-[15px] font-bold ${held.has(b) ? "border-[#f2b33d] bg-[#f2b33d] text-[#1a1405]" : "border-[#f2b33d] text-[#f2b33d]"}`}
-            onPointerDown={(e) => { e.preventDefault(); setHeld(new Set([b])); }}
-            onPointerUp={() => setHeld(new Set())}
-            onPointerLeave={() => setHeld(new Set())}
-            onPointerCancel={() => setHeld(new Set())}
-            onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setHeld(new Set([b])); } }}
-            onKeyUp={() => setHeld(new Set())}
-            aria-pressed={held.has(b)}
-          >
-            {held.has(b) ? `Holding ${spec.words.part(b).replace(/^the /, "")}` : `Hold ${spec.words.part(b).replace(/^the /, "")}`}
-          </button>
-        ))}
-        {anySound && (
-          <button type="button" className="min-h-12 rounded-lg border border-[#3a443f] px-3 text-[15px] font-bold text-[#ebe7db]" aria-pressed={muted} onClick={() => setMuted(!muted)} data-testid="mute">
-            {muted ? "Sound off" : armed ? "Sound on" : "Sound on after a tap"}
-          </button>
-        )}
-      </Buttons>
     </Panel>
   );
 }

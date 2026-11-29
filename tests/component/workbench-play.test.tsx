@@ -12,7 +12,8 @@ import Workbench from "../../app/bench/workbench";
 import type { IGORPlan } from "../../src/parts";
 import { planVerdict } from "../../src/render/plan-verdict";
 import { plannedBuild } from "../../src/render/planner-guide";
-import { CANNOT_SIMULATE, benchSpec, controlsOf, emptyState, encodeState, plannedAll } from "../../src/render/workbench";
+import { behaviourOptions } from "../../src/compose";
+import { CANNOT_SIMULATE, benchSpec, durationWords, plainAction, controlsOf, emptyState, encodeState, plannedAll } from "../../src/render/workbench";
 import type { BenchSpec } from "../../src/render/workbench";
 import { variantQuestions, withVariant } from "../../src/render/variant-choice";
 import { checkPlan } from "../../src/rules";
@@ -74,11 +75,39 @@ describe("A powered bench responds to its inputs", () => {
     expect(half(0)).toBe("otherwise");
     expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(0);
     slide("U1.moisture_pct", 10);
+    // The plan waits 10 s before it acts: the wait runs on screen and "Skip" ends it.
+    expect(screen.getByTestId("waiting-0").textContent).toMatch(/Waiting 10 s of 10 s/);
+    expect(half(0)).toBe("otherwise");
+    expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(0);
+    fireEvent.click(screen.getByTestId("skip-wait"));
+    expect(screen.queryByTestId("waiting-0")).toBeNull();
     expect(half(0)).toBe("then");
     expect(screen.getByTestId("run-state").textContent).toMatch(/sounding/);
+    expect(screen.getByTestId("rule-0").textContent).toMatch(/buzzer beeps every 2 s/);
+    expect(screen.getByTestId("rule-1").textContent).toMatch(/quiet for 10 minutes/);
+    expect(document.body.textContent).not.toMatch(/count 0|off 1800|\(for 600\)/);
     expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(1);
     slide("U1.moisture_pct", 80);
     expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(0);
+  });
+
+  it("the controls come first in the panel, the rule sentences after, compact", async () => {
+    await powered("plant-alarm");
+    const controls = screen.getByTestId("controls");
+    const rules = screen.getByTestId("rules");
+    expect(controls.compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("actions are said with units from the card's parameter keys, never as raw parameter lists", () => {
+    const { spec } = specOf("plant-alarm");
+    const beep = behaviourOptions(spec.plan.parts, spec.library).actions.find((a) => a.action === "beep");
+    const mute = behaviourOptions(spec.plan.parts, spec.library).actions.find((a) => a.action === "mute");
+    if (beep === undefined || mute === undefined) throw new Error("no buzzer actions");
+    expect(plainAction(beep, { count: 0, off_ms: 1800, on_ms: 200 })).toMatch(/beeps every 2 s$/);
+    expect(plainAction(beep, { count: 3, off_ms: 300, on_ms: 200 })).toMatch(/beeps 3 times, every 500 ms$/);
+    expect(plainAction(mute, { for_s: 600 })).toMatch(/quiet for 10 minutes$/);
+    expect(plainAction(mute, { for_s: 30 })).toMatch(/quiet for 30 s$/);
+    expect(durationWords(7_200_000)).toBe("2 hours");
   });
 
   it("a reading whose card states no range gets the disabled line, never a made-up control", () => {

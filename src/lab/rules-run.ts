@@ -9,6 +9,13 @@
  */
 import type { IGORPlan } from "../parts";
 
+/**
+ * A reading key a screen may add to `readings` to run a rule's `for_ms` delay: the milliseconds its conditions have
+ * held so far. A rule whose condition holds but whose `for_ms` is longer than this is still waiting and has not acted.
+ * With no such reading the lab shows the steady state, as if the delay had passed.
+ */
+export const WAITED_MS = "@waited_ms";
+
 /** Values of readings by `REF.reading`. */
 export type Readings = ReadonlyMap<string, number>;
 
@@ -33,6 +40,8 @@ export interface RuleFire {
   readonly holds: boolean | null;
   /** The delay the real plan waits before acting, 0 if none. */
   readonly holdMs: number;
+  /** The condition holds but its delay has not passed yet (only when `WAITED_MS` is given). */
+  readonly waiting: boolean;
 }
 
 /** What a target is told to do: the last rule that spoke wins. */
@@ -74,10 +83,13 @@ export function evaluateRules(plan: IGORPlan, held: ReadonlySet<string>, reading
     const holdRaw = rule.when?.for_ms;
     const holdMs = typeof holdRaw === "number" && holdRaw > 0 ? holdRaw : 0;
     const holds = value === null || typeof want !== "number" ? null : compare(rule.when?.op, value, want);
-    fires.push({ index, reading, value, holds, holdMs });
+    const waited = readings.get(WAITED_MS);
+    const waiting = holds === true && holdMs > 0 && waited !== undefined && waited < holdMs;
+    fires.push({ index, reading, value, holds, holdMs, waiting });
     if (holds === null) return;
-    const branch = holds ? "then" : "otherwise";
-    for (const a of (holds ? rule.then : rule.otherwise) ?? []) {
+    const acts = holds && !waiting;
+    const branch = acts ? "then" : "otherwise";
+    for (const a of (acts ? rule.then : rule.otherwise) ?? []) {
       if (a.target === undefined || a.action === undefined) continue;
       const params: Record<string, number> = {};
       for (const [k, v] of Object.entries(a.params ?? {})) if (typeof v === "number") params[k] = v;
