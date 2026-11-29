@@ -711,7 +711,7 @@ class LoadChecker {
     }
     return {
       id: `driver:${part.ref}`,
-      summary: `Switch ${part.ref} with transistor ${qRef} and a ${value} base resistor ${rRef}${dRef === null ? "" : `, plus diode ${dRef} across ${part.ref}`}.`,
+      summary: `Switch ${part.ref} with a transistor and a ${value} base resistor${dRef === null ? "" : `, plus a diode across ${part.ref}`}.`,
       ops,
     };
   }
@@ -770,7 +770,7 @@ class LoadChecker {
     if (card.interface.type === "passive" && card.interface.value_required === true) return null;
     return {
       id: `flyback:${part.ref}`,
-      summary: `Add a diode ${ref} across ${part.ref}, stripe toward the supply.`,
+      summary: `Add a diode across ${part.ref}, stripe toward the supply.`,
       ops: [
         { op: "add-part", part: { ref, part: card.id, name: "Flyback diode" } },
         { op: "add-connection", from: `${ref}.${cathode.id}`, to: `${part.ref}.${positive.id}` },
@@ -846,7 +846,7 @@ class LoadChecker {
     const value = chosen.value;
     return {
       id: `bulk-cap:${part.ref}`,
-      summary: `Add a ${value} capacitor ${ref} across ${part.ref}'s supply and ground, stripe side to ground.`,
+      summary: `Add a ${value} capacitor across ${part.ref}'s supply and ground, stripe side to ground.`,
       ops: [
         { op: "add-part", part: { ref, part: card.id, variant: chosen.id, value, name: "Bulk capacitor" } },
         { op: "add-connection", from: `${ref}.${plus.id}`, to: `${part.ref}.${pins.supply.id}` },

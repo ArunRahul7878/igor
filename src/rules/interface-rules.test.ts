@@ -130,12 +130,15 @@ describe("Requirement 9: I2C", () => {
       expect(sda(run(plan([oled("DS1")], oledWires("DS1"))))).toBeUndefined();
     });
 
-    it("9.5 a display alone: blocker I2C_PULLUPS_MISSING with a fix that adds 4.7k to 3V3 on both lines", () => {
+    // The display card says its onboard pull-ups "vary", so IGOR does not know the module has none:
+    // a low-severity "check your module", not a mistake, and no automatic fix. A card that says
+    // `present: "no"` still gives the blocker with a fix (tested in truth.test.ts).
+    it("9.5 a display alone: low-severity check, no mistake and no automatic fix", () => {
       const miss = find(run(plan([oled("DS1")], oledWires("DS1"))), "I2C_PULLUPS_MISSING");
-      expect(miss?.severity).toBe("blocker");
-      const added = (miss?.fix?.ops ?? []).filter((o) => o.op === "add-part");
-      expect(added).toHaveLength(2);
-      expect(JSON.stringify(miss?.fix?.ops)).toContain("4k7");
+      expect(miss?.severity).toBe("info");
+      expect(miss?.fix).toBeNull();
+      expect(miss?.message).toMatch(/^Check whether your module already has pull-up resistors/);
+      expect(miss?.message).toContain("4k7");
     });
     it("9.5 two external 4.7k pull-ups remove it", () => {
       const p = plan(
@@ -163,14 +166,16 @@ describe("Requirement 9: I2C", () => {
       expect(codes(run(p))).not.toContain("I2C_PULLUPS_STRONG");
     });
 
-    it("9.7 onboard pull-ups that 'vary' keep the blocker and make the fix conditional on a measurement", () => {
-      const miss = find(run(plan([oled("DS1")], oledWires("DS1"))), "I2C_PULLUPS_MISSING");
-      expect(miss?.fix).not.toBeNull();
-      expect(miss?.message).toContain("Measure the part on its own first");
+    it("9.7 onboard pull-ups that 'vary' give a check, not a blocker, and the plan stays buildable", () => {
+      const r = run(plan([oled("DS1")], oledWires("DS1")));
+      const miss = find(r, "I2C_PULLUPS_MISSING");
+      expect(miss?.severity).toBe("info");
+      expect(miss?.fix).toBeNull();
+      expect(r.problems.filter((x) => x.rule === "i2c" && x.severity === "blocker")).toEqual([]);
     });
     it("9.7 pull-ups that are certain give no conditional wording", () => {
       const p = plan([bme], bmeWires);
-      expect(run(p).problems.some((x) => x.message.includes("Measure the part on its own first"))).toBe(false);
+      expect(run(p).problems.some((x) => x.message.includes("Check whether your module"))).toBe(false);
     });
   });
 

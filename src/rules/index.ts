@@ -131,3 +131,8 @@ export type { GateCheck, GatePhase, Net, NetClass, Netlist } from "./types";
 // Interval helpers for the Virtual Lab's meter (spec 5, virtual-lab, requirement 5.6). Additive re-export only.
 export { contains, containsInterval, interval, withTolerance } from "./interval";
 export type { Interval } from "./interval";
+
+// Order by harm (docs/rules-review-2026-11-29.md): `harmRank(problem)` gives 0 (can damage the board
+// or a part now) to 3 (advice); `checkPlan` returns `problems` already sorted by it.
+export { HARM_ORDER, HARM_RANK, harmRank, harmLabel } from "./problems";
+export type { HarmName } from "./problems";

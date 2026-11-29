@@ -23,7 +23,7 @@ describe("sketchFor", () => {
     const r = sketchFor(plan, guide, library, profile);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(Object.keys(r.files).sort()).toEqual(["blink-with-a-button.ino", "igor_pins.h"]);
+    expect(Object.keys(r.files).sort()).toEqual(["igor_pins.h", "led-on-while-the-button-is-held.ino"]);
     const parsed = readPinConstants(r.files["igor_pins.h"]);
     const map = pinMapOf(guide, plan, library, profile);
     expect(parsed.ok && map.ok).toBe(true);
@@ -31,7 +31,7 @@ describe("sketchFor", () => {
     expect(parsed.pins).toEqual(map.entries.map((e) => ({ ref: e.ref, pin: e.pin_id, gpio: e.gpio, label: e.label })));
     const run = runConfigFor(plan, guide, library, profile);
     expect(run.ok && run.expected.pins.map((p) => p.gpio).sort()).toEqual(parsed.pins.map((p) => p.gpio).sort());
-    const ino = r.files["blink-with-a-button.ino"]!;
+    const ino = r.files["led-on-while-the-button-is-held.ino"]!;
     expect(ino).toContain('#include "igor_pins.h"');
     expect(ino).toContain("pinMode(LED1_pin, OUTPUT);");
     expect(ino).toContain("digitalRead(PIN_SW1_A) == LOW");

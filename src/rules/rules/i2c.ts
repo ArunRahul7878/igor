@@ -208,6 +208,15 @@ class I2cChecker {
     });
   }
 
+  private addWithSeverity(
+    code: ProblemCode,
+    severity: Problem["severity"],
+    parts: { refs: string[]; endpoints: string[]; message: string; reason: string; fix?: Fix | null },
+  ): void {
+    this.add(code, parts);
+    this.problems[this.problems.length - 1].severity = severity;
+  }
+
   private freshRefs(prefix: string, count: number): string[] | null {
     const out: string[] = [];
     for (let n = 1; n < 100 && out.length < count; n++) {
@@ -394,7 +403,7 @@ class I2cChecker {
           message:
             fix === null
               ? `${refs.join(" and ")} both answer at ${address} on the same I2C wires, so neither can be told apart. Leave one of them off this bus.`
-              : `${refs.join(" and ")} both answer at ${address} on the same I2C wires. ${wireText === "" ? `Set ${p.part.ref} to ${alt ?? ""}` : `${wireText} to make it answer at ${alt ?? ""}`}: ${select ?? "see the part's address setting"}.`,
+              : `${refs.join(" and ")} both answer at ${address} on the same I2C wires. ${wireText === "" ? `Set ${p.part.ref} to ${alt ?? ""}` : `${wireText} to make it answer at ${alt ?? ""}`}: ${(select ?? "see the part's address setting").replace(/[.\s]+$/, "")}.`,
           reason: `Two parts on one SDA net have the effective address ${address}.`,
           fix,
         });
@@ -547,30 +556,44 @@ class I2cChecker {
     if (missing.length > 0) this.reportMissing(missing);
   }
 
+  /**
+   * No pull-up was found on a line. Two different findings:
+   * - the cards say there is none (`present: "no"`) and the plan has none: a blocker with a fix,
+   *   because the bus cannot work;
+   * - a card says only that it varies (the module may or may not have them): a low-severity
+   *   "check your module", with no automatic fix, because adding resistors to a module that
+   *   already has them is not harmless and the card does not say they are missing.
+   */
   private reportMissing(
     missing: { line: Line; net: Net; varies: boolean; refs: string[] }[],
   ): void {
-    const conditional = missing.some((m) => m.varies);
-    const names = missing.map((m) => (m.line === SDA ? "SDA" : "SCL"));
-    const refs = missing.flatMap((m) => m.refs);
-    const endpoints = missing.flatMap((m) => this.boardPinsOf(m.net).map((b) => `board.${b.label}`));
-    const fix = this.pullupFix(missing);
     const value = formatValue({ value: FIX_DEFAULTS.i2c_pullup_ohm, unit: "ohm" });
-    const tail =
-      fix === null
-        ? " Add a pull-up resistor from each line to 3.3 V."
-        : conditional
-          ? ` Measure the part on its own first, and only if it has no pull-up resistors, add ${value} from each line to 3.3 V.`
-          : ` Add ${value} from each line to 3.3 V.`;
-    this.add("I2C_PULLUPS_MISSING", {
-      refs,
-      endpoints,
-      message: `No pull-up resistor was found on ${names.join(" and ")}, and I2C needs one on each line or the parts will not be found.${tail}`,
-      reason: conditional
-        ? "No pull-up is certain: the parts' onboard pull-ups vary, and the plan has none."
-        : "No part has an onboard pull-up on the line and the plan has no pull-up resistor.",
-      fix,
-    });
+    const certain = missing.filter((m) => !m.varies);
+    const unsure = missing.filter((m) => m.varies);
+    const lineNames = (list: typeof missing): string[] => list.map((m) => (m.line === SDA ? "SDA" : "SCL"));
+    const boardEndpoints = (list: typeof missing): string[] =>
+      list.flatMap((m) => this.boardPinsOf(m.net).map((b) => `board.${b.label}`));
+
+    if (certain.length > 0) {
+      const fix = this.pullupFix(certain);
+      const tail = fix === null ? " Add a pull-up resistor from each line to 3V3." : ` Add ${value} from each line to 3V3.`;
+      this.add("I2C_PULLUPS_MISSING", {
+        refs: certain.flatMap((m) => m.refs),
+        endpoints: boardEndpoints(certain),
+        message: `No pull-up resistor was found on ${lineNames(certain).join(" and ")}, and I2C needs one on each line or the parts will not be found.${tail}`,
+        reason: "No part has an onboard pull-up on the line and the plan has no pull-up resistor.",
+        fix,
+      });
+    }
+    if (unsure.length > 0) {
+      this.addWithSeverity("I2C_PULLUPS_MISSING", "info", {
+        refs: unsure.flatMap((m) => m.refs),
+        endpoints: boardEndpoints(unsure),
+        message: `Check whether your module already has pull-up resistors on ${lineNames(unsure).join(" and ")}: some do and some do not. If the part is not found at start-up and it has none, add ${value} from each line to 3V3.`,
+        reason: "The part's card says its onboard pull-ups vary, and the plan adds none, so IGOR cannot tell whether the bus has one.",
+        fix: null,
+      });
+    }
   }
 
   private pullupFix(missing: { line: Line; net: Net }[]): Fix | null {

@@ -477,6 +477,10 @@ strapping?: ({
 must_be_at_boot: ("low" | "high" | "low-or-floating" | "any")
 default_pull?: ("up" | "down" | "none")
 effect: string
+/**
+ * Where the required level and default pull come from: document title and section.
+ */
+source?: string
 } | null)
 /**
  * What the pin does by itself during reset, e.g. emits a PWM burst.

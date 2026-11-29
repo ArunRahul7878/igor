@@ -500,7 +500,8 @@
           "properties": {
             "must_be_at_boot": { "enum": ["low", "high", "low-or-floating", "any"] },
             "default_pull": { "enum": ["up", "down", "none"] },
-            "effect": { "type": "string" }
+            "effect": { "type": "string" },
+            "source": { "description": "Where the required level and default pull come from: document title and section.", "type": "string" }
           }
         },
         "boot_behaviour": { "description": "What the pin does by itself during reset, e.g. emits a PWM burst.", "type": ["string", "null"] },

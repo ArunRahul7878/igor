@@ -167,7 +167,7 @@ export interface SupplyAssignment {
 export interface CheckResult {
   /** True exactly when there is no blocker. */
   buildable: boolean;
-  /** Sorted: severity, code, first endpoint, rule. */
+  /** Sorted: harm rank (see `harmRank`), severity, code, first endpoint, rule. */
   problems: Problem[];
   /** Distinct problem codes in problem order, ready for the MCP `check_plan` tool. */
   codes: string[];

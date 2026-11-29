@@ -26,11 +26,11 @@ import { defaultSeverity } from "../problems";
 import type { ProblemCode } from "../problems";
 import type { NodeKey, ResolvedPart, ResolvedPlan } from "../resolve";
 import type { Model, Rule } from "../runner";
-import type { ConstraintReport, Net, Problem } from "../types";
+import type { ConstraintReport, Fix, Net, Problem } from "../types";
 import { assumedFieldProblems, evaluateConstraint, resistorRange } from "../worst-case";
 import type { AssumedField } from "../worst-case";
 import { isResistorCard, resistorTolerance } from "./levels";
-import { railRange } from "./supply";
+import { moveFarEnd, railRange } from "./supply";
 import type { RailName } from "./supply";
 import type { BoardPin, IGORBoardProfile, IGORPartCard, Pin } from "../../parts";
 import { parseValue } from "../../parts";
@@ -130,7 +130,7 @@ class BudgetChecker {
 
   private add(
     code: ProblemCode,
-    p: { refs: string[]; endpoints: string[]; message: string; reason: string; dataFrom?: string[] },
+    p: { refs: string[]; endpoints: string[]; message: string; reason: string; fix?: Fix | null; dataFrom?: string[] },
   ): void {
     const endpoints = [...p.endpoints].sort(compareText);
     const key = `${code}|${p.refs.join(",")}|${endpoints.join(",")}|${p.reason}`;
@@ -144,7 +144,7 @@ class BudgetChecker {
       message: p.message,
       reason: p.reason,
       rule: BUDGET_RULE_ID,
-      fix: null,
+      fix: p.fix ?? null,
     };
     if (p.dataFrom !== undefined && p.dataFrom.length > 0) problem.dataFrom = p.dataFrom;
     this.problems.push(problem);
@@ -297,7 +297,101 @@ class BudgetChecker {
   // 8.9: rail budgets
   // -------------------------------------------------------------------------
 
+  /** The rail a part's power pin sits on, with the pin, or null. */
+  private supplyOf(part: ResolvedPart): { pin: Pin; rail: RailName } | null {
+    for (const pin of part.pins) {
+      if (pin.role !== "power" || pin.direction === "out") continue;
+      const net = this.netOfPin(part, pin);
+      const rail = net === null ? null : railNameOf(net);
+      if (rail !== null) return { pin, rail };
+    }
+    return null;
+  }
+
+  /** Typical current already taken from `rail` by parts other than `except`. */
+  private typicalOthers(rail: RailName, except: ResolvedPart): number {
+    let sum = 0;
+    for (const other of this.resolved.parts) {
+      if (other === except || !this.usable(other) || other.card.interface.type === "passive") continue;
+      const sup = this.supplyOf(other);
+      if (sup === null || sup.rail !== rail) continue;
+      const typ = (this.variantOf(other).electrical as { current_ma?: { typ?: unknown } } | undefined)?.current_ma?.typ;
+      const value = typeof typ === "number" ? typ : other.card.electrical.current_ma.typ;
+      if (typeof value === "number") sum += value;
+    }
+    return sum;
+  }
+
+  /**
+   * One load that, at its worst case, takes more than the pin it is wired to can give.
+   * Worst case here is the card's `current_ma.max` (sustained, running), compared with the
+   * rail's `external_budget_ma` from the board profile. The brief startup surge is a
+   * separate finding (SURGE_ABOVE_BUDGET). The fix moves the power wire to a rail that can
+   * carry the part (the card's recommended rail first, never a rail above the card's top
+   * voltage); when no rail can, the finding stays open and says an outside supply is needed.
+   */
+  private checkLoadAgainstSupply(): void {
+    for (const part of this.resolved.parts) {
+      if (!this.usable(part) || part.card.interface.type === "passive") continue;
+      const supply = part.card.electrical.supply;
+      if (supply === null) continue;
+      const on = this.supplyOf(part);
+      if (on === null) continue;
+      const override = (this.variantOf(part).electrical as { current_ma?: { max?: unknown } } | undefined)?.current_ma?.max;
+      const max = typeof override === "number" ? override : part.card.electrical.current_ma.max;
+      if (typeof max !== "number") continue;
+      const typOverride = (this.variantOf(part).electrical as { current_ma?: { typ?: unknown } } | undefined)?.current_ma?.typ;
+      const typ = typeof typOverride === "number" ? typOverride : (part.card.electrical.current_ma.typ ?? max);
+      const rail = this.board.power.rails.find((r) => r.provides === on.rail);
+      const budget = rail?.external_budget_ma;
+      if (rail === undefined || budget === null || budget === undefined || max <= budget) continue;
+
+      // A rail that can carry it: its budget covers this part's worst case and, with the others' typical currents, the sum (the same test RAIL_OVER_BUDGET applies after the move), and no voltage above what the card takes.
+      const upper = supply.abs_max_v === null ? supply.max_v : Math.min(supply.max_v, supply.abs_max_v);
+      const candidates = this.board.power.rails
+        .filter((r) => (r.provides === "3V3" || r.provides === "5V") && r.provides !== on.rail)
+        .map((r) => ({ r, name: r.provides as RailName, range: railRange(this.board, this.resolved.plan, r.provides as RailName) }))
+        .filter(
+          (c) =>
+            c.range !== null &&
+            c.r.external_budget_ma !== null &&
+            c.r.external_budget_ma !== undefined &&
+            c.range.max_v <= upper &&
+            c.range.max_v >= supply.min_v &&
+            max <= c.r.external_budget_ma &&
+            typ + this.typicalOthers(c.name, part) <= c.r.external_budget_ma,
+        )
+        .sort((a, b) => Number(b.name === supply.recommended_rail) - Number(a.name === supply.recommended_rail));
+      const target = candidates[0];
+      const endpoint = `${part.ref}.${on.pin.id}`;
+      const fix: Fix | null =
+        target === undefined
+          ? null
+          : moveFarEnd(
+              this.resolved,
+              `${PART_PREFIX}${endpoint}`,
+              (kind) => kind === "rail",
+              target.r.pin,
+              `move-power:${endpoint}->${target.r.pin}`,
+              `Move the power wire of ${part.ref} to ${target.r.pin}.`,
+            );
+      this.add("RAIL_OVER_BUDGET", {
+        refs: [part.ref],
+        endpoints: [endpoint, `board.${rail.pin}`],
+        message: `${part.card.identity.name} can draw up to ${num(max)} mA, but ${rail.pin} can safely give only ${num(budget)} mA, so the board can brown out or reset. ${
+          fix === null || target === undefined
+            ? "No pin on this board can carry it: power it from a separate supply that shares ground with the board."
+            : `Power it from ${target.r.pin} instead.`
+        }`,
+        reason: `Card current_ma.max ${num(max)} mA is above the ${num(budget)} mA external budget of the ${on.rail} rail.`,
+        fix,
+        dataFrom: this.importedFrom(part.card),
+      });
+    }
+  }
+
   private checkRails(): void {
+    this.checkLoadAgainstSupply();
     const byRail = new Map<RailName, { shares: Share[]; from: string[] }>();
     for (const part of this.resolved.parts) {
       if (!this.usable(part) || part.card.interface.type === "passive") continue;

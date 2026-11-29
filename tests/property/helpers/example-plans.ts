@@ -16,9 +16,13 @@ export function realContext(): RuleContext {
   return { library: real.library, validator: real.validator };
 }
 
-/** The plan after accepting the rules' fixes, when it is not buildable as written. */
+/**
+ * The plan after accepting the rules' fixes, when the check offers any. This is what the product does
+ * (`planVerdict` accepts every offered fix, warnings included, such as the servo's bulk capacitor).
+ */
 export function buildablePlan(plan: IGORPlan, context: RuleContext = realContext()): IGORPlan {
-  if (checkPlan(plan, context).buildable) return plan;
+  const check = checkPlan(plan, context);
+  if (check.buildable && !check.problems.some((p) => p.fix !== null)) return plan;
   return acceptFixes(plan, context).plan;
 }
 

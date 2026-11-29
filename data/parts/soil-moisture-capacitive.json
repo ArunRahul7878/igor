@@ -99,7 +99,8 @@
       "max_v": 5.5,
       "abs_max_v": null,
       "recommended_rail": "3V3",
-      "note": "IGOR uses 3V3 so the output cannot exceed 3.3 V whatever the clone does."
+      "note": "IGOR uses 3V3 so the output cannot exceed 3.3 V whatever the clone does.",
+      "regulates_own_supply": "varies"
     },
     "logic": {
       "family": "none",

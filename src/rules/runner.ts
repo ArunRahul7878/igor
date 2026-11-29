@@ -4,7 +4,7 @@
  * depend on the order of rules or of the plan's arrays.
  */
 import type { IGORPlan } from "../parts";
-import { REFUSAL_CODES, SEVERITY_RANK, defaultSeverity } from "./problems";
+import { REFUSAL_CODES, SEVERITY_RANK, defaultSeverity, harmRank } from "./problems";
 import { netlistRule } from "./netlist";
 import { dataMissingRule } from "./refuse";
 import { resolutionRule } from "./resolve";
@@ -97,7 +97,9 @@ function refusalRank(code: string): number {
 }
 
 export function compareProblems(a: Problem, b: Problem): number {
+  // Harm first (can damage now, can damage over time, will not work, advice), then severity.
   return (
+    harmRank(a) - harmRank(b) ||
     SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
     refusalRank(a.code) - refusalRank(b.code) ||
     compareText(a.code, b.code) ||

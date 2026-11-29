@@ -1,6 +1,6 @@
 {
   "igor_plan": "1.0",
-  "title": "Blink with a button",
+  "title": "LED on while the button is held",
   "description": "An LED that lights while you hold a push button.",
   "board": "esp32-devkit-v1-30pin",
   "power": {

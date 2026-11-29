@@ -156,10 +156,25 @@ describe("Requirement 5: pin legality", () => {
         ["R1.2", "board.GND"],
       ],
     );
-    it("5.6 D12 with a pull-down on the net gives a STRAPPING_PIN blocker that states the boot effect, with a fix", () => {
-      const p = find(run(loaded), "STRAPPING_PIN");
+    // A strapping pin is judged by which way the attached circuit pulls it against what the boot
+    // mode needs. D12 must be low at reset, so a pull-down is what it wants (an earlier version of
+    // this test called that a blocker, which was wrong), and a pull-up is what breaks it.
+    it("5.6 D12 with a pull-down on the net is what the boot mode wants: no finding", () => {
+      expect(codes(run(loaded))).not.toContain("STRAPPING_PIN");
+    });
+    it("5.6 D12 with a pull-up on the net gives a STRAPPING_PIN blocker that states the boot effect, with a fix", () => {
+      const pulledUp = plan(
+        [sonar("U1"), { ref: "R1", part: "resistor", value: "10k" }],
+        [
+          ["U1.Trig", "board.D12"],
+          ["R1.1", "board.D12"],
+          ["R1.2", "board.3V3"],
+        ],
+      );
+      const p = find(run(pulledUp), "STRAPPING_PIN");
       expect(p?.severity).toBe("blocker");
       expect(p?.message).toMatch(/start|boot|reset/i);
+      expect(p?.message).toMatch(/pulls it high/);
       expect(p?.fix).not.toBeNull();
     });
     it("5.6 D12 that only feeds a high-impedance input gives a warning", () => {

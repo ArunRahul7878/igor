@@ -43,7 +43,7 @@ export const PROBLEM_CODES = {
   NO_PIN_AVAILABLE: ["blocker"],
   // Supplies
   SUPPLY_OVERVOLTAGE: ["blocker"],
-  SUPPLY_MARGINAL: ["warning"],
+  SUPPLY_MARGINAL: ["warning", "info", "blocker"],
   POWER_FROM_GPIO: ["blocker"],
   RAIL_BACKFEED: ["blocker"],
   GROUND_MISSING: ["blocker"],
@@ -61,14 +61,14 @@ export const PROBLEM_CODES = {
   LED_TOO_DIM: ["warning"],
   LOAD_NEEDS_DRIVER: ["blocker"],
   FLYBACK_MISSING: ["blocker"],
-  BULK_CAP_MISSING: ["blocker"],
+  BULK_CAP_MISSING: ["warning"],
   SURGE_ABOVE_BUDGET: ["warning"],
   RAIL_OVER_BUDGET: ["blocker"],
   RESISTOR_OVERPOWER: ["blocker"],
   // Interfaces
   I2C_PINS: ["blocker"],
   I2C_ADDRESS_CLASH: ["blocker"],
-  I2C_PULLUPS_MISSING: ["blocker"],
+  I2C_PULLUPS_MISSING: ["blocker", "info"],
   I2C_PULLUPS_STRONG: ["warning"],
   ANALOG_OVER_RANGE: ["blocker"],
   ADC_CLIPPING: ["info"],
@@ -122,3 +122,70 @@ export const SEVERITY_RANK: Readonly<Record<Severity, number>> = {
   warning: 1,
   info: 2,
 };
+
+// ---------------------------------------------------------------------------
+// Order by harm
+// ---------------------------------------------------------------------------
+
+/**
+ * How much a finding matters, worst first. The front door leads its headline with the
+ * finding of the lowest rank; `checkPlan` returns problems already in this order.
+ * The rank is the position in `HARM_ORDER`:
+ *
+ * - DAMAGE_NOW: can damage the board or a part as soon as power is applied.
+ * - DAMAGE_OVER_TIME: can damage or wear something out over time, or overload a supply.
+ * - WILL_NOT_WORK: nothing is harmed, but the build will not work, or not reliably.
+ * - ADVICE: a note, an assumption or a check to make. Every `info` finding is here.
+ */
+export const HARM_ORDER = [
+  { name: "DAMAGE_NOW", label: "can damage the board or a part now" },
+  { name: "DAMAGE_OVER_TIME", label: "can damage something over time" },
+  { name: "WILL_NOT_WORK", label: "will not work" },
+  { name: "ADVICE", label: "advice" },
+] as const;
+
+export type HarmName = (typeof HARM_ORDER)[number]["name"];
+
+/** Name to numeric rank: DAMAGE_NOW is the lowest number, ADVICE the highest. */
+export const HARM_RANK = Object.fromEntries(HARM_ORDER.map((h, i) => [h.name, i])) as Readonly<Record<HarmName, number>>;
+
+const DAMAGE_NOW_CODES: ReadonlySet<string> = new Set([
+  "REFUSED_VOLTAGE",
+  "REFUSED_HIGH_POWER",
+  "REFUSED_HAZARD",
+  "SUPPLY_SHORT",
+  "SUPPLY_OVERVOLTAGE",
+  "SUPPLY_ON_GROUND",
+  "RAIL_BACKFEED",
+  "POWER_FROM_GPIO",
+  "EXTERNAL_V_OUT_OF_RANGE",
+  "LEVEL_5V_ON_3V3",
+  "OUTPUT_CONFLICT",
+  "PULLUP_TO_5V",
+  "ANALOG_OVER_RANGE",
+  "SERIES_RESISTOR_MISSING",
+]);
+
+const DAMAGE_OVER_TIME_CODES: ReadonlySet<string> = new Set([
+  "LOAD_NEEDS_DRIVER",
+  "FLYBACK_MISSING",
+  "RESISTOR_OVERPOWER",
+  "RAIL_OVER_BUDGET",
+]);
+
+/**
+ * Harm rank of a finding (see `HARM_ORDER`). A listed code has its place in the tables above;
+ * any other code (a recipe's own) is WILL_NOT_WORK unless it is only an `info` note. Whatever
+ * the code, an `info` finding is ADVICE, so lowering a severity also lowers the rank.
+ */
+export function harmRank(problem: { code: string; severity: Severity }): number {
+  if (problem.severity === "info") return HARM_RANK.ADVICE;
+  if (DAMAGE_NOW_CODES.has(problem.code)) return HARM_RANK.DAMAGE_NOW;
+  if (DAMAGE_OVER_TIME_CODES.has(problem.code)) return HARM_RANK.DAMAGE_OVER_TIME;
+  return HARM_RANK.WILL_NOT_WORK;
+}
+
+/** The words for a rank, for a label next to the number. */
+export function harmLabel(rank: number): string {
+  return HARM_ORDER[Math.min(Math.max(rank, 0), HARM_ORDER.length - 1)].label;
+}

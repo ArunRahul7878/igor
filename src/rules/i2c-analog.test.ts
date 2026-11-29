@@ -66,15 +66,15 @@ describe("i2c and analog rules", () => {
     expect(codes(run(p), "i2c")).not.toContain("I2C_ADDRESS_CLASH");
   });
 
-  it("a display alone has no certain pull-up: blocker with a conditional fix", () => {
+  it("a display alone has no certain pull-up: a low-severity check with no automatic fix", () => {
     const p = plan(
       [{ ref: "DS1", part: "ssd1306-oled-i2c" }],
       [["DS1.VCC", "board.3V3"], ["DS1.GND", "board.GND"], ["DS1.SDA", "board.D21"], ["DS1.SCL", "board.D22"]],
     );
     const miss = run(p).problems.find((x) => x.code === "I2C_PULLUPS_MISSING");
-    expect(miss?.severity).toBe("blocker");
-    expect(miss?.fix).not.toBeNull();
-    expect(miss?.message).toContain("Measure the part on its own first");
+    expect(miss?.severity).toBe("info");
+    expect(miss?.fix).toBeNull();
+    expect(miss?.message).toContain("Check whether your module already has pull-up resistors");
   });
 
   it("SDA on a pin without the SDA role: I2C_PINS with a move fix", () => {

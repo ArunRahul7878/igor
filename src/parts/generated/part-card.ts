@@ -1047,6 +1047,10 @@ abs_max_v: (number | null)
  * 3V3 or 5V. The board profile says which header pin provides each.
  */
 recommended_rail: ("3V3" | "5V")
+/**
+ * Optional. Does the module carry its own voltage regulator, so the chip does not see the rail directly? yes: the card says the board has one. varies: some boards have one and some do not. no: it is fed straight from the pin. Absent: the card does not say. min_v is then compared with the rail as it is; with yes the rule 'rail can drop below min_v' is not raised, with varies it is only a note.
+ */
+regulates_own_supply?: ("yes" | "varies" | "no")
 note?: string
 })
 logic: {

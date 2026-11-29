@@ -403,6 +403,10 @@
                   "description": "3V3 or 5V. The board profile says which header pin provides each.",
                   "enum": ["3V3", "5V"]
                 },
+                "regulates_own_supply": {
+                  "description": "Optional. Does the module carry its own voltage regulator, so the chip does not see the rail directly? yes: the card says the board has one. varies: some boards have one and some do not. no: it is fed straight from the pin. Absent: the card does not say. min_v is then compared with the rail as it is; with yes the rule 'rail can drop below min_v' is not raised, with varies it is only a note.",
+                  "enum": ["yes", "varies", "no"]
+                },
                 "note": { "type": "string" }
               }
             }

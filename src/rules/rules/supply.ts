@@ -233,14 +233,39 @@ function checkPowerPin(
         fix,
       }),
     );
-  } else if (range.min_v < supply.min_v) {
-    // 6.3 Marginal.
+  } else if (range.max_v < supply.min_v) {
+    // 6.3a The rail never reaches what the card needs: the part will not work from it.
+    const fix =
+      recommended !== rail &&
+      recommendedRange !== null &&
+      recommendedRange.max_v >= supply.min_v &&
+      recommendedRange.max_v <= upperLimit(supply)
+        ? moveFix(recommended, (kind) => kind === "rail")
+        : null;
     out.push(
       makeProblem("SUPPLY_MARGINAL", {
         refs: [part.ref],
         endpoints: [endpoint, `board.${railName}`],
-        message: `${name} needs at least ${String(supply.min_v)} V, but ${railName} can drop to ${String(range.min_v)} V. It may misbehave.`,
-        reason: `Rail ${rail} minimum ${String(range.min_v)} V is below the card's supply minimum ${String(supply.min_v)} V.`,
+        message: `${name} needs at least ${String(supply.min_v)} V, but ${railName} never gives more than ${String(range.max_v)} V, so it will not work from there. ${fix === null ? "Use a supply that reaches that voltage." : `Move the power wire to ${recommendedLabel ?? recommended}.`}`,
+        reason: `Rail ${rail} maximum ${String(range.max_v)} V is below the card's supply minimum ${String(supply.min_v)} V.`,
+        fix,
+        severity: "blocker",
+      }),
+    );
+  } else if (range.min_v < supply.min_v && supply.regulates_own_supply !== "yes") {
+    // 6.3 Marginal: the card's stated minimum is above the rail's stated minimum. A module
+    // whose card says it regulates its own supply is not raised (the chip does not see the
+    // rail); one that only sometimes has a regulator gets a note, not a warning.
+    const maybeRegulated = supply.regulates_own_supply === "varies";
+    out.push(
+      makeProblem("SUPPLY_MARGINAL", {
+        refs: [part.ref],
+        endpoints: [endpoint, `board.${railName}`],
+        message: maybeRegulated
+          ? `${name} is listed as needing at least ${String(supply.min_v)} V and ${railName} can drop to ${String(range.min_v)} V. Many boards of this kind have their own regulator and do not mind, so check yours if it misbehaves.`
+          : `${name} needs at least ${String(supply.min_v)} V, but ${railName} can drop to ${String(range.min_v)} V. It may misbehave.`,
+        reason: `Rail ${rail} minimum ${String(range.min_v)} V is below the card's supply minimum ${String(supply.min_v)} V.${maybeRegulated ? " The card says some boards have an on-board regulator and some do not." : ""}`,
+        severity: maybeRegulated ? "info" : "warning",
       }),
     );
   }

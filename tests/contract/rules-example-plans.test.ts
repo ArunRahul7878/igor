@@ -50,10 +50,11 @@ describe("rules on the example plans", () => {
 
   it("plant alarm: findings listed exactly as produced", () => {
     const r = run("plant-alarm");
+    // The soil card says some boards have an on-board regulator and some do not: a note, not a warning.
     expect(findings(r)).toEqual([
-      "warning:SUPPLY_MARGINAL:U1",
       "info:ADC_CLIPPING:U1",
       "info:BUZZER_ACTIVE_LOW:BZ1",
+      "info:SUPPLY_MARGINAL:U1",
     ]);
     expect(r.buildable).toBe(true);
     expect(JSON.parse(JSON.stringify(r))).toEqual(r);

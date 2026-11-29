@@ -8928,8 +8928,8 @@
     }
   ],
   "notes": [
-    "Capacitive soil moisture sensor v1.2 needs at least 3.3 V, but 3V3 can drop to 3.2 V. It may misbehave.",
     "U1 can swing from 0 V to 3.4 V, but the board only reads 0.15 to 2.45 V well. Readings near the ends will flatten.",
-    "This buzzer module beeps when its I/O pin is LOW. IGOR handles that; an exported sketch writes LOW to beep."
+    "This buzzer module beeps when its I/O pin is LOW. IGOR handles that; an exported sketch writes LOW to beep.",
+    "Capacitive soil moisture sensor v1.2 is listed as needing at least 3.3 V and 3V3 can drop to 3.2 V. Many boards of this kind have their own regulator and do not mind, so check yours if it misbehaves."
   ]
 }

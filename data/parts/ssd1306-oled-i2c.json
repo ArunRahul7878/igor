@@ -137,7 +137,8 @@
       "max_v": 5,
       "abs_max_v": null,
       "recommended_rail": "3V3",
-      "note": "Most modules carry a small regulator and accept 3.3 to 5 V. IGOR uses 3V3 so the I2C pull-ups cannot sit above 3.3 V. The controller's own logic supply is 1.65 to 3.3 V."
+      "note": "Most modules carry a small regulator and accept 3.3 to 5 V. IGOR uses 3V3 so the I2C pull-ups cannot sit above 3.3 V. The controller's own logic supply is 1.65 to 3.3 V.",
+      "regulates_own_supply": "varies"
     },
     "logic": {
       "family": "3v3",

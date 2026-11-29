@@ -275,7 +275,7 @@ class PinChecker {
     try {
       this.checkRoles(candidate, moving);
       this.checkPullUp(net, candidate, moving);
-      this.checkStrapping(candidate, moving);
+      this.checkStrapping(candidate, moving, net);
       this.checkBootPulse(candidate, moving);
       return this.problems.length === 0;
     } finally {
@@ -334,7 +334,7 @@ class PinChecker {
       }
       this.checkRoles(board, partPins);
       this.checkPullUp(net, board, partPins);
-      this.checkStrapping(board, partPins);
+      this.checkStrapping(board, partPins, net);
       this.checkShared(board, partPins);
       this.checkBootPulse(board, partPins);
     }
@@ -435,39 +435,98 @@ class PinChecker {
       this.add("PULLUP_MISSING", null, {
         refs: [pp.part.ref],
         endpoints: [`board.${board.label}`, endpointOf(pp)],
-        message: `${board.label} has no built-in pull-up, and ${describePart(pp)} can only pull the signal low. Add a 10k resistor from ${board.label} to 3V3, or move the wire.`,
+        message: `${board.label} has no built-in pull-up, and ${pp.part.ref} can only pull this signal low. Add a 10k resistor from ${board.label} to 3V3, or move the wire.`,
         reason: `Board pin ${board.label} has no internal pull and the net has no resistor to the 3.3 V rail.`,
       });
     }
   }
 
-  /** True when something on the net can drive or pull the pin during reset. */
-  private canDriveOrPull(partPins: PartPinRef[]): boolean {
-    for (const pp of partPins) {
+  /**
+   * What the circuit on a net does to it while the chip resets: `low` (a path to ground),
+   * `high` (a path to a supply), `drive` (an output that can be at either level). A part that
+   * only listens counts as `listen`. Paths are followed through two-pin parts: a resistor
+   * passes either way, a diode or LED only from its anode to its cathode (so an LED on the
+   * pin with its cathode on ground can pull the pin down, and can never pull it up), and a
+   * capacitor passes nothing. Other pins on the board are inputs while the chip resets.
+   */
+  private resetPulls(net: Net, seen: ReadonlySet<string>): Set<"low" | "high" | "drive" | "listen"> {
+    const out = new Set<"low" | "high" | "drive" | "listen">();
+    // A rail is a hard level: nothing hanging on it changes it, so it is not searched further.
+    if (net.klass === "ground") return out.add("low");
+    if (net.klass === "supply-3v3" || net.klass === "supply-5v") return out.add("high");
+    for (const member of net.members) {
+      const pp = partPinOf(member, this.byRef);
+      if (pp === null || pp.part.card === null || seen.has(pp.part.ref)) continue;
       if (pp.pin.role === "nc") continue;
-      if (pp.pin.direction === "out" || pp.pin.direction === "bidir") return true;
-      const card = pp.part.card;
-      if (card === null || pp.part.pins.length !== 2) continue;
-      const iface = card.interface;
+      const outputType = interfaceOutputType(pp.part.card);
+      if (pp.pin.direction === "out" || pp.pin.direction === "bidir") {
+        out.add(outputType === "open-collector" || outputType === "switch-to-gnd" ? "low" : "drive");
+        continue;
+      }
+      const iface = pp.part.card.interface;
+      const twoPin = pp.part.pins.length === 2 && (iface.type === "passive" || iface.type === "load");
+      if (!twoPin) {
+        // A switch contact pulls the line low when pressed; anything else here only listens.
+        out.add(pp.pin.role === "terminal" && pp.pin.direction === "passive" && outputType === "switch-to-gnd" ? "low" : "listen");
+        continue;
+      }
       if (iface.type === "passive" && iface.passive_kind === "capacitor") continue;
-      if (iface.type !== "passive" && iface.type !== "load") continue;
       const other = pp.part.pins.find((p) => p.id !== pp.pin.id);
-      if (other === undefined) continue;
-      const otherNet = this.lookup.get(`${PART_PREFIX}${pp.part.ref}.${other.id}`);
-      if (otherNet !== undefined && otherNet.klass !== "signal") return true;
+      const farNet = other === undefined ? undefined : this.lookup.get(`${PART_PREFIX}${pp.part.ref}.${other.id}`);
+      if (farNet === undefined || farNet === net) continue;
+      const far = this.resetPulls(farNet, new Set([...seen, pp.part.ref]));
+      const polar = pp.pin.role === "anode" || pp.pin.role === "cathode";
+      if (polar) {
+        // Current flows anode to cathode only.
+        if (pp.pin.role === "anode" && far.has("low")) out.add("low");
+        if (pp.pin.role === "cathode" && far.has("high")) out.add("high");
+        if (far.has("drive")) out.add("drive");
+        continue;
+      }
+      for (const kind of far) if (kind !== "listen") out.add(kind);
     }
-    return false;
+    return out;
   }
 
-  private checkStrapping(board: BoardPin, partPins: PartPinRef[]): void {
+  private checkStrapping(board: BoardPin, partPins: PartPinRef[], net: Net): void {
     const strap = board.strapping;
     if (strap === null || strap === undefined) return;
-    const drives = this.canDriveOrPull(partPins);
-    this.add("STRAPPING_PIN", drives ? "blocker" : "warning", {
+    const pulls = this.resetPulls(net, new Set());
+    // What the boot mode needs, against what the attached circuit does. A pull the pin
+    // wants anyway is not a fault: an LED to ground on a pin that must be low (or left alone)
+    // at start-up is fine; the same LED on a pin that must be high is not.
+    const need = strap.must_be_at_boot;
+    const opposed: ReadonlySet<string> =
+      need === "high"
+        ? new Set(["low", "drive"])
+        : need === "low" || need === "low-or-floating"
+          ? new Set(["high", "drive"])
+          : new Set(["low", "high", "drive"]);
+    const conflicts = [...pulls].filter((k) => opposed.has(k));
+    const needText = need === "low-or-floating" ? "low or left alone" : need;
+    const wanted = need === "any" ? "" : ` and needs it ${needText} then`;
+    if (conflicts.length > 0) {
+      const how = conflicts.includes("drive")
+        ? "something on it can drive it either way"
+        : conflicts.includes("low")
+          ? "something on it pulls it low"
+          : "something on it pulls it high";
+      this.add("STRAPPING_PIN", "blocker", {
+        refs: partPins.map((p) => p.part.ref),
+        endpoints: [`board.${board.label}`],
+        message: `${board.label} is read while the board starts up${wanted}, but ${how}. ${strap.effect} Move the wire to a pin that is not read at start-up.`,
+        reason: `Board pin ${board.label} has a strapping entry (must be ${strap.must_be_at_boot} at boot); the attached circuit can ${conflicts.join(" and ")} it at reset, against that.`,
+      });
+      return;
+    }
+    // Aligned pulls (a path the boot mode wants) are fine and say nothing. Only a pin whose
+    // net is held by nothing gets the soft note.
+    if ([...pulls].some((k) => k === "low" || k === "high")) return;
+    this.add("STRAPPING_PIN", "warning", {
       refs: partPins.map((p) => p.part.ref),
       endpoints: [`board.${board.label}`],
-      message: `${board.label} is read while the board starts up. ${strap.effect} ${drives ? "Move the wire so nothing pulls or drives it at reset." : "Nothing here drives it, but a different pin is safer."}`,
-      reason: `Board pin ${board.label} has a strapping entry (must be ${strap.must_be_at_boot} at boot); ${drives ? "something on the net can drive or pull it at reset" : "the net holds only high-impedance inputs"}.`,
+      message: `${board.label} is read while the board starts up. ${strap.effect} Nothing here drives it, but a different pin is safer.`,
+      reason: `Board pin ${board.label} has a strapping entry (must be ${strap.must_be_at_boot} at boot); the net holds only high-impedance inputs.`,
     });
   }
 

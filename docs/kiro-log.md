@@ -852,3 +852,14 @@ Built by a Claude Sonnet 5.5 agent (not Kiro).
 - `/check`: step 1 copy the IGOR prompt, step 2 paste its answer; prose answers get "This looks like a normal chat answer. Ask the AI again with the IGOR prompt so IGOR can read it." with the copy button in the message; example chips are only those the planner can set out; a pasted plan the bench cannot set out says which part and offers "Build the rest from parts".
 - Wording: pins use the card's labels ("the LED's long leg (+)", "the D19 pin"), chips read "Added: 2 resistors". Home, reel and the example door no longer say the LED blinks (it lights while the button is held; the example rename by the rules agent had not landed).
 - Laptop: home and the result use two columns at 1024 px and wider (drawing beside the headline and Build it).
+## 2026-11-29 - rules truth pass: severity that matches reality, order by harm, garbled fix text
+
+Built by a Claude Sonnet 5.5 agent (not Kiro). This pass changed Kiro-built code in `src/rules` (rules `budget`, `supply`, `pins`, `i2c`, `loads`, the runner's sort, `problems.ts`) and in `data/` (two schemas, three part cards, the board profile's strapping entries, one example plan). Why: an independent review (`review-2026-11-29.md`) found findings that said untrue things about electricity or carried the wrong strength. Detail and the full rule table: `docs/rules-review-2026-11-29.md`.
+
+- A single load whose running current exceeds the rail budget of the pin it is on is a RAIL_OVER_BUDGET blocker with a fix that moves it to a rail that can carry it; with no such rail the finding has no fix and says a separate supply is needed.
+- STRAPPING_PIN compares the direction the attached circuit pulls the pin (through resistors and LEDs) with `strapping.must_be_at_boot` per pin. An LED to GND on D2 is no longer a blocker.
+- BULK_CAP_MISSING is a warning (acceptFixes still adds the capacitor). I2C_PULLUPS_MISSING is an info note when the card says `varies`. SUPPLY_MARGINAL follows the new optional card field `electrical.supply.regulates_own_supply` and a rail that never reaches the card minimum is a blocker.
+- Problems are sorted by harm first (`harmRank`, `HARM_ORDER`, `HARM_RANK`, `harmLabel` exported from `src/rules`).
+- Fix sentences no longer print the reference of a part that does not exist yet.
+- `blink-button` is titled "LED on while the button is held"; the sketch file name derived from the title changed with it (`src/bridge/sketch.test.ts` updated). Test helpers `buildablePlan` now accept every offered fix, as the product does.
+- Properties: none encoded wrong behaviour; unit tests that did (D12 pull-down blocker, I2C pull-ups blocker, bulk capacitor blocker, soil and MPU warnings) were corrected. New tests in `src/rules/truth.test.ts`.

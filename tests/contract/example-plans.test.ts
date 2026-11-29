@@ -85,10 +85,10 @@ describe("starter plans: real checkPlan findings", () => {
     expect(r.buildable).toBe(false);
   });
 
-  it("servo-pot: no bulk capacitor on the servo is caught, the pot raises nothing", () => {
+  it("servo-pot: no bulk capacitor on the servo is a warning IGOR fixes, the pot raises nothing", () => {
     const r = run("servo-pot");
     expect(findings(r)).toEqual([
-      "blocker:BULK_CAP_MISSING:M1",
+      "warning:BULK_CAP_MISSING:M1",
       "warning:SUPPLY_MARGINAL:M1",
       "warning:SURGE_ABOVE_BUDGET:M1",
     ]);
@@ -98,14 +98,15 @@ describe("starter plans: real checkPlan findings", () => {
     expect(ops.find((o) => o.op === "add-part")).toMatchObject({
       part: { part: "capacitor-electrolytic", variant: "470uf-25v", value: "470uF" },
     });
-    expect(r.buildable).toBe(false);
+    // Not dangerous without it, so the plan is buildable; acceptFixes still adds the capacitor.
+    expect(r.buildable).toBe(true);
   });
 
   it("servo-pot-vin: pot top on VIN is caught as over-range with a move to 3V3", () => {
     const r = run("servo-pot-vin");
     expect(findings(r)).toEqual([
       "blocker:ANALOG_OVER_RANGE:RV1",
-      "blocker:BULK_CAP_MISSING:M1",
+      "warning:BULK_CAP_MISSING:M1",
       "warning:SUPPLY_MARGINAL:M1",
       "warning:SURGE_ABOVE_BUDGET:M1",
     ]);
@@ -113,19 +114,16 @@ describe("starter plans: real checkPlan findings", () => {
     expect(over?.fix?.ops).toEqual([{ op: "move-end", connection: 3, end: "to", to: "board.3V3" }]);
   });
 
-  it("loadcell-scale: the HX711 and bridge wiring is clean; the OLED has no pull-ups", () => {
+  it("loadcell-scale: the HX711 and bridge wiring is clean; the OLED's pull-ups are only a check", () => {
     const r = run("loadcell-scale");
-    expect(findings(r)).toEqual(["blocker:I2C_PULLUPS_MISSING:DS1", "info:HX711_RATE_INFO:U1"]);
-    expect(r.buildable).toBe(false);
+    expect(findings(r)).toEqual(["info:HX711_RATE_INFO:U1", "info:I2C_PULLUPS_MISSING:DS1"]);
+    expect(r.buildable).toBe(true);
   });
 
   it("dual-mpu6050: both boards at 0x68 is caught as an address clash", () => {
     const r = run("dual-mpu6050");
-    expect(findings(r)).toEqual([
-      "blocker:I2C_ADDRESS_CLASH:U1,U2",
-      "warning:SUPPLY_MARGINAL:U1",
-      "warning:SUPPLY_MARGINAL:U2",
-    ]);
+    // The GY-521 card says the board has its own regulator, so 3V3 sagging to 3.2 V raises nothing.
+    expect(findings(r)).toEqual(["blocker:I2C_ADDRESS_CLASH:U1,U2"]);
     const clash = r.problems.find((p) => p.code === "I2C_ADDRESS_CLASH");
     // The card names AD0 as the select pin, so the fix is a wire, not a parameter.
     expect(clash?.fix?.ops).toEqual([{ op: "add-connection", from: "U2.AD0", to: "board.3V3" }]);

@@ -155,7 +155,8 @@
       "max_v": 5,
       "abs_max_v": null,
       "recommended_rail": "3V3",
-      "note": "Module figures: one vendor says the board takes 5 V on VCC through its regulator and another powers it from 3.3 V. The chip itself needs 2.375 to 3.46 V (absolute maximum 6 V on VDD). The lowest VCC that works depends on the regulator on your board, so IGOR uses 3.3 V as the minimum and powers it from 3V3."
+      "note": "Module figures: one vendor says the board takes 5 V on VCC through its regulator and another powers it from 3.3 V. The chip itself needs 2.375 to 3.46 V (absolute maximum 6 V on VDD). The lowest VCC that works depends on the regulator on your board, so IGOR uses 3.3 V as the minimum and powers it from 3V3.",
+      "regulates_own_supply": "yes"
     },
     "logic": {
       "family": "3v3",

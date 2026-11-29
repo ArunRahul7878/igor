@@ -474,7 +474,7 @@ function applyAddComponent(
     ];
     fix = {
       id: `add-component:${ctx.recipe.id}:${ref}:${action.part}:${action.value}:${textA}~${textB}`,
-      summary: `Add ${ref} (${action.value}) between ${textA} and ${textB}.`,
+      summary: `Add a ${action.value} ${card?.identity.short_name ?? "part"} between ${textA} and ${textB}.`,
       ops,
     };
   }
