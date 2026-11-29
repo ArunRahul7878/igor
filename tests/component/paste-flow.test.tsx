@@ -87,7 +87,7 @@ describe("paste door", () => {
     render(<PasteFlow prompt={prompt} />);
     paste(JSON.stringify(planOf("servo-pot")));
     await user.click(screen.getByRole("button", { name: "Check it" }));
-    expect(screen.getByTestId("verdict-line").textContent).toMatch(/One thing is still open\./);
+    expect(screen.getByTestId("verdict-line").textContent).toMatch(/^This plan was safe\. IGOR made it more reliable: added a capacitor\. One thing is still open\.$/);
     expect(screen.getAllByTestId("still-open").length).toBeGreaterThan(0);
   });
 

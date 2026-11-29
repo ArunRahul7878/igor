@@ -863,3 +863,10 @@ Built by a Claude Sonnet 5.5 agent (not Kiro). This pass changed Kiro-built code
 - Fix sentences no longer print the reference of a part that does not exist yet.
 - `blink-button` is titled "LED on while the button is held"; the sketch file name derived from the title changed with it (`src/bridge/sketch.test.ts` updated). Test helpers `buildablePlan` now accept every offered fix, as the product does.
 - Properties: none encoded wrong behaviour; unit tests that did (D12 pull-down blocker, I2C pull-ups blocker, bulk capacitor blocker, soil and MPU warnings) were corrected. New tests in `src/rules/truth.test.ts`.
+
+## 2026-11-29 - front door: CI fix, harm order in the headline, LED + button name
+
+Built by a Claude Sonnet 5.5 agent (not Kiro).
+
+- `src/render/check-picture.ts` now counts every fix IGOR applied (replayed from `checkPlan` + `applyFixes`), not only blocker fixes: a blocker is "The AI's plan had a mistake…" (led by the rules' `harmRank`), a warning-level fix on a plan that was safe is "This plan was safe. IGOR made it more reliable: added a capacitor.", and "nothing it can fix" appears only when nothing was applied. Advice-level findings are never called a mistake; they are a quiet "Note:" line. The interim `canDamage()` in `problem-text.ts` is removed.
+- The example is shown as "LED + button" (chips, reel label); nothing in the front paths says it blinks.

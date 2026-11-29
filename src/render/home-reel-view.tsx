@@ -1,7 +1,7 @@
 "use client";
 /**
  * The home page miniature: the real breadboard drawing playing a few screens
- * of the Blink + button build on a loop (the LED lights while the button is held). Frames come from `buildReel`. With
+ * of the LED + button build on a loop (the LED lights while the button is held). Frames come from `buildReel`. With
  * `prefers-reduced-motion` it does not play by itself: it rests on the meter
  * check and the dots step through by hand.
  */
@@ -62,7 +62,7 @@ export function HomeReel({ guide, profile, library, reel, frame, dots = true }: 
     f.tag === "Added by IGOR" ? "bg-[#f2b33d] text-[#1a1405]" : f.kind === "gate" && f.meter?.pass !== true ? "bg-[#e5604d] text-[#1a0a07]" : "bg-[#7fcf6a] text-[#0f1a0b]";
 
   return (
-    <figure className="m-0" aria-roledescription="animation" aria-label="IGOR guiding the Blink + button build">
+    <figure className="m-0" aria-roledescription="animation" aria-label="IGOR guiding the LED + button build">
       <ol className="mb-2 grid grid-cols-4 gap-1" aria-label="What you are watching">
         {REEL_PHASES.map((p, i) => {
           const on = p.phase === f.phase;

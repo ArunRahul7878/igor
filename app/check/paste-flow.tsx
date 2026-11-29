@@ -280,6 +280,9 @@ function Result({ text }: { text: string }) {
             <p key={o} className="mt-1.5 text-[15px] leading-snug text-[#e9e6dc]">{o}</p>
           ))}
           {picture.openMore > 0 && <p className="mt-1.5 text-[15px] text-[#e9e6dc]">and {picture.openMore} more in the full findings.</p>}
+          {picture.notes.map((o) => (
+            <p key={o} className="mt-1.5 text-[13px] leading-snug text-[#c9c5b9]" data-testid="quiet-note">Note: {o}</p>
+          ))}
           {picture.stillOpen.map((o) => (
             <p key={o} className="mt-1.5 text-[15px] leading-snug text-[#e9e6dc]" data-testid="still-open">Still open: {o}</p>
           ))}

@@ -45,7 +45,7 @@ export const EXAMPLES: readonly ExamplePlan[] = [
   },
   {
     id: "blink-button",
-    title: "Blink with a button",
+    title: "LED + button",
     description: "An LED that lights while you hold a push button. The LED has no resistor.",
     plan: blinkButton,
   },

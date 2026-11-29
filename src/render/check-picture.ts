@@ -10,14 +10,14 @@
  * a fix summary, the problem text table or the plan's own part names.
  */
 import type { IGORPlan, Library } from "../parts";
-import { applyFixes, checkPlan } from "../rules";
+import { applyFixes, checkPlan, harmRank } from "../rules";
 import type { Fix, PatchOp, Problem, RuleContext } from "../rules";
 import { resolvePlan } from "../rules";
 import { wordsFor } from "../planner";
 import type { BuildGuide } from "./guide";
 import { doneSentence } from "./fix-words";
 import { plannedBuild } from "./planner-guide";
-import { canDamage, problemText } from "./problem-text";
+import { problemText } from "./problem-text";
 import type { PlanVerdict } from "./plan-verdict";
 import { benchSpec } from "./workbench";
 
@@ -57,19 +57,19 @@ export interface CheckPicture {
   warnings: number;
   /** Findings still open that the headline must not hide: a part over its supply's budget. Each is one sentence. */
   stillOpen: string[];
+  /** Advice-level findings (never called a mistake): one quiet line each, at most two. */
+  notes: string[];
 }
 
 /** Codes that say a part draws more than its supply gives: a result with one open is never called buildable or safe. */
 const BUDGET_CODES = new Set(["RAIL_OVER_BUDGET", "SURGE_ABOVE_BUDGET"]);
 
-const SEVERITY_ORDER: Record<string, number> = { blocker: 0, warning: 1, info: 2 };
-
-/** Worst first: by severity, then "can damage" before "will not work", then the order the rules gave. */
-function worstFirst(problems: readonly Problem[]): Problem[] {
-  return problems
-    .map((p, i) => ({ p, i }))
-    .sort((a, b) => (SEVERITY_ORDER[a.p.severity] ?? 3) - (SEVERITY_ORDER[b.p.severity] ?? 3) || Number(canDamage(b.p.code)) - Number(canDamage(a.p.code)) || a.i - b.i)
-    .map((x) => x.p);
+/** Worst first by the rules' harm order (`harmRank`), then the order the rules gave. */
+function worstFirst<T extends { problem: Problem }>(items: readonly T[]): T[] {
+  return items
+    .map((x, i) => ({ x, i }))
+    .sort((a, b) => harmRank(a.x.problem) - harmRank(b.x.problem) || a.i - b.i)
+    .map((y) => y.x);
 }
 
 const things = (n: number): string => (n === 1 ? "1 thing" : `${n} things`);
@@ -144,11 +144,11 @@ function chipOf(kind: "added" | "changed", verb: string, refs: string[], plan: I
 }
 
 /** The marks for a fixed plan: one per fix, tied to the parts it added or changed. */
-function marksOf(original: IGORPlan, fixed: IGORPlan, text: { part(ref: string): string }, context: RuleContext): PictureMark[] {
+function marksOf(passes: Pass[], original: IGORPlan, fixed: IGORPlan, text: { part(ref: string): string }, context: RuleContext): PictureMark[] {
   const library = context.library;
   const present = new Set(fixed.parts.map((p) => p.ref));
   const marks: PictureMark[] = [];
-  for (const { before, problem, fix } of replayFixes(original, context)) {
+  for (const { before, problem, fix } of passes) {
     const added: string[] = [];
     const touched: string[] = [];
     let verb = "Changed";
@@ -217,10 +217,10 @@ function marksOf(original: IGORPlan, fixed: IGORPlan, text: { part(ref: string):
 
 /** The headline and the picture's marks for a plan the person pasted, from the verdict's own check and fixes. */
 export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: RuleContext): CheckPicture {
-  const blockers = verdict.check.problems.filter((p) => p.severity === "blocker");
   const finalProblems = (verdict.accepted?.result ?? verdict.check).problems;
   const stillOpen = [...new Set(finalProblems.filter((p) => BUDGET_CODES.has(p.code) && p.severity !== "info").map((p) => `${sentence(titleOf(p))} ${problemText(p.code)?.why ?? ""}`.trim()))];
-  const base = { tone: verdict.tone, warnings: verdict.warnings, marks: [] as PictureMark[], open: [] as string[], openMore: 0, stillOpen };
+  const notes = [...new Set(finalProblems.filter((p) => p.severity === "info" && !p.code.startsWith("REFUSED_")).map((p) => sentence(titleOf(p))))].slice(0, 2);
+  const base = { tone: verdict.tone, warnings: verdict.warnings, marks: [] as PictureMark[], open: [] as string[], openMore: 0, stillOpen, notes };
 
   if (verdict.tone === "refused") {
     const why = verdict.check.problems.find((p) => p.code.startsWith("REFUSED_"));
@@ -247,6 +247,8 @@ export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: 
   // Safe as written, or fixed: the build is the plan IGOR would build.
   const fixedPlan = verdict.plan;
   const built = plannedBuild("plan", fixedPlan, context);
+  // Every fix IGOR applied, whatever the finding's severity.
+  const applied = replayFixes(original, context);
   let build: PictureBuild;
   let marks: PictureMark[] = [];
   if (!built.ok) {
@@ -259,22 +261,32 @@ export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: 
     } else {
       build = { state: "ready", guide: built.build.guide, plan: fixedPlan };
       const resolved = resolvePlan(fixedPlan, context.library).resolved;
-      if (resolved !== null && verdict.tone === "fixed") {
-        marks = marksOf(original, fixedPlan, wordsFor(resolved, built.build.planner.placements, built.build.planner.wires), context);
+      if (resolved !== null && applied.length > 0) {
+        marks = marksOf(applied, original, fixedPlan, wordsFor(resolved, built.build.planner.placements, built.build.planner.wires), context);
       }
     }
   }
 
   const openTail = stillOpen.length > 0 ? " One thing is still open." : "";
-  if (verdict.tone === "safe") {
+  if (applied.length === 0) {
     return { ...base, headline: stillOpen.length > 0 ? "IGOR found nothing it can fix, but one thing is still open." : "This plan is safe as written.", build, marks };
   }
-  const fixedBlockers = worstFirst(blockers.filter((p) => p.fix !== null));
-  const titles = [...new Set(fixedBlockers.map(titleOf))];
-  const k = Math.max(1, titles.length);
+  // A mistake is a blocker. Lead with the lowest harm rank; warning-level fixes are improvements to a plan that was not dangerous.
+  const mistakes = worstFirst(applied.filter((a) => a.problem.severity === "blocker"));
+  if (mistakes.length === 0) {
+    const fallback = applied
+      .map((a) => (a.fix.ops as PatchOp[]).flatMap((o) => (o.op === "add-part" ? [o.part.ref] : [])))
+      .filter((refs) => refs.length > 0)
+      .map((refs) => chipOf("added", "Added", refs, fixedPlan, context.library));
+    const did = (marks.length > 0 ? marks.map((m) => m.chip) : fallback).map((c) => c.replace(/^Added: /, "added ").replace(/^Moved: /, "moved the wiring of ").replace(/^Wire added: /, "added a wire to ").replace(/^Changed: /, "changed "));
+    const what = did.length > 0 ? `: ${did.join(" and ")}` : "";
+    return { ...base, tone: "fixed", headline: `This plan was safe. IGOR made it more reliable${what}.${openTail}`, build, marks };
+  }
+  const titles = [...new Set(mistakes.map((m) => titleOf(m.problem)))];
+  const k = titles.length;
   const mistake =
     k === 1
-      ? `The AI's plan had a mistake: ${lead(stripStop(titles[0] ?? "something in it was wrong"))}. IGOR fixed it.`
+      ? `The AI's plan had a mistake: ${lead(stripStop(titles[0]))}. IGOR fixed it.`
       : `The AI's plan had ${k} mistakes. The worst: ${lead(stripStop(titles[0]))}. IGOR fixed all ${k}.`;
-  return { ...base, headline: `${mistake}${openTail}`, build, marks };
+  return { ...base, tone: "fixed", headline: `${mistake}${openTail}`, build, marks };
 }

@@ -15,11 +15,13 @@ describe("checkPicture on every example", () => {
       const plan = ex.plan as IGORPlan;
       const v = planVerdict(plan, context);
       const pic = checkPicture(plan, v, context);
-      expect(pic.tone).toBe(v.tone);
+      // A plan that was safe but got a warning-level fix reads as "fixed" (amber), never as untouched.
+      expect(pic.tone).toBe(v.tone === "safe" && /more reliable/.test(pic.headline) ? "fixed" : v.tone);
       expect(pic.headline).not.toMatch(BANNED);
       expect(pic.headline.length).toBeLessThan(200);
-      if (v.tone === "safe") expect(pic.headline).toBe("This plan is safe as written.");
-      if (v.tone === "fixed") expect(pic.headline).toMatch(/IGOR fixed (it|all \d+)\.( One thing is still open\.)?$/);
+      if (v.tone === "safe" && !/more reliable/.test(pic.headline)) expect(pic.headline).toMatch(/^(This plan is safe as written\.|IGOR found nothing it can fix, but one thing is still open\.)$/);
+      if (pic.marks.length > 0) expect(pic.headline).not.toMatch(/nothing it can fix/);
+      if (v.tone === "fixed") expect(pic.headline).toMatch(/^(The AI's plan had .*IGOR fixed (it|all \d+)\.|This plan was safe\. IGOR made it more reliable.*\.)( One thing is still open\.)?$/);
       if (v.tone === "decide" || v.tone === "refused") expect(pic.build.state).toBe("none");
       const refs = new Set(v.plan.parts.map((p) => p.ref));
       for (const m of pic.marks) {
@@ -48,5 +50,15 @@ describe("a plan with several mistakes leads with the worst", () => {
     expect(pic.headline).toMatch(/mistakes\. The worst: /);
     expect(pic.headline).not.toMatch(/capacitor/);
     expect(pic.headline).toMatch(/5 V signal goes to a 3\.3 V pin|LED has no resistor/);
+  });
+});
+
+describe("warning-level fixes are improvements, not mistakes", () => {
+  it("a servo plan that was safe: IGOR added a capacitor and says so, never 'nothing it can fix'", () => {
+    const plan = EXAMPLES.find((e) => e.id === "servo-pot")!.plan as IGORPlan;
+    const v = planVerdict(plan, context);
+    const pic = checkPicture(plan, v, context);
+    expect(pic.headline).toMatch(/^This plan was safe\. IGOR made it more reliable: added a capacitor\./);
+    expect(pic.headline).not.toMatch(/nothing it can fix|mistake/);
   });
 });
