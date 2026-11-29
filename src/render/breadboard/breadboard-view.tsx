@@ -101,6 +101,11 @@ export interface BreadboardViewProps {
   title?: string;
   /** Virtual Bench: called with the hole nearest a tap on the drawing. */
   onHoleTap?: (hole: string) => void;
+  /**
+   * A stage page: what this stage adds, drawn full strength with each wire's number on it
+   * (its position in `wires`, from 1); everything placed earlier is drawn faint.
+   */
+  emphasis?: { wires: string[]; parts: string[] };
 }
 
 // ---------------------------------------------------------------------------
@@ -608,6 +613,20 @@ function Button({ part, current, alive }: { part: PartPlacement; current: boolea
 // Wires
 // ---------------------------------------------------------------------------
 
+/** A wire's number on a stage page, on a disc at the middle of its run. */
+function WireNumber({ wire, n }: { wire: WirePlacement; n: number }) {
+  const pts = wirePath(wire);
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  const m = { x: a.x + (b.x - a.x) * 0.5, y: a.y + (b.y - a.y) * 0.5 };
+  return (
+    <g>
+      <circle cx={m.x} cy={m.y} r={5.4} fill={wireHex(wire)} stroke="#ffffff" strokeWidth={1.3} />
+      <text x={m.x} y={m.y + 2.6} textAnchor="middle" style={{ font: "800 7.4px var(--font-plex-sans), system-ui, sans-serif", fill: wire.colour === "black" || wire.named === "purple" || wire.named === "brown" || wire.named === "green" || wire.named === "blue" ? "#ffffff" : "#141917" }}>{n}</text>
+    </g>
+  );
+}
+
 function Wire({ wire, current, dim }: { wire: WirePlacement; current: boolean; dim?: boolean }) {
   const pts = wirePath(wire);
   const d = roundedPath(pts, 7);
@@ -763,7 +782,8 @@ const STYLE = `
 `;
 
 export function BreadboardView(props: BreadboardViewProps) {
-  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title, onHoleTap } = props;
+  const { guide, profile, library, scene, callouts, overlay, alive, camera, frame, overview, title, onHoleTap, emphasis } = props;
+  const faintPart = (ref: string) => emphasis !== undefined && !emphasis.parts.includes(ref);
   const detail = overview === undefined;
   const uid = useId().replace(/:/g, "");
   const clipId = `bb-frame-${uid}`;
@@ -796,6 +816,21 @@ export function BreadboardView(props: BreadboardViewProps) {
 
   const devkitB = pins.length > 0 ? devkitBox(pins, profile) : null;
 
+  const partBody = (p: PartPlacement) => {
+    const isCur = cur?.kind === "part" && cur.ref === p.ref;
+    const kind = library.partCards.get(p.part)?.card.interface;
+    const k = kind as { passive_kind?: string; load_kind?: string; type?: string } | undefined;
+    if (k?.passive_kind === "resistor") return <Resistor part={p} guide={guide} library={library} current={isCur} />;
+    if (k?.load_kind === "led") return <Led part={p} guide={guide} library={library} current={isCur} on={alive?.ledOn ?? false} blurId={blurId} />;
+    const card = library.partCards.get(p.part)?.card;
+    if (familyOf(card) !== null) return <FamilyPart part={p} guide={guide} library={library} current={isCur} detail={detail} layer="body" />;
+    if (card !== undefined && heldJoins(card).length > 0 && p.legs.length === 4) {
+      return <Button part={p} current={isCur} alive={p.ref === guide.alive?.buttonRef ? alive : undefined} />;
+    }
+    return <GenericPart part={p} library={library} current={isCur} name={p.name ?? card?.identity.name.split(/,| \(/)[0] ?? p.ref} layer="body" />;
+  };
+  const wireNo = new Map((emphasis?.wires ?? []).map((id, i) => [id, i + 1]));
+
   const content = (
     <>
       {(scene.boards || overview !== undefined) && grid.breadboards.map((b) => (
@@ -808,27 +843,18 @@ export function BreadboardView(props: BreadboardViewProps) {
         return <rect key={b} x={box.x + 2} y={box.y + 2} width={box.w - 4} height={box.h - 4} rx={4}
           fill="none" stroke={INK.accent} strokeWidth={2.4} className="bb-glow" />;
       })}
-      {scene.parts.map((p) => {
-        const isCur = cur?.kind === "part" && cur.ref === p.ref;
-        const kind = library.partCards.get(p.part)?.card.interface;
-        const k = kind as { passive_kind?: string; load_kind?: string; type?: string } | undefined;
-        if (k?.passive_kind === "resistor") return <Resistor key={p.ref} part={p} guide={guide} library={library} current={isCur} />;
-        if (k?.load_kind === "led") return <Led key={p.ref} part={p} guide={guide} library={library} current={isCur} on={alive?.ledOn ?? false} blurId={blurId} />;
-        const card = library.partCards.get(p.part)?.card;
-        if (familyOf(card) !== null) return <FamilyPart key={p.ref} part={p} guide={guide} library={library} current={isCur} detail={detail} layer="body" />;
-        if (card !== undefined && heldJoins(card).length > 0 && p.legs.length === 4) {
-          return <Button key={p.ref} part={p} current={isCur} alive={p.ref === guide.alive?.buttonRef ? alive : undefined} />;
-        }
-        return <GenericPart key={p.ref} part={p} library={library} current={isCur} name={p.name ?? card?.identity.name.split(/,| \(/)[0] ?? p.ref} layer="body" />;
-      })}
+      {scene.parts.map((p) => (
+        <g key={p.ref} opacity={faintPart(p.ref) ? 0.4 : 1}>{partBody(p)}</g>
+      ))}
       {pins.length > 0 && (
         <Devkit pins={pins} profile={profile} current={cur?.kind === "devkit"} usbPlugged={scene.usbPlugged} detail={detail} pulse={false} />
       )}
       {scene.usbPlugged && pins.length > 0 && <UsbCable pins={pins} profile={profile} current={cur?.kind === "usb"} />}
       {scene.wires.map((w) => (
         <Wire key={w.id} wire={w} current={cur?.kind === "wire" && cur.id === w.id}
-          dim={overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)} />
+          dim={(overlay?.suspect !== undefined && !(overlay.suspect.kind === "wire" && overlay.suspect.id === w.id)) || (emphasis !== undefined && !wireNo.has(w.id))} />
       ))}
+      {detail && scene.wires.filter((w) => wireNo.has(w.id)).map((w) => <WireNumber key={`n-${w.id}`} wire={w} n={wireNo.get(w.id) ?? 0} />)}
       {detail && scene.parts.filter((p) => familyOf(library.partCards.get(p.part)?.card) !== null).map((p) => (
         <FamilyPart key={`${p.ref}-labels`} part={p} guide={guide} library={library} current={false} detail={detail} layer="labels" />
       ))}

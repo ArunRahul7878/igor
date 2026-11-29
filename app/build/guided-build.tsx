@@ -7,14 +7,16 @@ import { gridOf } from "../../src/planner";
 import { BreadboardView, devkitBounds } from "../../src/render/breadboard/breadboard-view";
 import { placeDevkit } from "../../src/render/breadboard/devkit";
 import { boundsOf, cameraFrame, drawingMatchesGrid, holeShortLabel, holeWords, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
-import type { Point } from "../../src/render/breadboard/geometry";
+import type { Box, Point } from "../../src/render/breadboard/geometry";
 import { flattenGuide, focusBox, probeHole, sceneAt, suspectPointsIn } from "../../src/render/breadboard/scene";
 import type { SceneState, Screen } from "../../src/render/breadboard/scene";
 import { PartCloseup } from "../../src/render/breadboard/part-closeup";
 import { bodyCorners, familyOf, frameOnBoard, variantOf } from "../../src/render/breadboard/part-drawings";
 import { faultText, gateExpectation } from "../../src/render/guide-view";
 import { gateMembers } from "../../src/render/guide";
-import type { BuildGuide, FaultSignature, Gate, PartPlacement, Step } from "../../src/render/guide";
+import type { BuildGuide, FaultSignature, Gate, PartPlacement, Step, WirePlacement } from "../../src/render/guide";
+import { checkKey, stagePages } from "../../src/render/stage-pages";
+import type { PageCheck } from "../../src/render/stage-pages";
 import { applyPlannerFault, injectablePlannerFaults, plannerCauseIndex, plannerRead } from "../../src/render/planner-bench";
 import type { MeterFace } from "../../src/render/planner-bench";
 import type { PlannedBuild } from "../../src/render/planner-guide";
@@ -67,14 +69,43 @@ function useBuild(build: PlannedBuild) {
  */
 export default function GuidedBuild({ build, params, preview = false }: { build: PlannedBuild; params: URLSearchParams; preview?: boolean }) {
   // A new query (for example the 30-second demo link) starts a fresh run.
-  return <Player key={`${build.guide.id}?${params.toString()}`} build={build} params={params} preview={preview} />;
+  return <Views key={`${build.guide.id}?${params.toString()}`} build={build} params={params} preview={preview} />;
 }
 
-function Player({ build, params, preview }: { build: PlannedBuild; params: URLSearchParams; preview: boolean }) {
+type View = { kind: "pages"; page: number } | { kind: "wires"; index: number | null; fault: number | null; member: number | null };
+
+/**
+ * One page per stage by default (stage-pages.ts); "Guide me wire by wire" opens
+ * the stage's screens one at a time. A link to a step (`?step=`), the judge path
+ * (`?demo=judge`) or `?view=wires` opens the screens directly.
+ */
+function Views({ build, params, preview }: { build: PlannedBuild; params: URLSearchParams; preview: boolean }) {
+  const drill = params.get("demo") === "judge" || params.has("step") || params.get("view") === "wires";
+  const [view, setView] = useState<View>(
+    drill ? { kind: "wires", index: null, fault: null, member: null } : { kind: "pages", page: Math.max(0, Number(params.get("page") ?? "1") - 1 || 0) },
+  );
+  if (view.kind === "wires") {
+    return (
+      <Player key={`w${view.index ?? "q"}-${view.fault ?? ""}-${view.member ?? ""}`} build={build} params={params} preview={preview}
+        startAt={view.index} startFaultAt={view.fault} startMember={view.member}
+        onPages={(page) => setView({ kind: "pages", page })} />
+    );
+  }
+  return (
+    <StagePageView key={`p${view.page}`} build={build} page={view.page} preview={preview}
+      onPage={(page) => setView({ kind: "pages", page })}
+      onDrill={(index, fault, member) => setView({ kind: "wires", index, fault, member })} />
+  );
+}
+
+function Player({ build, params, preview, startAt = null, startFaultAt = null, startMember = null, onPages }: {
+  build: PlannedBuild; params: URLSearchParams; preview: boolean;
+  startAt?: number | null; startFaultAt?: number | null; startMember?: number | null; onPages?: (page: number) => void;
+}) {
   const { guide, screens, scenes, profileEntry, benchCtx, signatures, forward, judgeStart } = useBuild(build);
-  const judge = params.get("demo") === "judge" && guide.judgeDemo !== undefined;
-  const startStep = judge ? judgeStart : clampIndex(Number(params.get("step") ?? "1") - 1, screens.length);
-  const startFault = params.get("fault");
+  const judge = startAt === null && params.get("demo") === "judge" && guide.judgeDemo !== undefined;
+  const startStep = startAt !== null ? clampIndex(startAt, screens.length) : judge ? judgeStart : clampIndex(Number(params.get("step") ?? "1") - 1, screens.length);
+  const startFault = startFaultAt !== null ? String(startFaultAt) : startAt !== null ? null : params.get("fault");
   const [index, setIndex] = useState(startStep);
   const [bench, setBench] = useState<BenchMode>(judge || params.get("bench") === "virtual" ? "virtual" : "parts");
   const [faultId, setFaultId] = useState<string | null>(judge ? (guide.judgeDemo?.faultId ?? null) : null);
@@ -87,7 +118,7 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
   const [pressed, setPressed] = useState(false);
   const [blinkOn, setBlinkOn] = useState(true);
   /** The gate of a shared gate screen being read (null: the first that reads wrong, else the first). */
-  const [memberSel, setMemberSel] = useState<number | null>(null);
+  const [memberSel, setMemberSel] = useState<number | null>(startMember);
   /** Members answered "Reading OK" with real parts. */
   const [passed, setPassed] = useState<ReadonlySet<number>>(new Set());
   /** Answers to the rows of a check screen, and a part whose labels differ. */
@@ -403,7 +434,13 @@ function Player({ build, params, preview }: { build: PlannedBuild; params: URLSe
             Stage {screen.stageIndex + 1} of {screen.stageCount}: {screen.stageName}
           </span>
           <span className="shrink-0 tabular-nums text-[#9ba39c]">
-            {index + 1} / {screens.length}
+            {onPages !== undefined ? (
+              <button type="button" onClick={() => onPages(screen.stageIndex)} className="font-semibold text-[#f2b33d] underline underline-offset-2">
+                Whole stage
+              </button>
+            ) : (
+              <>{index + 1} / {screens.length}</>
+            )}
           </span>
         </p>
         <div className="mt-1.5 flex gap-1" aria-hidden>
@@ -1017,4 +1054,293 @@ function GatePanel({ gate, mode, onNextCause, onRetest }: {
       {body}
     </section>
   );
+}
+
+// ---------------------------------------------------------------------------
+// Stage pages: one page per stage, the default view
+// ---------------------------------------------------------------------------
+
+type Answer = "pass" | "fail";
+
+function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
+  build: PlannedBuild; page: number; preview: boolean;
+  onPage: (page: number) => void;
+  onDrill: (screen: number, fault: number | null, member: number | null) => void;
+}) {
+  const { guide, screens, scenes, profileEntry, signatures, forward } = useBuild(build);
+  const pages = useMemo(() => stagePages(guide), [guide]);
+  const page = pages[Math.min(Math.max(0, pageIndex), pages.length - 1)];
+  const [answers, setAnswers] = useState<Readonly<Record<string, Answer>>>({});
+  const [active, setActive] = useState<string | null>(null);
+  const [bench, setBench] = useState<BenchMode>("parts");
+  const [pressed, setPressed] = useState(false);
+  if (profileEntry === undefined || page === undefined) return <p className="p-6 text-lg">This build has no pages.</p>;
+  const profile = profileEntry.board;
+  const grid = gridOf(profile);
+  const virtual = bench === "virtual";
+  const screenOf = (id: string) => screens.findIndex((x) => x.item.id === id);
+  const lastScreen = Math.max(...page.screens.map(screenOf));
+  const firstScreen = Math.min(...page.screens.map(screenOf));
+  const scene = scenes[lastScreen];
+  const pins = scene.devkit === null ? placeDevkit(profile, guideDevkitOrThrow(screens)) : placeDevkit(profile, scene.devkit);
+  const isAlive = page.alive !== null && page.wires.length === 0 && page.parts.length === 0;
+
+  const all = [...page.before, ...page.powered];
+  const virtualPass = (c: PageCheck): boolean | null => {
+    if (!virtual || c.kind !== "meter") return null;
+    const g = c.gate;
+    const sig = signatures.get(g.plannerGate ?? g.id) ?? [];
+    const fwd = g.red !== undefined && "leg" in g.red ? (forward.get(g.red.leg.ref) ?? null) : null;
+    return plannerRead(g, null, scene, sig, fwd)?.pass ?? null;
+  };
+  const answerOf = (c: PageCheck): Answer | undefined => (virtualPass(c) === true ? "pass" : answers[checkKey(c)]);
+  const beforeDone = page.before.every((c) => answerOf(c) === "pass");
+  const allDone = all.every((c) => answerOf(c) === "pass");
+  const activeCheck = all.find((c) => checkKey(c) === active) ?? null;
+
+  // What the drawing must show: this stage's parts and wires (or the board), and the probes of the check in hand.
+  const pts: Point[] = [];
+  for (const { part } of page.parts) pts.push(...partPoints(part, guide, scene));
+  for (const { wire } of page.wires) pts.push(holeXY(wire.from), holeXY(wire.to));
+  if (page.boardStep !== null) {
+    const b = devkitBounds(guide, profile, scene);
+    if (b !== null) pts.push({ x: b.x - PITCH, y: b.y - PITCH }, { x: b.x + b.w + PITCH, y: b.y + b.h + 3 * PITCH });
+  }
+  let probes: { red: string | null; black: string | null } | undefined;
+  let aloneRef: string | null = null;
+  let labelRef: string | null = null;
+  if (activeCheck !== null) {
+    if (activeCheck.kind === "meter") {
+      probes = { red: probeHole(activeCheck.gate.red, pins, scene.parts), black: probeHole(activeCheck.gate.black, pins, scene.parts) };
+    } else if (activeCheck.kind === "check") {
+      if (activeCheck.phase === "part-alone") aloneRef = activeCheck.ref;
+      const leg = (l: { ref: string; pin: string } | undefined) => (l === undefined ? null : probeHole({ leg: l }, pins, scene.parts));
+      probes = { red: leg(activeCheck.line.redLeg), black: leg(activeCheck.line.blackLeg) };
+    } else labelRef = activeCheck.ref;
+  }
+  if (probes !== undefined) for (const h of [probes.red, probes.black]) if (h !== null) pts.push(holeXY(h));
+  if (pts.length === 0) pts.push(...scene.parts.flatMap((p) => p.legs.map((l) => holeXY(l.hole))));
+  const region = fitRegion(boundsOf(pts, 1.6 * PITCH, sceneBox(grid)));
+  // A tall region is drawn as two crops one above the other, never as a view to pan.
+  const crops: Box[] = region.h > 1.7 * region.w
+    ? [
+        { x: region.x, y: region.y, w: region.w, h: region.h / 2 + PITCH },
+        { x: region.x, y: region.y + region.h / 2 - PITCH, w: region.w, h: region.h / 2 + PITCH },
+      ]
+    : [region];
+
+  const emphasis = { wires: page.wires.map((w) => w.wire.id), parts: page.parts.map((p) => p.part.ref) };
+  const drawing = (box: Box, i: number) => (
+    <div key={i} className="relative w-full overflow-hidden rounded-xl border border-[#2a322e] bg-[#151a18]" style={{ aspectRatio: `${box.w} / ${box.h}` }}>
+      <BreadboardView guide={guide} profile={profile} library={context.library}
+        scene={{ ...scene, current: null, alive: isAlive }} callouts={[]}
+        overlay={probes !== undefined ? { probes } : undefined}
+        alive={isAlive ? { ledOn: pressed, pressed, onPress: setPressed } : undefined}
+        camera={box} frame={{ w: box.w, h: box.h }} emphasis={isAlive ? undefined : emphasis}
+        title={`Stage ${page.index + 1}: ${page.name}, everything this stage adds`} />
+      {i === 0 && page.unplugFirst && <UsbBanner banner={{ usb: "unplugged", text: "Unplug USB first." }} />}
+      {i === 0 && (aloneRef !== null || labelRef !== null) && (
+        <div className="absolute left-2 top-2 w-[56%] overflow-hidden rounded-lg border-2 border-[#f2b33d] shadow-lg shadow-black/50">
+          <div className="aspect-[24/17]">
+            <PartCloseup library={context.library} plan={guide.plan} ref_={(aloneRef ?? labelRef) as string}
+              probes={activeCheck?.kind === "check" ? { red: activeCheck.line.redLeg?.pin, black: activeCheck.line.blackLeg?.pin } : undefined} />
+          </div>
+          <p className="bg-[#f2b33d] px-1.5 py-0.5 text-center text-[12px] font-bold text-[#1a1405]">{aloneRef !== null ? "On its own, not in the board" : "Labels as printed"}</p>
+        </div>
+      )}
+    </div>
+  );
+
+  const onPart = page.before.filter((c) => c.kind === "labels" || (c.kind === "check" && c.phase === "part-alone"));
+  const wiring = page.before.filter((c) => !onPart.includes(c));
+  const nParts = page.parts.length;
+  const nWires = page.wires.length;
+  const nChecks = all.length;
+  const sentence = isAlive
+    ? "It's alive!"
+    : page.boardStep !== null && nWires === 0
+      ? page.boardStep.text
+      : `${page.boardStep !== null ? "Put the board in, then " : nParts > 0 ? `Push in the ${listOf(page.parts.map((p) => p.part.name ?? p.part.ref))}, then ` : ""}${nWires > 0 ? `${nWires === 1 ? "one wire" : `${nWires} wires`} as numbered` : ""}${nChecks > 0 ? `, then ${nChecks === 1 ? "one check" : `${nChecks} checks`}` : ""}.`.replace(/^P/, "P").replace(/^(.)/, (m) => m.toUpperCase());
+
+  const row = (c: PageCheck, locked: boolean) => {
+    const key = checkKey(c);
+    const ans = answerOf(c);
+    const vp = virtualPass(c);
+    const title =
+      c.kind === "meter" ? c.gate.title : c.kind === "check" ? c.line.title : `labels on the ${c.name} match the drawing`;
+    const expect =
+      c.kind === "meter"
+        ? `${c.gate.hold !== undefined ? "Hold the button. " : ""}Expect ${wantWords(c.gate)}.`
+        : c.kind === "check"
+          ? c.line.setting !== null
+            ? `Meter on ${c.line.setting}: ${c.line.expect.charAt(0).toLowerCase()}${c.line.expect.slice(1)}.`
+            : c.line.expect
+          : "Read the labels on your part; stop if one differs.";
+    const meterScreen = c.kind === "meter" ? screenOf(c.screen) : -1;
+    const member = c.kind === "meter" && screens[meterScreen]?.item.type === "gate" ? gateMembers(screens[meterScreen].item as Gate).findIndex((m) => m.id === c.gate.id) : -1;
+    return (
+      <li key={key} className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${active === key ? "border-[#f2b33d] bg-[#221f14]" : "border-[#2a322e] bg-[#151a18]"} ${locked ? "opacity-50" : ""}`}>
+        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setActive(active === key ? null : key)} aria-expanded={active === key}>
+          <span className="block text-[15px] font-semibold leading-snug text-[#ebe7db]">
+            {title}
+            {c.kind === "meter" && c.beforeWire !== null && <span className="ml-1 text-[13px] font-bold text-[#f2b33d]">before wire {c.beforeWire}</span>}
+          </span>
+          <span className="block text-[13px] leading-snug text-[#a9b1aa]">{expect}</span>
+        </button>
+        {vp !== null ? (
+          <span className={`shrink-0 text-[13px] font-bold uppercase ${vp ? "text-[#9fe08c]" : "text-[#ffb4a6]"}`}>{vp ? "pass" : "wrong"}</span>
+        ) : (
+          <div className="flex shrink-0 gap-1.5">
+            <button type="button" disabled={locked} onClick={() => setAnswers({ ...answers, [key]: "pass" })} aria-pressed={ans === "pass"}
+              aria-label={c.kind === "labels" ? "They match" : "Reading OK"}
+              className={`h-11 w-11 rounded-md text-xl font-bold disabled:cursor-not-allowed ${ans === "pass" ? "bg-[#7fcf6a] text-[#10200b]" : "border border-[#3a443f] text-[#ebe7db]"}`}>
+              ✓
+            </button>
+            <button type="button" disabled={locked} aria-label={c.kind === "labels" ? "They differ" : "Not what I see"}
+              onClick={() => (meterScreen >= 0 ? onDrill(meterScreen, 1, member >= 0 ? member : null) : setAnswers({ ...answers, [key]: "fail" }))}
+              className={`h-11 w-11 rounded-md text-xl font-bold disabled:cursor-not-allowed ${ans === "fail" ? "bg-[#e5604d] text-white" : "border border-[#3a443f] text-[#ebe7db]"}`}>
+              ✗
+            </button>
+          </div>
+        )}
+      </li>
+    );
+  };
+  const failNote = (c: PageCheck) => answerOf(c) === "fail" ? (
+      <p key={`${checkKey(c)}-stop`} className="px-1 text-[14px] font-semibold text-[#ffb4a6]">Stop here: unplug USB and find the cause before you go on.</p>
+    ) : null;
+
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-3 pb-28 pt-2 sm:px-5 lg:pb-8">
+      <header className="flex items-center gap-x-2.5">
+        <Link href="/" className="text-lg font-bold tracking-tight text-[#ebe7db]">IGOR</Link>
+        <span className="text-[#5c665f]" aria-hidden>/</span>
+        <h1 className="truncate text-lg font-semibold text-[#ebe7db]">{guide.title}</h1>
+        {preview && <span className="rounded-full border border-[#f2b33d] px-2.5 py-0.5 text-sm font-semibold text-[#f2b33d]">Preview</span>}
+        <Link href="/build/preview?demo=judge" className="ml-auto shrink-0 rounded-full bg-[#f2b33d] px-3 py-1 text-sm font-bold text-[#1a1405]">30-second demo</Link>
+      </header>
+      <section aria-label="Progress" className="mt-2">
+        <p className="flex items-baseline justify-between gap-3 text-[15px]">
+          <span className="font-semibold text-[#ebe7db]">Stage {page.index + 1} of {pages.length}: {page.name}</span>
+          <span className="shrink-0 tabular-nums text-[#9ba39c]">page {page.index + 1} / {pages.length}</span>
+        </p>
+        <div className="mt-1.5 flex gap-1" aria-hidden>
+          {pages.map((p) => <div key={p.stageId} className={`h-1.5 flex-1 rounded-full ${p.index <= page.index ? "bg-[#f2b33d]" : "bg-[#2a322e]"}`} />)}
+        </div>
+      </section>
+
+      <div className="mt-2 grid flex-1 content-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(360px,1fr)] lg:items-start lg:gap-5">
+        <div className="flex flex-col gap-2 lg:sticky lg:top-3">{crops.map(drawing)}</div>
+        <div className="flex flex-col gap-3">
+          <p className="text-[19px] font-semibold leading-snug text-[#ebe7db] lg:text-[22px]">{sentence}</p>
+          {page.alive !== null && (isAlive || allDone) && (
+            <section className="rounded-xl border-2 border-[#f2b33d] bg-[#221f14] p-3.5" aria-live="polite">
+              {!isAlive && <p className="text-2xl font-bold text-[#f2b33d]">It&apos;s alive!</p>}
+              <p className="text-lg leading-snug text-[#ebe7db]">{page.alive.text.replace(/^It's alive!\s*/, "")}</p>
+            </section>
+          )}
+          {onPart.length > 0 && (
+            <section aria-label="Checks on the part, before it goes in">
+              <h2 className="mb-1.5 text-[15px] font-bold text-[#f2b33d]">First, on the part before it goes in</h2>
+              <ol className="flex flex-col gap-1.5">{onPart.map((c) => [row(c, false), failNote(c)])}</ol>
+            </section>
+          )}
+          {page.parts.length > 0 && (
+            <ul className="flex flex-col gap-1.5">
+              {page.parts.map(({ part, screen }) => {
+                const st = screens[screenOf(screen)]?.item;
+                return <li key={part.ref} className="rounded-lg border border-[#2a322e] bg-[#1b211e] px-3 py-2 text-[15px] leading-snug text-[#d9d5c9]">{st?.type === "step" ? st.text : part.name}</li>;
+              })}
+            </ul>
+          )}
+          {page.wires.length > 0 && (
+            <table className="w-full border-separate border-spacing-y-1 text-[15px] text-[#d9d5c9]" aria-label="Wires of this stage">
+              <thead>
+                <tr className="text-left text-[13px] text-[#9ba39c]"><th className="w-9 font-semibold">#</th><th className="font-semibold">colour</th><th className="font-semibold">from</th><th className="font-semibold">to</th></tr>
+              </thead>
+              <tbody>
+                {page.wires.map(({ wire }, i) => (
+                  <tr key={wire.id} className="bg-[#1b211e]">
+                    <td className="rounded-l-md py-1.5 pl-1.5"><span className="grid h-6 w-6 place-items-center rounded-full text-[13px] font-extrabold" style={{ background: wireSwatch(wire), color: darkInk(wire) ? "#ffffff" : "#141917" }}>{i + 1}</span></td>
+                    <td>{wire.named ?? wire.colour}</td>
+                    <td className="font-mono font-semibold text-[#ebe7db]">{holeCell(wire.from)}</td>
+                    <td className="rounded-r-md font-mono font-semibold text-[#ebe7db]">{holeCell(wire.to)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {wiring.length > 0 && (
+            <section aria-label="Checks before power">
+              <h2 className="mb-1.5 text-[15px] font-bold text-[#f2b33d]">Then, with the wires in and USB out, meter each pair</h2>
+              <ol className="flex flex-col gap-1.5">{wiring.map((c) => [row(c, false), failNote(c)])}</ol>
+            </section>
+          )}
+          {page.powered.length > 0 && (
+            <section aria-label="Checks with power">
+              <h2 className="mb-1.5 flex items-center gap-2 text-[15px] font-bold text-[#f2b33d]">
+                {beforeDone ? "Now plug in USB, then:" : "Plug in USB only when every check above passes"}
+              </h2>
+              <ol className="flex flex-col gap-1.5">{page.powered.map((c) => [row(c, !beforeDone), failNote(c)])}</ol>
+            </section>
+          )}
+          {firstScreen >= 0 && !isAlive && (
+            <button type="button" onClick={() => onDrill(firstScreen, null, null)}
+              className="min-h-11 rounded-lg border border-[#3a443f] text-[15px] font-semibold text-[#ebe7db]">
+              Guide me wire by wire
+            </button>
+          )}
+          <BenchToggle bench={bench} onChange={setBench} />
+          <p className="text-sm leading-snug text-[#9ba39c]">{guide.trustNote}</p>
+          <nav aria-label="Pages"
+            className="fixed inset-x-0 bottom-0 z-10 flex gap-3 border-t border-[#2a322e] bg-[#151a18]/95 px-3 py-3 backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0">
+            <button type="button" onClick={() => onPage(page.index - 1)} disabled={page.index === 0}
+              className="min-h-14 flex-1 rounded-lg border border-[#3a443f] text-lg font-semibold text-[#ebe7db] disabled:opacity-35 lg:flex-none lg:px-8">
+              Back
+            </button>
+            {page.index < pages.length - 1 ? (
+              <button type="button" onClick={() => onPage(page.index + 1)} disabled={!allDone}
+                className="min-h-14 flex-[2] rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] disabled:opacity-40 lg:flex-1">
+                {allDone ? "Next stage" : `${all.filter((c) => answerOf(c) !== "pass").length} checks to go`}
+              </button>
+            ) : (
+              <Link href="/" className="flex min-h-14 flex-[2] items-center justify-center rounded-lg bg-[#f2b33d] text-lg font-bold text-[#1a1405] lg:flex-1">Finish</Link>
+            )}
+          </nav>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** At least a breadboard's width of columns of rows across, so hole letters and numbers stay readable. */
+function fitRegion(b: Box): Box {
+  const minW = 15 * PITCH;
+  const minH = 9 * PITCH;
+  const w = Math.max(b.w, minW);
+  const h = Math.max(b.h, minH);
+  return { x: b.x - (w - b.w) / 2, y: b.y - (h - b.h) / 2, w, h };
+}
+
+function listOf(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+const SWATCH: Record<string, string> = {
+  red: "#d6402e", orange: "#ec8722", black: "#262422", green: "#2c9f5a", white: "#e8e6df", purple: "#9a5fe0",
+  grey: "#8e9497", brown: "#8a5a35", pink: "#df5a9c", blue: "#2f84de", yellow: "#d9b92c",
+};
+function wireSwatch(w: WirePlacement): string {
+  return SWATCH[w.named ?? w.colour] ?? "#9a5fe0";
+}
+function darkInk(w: WirePlacement): boolean {
+  return ["black", "purple", "brown", "green", "blue", "red"].includes(w.named ?? w.colour);
+}
+
+/** A hole for the wire table: "a16", or "− rail 18" (the rail hole beside column 18). */
+function holeCell(id: string): string {
+  const m = /\.([LR][+-])(\d+)$/.exec(id);
+  if (m !== null) return `${m[1].endsWith("+") ? "+" : "−"} rail ${m[2]}`;
+  return holeShortLabel(id);
 }
