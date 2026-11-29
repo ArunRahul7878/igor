@@ -79,34 +79,34 @@ Conventions that apply to every task:
     - _Requirements: 9.11_
 
 - [ ] 3. Rules-backed tools: `check_plan`, `apply_fixes`, `create_build`
-  - [ ] 3.1 Implement `check_plan`
+  - [x] 3.1 Implement `check_plan`
     - Files: `src/connect/tools/check-plan.ts`, `src/connect/tools/rule-context.ts` (builds the `RuleContext` that `checkPlan` needs from `lib` and `profile`; reuse whatever `src/rules` exports, add no logic), `src/connect/tools/check-plan.test.ts`.
     - Export: `checkPlanTool(input: CheckPlanInput, lib: Library, profile: IGORBoardProfile, ctx: ConnectContext): ResultEnvelope<CheckPlanOutput>`.
     - Validate input, call `checkPlan(plan, context)`, return `buildable`, `problems` (unchanged order, codes, severities, fix ids, worst-case margins, no filtering) and `codes`. A refusal in the Check_Result becomes a refusal result with the reason and item and no fix id. Unknown parts keep their problem. Add unverified entries for plan refs whose cards are unverified.
     - Tests: `plant-alarm` has no blocker; `ultrasonic-no-divider` returns the rules module's codes; a mains or over-12 V plan returns a refusal with no fix; unknown part kept; schema-error on garbage.
     - _Requirements: 4.1, 4.2, 4.4, 4.5, 4.6, 4.7, 11.1, 11.2, 2.5_
 
-  - [ ] 3.2 Implement `apply_fixes`
+  - [x] 3.2 Implement `apply_fixes`
     - Files: `src/connect/tools/apply-fixes.ts`, `src/connect/tools/apply-fixes.test.ts`.
     - Export: `applyFixesTool(input, lib, profile, ctx)`.
     - With `fix_ids`, call `acceptFixes`. Without, apply every fix `checkPlan` offers. An id not offered gives a schema-error result naming it, and the plan is returned unchanged. Return the revised plan as `serializeDocument` text parsed back only if the schema requires an object; otherwise as the object that `serializeDocument` canonicalises (state the choice in a comment). Return the remaining problems from a fresh `checkPlan` on the revised plan. A blocker is removed only by an offered fix.
     - Tests: `ultrasonic-no-divider` with no ids yields the divider on the echo wire and no remaining blocker; unknown fix id; apply twice returns the same plan (idempotence); refusal plan returns the refusal and no fix.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 11.1_
 
-  - [ ] 3.3 Implement `create_build`
+  - [x] 3.3 Implement `create_build`
     - Files: `src/connect/tools/create-build.ts`, `src/connect/tools/create-build.test.ts`, `src/connect/planner-gate.ts` (exports `hasPlanBuild(): boolean`, true only when `planBuild` is exported from `src/planner/index.ts`; implemented with a namespace import and a `typeof` check).
     - Export: `createBuildTool(input, lib, profile, ctx)`.
     - No blocker: call `planBuild` and return the `BuildGuide`, which validates against `build-guide.schema.json`. A blocker: return the problems and `buildable: false`, no guide. A refusal: the refusal, no guide.
     - Tests: guide deep-equals `planBuild` output for `plant-alarm`; blocker plan returns no guide; refusal plan returns no guide; guide validates against `build-guide.schema.json`. If `planBuild` is not yet exported, the handler tests are skipped with a reason, `hasPlanBuild()` is tested to return false, and the report says so.
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
 
-  - [ ] 3.4 Write property test for `check_plan` parity (Property 5, C4)
+  - [x] 3.4 Write property test for `check_plan` parity (Property 5, C4)
     - File: `tests/property/c4-check-plan-matches-rules.property.test.ts`.
     - **Property 5: `check_plan` returns exactly what the rules module returns**
     - For all example plans and `arbPlan` plans, optionally with `arbFault`, `problems` and `buildable` from `checkPlanTool` equal `checkPlan` called directly in the test (same order). Also: for all plans, `applyFixesTool` leaves no blocker that `checkPlan` did not offer a fix for (a blocker only disappears through an offered fix id). At least 100 cases.
     - **Validates: Requirements 4.3, 4.5, 5.7**
 
-  - [ ] 3.5 Append the `docs/kiro-log.md` entry for group 3
+  - [x] 3.5 Append the `docs/kiro-log.md` entry for group 3
     - File: `docs/kiro-log.md`. Record whether `planBuild` was available.
     - _Requirements: 8.1, 8.2_
 

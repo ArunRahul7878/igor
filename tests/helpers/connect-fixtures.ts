@@ -34,3 +34,10 @@ export function examplePlan(name: string): IGORPlan {
 export async function makeCtx(lib: Library = library): Promise<ConnectContext> {
   return { igorVersion: "0.0.0-test", dataHash: await dataHash(lib) };
 }
+
+/** A library where one card of `plan-alarm`'s parts carries a hazard, so the rules refuse any plan that uses it. */
+export function libraryWithHazard(cardId: string, hazard: "mains" | "lithium-cell" | "charger"): Library {
+  const entry = library.partCards.get(cardId);
+  if (entry === undefined) throw new Error(`no card ${cardId}`);
+  return { ...library, partCards: new Map(library.partCards).set(cardId, { ...entry, card: { ...entry.card, hazard } }) };
+}

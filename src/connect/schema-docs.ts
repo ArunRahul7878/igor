@@ -81,6 +81,16 @@ export const MCP_SCHEMAS: readonly Schema[] = [
   pinSyncOut,
 ] as Schema[];
 
+/** The six IGOR schemas by role, in the shape `createSchemaValidator` takes. */
+export const SCHEMA_SOURCES = {
+  common: commonSchema,
+  partCard: partCardSchema,
+  boardProfile: boardProfileSchema,
+  recipe: recipeSchema,
+  igorPlan: igorPlanSchema,
+  buildGuide: buildGuideSchema,
+} as const;
+
 const BY_TOOL: Record<ToolName, { input: Schema; output: Schema }> = {
   check_plan: { input: checkPlanIn, output: checkPlanOut },
   apply_fixes: { input: applyFixesIn, output: applyFixesOut },
