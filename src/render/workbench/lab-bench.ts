@@ -42,19 +42,36 @@ function withNodes(c: Circuit, nodes: readonly string[]): Circuit {
   return missing.length === 0 ? c : { ...c, nodes: [...c.nodes, ...missing].sort() };
 }
 
+/**
+ * A reading with where it comes from (the shape the lab is adding for screens; this is the
+ * Workbench's own adapter until it lands):
+ *   - `solved`: the lab's solver decided it on the circuit as built;
+ *   - `assumed-healthy`: the solver could not (a part or the board has no description of its
+ *     inside, `missing` says which), so the reading is the planner's connection meter (rules
+ *     `readProbes`) on the as-built circuit, which treats every part as healthy;
+ *   - `unknown`: neither could decide.
+ */
+export type Basis = "solved" | "assumed-healthy" | "unknown";
+
+export interface BenchReading {
+  readonly reading: Reading;
+  readonly basis: Basis;
+  /** The fact the solver lacked, for `assumed-healthy` and `unknown`; empty when solved. */
+  readonly missing: string;
+}
+
 /** The meter on two holes of the bench as built now. */
-export function meterRead(spec: BenchSpec, placed: PlacedMap, red: string, black: string, mode: MeterMode, options: CircuitOptions = {}): Reading {
+export function meterRead(spec: BenchSpec, placed: PlacedMap, red: string, black: string, mode: MeterMode, options: CircuitOptions = {}): BenchReading {
   const built = benchCircuit(spec, placed, options);
-  if (!built.ok) return { kind: "unknown", reason: built.reasons.join(" "), simulated: true };
+  if (!built.ok) return { reading: { kind: "unknown", reason: built.reasons.join(" "), simulated: true }, basis: "unknown", missing: built.reasons.join(" ") };
   const a = stripOfId(spec.grid, red);
   const b = stripOfId(spec.grid, black);
   const r = measure(withNodes(built.circuit, [a, b]), a, b, mode);
-  if (r.kind !== "unknown" || mode === "dc-voltage") return r;
+  if (r.kind !== "unknown") return { reading: r, basis: "solved", missing: "" };
   const h1 = parseHoleId(red);
   const h2 = parseHoleId(black);
-  if (h1 === null || h2 === null) return r;
-  const naive = naiveRead(spec, placed, mode, stripNode(h1), stripNode(h2));
-  return naive ?? r;
+  const naive = mode === "dc-voltage" || h1 === null || h2 === null ? null : naiveRead(spec, placed, mode, stripNode(h1), stripNode(h2));
+  return naive === null ? { reading: r, basis: "unknown", missing: r.reason } : { reading: naive, basis: "assumed-healthy", missing: r.reason };
 }
 
 /** The planner's own connection meter (rules `readProbes`) as a lab reading, or null when it cannot decide either. */
@@ -107,8 +124,12 @@ export function readingText(r: Reading): string {
 export interface CheckRow {
   readonly gateId: string;
   readonly title: string;
-  /** null when the lab cannot decide (real mode, or an unknown reading). */
+  /** true / false; null when not decided (real mode not yet answered, or a reading IGOR cannot simulate). */
   readonly pass: boolean | null;
+  /** Where a virtual reading comes from; `asked` in real mode (the person's own meter). */
+  readonly basis: Basis | "asked";
+  /** The fact the lab lacked, when the reading is assumed or unknown. */
+  readonly missing: string;
   readonly reading: string;
   readonly expect: string;
   /** Holes to point at on the board: where the probes go. */
@@ -161,29 +182,36 @@ export function probeHole(spec: BenchSpec, placed: PlacedMap, gate: GuideGate, w
   return null;
 }
 
-/** One gate read by the lab on the whole as-built bench. */
-export function readGateOnBench(spec: BenchSpec, placed: PlacedMap, gate: GuideGate): { reading: Reading; pass: boolean } {
+export type Verdict3 = "pass" | "fail" | "unknown";
+
+/** One gate read on the whole as-built bench: pass / fail / unknown, with its basis. */
+export function readGateOnBench(spec: BenchSpec, placed: PlacedMap, gate: GuideGate): BenchReading & { verdict: Verdict3 } {
+  const unknown = (reason: string) => ({ reading: { kind: "unknown" as const, reason, simulated: true as const }, basis: "unknown" as const, missing: reason, verdict: "unknown" as const });
   const mode = modeOf(gate);
-  if (mode === null || gate.expect === null) return { reading: { kind: "unknown", reason: "This check is not a meter reading.", simulated: true }, pass: false };
+  if (mode === null || gate.expect === null) return unknown("This check is not a meter reading.");
   const ctx = labContext(spec, placed);
   const built = benchCircuit(spec, placed, { held: heldOf(gate, ctx) });
-  if (!built.ok) return { reading: { kind: "unknown", reason: built.reasons.join(" "), simulated: true }, pass: false };
+  if (!built.ok) return unknown(built.reasons.join(" "));
   const red = probeNode(built.circuit, spec.profile, gate, "red");
   const black = probeNode(built.circuit, spec.profile, gate, "black");
   const absent = [red, black].some((n) => n !== null && n.startsWith("part:") && !built.circuit.nodes.includes(n));
   if (red === null || black === null || absent) {
-    return { reading: { kind: "unknown", reason: "A probe is not on anything on the bench yet.", simulated: true }, pass: false };
+    // A probe on a part that is not on the bench: the check reads open, which is a wrong reading when it expects a join.
+    const m = meteredOf(spec, placed);
+    const naive = readProbes(mode, gate.red_node ?? holeNode(gate.red), gate.black_node ?? holeNode(gate.black), m.circuit, m.nets);
+    const as = fromNaive(naive);
+    return as === null ? unknown("A probe is not on anything on the bench yet.") : { reading: as, basis: "assumed-healthy", missing: "A probe's part is not on the bench.", verdict: readingMatches(naive, gate.expect) ? "pass" : "fail" };
   }
   const reading = measure(withNodes(built.circuit, [red, black]), red, black, mode);
-  if (reading.kind !== "unknown" || mode === "dc-voltage") return { reading, pass: meetsReading(reading, gate.expect as GateExpect) };
-  // The lab has no model for a part in reach: the planner decided this gate with its own connection meter, so read it that way.
+  if (reading.kind !== "unknown") return { reading, basis: "solved", missing: "", verdict: meetsReading(reading, gate.expect as GateExpect) ? "pass" : "fail" };
+  if (mode === "dc-voltage") return unknown(reading.reason);
+  // The solver lacks a fact (a part or the board with no description of its inside): the planner placed
+  // this gate with its own connection meter, so read it that way, on the circuit as built, parts assumed healthy.
   const m = meteredOf(spec, placed);
-  const nr = gate.red_node ?? holeNode(gate.red);
-  const nb = gate.black_node ?? holeNode(gate.black);
-  const naive = readProbes(mode, nr, nb, m.circuit, m.nets);
+  const naive = readProbes(mode, gate.red_node ?? holeNode(gate.red), gate.black_node ?? holeNode(gate.black), m.circuit, m.nets);
   const as = fromNaive(naive);
-  if (as === null) return { reading, pass: false };
-  return { reading: as, pass: readingMatches(naive, gate.expect) };
+  if (as === null) return unknown(reading.reason);
+  return { reading: as, basis: "assumed-healthy", missing: reading.reason, verdict: readingMatches(naive, gate.expect) ? "pass" : "fail" };
 }
 
 function holeNode(h: GuideGate["red"]): string | null {
@@ -229,22 +257,34 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
     const base = { gateId: g.id, title: gateTitle(spec, g), expect: expectWords(g), holes, why: deRef(g.why, spec.plan.parts.map((p) => p.ref), spec.words), gate: g };
     if (real) {
       const a = answers[g.id];
-      return { ...base, pass: a === undefined ? null : a, reading: a === undefined ? "" : a ? "As expected" : "Not what I see", note: "" };
+      return { ...base, pass: a === undefined ? null : a, basis: "asked" as const, missing: "", reading: a === undefined ? "" : a ? "As expected" : "Not what I see", note: "" };
     }
     const r = readGateOnBench(spec, placed, g);
-    return { ...base, pass: r.pass, reading: readingText(r.reading), note: r.reading.kind === "unknown" ? r.reading.reason : "" };
+    return {
+      ...base,
+      pass: r.verdict === "unknown" ? null : r.verdict === "pass",
+      basis: r.basis,
+      missing: r.missing,
+      reading: r.basis === "unknown" ? "" : readingText(r.reading),
+      note: r.basis === "unknown" ? "IGOR cannot simulate this check yet." : r.basis === "assumed-healthy" ? "Assumed: part not measured yet." : "",
+    };
   });
-  rows.sort((a, b) => Number(a.pass === true) - Number(b.pass === true));
+  // Wrong readings first, then the ones IGOR cannot simulate, then passes.
+  const rank = (r: CheckRow) => (r.pass === false ? 0 : r.pass === null ? 1 : 2);
+  rows.sort((a, b) => rank(a) - rank(b));
   const why = real ? null : damageOf(spec, state.placed);
   const damage = why === null ? null : damageWords(spec, why);
   const wrong = real ? [] : wrongItems(spec, state);
-  const failing = rows.filter((r) => r.pass !== true).length;
+  // Virtual: a wrong reading always blocks; a check IGOR cannot simulate does not. Real: every check is the person's.
+  const wrongReads = rows.filter((r) => r.pass === false).length;
+  const open = rows.filter((r) => r.pass === null).length;
   const block = powerBlock(spec, state);
-  const canPower = block === null && (!real || failing === 0);
+  const canPower = block === null && wrongReads === 0 && (!real || open === 0);
   let summary: string;
   if (block !== null) summary = block;
-  else if (real && failing > 0) summary = `Do the ${failing} meter ${failing === 1 ? "check" : "checks"} below first.`;
-  else if (failing > 0) summary = `Safe to power, but ${failing} ${failing === 1 ? "check fails" : "checks fail"}, so it will not work as planned.`;
+  else if (wrongReads > 0) summary = `Not yet: ${wrongReads} ${wrongReads === 1 ? "check reads" : "checks read"} wrong on the bench as built.`;
+  else if (real && open > 0) summary = `Do the ${open} meter ${open === 1 ? "check" : "checks"} below first.`;
+  else if (open > 0) summary = `Safe to power. ${open} ${open === 1 ? "check" : "checks"} IGOR cannot simulate yet; the rest pass.`;
   else summary = "Every check passes. Safe to power.";
   return { rows, missing, damage, wrong, canPower, summary };
 }

@@ -12,7 +12,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { MeterMode, Reading } from "../../src/lab";
+import type { MeterMode } from "../../src/lab";
 import type { BuildGuide, PartPlacement, WirePlacement } from "../../src/render/guide";
 import { BreadboardView } from "../../src/render/breadboard/breadboard-view";
 import { boundsOf, cameraFrame, holeShortLabel, holeXY, PITCH, sceneBox } from "../../src/render/breadboard/geometry";
@@ -48,7 +48,7 @@ import {
   turnedRound,
   wrongItems,
 } from "../../src/render/workbench";
-import type { Action, BenchSpec, BenchState, CheckRow, Hit, Inspection, Item, Placed, Reaction } from "../../src/render/workbench";
+import type { Action, BenchReading, BenchSpec, BenchState, CheckRow, Hit, Inspection, Item, Placed, Reaction } from "../../src/render/workbench";
 import { context } from "../check/library";
 
 
@@ -180,7 +180,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
   const check = useMemo(() => (sheet || powered ? powerCheck(spec, state, answers) : null), [sheet, powered, spec, state, answers]);
   const run = useMemo(() => (powered ? runBench(spec, runPlaced, held) : null), [powered, spec, runPlaced, held]);
   const buttons = useMemo(() => buttonRefs(spec), [spec]);
-  const reading: Reading | null = useMemo(() => {
+  const reading: BenchReading | null = useMemo(() => {
     if (tool !== "meter" || meter.red === null || meter.black === null) return null;
     if (meter.mode === "dc-voltage" && !powered) return null;
     return meterRead(spec, runPlaced, meter.red, meter.black, meter.mode, { powered, held });
@@ -398,7 +398,7 @@ export default function Workbench({ spec, screen, storageKey, params }: { spec: 
         buttons={buttons}
         held={held}
         setHeld={setHeld}
-        allPass={check === null ? null : check.rows.every((r) => r.pass === true)}
+        allPass={check === null ? null : !check.rows.some((r) => r.pass === false)}
       />
     );
   } else if (tool === "meter") {
@@ -784,7 +784,7 @@ function Swatch({ item }: { item: Item }) {
 }
 
 function MeterPanel({ meter, setMeter, reading, powered, real, spec, placed }: {
-  meter: MeterState; setMeter: (m: MeterState) => void; reading: Reading | null; powered: boolean; real: boolean; spec: BenchSpec; placed: Readonly<Record<string, Placed>>;
+  meter: MeterState; setMeter: (m: MeterState) => void; reading: BenchReading | null; powered: boolean; real: boolean; spec: BenchSpec; placed: Readonly<Record<string, Placed>>;
 }) {
   const modes: { m: MeterMode; label: string }[] = [
     { m: "continuity", label: "Beep" },
@@ -805,7 +805,7 @@ function MeterPanel({ meter, setMeter, reading, powered, real, spec, placed }: {
       </div>
       <div className="mt-2 flex items-center gap-3">
         <div className="min-w-[7.5rem] rounded-lg bg-[#0d100f] px-3 py-2 text-right font-mono text-[22px] font-bold text-[#9fe08c]" data-testid="meter-reading">
-          {reading === null ? "– – –" : readingText(reading)}
+          {reading === null ? "– – –" : reading.basis === "unknown" ? "?" : readingText(reading.reading)}
         </div>
         <div className="min-w-0 flex-1 text-[13px] leading-snug text-[#c9c5b9]">
           <p><span className="font-bold text-[#e5604d]">Red</span> {where(meter.red)}</p>
@@ -813,8 +813,15 @@ function MeterPanel({ meter, setMeter, reading, powered, real, spec, placed }: {
         </div>
       </div>
       <p className="mt-1 text-[13px] text-[#9ba39c]">
-        {meter.red === null ? "Tap a hole for the red probe." : meter.black === null ? "Now tap a hole for the black probe." : reading?.kind === "unknown" ? reading.reason : "Simulated on the circuit as it is built now. Tap again to move the probes."}
+        {meter.red === null
+          ? "Tap a hole for the red probe."
+          : meter.black === null
+            ? "Now tap a hole for the black probe."
+            : reading?.basis === "unknown"
+              ? "IGOR cannot simulate this reading yet."
+              : "Simulated on the circuit as it is built now. Tap again to move the probes."}
       </p>
+      {reading?.basis === "assumed-healthy" && <p className="mt-0.5 text-[12.5px] font-semibold text-[#f6d48a]" data-testid="meter-basis">Assumed: part not measured yet.</p>}
     </Panel>
   );
 }
@@ -900,10 +907,10 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
   check: ReturnType<typeof powerCheck>; real: boolean; pointRow: string | null; setPointRow: (id: string | null) => void;
   answers: Record<string, boolean>; setAnswer: (id: string, v: boolean) => void; onClose: () => void; onPower: () => void; onShow: (id: string) => void; spec: BenchSpec;
 }) {
-  const fails = check.rows.filter((r) => r.pass !== true);
-  const passes = check.rows.length - fails.length;
+  const passes = check.rows.filter((r) => r.pass === true).length;
+  const fails = check.rows.filter((r) => r.pass === false);
   return (
-    <section className={`rounded-xl border-2 ${check.canPower ? (fails.length === 0 ? "border-[#7fcf6a]" : "border-[#f6d48a]") : "border-[#e5604d]"} bg-[#1b211e] px-3 py-2.5`} aria-label="Ready to power?" data-testid="power-sheet">
+    <section className={`rounded-xl border-2 ${check.canPower ? "border-[#7fcf6a]" : fails.length > 0 || check.damage !== null ? "border-[#e5604d]" : "border-[#f6d48a]"} bg-[#1b211e] px-3 py-2.5`} aria-label="Ready to power?" data-testid="power-sheet">
       <p className="text-[12px] font-bold uppercase tracking-wide text-[#9ba39c]">Ready to power? · {passes}/{check.rows.length} checks pass</p>
       <p className="mt-0.5 text-[16px] font-semibold leading-snug text-[#ebe7db]" data-testid="power-summary">{check.summary}</p>
       {check.wrong.length > 0 && (
@@ -931,16 +938,19 @@ function PowerSheet({ check, real, pointRow, setPointRow, answers, setAnswer, on
 }
 
 function CheckLine({ row, real, open, onOpen, answer, setAnswer, spec }: { row: CheckRow; real: boolean; open: boolean; onOpen: () => void; answer: boolean | undefined; setAnswer: (v: boolean) => void; spec: BenchSpec }) {
-  const mark = row.pass === true ? "✓" : row.pass === false ? "✗" : "?";
-  const colour = row.pass === true ? "text-[#7fcf6a]" : row.pass === false ? "text-[#e5604d]" : "text-[#9ba39c]";
+  const cannot = !real && row.basis === "unknown";
+  const mark = row.pass === true ? "✓" : row.pass === false ? "✗" : cannot ? "–" : "?";
+  const colour = row.pass === true ? "text-[#7fcf6a]" : row.pass === false ? "text-[#e5604d]" : "text-[#6f7872]";
   const causes = row.gate.fault_signature.slice(0, 3);
   return (
     <li className="py-1.5">
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-2 text-left" aria-expanded={open}>
         <span className={`w-4 shrink-0 text-[16px] font-bold ${colour}`} aria-label={row.pass === true ? "passes" : row.pass === false ? "fails" : "not checked"}>{mark}</span>
-        <span className="min-w-0 flex-1 text-[14px] leading-snug text-[#ebe7db]">
+        <span className={`min-w-0 flex-1 text-[14px] leading-snug ${cannot ? "text-[#7d857f]" : "text-[#ebe7db]"}`}>
           {row.title}
-          {!real && <span className="ml-1 font-mono text-[12.5px] text-[#9ba39c]">{row.reading}</span>}
+          {!real && row.reading !== "" && <span className="ml-1 font-mono text-[12.5px] text-[#9ba39c]">{row.reading}</span>}
+          {!real && row.basis === "assumed-healthy" && <span className="ml-1 rounded bg-[#2b2412] px-1 text-[11.5px] font-semibold text-[#f6d48a]">assumed: part not measured yet</span>}
+          {cannot && <span className="ml-1 text-[12px] italic text-[#7d857f]">IGOR cannot simulate this check yet</span>}
         </span>
       </button>
       {open && (
@@ -963,7 +973,7 @@ function CheckLine({ row, real, open, onOpen, answer, setAnswer, spec }: { row: 
           {((real && answer === false) || (!real && row.pass === false)) && causes.length === 0 && row.gate.if_fail.length > 0 && (
             <p>{row.gate.if_fail[0].likely} {row.gate.if_fail[0].fix}</p>
           )}
-          {row.note !== "" && <p className="text-[#9ba39c]">{row.note}</p>}
+          {!real && row.missing !== "" && <p className="text-[#9ba39c]">{row.basis === "unknown" ? "IGOR cannot simulate this check yet: " : "Assumed healthy, because "}{row.missing.charAt(0).toLowerCase() + row.missing.slice(1)}</p>}
           {spec.id === "" && null}
         </div>
       )}
