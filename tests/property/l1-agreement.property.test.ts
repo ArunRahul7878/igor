@@ -22,8 +22,10 @@
  *   2. continuity across a resistor below the beep threshold: the naive meter
  *      says "not the same net", a meter beeps.
  * Case 1 is recognised by `naiveIgnoresShunt` and counted, not compared; case 2
- * is outside the generated circuits (L1_MIN_OHM). Every other decided reading is
- * compared.
+ * is outside the generated circuits (L1_MIN_OHM), except that resistors in
+ * parallel can still total under the threshold: `naiveIgnoresLowResistance`
+ * recognises that (counterexample 3, seed -2107359540, pinned in the same
+ * fixture file) and does not compare it. Every other decided reading is compared.
  */
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -119,6 +121,18 @@ function naiveIgnoresShunt(naive: RulesReading, c: RulesCircuit, red: string, bl
   return naive.kind === "diode" && !naive.conducts && otherPath(c, red, black);
 }
 
+/**
+ * Known disagreement 2, reached through parallel resistors: the naive meter says "not the same
+ * net" for continuity while some path joins the probes whose resistance can be under the beep
+ * threshold (all the resistors in parallel is the floor), so a real meter beeps or cannot decide.
+ */
+function naiveIgnoresLowResistance(naive: RulesReading, c: RulesCircuit, red: string, black: string): boolean {
+  if (naive.kind !== "continuity" || naive.value) return false;
+  if (c.resistors.length === 0 || !otherPath(c, red, black)) return false;
+  const floor = 1 / c.resistors.reduce((sum, r) => sum + 1 / r.min, 0);
+  return floor <= BEEP_OHM * (1 + L1_REL_TOL);
+}
+
 describe("Property 4 (L1): the solver agrees with the rules' naive meter wherever it decides", () => {
   it("same decided reading on every circuit, probe pair and mode", { timeout: 60000 }, () => {
     let compared = 0;
@@ -127,6 +141,7 @@ describe("Property 4 (L1): the solver agrees with the rules' naive meter whereve
         const naive = readProbes(mode as "continuity" | "resistance" | "diode", red, black, circuit);
         if (naive.kind === "undecided") return;
         if (naiveIgnoresShunt(naive, circuit, red, black)) return;
+        if (naiveIgnoresLowResistance(naive, circuit, red, black)) return;
         compared++;
         const lab = measure(toLab(circuit), red, black, mode);
         expect(lab.simulated).toBe(true);

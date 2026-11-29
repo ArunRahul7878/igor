@@ -14,6 +14,14 @@
  *    resistor. `readProbes` says not continuous (different nets); a meter beeps
  *    under its threshold (BEEP_OHM); the lab beeps.
  *
+ * 3. Seed -2107359540 (path "177:8:9:3:6:7:8:3:6:8:5:7:7"), shrunk: two 100 ohm
+ *    resistors (99 to 101) in parallel through a wire between GND and R1.2,
+ *    continuity. Each resistor is above the generator's floor (L1_MIN_OHM), but
+ *    together they are 49.5 to 50.5 ohm. `readProbes` says not continuous; the
+ *    lab, rightly, says the interval straddles the beep threshold (unknown).
+ *    Found by the gate-keeper agent on 2026-11-29. Not a numerical error: the
+ *    property's domain was wrong; it now skips this class (`naiveIgnoresLowResistance`).
+ *
  * The lab's readings follow the meter. The naive meter is src/rules (Kiro's
  * module) and is not changed here: a rules bugfix spec is the director's call.
  * These tests pin both sides so a fix on either side shows up.
@@ -67,5 +75,40 @@ describe("L1 counterexample 2: continuity across a resistor below the beep thres
       powered: false,
     };
     expect(measure(lab, "p", "q", "continuity")).toEqual({ kind: "continuity", state: "beep", simulated: true });
+  });
+});
+
+describe("L1 counterexample 3: two resistors in parallel straddling the beep threshold", () => {
+  it("the naive meter says not continuous; the lab says the reading straddles the threshold", () => {
+    const naive: RulesCircuit = {
+      edges: [{ a: "part:R1.2", b: "board:D26", index: 0 }],
+      resistors: [
+        { ref: "R0", a: "part:R1.2", b: "rail:GND", min: 99, max: 101 },
+        { ref: "R1", a: "rail:GND", b: "board:D26", min: 99, max: 101 },
+      ],
+      diodes: [],
+    };
+    expect(readProbes("continuity", "rail:GND", "part:R1.2", naive)).toEqual({ kind: "continuity", value: false });
+    const lab: Circuit = {
+      nodes: ["board:D26", "part:R1.2", "rail:GND"],
+      elements: [
+        { kind: "wire", id: "E0", a: "part:R1.2", b: "board:D26" },
+        { kind: "resistor", id: "R0", ref: "R0", a: "part:R1.2", b: "rail:GND", ohms: 100, tolerance_pct: 1 },
+        { kind: "resistor", id: "R1", ref: "R1", a: "rail:GND", b: "board:D26", ohms: 100, tolerance_pct: 1 },
+      ],
+      missing: [],
+      reference: null,
+      board: null,
+      powered: false,
+    };
+    const r = measure(lab, "rail:GND", "part:R1.2", "continuity");
+    expect(r.kind).toBe("unknown");
+    if (r.kind === "unknown") expect(r.reason).toMatch(/straddles the beep threshold/);
+    const ohm = measure(lab, "rail:GND", "part:R1.2", "resistance");
+    expect(ohm).toMatchObject({ kind: "resistance", state: "value" });
+    if (ohm.kind === "resistance" && ohm.state === "value") {
+      expect(ohm.min_ohm).toBeCloseTo(49.5, 9);
+      expect(ohm.max_ohm).toBeCloseTo(50.5, 9);
+    }
   });
 });
