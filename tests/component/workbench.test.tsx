@@ -10,6 +10,13 @@ vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams("
 
 import BenchPage from "../../app/bench/bench-page";
 import { holeXY } from "../../src/render/breadboard/geometry";
+import type { IGORPlan } from "../../src/parts";
+import { planVerdict } from "../../src/render/plan-verdict";
+import { plannedBuild } from "../../src/render/planner-guide";
+import { benchSpec, occupant, plannedAll, stripHoles } from "../../src/render/workbench";
+import type { BenchSpec, Item } from "../../src/render/workbench";
+import { EXAMPLES } from "../../app/check/examples";
+import { context } from "../../app/check/library";
 
 const W = 390;
 const H = 430;
@@ -47,18 +54,21 @@ function pick(id: string): void {
 const tapButton = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const reaction = () => screen.getByTestId("reaction").textContent ?? "";
 
-/** The planned build of the fixed Blink + button plan (from the planner; see the property tests for every build). */
-const PLAN: Record<string, string[]> = {
-  "wire:W01": ["A.f14", "A.L-13"],
-  "part:LED1": ["A.e16"],
-  "part:R1": ["A.f16"],
-  "wire:W02": ["A.g20", "A.a16"],
-  "wire:W03": ["A.a17", "A.L-17"],
-  "wire:W04": ["A.f9", "A.g16"],
-  "part:SW1": ["A.e19"],
-  "wire:W05": ["A.a19", "A.f10"],
-  "wire:W06": ["A.a21", "A.L-21"],
-};
+/** The planned build of the fixed Blink + button plan, from the planner (no holes typed in here). */
+const SPEC: BenchSpec = (() => {
+  const ex = EXAMPLES.find((e) => e.id === "blink-button");
+  if (ex === undefined) throw new Error("no blink-button example");
+  const plan = planVerdict(ex.plan as IGORPlan, context).plan;
+  const built = plannedBuild("blink-button", plan, context);
+  if (!built.ok) throw new Error(built.sentences.join(" "));
+  const s = benchSpec("blink-button", plan, built.build.planner, context);
+  if (!s.ok) throw new Error(s.reason);
+  return s.spec;
+})();
+/** Holes to tap for each item: a part's first leg, a wire's two ends. */
+const PLAN: Record<string, string[]> = Object.fromEntries(SPEC.items.map((i) => [i.id, i.kind === "part" ? [i.legs[0].hole] : [i.from, i.to]]));
+const partOf = (ref: string) => SPEC.items.find((i) => i.kind === "part" && i.ref === ref) as Extract<Item, { kind: "part" }>;
+const wireOn = (net: string) => SPEC.items.find((i) => i.kind === "wire" && i.net === net) as Extract<Item, { kind: "wire" }>;
 
 async function start() {
   render(<BenchPage id="blink-button" />);
@@ -69,7 +79,9 @@ describe("Workbench, Blink + button, 390 px", () => {
   it("a full correct build tapped out of order ends complete, passes every check and comes alive", async () => {
     await start();
     expect(screen.getByText(/Tap a part or wire below/)).toBeTruthy();
-    const order = ["wire:W06", "part:SW1", "wire:W03", "part:R1", "wire:W05", "wire:W02", "part:LED1", "wire:W01", "wire:W04"];
+    // Any order: the planner's order reversed, then the first half swapped with the second.
+    const rev = SPEC.items.map((i) => i.id).reverse();
+    const order = [...rev.slice(Math.floor(rev.length / 2)), ...rev.slice(0, Math.floor(rev.length / 2))];
     for (const id of order) {
       pick(id);
       for (const h of PLAN[id]) tapHole(h);
@@ -83,55 +95,63 @@ describe("Workbench, Blink + button, 390 px", () => {
     tapButton("Plug in USB");
     expect(screen.getByText(/It's alive!/)).toBeTruthy();
     expect(screen.getByTestId("run-state").textContent).toMatch(/LED: off/);
-    const hold = screen.getByRole("button", { name: /Hold push button/ });
+    const hold = screen.getAllByRole("button", { name: /^Hold / }).find((b) => b.tagName === "BUTTON") as HTMLElement;
     fireEvent.pointerDown(hold);
     expect(screen.getByTestId("run-state").textContent).toMatch(/LED: lit/);
   });
 
   it("a wrong placement gets IGOR's reaction, and Move it puts it right", async () => {
     await start();
-    pick("part:LED1");
-    tapHole("A.e17");
-    expect(reaction()).toMatch(/This puts the LED's long leg \(\+\) on GND/);
-    expect(screen.getByText(/that would harm a part/i)).toBeTruthy();
+    const led = partOf("LED1");
+    pick(led.id);
+    // The long leg in the short leg's planned hole: the LED one hole off, along its own legs.
+    tapHole(led.legs[1].hole);
+    expect(reaction()).toMatch(/^This (puts the LED's long leg \(\+\)|leaves|joins)/);
+    expect(screen.getByText(/IGOR: that (would harm a part|will not work)/i)).toBeTruthy();
     tapButton("Move it");
     expect(screen.getByText(/The green strip is where it should go/)).toBeTruthy();
-    tapHole("A.e16");
+    tapHole(led.legs[0].hole);
     expect(reaction()).toMatch(/Right where it goes/);
   });
 
   it("a hole in the same strip is accepted and said so", async () => {
     await start();
-    pick("wire:W02");
-    tapHole("A.h20");
-    tapHole("A.b16");
+    // A wire with both ends in breadboard strips (not a rail), each moved to another free hole of its strip.
+    const all = plannedAll(SPEC);
+    const w = SPEC.items.find((i) => i.kind === "wire" && !/[LR][+-]/.test(i.from) && !/[LR][+-]/.test(i.to)) as Extract<Item, { kind: "wire" }>;
+    const free = (h: string) => stripHoles(SPEC, h).find((x) => x !== h && occupant(SPEC, all, x) === null) as string;
+    pick(w.id);
+    tapHole(free(w.from));
+    tapHole(free(w.to));
     expect(reaction()).toBe("Same strip, same connection. Fine.");
   });
 
   it("the inspector opens on a part, a wire and an ESP32 pin", async () => {
     await start();
-    pick("part:R1");
-    tapHole("A.f16");
+    const r1 = partOf("R1");
+    const d26 = wireOn("board:D26");
+    pick(r1.id);
+    tapHole(r1.legs[0].hole);
     tapButton("OK");
-    pick("wire:W04");
-    tapHole("A.f9");
-    tapHole("A.g16");
+    pick(d26.id);
+    tapHole(d26.from);
+    tapHole(d26.to);
     tapButton("OK");
-    tapHole("A.f20");
+    tapHole(r1.legs[1].hole);
     expect(screen.getByTestId("inspect-title").textContent).toMatch(/^Resistor/);
     expect(document.body.textContent).toMatch(/→ pin D26/);
     tapButton("Close");
     // The wire's middle, between its two ends.
     const [cx, cy, cw] = (board().dataset.camera ?? "").split(",").map(Number);
-    const a = holeXY("A.f9");
-    const b = holeXY("A.g16");
+    const a = holeXY(d26.from);
+    const b = holeXY(d26.to);
     const s = W / cw;
     fireEvent.click(board(), { clientX: ((a.x + b.x) / 2 - cx) * s, clientY: ((a.y + b.y) / 2 - cy) * s });
-    expect(screen.getByTestId("inspect-title").textContent).toBe("White wire");
+    expect(screen.getByTestId("inspect-title").textContent).toMatch(/ wire$/);
     expect(screen.getByText(/The plan joins pin D26 to one leg of the resistor/)).toBeTruthy();
     expect(screen.getByText(/Part of IGOR's fix/)).toBeTruthy();
     tapButton("Close");
-    tapHole("A.j12");
+    tapHole(SPEC.boardPins.find((p) => p.label === "D12")?.hole ?? "");
     expect(screen.getByTestId("inspect-title").textContent).toBe("Pin D12");
     expect(screen.getByText(/A boot pin/)).toBeTruthy();
     expect(screen.getByText(/IGOR kept it free/)).toBeTruthy();
@@ -139,11 +159,15 @@ describe("Workbench, Blink + button, 390 px", () => {
 
   it("the meter reads two holes on the bench as built", async () => {
     await start();
-    pick("part:R1");
-    tapHole("A.f16");
+    const r1 = partOf("R1");
+    pick(r1.id);
+    tapHole(r1.legs[0].hole);
     tapButton("Meter");
-    tapHole("A.h16");
-    tapHole("A.h20");
+    // A free hole beside each leg, in the leg's strip.
+    const all = { [r1.id]: plannedAll(SPEC)[r1.id] };
+    const beside = (h: string) => stripHoles(SPEC, h).find((x) => occupant(SPEC, all, x) === null) as string;
+    tapHole(beside(r1.legs[0].hole));
+    tapHole(beside(r1.legs[1].hole));
     expect(screen.getByTestId("meter-reading").textContent).toMatch(/No beep/);
     fireEvent.click(screen.getByRole("button", { name: "Ω" }));
     expect(screen.getByTestId("meter-reading").textContent).toBe("220 Ω");
