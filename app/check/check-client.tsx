@@ -8,8 +8,10 @@ import {
   buildCheckView,
   buildRevisionView,
   parsePlanText,
+  variantQuestions,
+  withVariant,
 } from "../../src/render";
-import type { CheckView, FindingCard } from "../../src/render";
+import type { CheckView, FindingCard, VariantQuestion } from "../../src/render";
 import { EXAMPLES } from "./examples";
 import { context } from "./library";
 
@@ -42,6 +44,12 @@ function Card({ card }: { card: FindingCard }) {
         </span>
         <span className="text-lg font-semibold">{card.title}</span>
       </p>
+      {card.why !== null && (
+        <p className="mt-2 text-sm leading-relaxed text-[#a9aca4]">
+          <span className="font-semibold">What could go wrong: </span>
+          {card.why}
+        </p>
+      )}
       <p className="mt-3 text-base leading-relaxed">{card.message}</p>
       {(card.parts.length > 0 || card.pins.length > 0) && (
         <dl className="mt-3 space-y-1 text-sm text-[#a9aca4]">
@@ -79,10 +87,17 @@ function Report({ view }: { view: CheckView }) {
     <div className="space-y-4">
       <VerdictLine text={view.verdict.text} buildable={view.verdict.buildable} />
       {view.unverifiedBanner !== null && (
-        <p className="rounded-md border border-[#e8b44a] p-3 text-base leading-relaxed">
-          <span className="font-bold text-[#e8b44a]">Unverified data. </span>
-          {view.unverifiedBanner}
-        </p>
+        <div className="rounded-md border border-[#2a3033] p-3 text-sm leading-relaxed text-[#a9aca4]">
+          <p>{view.unverifiedBanner}</p>
+          <details className="mt-1">
+            <summary className="cursor-pointer py-1">Which parts</summary>
+            <ul className="mt-1 list-disc pl-5 font-mono text-xs">
+              {view.unverifiedParts.map((id) => (
+                <li key={id}>{id}</li>
+              ))}
+            </ul>
+          </details>
+        </div>
       )}
       {view.cards.length === 0 ? (
         <p className="text-base text-[#a9aca4]">Nothing found. The plan is clean.</p>
@@ -97,10 +112,61 @@ function Report({ view }: { view: CheckView }) {
   );
 }
 
+function VariantChooser({
+  question,
+  chosen,
+  onChoose,
+}: {
+  question: VariantQuestion;
+  chosen: string | undefined;
+  onChoose: (variantId: string) => void;
+}) {
+  return (
+    <fieldset className="rounded-md border border-[#e8b44a] p-4">
+      <legend className="px-2 text-lg font-semibold">Which {question.label} do you have?</legend>
+      <p className="text-sm text-[#a9aca4]">
+        Look at the part in your hand and pick the one that matches. IGOR checks the plan again.
+      </p>
+      <div className="mt-3 grid gap-2">
+        {question.choices.map((c) => {
+          const on = chosen === c.id;
+          return (
+            <label
+              key={c.id}
+              className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-md border px-4 py-3 ${
+                on ? "border-[#e8b44a] bg-[#1f2417]" : "border-[#2a3033] bg-[#161a1c]"
+              }`}
+            >
+              <input
+                type="radio"
+                name={`variant-${question.ref}`}
+                value={c.id}
+                checked={on}
+                onChange={() => onChoose(c.id)}
+                className="mt-1.5 h-5 w-5"
+              />
+              <span>
+                <span className="block text-base font-semibold">{c.name}</span>
+                <span className="block text-sm text-[#a9aca4]">{c.fact}</span>
+                {c.extras.map((x) => (
+                  <span key={x} className="block text-sm text-[#a9aca4]">
+                    {x}
+                  </span>
+                ))}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
 export default function CheckClient() {
   const [source, setSource] = useState<Source>(null);
   const [text, setText] = useState("");
   const [applied, setApplied] = useState(false);
+  const [picks, setPicks] = useState<Record<string, string>>({});
 
   const outcome = useMemo(() => {
     if (source === null) return null;
@@ -114,17 +180,21 @@ export default function CheckClient() {
       if (!parsed.ok) return { kind: "errors", errors: parsed.errors } as const;
       plan = parsed.plan;
     }
+    // Questions come from the plan as given; the picks are written into a copy.
+    const questions = variantQuestions(plan, checkPlan(plan, context), context.library);
+    for (const [ref, id] of Object.entries(picks)) plan = withVariant(plan, ref, id);
     const result = checkPlan(plan, context);
     const view = buildCheckView(plan, result, context.library);
     const revision = view.hasFixes
       ? buildRevisionView(result, acceptFixes(plan, context), context.library)
       : null;
-    return { kind: "report", view, revision } as const;
-  }, [source, text]);
+    return { kind: "report", view, revision, questions } as const;
+  }, [source, text, picks]);
 
   const choose = (s: Source) => {
     setSource(s);
     setApplied(false);
+    setPicks({});
   };
 
   return (
@@ -192,6 +262,17 @@ export default function CheckClient() {
         ) : (
           <div className="space-y-6">
             <h2 className="text-2xl font-bold">{outcome.view.title}</h2>
+            {outcome.questions.map((q) => (
+              <VariantChooser
+                key={q.ref}
+                question={q}
+                chosen={picks[q.ref]}
+                onChoose={(id) => {
+                  setPicks({ ...picks, [q.ref]: id });
+                  setApplied(false);
+                }}
+              />
+            ))}
             <Report view={outcome.view} />
             {outcome.revision !== null && !applied && (
               <button

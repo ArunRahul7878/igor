@@ -6,6 +6,7 @@
 import { validateDocument } from "../parts";
 import type { IGORPlan, Library, SchemaValidator } from "../parts";
 import type { CheckResult, Problem } from "../rules";
+import { problemText } from "./problem-text";
 
 export type SeverityWord = "Blocker" | "Warning" | "Note";
 
@@ -15,8 +16,10 @@ export interface FindingCard {
   severity: Problem["severity"];
   /** The word shown beside the colour, so colour is never the only signal. */
   severityWord: SeverityWord;
-  /** The code in plain words, for example `Level 5V on 3V3`. */
+  /** A beginner-friendly title from `problem-text.ts`, or the code in words when it has none. */
   title: string;
+  /** One sentence on what could go wrong, or null when the table has no entry. */
+  why: string | null;
   /** The message from the check, written for the person at the desk. */
   message: string;
   /** Technical derivation from the check, for a "how IGOR got there" fold. */
@@ -41,8 +44,10 @@ export interface Verdict {
 export interface CheckView {
   title: string;
   verdict: Verdict;
-  /** Set when any card used by the plan is unverified; says extra checks were added. */
+  /** One calm line, set when any card used by the plan is unverified. */
   unverifiedBanner: string | null;
+  /** Ids of the unverified cards, for a fold under the banner. */
+  unverifiedParts: string[];
   cards: FindingCard[];
   /** True when at least one finding carries a fix. */
   hasFixes: boolean;
@@ -112,7 +117,8 @@ export function buildCheckView(
     code: p.code,
     severity: p.severity,
     severityWord: SEVERITY_WORD[p.severity],
-    title: codeToTitle(p.code),
+    title: problemText(p.code)?.title ?? codeToTitle(p.code),
+    why: problemText(p.code)?.why ?? null,
     message: p.message,
     reason: p.reason,
     parts: p.refs.map((ref) => {
@@ -124,17 +130,16 @@ export function buildCheckView(
   }));
 
   const unverified = unverifiedCards(plan, library);
-  const extra = result.gates.filter((g) => g.check.mode === "label-confirm").length;
   const unverifiedBanner =
     unverified.length === 0
       ? null
-      : `${plural(unverified.length, "part card")} in this plan ${unverified.length === 1 ? "is" : "are"} unverified (${unverified.join(", ")}). ` +
-        `IGOR added extra checks for you to do by hand${extra > 0 ? `, including ${plural(extra, "label check")}` : ""}.`;
+      : "The part data has not been hand-checked yet, so IGOR added extra checks.";
 
   return {
     title: plan.title,
     verdict: verdictOf(result),
     unverifiedBanner,
+    unverifiedParts: unverified,
     cards,
     hasFixes: cards.some((c) => c.fix !== null),
   };

@@ -12,6 +12,7 @@ export default defineConfig({
       "tests/property/**/*.test.ts",
       "tests/contract/**/*.test.ts",
       "tests/fixtures/**/*.test.ts",
+      "tests/component/**/*.test.tsx",
     ],
     testTimeout: 60_000,
     // Reuse workers across files: each file otherwise pays ~3.7 s of worker startup.

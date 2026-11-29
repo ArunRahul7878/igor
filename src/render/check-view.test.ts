@@ -49,7 +49,8 @@ describe("check view on the example plans (real rule output)", () => {
   it("flags unverified cards, since every card in data/ is unverified", () => {
     const plan = example("ultrasonic-distance");
     const view = buildCheckView(plan, checkPlan(plan, context), context.library);
-    expect(view.unverifiedBanner).toContain("hc-sr04");
+    expect(view.unverifiedBanner).not.toBeNull();
+    expect(view.unverifiedParts).toContain("hc-sr04");
   });
 
   it("weather station: blocked by the unconfirmed display variant, no fix offered", () => {

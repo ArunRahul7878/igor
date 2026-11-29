@@ -262,3 +262,9 @@ What each example shows (real `checkPlan` output, nothing hard-coded):
 - `plant-alarm`: buildable, 44 gates. `SUPPLY_MARGINAL` (warning, U1 VCC on 3V3), `ADC_CLIPPING` (info, U1.AOUT on D34), `BUZZER_ACTIVE_LOW` (info, BZ1). No blockers.
 - `ultrasonic-distance`: buildable, 38 gates. `SUPPLY_MARGINAL` (warning, U1 VCC on VIN), `MARGIN_TIGHT` (info, R1, R2, U1.Echo to D19). The plan already contains the echo divider, so no divider fix is offered; the brief's "HC-SR04 echo divider" finding appears only as the tight-margin report on the existing divider.
 - `weather-station`: not buildable, 31 gates. One blocker, `VARIANT_UNCONFIRMED` on DS1 (no SSD1306 variant named). The brief expected no false findings; this is the open decision already logged in the spec 2 closing entry.
+
+## 2026-11-29 - page polish for /check
+
+Built by a Claude Sonnet agent (not Kiro): variant chooser (`src/render/variant-choice.ts`, written to `parts[].variant` and re-checked), plain-language text per problem code (`src/render/problem-text.ts`, with a test that fails when a code has no entry), a calmer unverified banner with the part list behind a fold, and click-through component tests (`tests/component/`, Vitest + jsdom + Testing Library, dev dependencies only). `src/rules` and `src/parts` untouched.
+
+Weather station after choosing either display variant: 0 Blockers, 0 Warnings, 0 Notes, buildable. The variants reorder header pins only and the plan wires by pin label, so the check cannot tell a wrong guess from a right one.
