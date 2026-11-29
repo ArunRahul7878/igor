@@ -80,8 +80,11 @@ describe("30-second judge path on the plant alarm", () => {
     expect(reading()).toBe("0.0 Ω");
     expect(screen.getByText(/Pass: the reading matches/)).toBeTruthy();
     await tap("Next: meter check");
-    expect(reading()).toBe("OL");
-    expect(screen.getByText(/Pass: the reading matches/)).toBeTruthy();
+    // The lab reading API cannot decide these isolation checks (the soil sensor's card has no inside
+    // paths): it says so, never calls them passed, and does not hold the person up.
+    expect(reading()).toBe("?");
+    expect(screen.getByText(/IGOR cannot simulate this check yet/)).toBeTruthy();
+    expect(screen.queryByText(/Pass: the reading matches/)).toBeNull();
     await tap("Next: power");
     expect(screen.getByText(/Plug in USB now/)).toBeTruthy();
     await tap("Run it");

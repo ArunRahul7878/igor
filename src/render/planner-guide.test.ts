@@ -11,7 +11,8 @@ import type { IGORPlan } from "../parts";
 import { gridOf, holeId, isHoleOf, parseHoleId } from "../planner";
 import { placeDevkit } from "./breadboard/devkit";
 import { flattenGuide, guideDevkit, guideParts, guideWires, probeHole, sceneAt, stripUses } from "./breadboard/scene";
-import { applyPlannerFault, faultPlaced, injectablePlannerFaults, plannerRead } from "./planner-bench";
+import { applyPlannerFault, faultPlaced, injectablePlannerFaults } from "./planner-bench";
+import { labContextOf, labRead } from "./lab-read";
 import { deRef, plannedBuild, readingWords } from "./planner-guide";
 import type { PlannedBuild } from "./planner-guide";
 import { gateMembers } from "./guide";
@@ -113,8 +114,8 @@ describe("planner guide on screen: the six example plans", () => {
               const h = probeHole(p, pins, scene.parts);
               expect(h !== null && real(h), `${item.id} ${JSON.stringify(p)}`).toBe(true);
             }
-            const sig = b.planner.gates.find((x) => x.id === item.plannerGate)!.fault_signature;
-            expect(plannerRead(item, null, scene, sig)?.pass, item.id).toBe(true);
+            // The lab's reading API never reads wrong on the planned build (it passes, or says it cannot simulate).
+            expect(labRead(labContextOf(b.planner, g.plan, context.library, profile), item.plannerGate!).ok, item.id).toBe(true);
           }
         }
       });
@@ -135,8 +136,9 @@ describe("planner guide on screen: the six example plans", () => {
     if (item.type !== "gate") throw new Error("not a gate");
     // The member of the shared screen that reads wrong: the button's other side to GND.
     const gate = gateMembers(item).find((m) => m.faults.some((f) => f.id === "missing:W01"))!;
-    const sig = b.planner.gates.find((x) => x.id === gate.plannerGate)!.fault_signature;
-    expect(plannerRead(gate, fault, scene, sig)).toEqual({ face: { text: "OL", beep: false }, pass: false });
+    const read = labRead(labContextOf(b.planner, b.guide.plan, context.library, profile), gate.plannerGate!, fault);
+    expect(read.verdict).toBe("fail");
+    expect(read.face).toEqual({ text: "OL", beep: false });
     expect(gate.faults[0].id).toBe("missing:W01");
     // Injecting on a step before the stage's checks offers only faults a check ahead catches.
     const w = screens.findIndex((s) => s.item.id === "S2.7");

@@ -1,15 +1,12 @@
 /**
  * The virtual bench on a planner guide. Pure.
  *
- * What the virtual meter shows at a meter check comes from the planner itself:
- * the gate's expected reading when the build is as planned, and the reading the
- * planner recorded in the gate's fault signature (`faulted_reading`) when an
- * injected fault is one the gate catches. An injected fault is one of the
- * planner's own faults, drawn where it is (a wire left out, an end moved, two
- * ends swapped, a part turned round). Probes moved off the check are read with
- * the lab's connectivity meter on what is drawn, as exploration only.
+ * Readings come from the Virtual Lab's reading API (src/render/lab-read.ts); this
+ * file only draws an injected planner fault where it is (a wire left out, an end
+ * moved, two ends swapped, a part turned round) and picks which faults may be
+ * injected. Probes moved off the check are read with the lab's connectivity
+ * meter on what is drawn, as exploration only.
  */
-import type { FaultEntry } from "../parts";
 import { holeId } from "../planner";
 import type { GuideFault } from "../planner";
 import type { SceneState, Screen } from "./breadboard/scene";
@@ -63,73 +60,6 @@ export function faultPlaced(scene: SceneState, fault: GuideFault): boolean {
     case "rotate":
       return scene.parts.some((p) => p.ref === c.ref);
   }
-}
-
-export interface MeterFace {
-  /** What the display shows: `0.0 Ω`, `OL`, `220 Ω`, `1.9 V`. */
-  text: string;
-  beep: boolean;
-}
-
-function ohms(v: number): string {
-  return v >= 1000 ? `${Number((v / 1000).toFixed(2))} kΩ` : `${Number(v.toFixed(1))} Ω`;
-}
-
-/** A diode reading's display: the forward voltage band a part-alone check of the same part gives, else "▶ on". */
-function diodeFace(conducts: boolean, forward: { min: number; max: number } | null): MeterFace {
-  if (!conducts) return { text: "OL", beep: false };
-  return { text: forward === null ? "▶ on" : `${Number(((forward.min + forward.max) / 2).toFixed(2))} V`, beep: false };
-}
-
-/** The display for a planner gate's expected reading. */
-export function expectedFace(gate: Gate, forward: { min: number; max: number } | null = null): MeterFace | null {
-  if (!("planner" in gate.expectFrom)) return null;
-  const e = gate.expectFrom.planner;
-  if ("state" in e) {
-    if (gate.mode === "diode") return diodeFace(e.state === "continuity", forward);
-    return e.state === "continuity" ? { text: "0.0 Ω", beep: true } : { text: "OL", beep: false };
-  }
-  return { text: ohms((e.min + e.max) / 2), beep: false };
-}
-
-/** The display for a faulted reading the planner recorded. */
-export function faultedFace(gate: Gate, r: FaultEntry["faulted_reading"], forward: { min: number; max: number } | null = null): MeterFace {
-  if (r === undefined) return { text: "?", beep: false };
-  switch (r.kind) {
-    case "continuity":
-      return r.value ? { text: "0.0 Ω", beep: gate.mode === "continuity" } : { text: "OL", beep: false };
-    case "diode":
-      return diodeFace(r.conducts, forward);
-    case "open":
-      return { text: "OL", beep: false };
-    case "resistance":
-      return { text: ohms((r.min + r.max) / 2), beep: gate.mode === "continuity" && r.max === 0 };
-  }
-}
-
-export interface PlannerRead {
-  face: MeterFace;
-  pass: boolean;
-}
-
-/**
- * The virtual meter at a planner gate with the probes where the check puts them:
- * the expected reading, or the faulted reading when the injected fault is in the
- * gate's signature and its wire or part is in the planned build (`scene` is the build as planned, before the fault).
- */
-export function plannerRead(
-  gate: Gate,
-  fault: GuideFault | null,
-  scene: SceneState,
-  signature: readonly FaultEntry[],
-  forward: { min: number; max: number } | null = null,
-): PlannerRead | null {
-  const ok = expectedFace(gate, forward);
-  if (ok === null) return null;
-  if (fault === null || !faultPlaced(scene, fault)) return { face: ok, pass: true };
-  const hit = signature.find((e) => e.id === fault.id);
-  if (hit === undefined) return { face: ok, pass: true };
-  return { face: faultedFace(gate, hit.faulted_reading, forward), pass: false };
 }
 
 /** Index of the cause that names this fault, or -1. */

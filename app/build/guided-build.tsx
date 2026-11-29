@@ -17,14 +17,13 @@ import { gateMembers } from "../../src/render/guide";
 import type { BuildGuide, FaultSignature, Gate, PartPlacement, Step, WirePlacement } from "../../src/render/guide";
 import { checkKey, isRequired, stagePages, troubleshootFor } from "../../src/render/stage-pages";
 import type { PageCheck } from "../../src/render/stage-pages";
-import { applyPlannerFault, injectablePlannerFaults, plannerCauseIndex, plannerRead } from "../../src/render/planner-bench";
-import type { MeterFace } from "../../src/render/planner-bench";
+import { applyPlannerFault, injectablePlannerFaults, plannerCauseIndex } from "../../src/render/planner-bench";
+import { ASSUMED_NOTE, UNKNOWN_NOTE, labContextOf, labRead } from "../../src/render/lab-read";
+import type { LabRead, MeterFace } from "../../src/render/lab-read";
 import type { PlannedBuild } from "../../src/render/planner-guide";
 import { gateProbeHoles, judgeCoach, meterDisplay, readGate } from "../../src/render/virtual-bench";
 import type { BenchContext, CoachState } from "../../src/render/virtual-bench";
 import { context } from "../check/library";
-import { readGateAt } from "../../src/lab";
-import type { LabContext } from "../../src/lab";
 
 const FRAME = { w: 400, h: 500 };
 const ASPECT = FRAME.w / FRAME.h;
@@ -51,17 +50,10 @@ function useBuild(build: PlannedBuild) {
     const profileEntry = context.library.boardProfiles.get(guide.plan.board);
     const benchCtx: BenchContext | null =
       profileEntry === undefined ? null : { guide, profile: profileEntry.board, library: context.library, ruleGates: [] };
-    const signatures = new Map(build.planner.gates.map((g) => [g.id, g.fault_signature] as const));
-    // A diode check's display: the forward-voltage band of the same part's check on the part alone.
-    const forward = new Map<string, { min: number; max: number }>();
-    for (const g of build.planner.gates) {
-      const e = g.expect as { min?: number; max?: number; unit?: string } | null;
-      if (g.kind === "diode" && g.phase === "part-alone" && g.ref !== null && e?.unit === "V" && e.min !== undefined && e.max !== undefined) {
-        forward.set(g.ref, { min: e.min, max: e.max });
-      }
-    }
     const judgeStart = Math.max(0, screens.findIndex((s) => s.item.id === guide.judgeDemo?.startAt));
-    return { guide, screens, scenes, profileEntry, benchCtx, signatures, forward, judgeStart };
+    // The virtual bench's one reading source: the lab's reading API (src/render/lab-read.ts).
+    const labCtx = profileEntry === undefined ? null : labContextOf(build.planner, guide.plan, context.library, profileEntry.board);
+    return { guide, screens, scenes, profileEntry, benchCtx, judgeStart, labCtx };
   }, [build]);
 }
 
@@ -104,7 +96,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
   build: PlannedBuild; params: URLSearchParams; preview: boolean;
   startAt?: number | null; startFaultAt?: number | null; startMember?: number | null; onPages?: (page: number) => void;
 }) {
-  const { guide, screens, scenes, profileEntry, benchCtx, signatures, forward, judgeStart } = useBuild(build);
+  const { guide, screens, scenes, profileEntry, benchCtx, judgeStart, labCtx } = useBuild(build);
   const judge = startAt === null && params.get("demo") === "judge" && guide.judgeDemo !== undefined;
   const startStep = startAt !== null ? clampIndex(startAt, screens.length) : judge ? judgeStart : clampIndex(Number(params.get("step") ?? "1") - 1, screens.length);
   const startFault = startFaultAt !== null ? String(startFaultAt) : startAt !== null ? null : params.get("fault");
@@ -180,13 +172,9 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
 
   // A gate screen reads one gate at a time: its members, each with its own reading and answer.
   const members = item.type === "gate" ? gateMembers(item) : [];
-  const readOf = (g: Gate) => {
-    const sig = signatures.get(g.plannerGate ?? g.id) ?? [];
-    const fwd = g.red !== undefined && "leg" in g.red ? (forward.get(g.red.leg.ref) ?? null) : null;
-    return plannerRead(g, fault, correctScene, sig, fwd);
-  };
+  const readOf = (g: Gate): LabRead | null => (labCtx === null ? null : labRead(labCtx, g.plannerGate ?? g.id, fault));
   const memberReads = virtual ? members.map(readOf) : [];
-  const firstWrong = memberReads.findIndex((r) => r?.pass === false);
+  const firstWrong = memberReads.findIndex((r) => r?.verdict === "fail");
   const member = Math.min(memberSel ?? (firstWrong >= 0 ? firstWrong : 0), Math.max(0, members.length - 1));
   const gate: Gate | null = members[member] ?? null;
 
@@ -197,21 +185,24 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
   let vread: MeterFace | null = null;
   let suggested: Probes | null = null;
   let gatePass = false;
+  let gateNote = "";
   let trueIdx = -1;
   if (virtual && gate !== null) {
     const s = gateProbeHoles(gate, sceneState, pins);
     suggested = s.red !== null && s.black !== null ? { red: s.red, black: s.black } : null;
     const planned = memberReads[member] ?? null;
-    gatePass = planned?.pass === true;
+    // Not wrong: passed, or a check the lab cannot simulate (it does not block, and is not called a pass).
+    gatePass = planned?.ok === true;
+    gateNote = planned?.note ?? "";
     vread = planned?.face ?? null;
     if (probes !== null && suggested !== null && (probes.red !== suggested.red || probes.black !== suggested.black)) {
       const lab = readGate(gate, sceneState, benchCtx, probes);
       vread = lab === null ? null : { text: meterDisplay(lab.reading).text, beep: meterDisplay(lab.reading).beep };
     }
-    trueIdx = planned?.pass === false ? plannerCauseIndex(gate, faultId) : -1;
+    trueIdx = planned?.verdict === "fail" ? plannerCauseIndex(gate, faultId) : -1;
   }
   const probesMoved = probes !== null && suggested !== null && (probes.red !== suggested.red || probes.black !== suggested.black);
-  const allPass = virtual ? memberReads.every((r) => r?.pass === true) : members.every((_, i) => passed.has(i));
+  const allPass = virtual ? memberReads.every((r) => r?.ok === true) : members.every((_, i) => passed.has(i));
 
   // A check on the part alone, or the label callout of a part screen: the part drawn large on its own.
   const checkAction = item.type === "step" && item.action.kind === "check" ? item.action : null;
@@ -307,7 +298,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
   const nextUnpassed = (from: number): number => {
     for (let k = 1; k <= members.length; k++) {
       const i = (from + k) % members.length;
-      if (virtual ? memberReads[i]?.pass !== true : !passed.has(i)) return i;
+      if (virtual ? memberReads[i]?.ok !== true : !passed.has(i)) return i;
     }
     return -1;
   };
@@ -519,7 +510,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
           )}
           {members.length > 1 && (
             <MemberList members={members} active={member} onPick={pickMember}
-              status={members.map((_, i) => (virtual ? (memberReads[i]?.pass === true ? "pass" : "wrong") : passed.has(i) ? "pass" : "open"))} />
+              status={members.map((_, i) => (virtual ? (memberReads[i]?.verdict === "pass" ? "pass" : memberReads[i]?.verdict === "fail" ? "wrong" : "open") : passed.has(i) ? "pass" : "open"))} />
           )}
           {item.type === "step" ? (
             <StepPanel step={item} alive={isAlive && guide.alive !== null ? { ledOn: ledLit, pressed, onPress: setPressed } : undefined}
@@ -530,6 +521,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
               gate={gate}
               read={vread}
               pass={gatePass}
+              note={gateNote}
               probesMoved={probesMoved}
               nextProbe={nextProbe}
               mode={gateMode}
@@ -720,8 +712,8 @@ function MeterBadge({ read, pass, explore }: { read: MeterFace; pass: boolean; e
   );
 }
 
-function VirtualGatePanel({ gate, read, pass, probesMoved, nextProbe, mode, trueIdx, onResetProbes }: {
-  gate: Gate; read: MeterFace | null; pass: boolean; probesMoved: boolean; nextProbe: "red" | "black";
+function VirtualGatePanel({ gate, read, pass, note, probesMoved, nextProbe, mode, trueIdx, onResetProbes }: {
+  gate: Gate; read: MeterFace | null; pass: boolean; note: string; probesMoved: boolean; nextProbe: "red" | "black";
   mode: GateMode; trueIdx: number; onResetProbes: () => void;
 }) {
   const d = read;
@@ -783,9 +775,14 @@ function VirtualGatePanel({ gate, read, pass, probesMoved, nextProbe, mode, true
           Exploring: probes moved off the check.{" "}
           <button type="button" onClick={onResetProbes} className="underline underline-offset-2">Put them back</button>
         </p>
+      ) : note === UNKNOWN_NOTE ? (
+        <p className="mt-3 rounded-lg bg-[#151a18] px-3 py-2 text-[17px] font-bold text-[#c9c5b9]">
+          IGOR cannot simulate this check yet. It does not hold you up; on real parts, read it with your meter.
+        </p>
       ) : (
         <p className={`mt-3 rounded-lg px-3 py-2 text-[17px] font-bold ${verdictOk ? "bg-[#16221a] text-[#9fe08c]" : "bg-[#2a1714] text-[#ffb4a6]"}`}>
           {verdictOk ? "Pass: the reading matches." : "Wrong reading. Something is wired differently."}
+          {verdictOk && note === ASSUMED_NOTE && <span className="block text-[14px] font-semibold text-[#a9b1aa]">Pass, {ASSUMED_NOTE}.</span>}
         </p>
       )}
       <ul className="mt-3 space-y-2 text-base leading-snug text-[#d9d5c9]">
@@ -1073,7 +1070,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   onPage: (page: number) => void;
   onDrill: (screen: number, fault: number | null, member: number | null) => void;
 }) {
-  const { guide, screens, scenes, profileEntry } = useBuild(build);
+  const { guide, screens, scenes, profileEntry, labCtx } = useBuild(build);
   const pages = useMemo(() => stagePages(guide), [guide]);
   const page = pages[Math.min(Math.max(0, pageIndex), pages.length - 1)];
   const [answers, setAnswers] = useState<Readonly<Record<string, Answer>>>({});
@@ -1081,19 +1078,14 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   const [bench, setBench] = useState<BenchMode>("parts");
   const [pressed, setPressed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  // The virtual bench reads checks through the lab's reading API: healthy parts assumed where a card
-  // says how a healthy part reads, and checks the lab cannot decide reported, never passed.
-  const labCtx = useMemo<LabContext | null>(
-    () => (profileEntry === undefined ? null : { guide: build.planner, plan: guide.plan, library: context.library, profile: profileEntry.board, assume: "healthy", unknown: "report" }),
-    [build.planner, guide.plan, profileEntry],
-  );
+  // The virtual bench reads checks through the lab's reading API (src/render/lab-read.ts).
   const labReads = useMemo(() => {
-    const m = new Map<string, ReturnType<typeof readGateAt>>();
+    const m = new Map<string, LabRead>();
     if (bench !== "virtual" || labCtx === null || page === undefined) return m;
     for (const c of [...page.before, ...page.powered]) {
       if (c.kind === "labels") continue;
       const id = c.kind === "meter" ? (c.gate.plannerGate ?? c.gate.id) : c.line.gate;
-      m.set(id, readGateAt(labCtx, id));
+      m.set(id, labRead(labCtx, id));
     }
     return m;
   }, [bench, labCtx, page]);
@@ -1126,7 +1118,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
     const id = c.kind === "meter" ? (c.gate.plannerGate ?? c.gate.id) : c.line.gate;
     const r = labReads.get(id);
     if (r === undefined) return { verdict: "unknown", assumed: false };
-    return { verdict: r.verdict, assumed: r.basis === "assumed-healthy" };
+    return { verdict: r.verdict, assumed: r.assumed };
   };
   const answerOf = (c: PageCheck): Answer | undefined => {
     const v = vread(c);
@@ -1278,11 +1270,11 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
         </button>
         {v !== null && (v.verdict !== "unknown" || c.kind !== "labels") ? (
           v.verdict === "unknown" ? (
-            <span className="w-24 shrink-0 text-right text-[12px] font-semibold leading-tight text-[#9ba39c]">IGOR cannot simulate this check yet</span>
+            <span className="w-24 shrink-0 text-right text-[12px] font-semibold leading-tight text-[#9ba39c]">{UNKNOWN_NOTE}</span>
           ) : (
             <span className="flex w-24 shrink-0 flex-col items-end text-right">
               <span className={`text-[13px] font-bold uppercase ${v.verdict === "pass" ? "text-[#9fe08c]" : "text-[#ffb4a6]"}`}>{v.verdict === "pass" ? "pass" : "wrong"}</span>
-              {v.verdict === "pass" && v.assumed && <span className="text-[11px] leading-tight text-[#a9b1aa]">assumed: part not measured yet</span>}
+              {v.verdict === "pass" && v.assumed && <span className="text-[11px] leading-tight text-[#a9b1aa]">{ASSUMED_NOTE}</span>}
             </span>
           )
         ) : v !== null ? (
