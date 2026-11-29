@@ -27,6 +27,7 @@ export const TAIL = `END PARTS
 If my project needs a part that is not in this list, still include it: use "part": "unknown" and add "unknown": {"description": "...", "markings": ["text printed on it"], "pins": ["its pin labels"]}. Do not leave it out and do not swap in a different part. IGOR will identify or import it.
 
 WIRING RULES
+- Use only the parts I name and add nothing else.
 - Every part needs all of its pins connected, including power and ground. (LEDs, buttons, resistors and load cells have no power pins.)
 - An LED always has a resistor in series: signal pin -> resistor (220R) -> LED A, and LED K -> GND.
 - A 5 V output such as hc-sr04 Echo must not go straight to a board pin. Use two resistors: Echo -> R (2.2k) -> board pin, and from that same board pin -> R (3.3k) -> GND.

@@ -62,4 +62,11 @@
   1. Rendered `"Copy"` on the Wire list's `FOR YOUR CODING AI` box with `sheet-no-print` so printed PDFs stay uncluttered like `reference/page5.png` while on-screen readers can copy in one click.
   2. Offered `"Copy for your coding AI"` on `/check` for any checked plan that `sheetPack` accepts (including plans whose parts lack breadboard footprint measurements), since firmware authors still benefit from the verified pin map.
 - **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in changed files), `test:fast -- --maxWorkers=4` (179/179 files, 1643/1643 tests), and `build` (39/39 static pages) all green.
-- **Next:** Phase 6: Prompt line (`src/connect/igor-prompt-text.ts` + regenerate `docs/igor-prompt.md`) and final `docs/kiro-log.md` entry.
+
+## Phase 6: Prompt line — Done
+
+- **Files changed:**
+  - `src/connect/igor-prompt-text.ts` (added `- Use only the parts I name and add nothing else.` under `WIRING RULES`)
+  - `docs/igor-prompt.md` (regenerated via `npm run generate:prompt`, verified deterministic and `<= 1300` words by `src/connect/igor-prompt.test.ts`)
+- **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in changed files), `test:fast -- --maxWorkers=4` (179/179 files, 1643/1643 tests), and `build` (39/39 static pages) all green.
+- **All 6 phases complete.** Commits remain local on branch `sheets` per Arun's override (ready to push on approval).
