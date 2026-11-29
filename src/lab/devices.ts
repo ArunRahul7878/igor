@@ -18,7 +18,7 @@
 import type { FailureHint, IGORBoardProfile, IGORPlan, Library } from "../parts";
 import { resolvePlan } from "../rules";
 import { circuitAt, flatSteps } from "./build";
-import type { Circuit, NodeId } from "./circuit";
+import type { AssumedFact, Circuit, NodeId } from "./circuit";
 import { interfaceOf } from "./circuit";
 import type { PlannerFault } from "./fault-apply";
 import { nodeOfKey, readAllGates } from "./gate-read";
@@ -44,6 +44,10 @@ export interface RunState {
   readonly buzzers: ReadonlyMap<string, { readonly sounding: boolean }>;
   readonly soil: ReadonlyMap<string, { readonly aout_v: number }>;
   readonly alive: boolean;
+  /** `assumed-healthy` when `LabContext.assume` was set and the powered circuit used a card's stated healthy reading; else `solved`. */
+  readonly basis: "solved" | "assumed-healthy";
+  /** The assumptions the powered circuit rests on; empty unless the basis is assumed-healthy. */
+  readonly assumed: readonly AssumedFact[];
 }
 
 function cardOf(ctx: Pick<LabContext, "plan" | "library">, ref: string) {
@@ -187,10 +191,10 @@ export function runOf(
   stepIndex?: number,
   /** Output pin levels to use instead of the ones the plan's behaviour gives (tests, and what-if). */
   drive?: ReadonlyMap<string, "high" | "low">,
-): Omit<RunState, "alive"> {
+): Omit<RunState, "alive" | "basis" | "assumed"> {
   const last = stepIndex ?? flatSteps(ctx.guide).length - 1;
   const base = { simulated: true as const, leds: new Map(), buzzers: new Map(), soil: new Map() };
-  const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: drive ?? driveFor(ctx, held) });
+  const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: drive ?? driveFor(ctx, held), ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
   if (!built.ok) return { ...base, solved: false, reason: built.reasons.join(" ") };
   const s = solved(built.circuit);
   if (!s.ok) return { ...base, solved: false, reason: s.reason };
@@ -220,7 +224,7 @@ export function runOf(
   return { simulated: true, solved: true, reason: "", leds, buzzers, soil };
 }
 
-function activeOf(run: Omit<RunState, "alive">, ref: string): boolean | null {
+function activeOf(run: Omit<RunState, "alive" | "basis" | "assumed">, ref: string): boolean | null {
   const led = run.leds.get(ref);
   if (led !== undefined) return led.lit;
   const bz = run.buzzers.get(ref);
@@ -232,7 +236,7 @@ export function notAlive(ctx: LabContext, fault: PlannerFault | null): string | 
   const gates = readAllGates(ctx, fault);
   const bad = gates.find((g) => g.pass === false);
   if (bad !== undefined) return `Check ${bad.gateId} did not pass.${bad.note === "" ? "" : ` ${bad.note}`}`;
-  const full = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, flatSteps(ctx.guide).length - 1, fault, { powered: true });
+  const full = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, flatSteps(ctx.guide).length - 1, fault, { powered: true, ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
   if (!full.ok) return full.reasons.join(" ");
   for (const p of ctx.plan.parts) {
     const t = simulateSelfTest(ctx, p.ref, full.circuit);
@@ -254,5 +258,7 @@ export function notAlive(ctx: LabContext, fault: PlannerFault | null): string | 
 /** The run with `held` buttons down, with every value simulated and `alive` derived. */
 export function simulateRun(ctx: LabContext, held: ReadonlySet<string> = new Set(), fault: PlannerFault | null = null): RunState {
   const run = runOf(ctx, held, fault);
-  return { ...run, alive: notAlive(ctx, fault) === null };
+  const last = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, flatSteps(ctx.guide).length - 1, fault, { held, powered: true, ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
+  const assumed = ctx.assume === "healthy" && last.ok ? (last.circuit.assumed ?? []) : [];
+  return { ...run, alive: notAlive(ctx, fault) === null, basis: assumed.length > 0 ? "assumed-healthy" : "solved", assumed };
 }

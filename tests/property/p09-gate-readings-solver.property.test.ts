@@ -26,9 +26,16 @@ import { realContext } from "./helpers/example-plans";
 
 const context = realContext();
 
+/** Example builds (all that plan), default basis. Updated only with a reviewed reason. */
+const PINNED_DEFAULT = { decided: 90, unknown: 71 };
+/** The same builds with `assume: "healthy"`: `assumed` decided readings moved out of unknown. */
+const PINNED_ASSUMED = { decided: 101, unknown: 60, assumed: 11 };
+
 interface Tally {
   decided: number;
   unknown: number;
+  /** Decided readings that rest on a card's stated healthy reading (assume: "healthy"); a subset of `decided`. */
+  assumed: number;
   /** Decided readings outside the expectation because the lab's meter cannot show the value (see `meterLimited`). */
   limited: number;
   wrong: string[];
@@ -52,7 +59,14 @@ function tally(stem: string, reads: GateRead[], into: Tally): void {
     if (r.reading.kind === "unknown") {
       into.unknown++;
       into.reasons.set(r.reading.reason, (into.reasons.get(r.reading.reason) ?? 0) + 1);
-    } else if (r.pass) into.decided++;
+    } else if (r.pass) {
+      into.decided++;
+      if (r.basis === "assumed-healthy") {
+        into.assumed++;
+        // Every assumed reading is flagged: it names the missing fact and the card statements it rests on.
+        if (r.missing === null || r.assumed.length === 0) into.wrong.push(`${stem}: ${r.gateId} is assumed-healthy but does not say what it assumed`);
+      } else if (r.basis !== "solved") into.wrong.push(`${stem}: ${r.gateId} has basis ${String(r.basis)}`);
+    }
     else if (meterLimited(r)) into.limited++;
     else into.wrong.push(`${stem}: ${r.gateId} reads ${JSON.stringify(r.reading)}`);
   }
@@ -60,19 +74,37 @@ function tally(stem: string, reads: GateRead[], into: Tally): void {
 
 describe("P9 (solver form): every decided gate reads inside its expectation on the correct circuit", () => {
   it("holds on the example builds", () => {
-    const t: Tally = { decided: 0, unknown: 0, limited: 0, wrong: [], reasons: new Map() };
+    const t: Tally = { decided: 0, unknown: 0, assumed: 0, limited: 0, wrong: [], reasons: new Map() };
     const rigs = exampleRigs();
     expect(rigs.length).toBeGreaterThanOrEqual(5);
     for (const rig of rigs) tally(rig.stem, readAllGates(rig.ctx, null), t);
     expect(t.wrong).toEqual([]);
     expect(t.decided).toBeGreaterThan(80);
     expect(t.limited).toBe(0);
+    expect(t.assumed).toBe(0);
+    // Pinned counts of the example builds, default basis (unknown never passes).
+    expect({ decided: t.decided, unknown: t.unknown }).toEqual(PINNED_DEFAULT);
+  }, 60000);
+
+  it("with the assumed-healthy basis, no assumed reading disagrees with a gate, every one is flagged, and unknown only shrinks", () => {
+    const off: Tally = { decided: 0, unknown: 0, assumed: 0, limited: 0, wrong: [], reasons: new Map() };
+    const on: Tally = { decided: 0, unknown: 0, assumed: 0, limited: 0, wrong: [], reasons: new Map() };
+    for (const rig of exampleRigs()) {
+      tally(rig.stem, readAllGates(rig.ctx, null), off);
+      tally(rig.stem, readAllGates({ ...rig.ctx, assume: "healthy" }, null), on);
+    }
+    expect(on.wrong).toEqual([]);
+    expect(on.decided).toBeGreaterThanOrEqual(off.decided);
+    expect(on.unknown).toBeLessThanOrEqual(off.unknown);
+    expect(on.decided - off.decided).toBe(on.assumed);
+    expect(off.unknown - on.unknown).toBe(on.assumed);
+    expect({ decided: on.decided, unknown: on.unknown, assumed: on.assumed }).toEqual(PINNED_ASSUMED);
   }, 60000);
 
   it("holds on generated plans (run A, 500 runs)", () => {
-    const t: Tally = { decided: 0, unknown: 0, limited: 0, wrong: [], reasons: new Map() };
+    const t: Tally = { decided: 0, unknown: 0, assumed: 0, limited: 0, wrong: [], reasons: new Map() };
     fc.assert(
-      fc.property(arbRulePlan(context.library), (generated) => {
+      fc.property(arbRulePlan(context.library, 1), (generated) => {
         let plan = generated;
         if (!checkPlan(plan, context).buildable) {
           const accepted = acceptFixes(plan, context);
@@ -81,7 +113,7 @@ describe("P9 (solver form): every decided gate reads inside its expectation on t
         }
         const rig = rigOf(plan);
         if (rig === null) return;
-        const local: Tally = { decided: 0, unknown: 0, limited: 0, wrong: [], reasons: new Map() };
+        const local: Tally = { decided: 0, unknown: 0, assumed: 0, limited: 0, wrong: [], reasons: new Map() };
         tally(plan.title, readAllGates(rig.ctx, null), local);
         t.decided += local.decided;
         t.unknown += local.unknown;
@@ -92,10 +124,10 @@ describe("P9 (solver form): every decided gate reads inside its expectation on t
     expect(t.decided).toBeGreaterThan(0);
   }, 60000);
 
-  it("holds on generated plans (run B, 500 runs)", () => {
-    const t: Tally = { decided: 0, unknown: 0, limited: 0, wrong: [], reasons: new Map() };
+  it("holds on generated plans (run B, 500 runs, assume healthy)", () => {
+    const t: Tally = { decided: 0, unknown: 0, assumed: 0, limited: 0, wrong: [], reasons: new Map() };
     fc.assert(
-      fc.property(arbRulePlan(context.library), (generated) => {
+      fc.property(arbRulePlan(context.library, 1), (generated) => {
         let plan = generated;
         if (!checkPlan(plan, context).buildable) {
           const accepted = acceptFixes(plan, context);
@@ -104,8 +136,8 @@ describe("P9 (solver form): every decided gate reads inside its expectation on t
         }
         const rig = rigOf(plan);
         if (rig === null) return;
-        const local: Tally = { decided: 0, unknown: 0, limited: 0, wrong: [], reasons: new Map() };
-        tally(plan.title, readAllGates(rig.ctx, null), local);
+        const local: Tally = { decided: 0, unknown: 0, assumed: 0, limited: 0, wrong: [], reasons: new Map() };
+        tally(plan.title, readAllGates({ ...rig.ctx, assume: "healthy" }, null), local);
         t.decided += local.decided;
         t.unknown += local.unknown;
         expect(local.wrong).toEqual([]);

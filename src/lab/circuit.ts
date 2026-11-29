@@ -70,6 +70,22 @@ export type Element =
    */
   | { readonly kind: "unknown-path"; readonly id: string; readonly a: NodeId; readonly b: NodeId; readonly open_in: readonly MeterMode[]; readonly why: string };
 
+/**
+ * A fact the lab took from a card's own stated healthy reading in place of a measured
+ * model (the opt-in `assume: "healthy"` basis). It is never written back to the card
+ * and never ticks a hand check.
+ */
+export interface AssumedFact {
+  /** The ref of the part the assumption stands in for. */
+  readonly ref: string;
+  /** The two pins whose path was taken from the card. */
+  readonly pins: readonly [string, string];
+  /** Where the statement is: `card:<id>.checks.meter.<check id>`. */
+  readonly source: string;
+  /** The assumption in words, for the reader. */
+  readonly says: string;
+}
+
 export interface MissingValue {
   readonly where: string;
   readonly field: string;
@@ -96,6 +112,8 @@ export interface Circuit {
   readonly powered: boolean;
   /** Id of the planner fault injected into this copy (task 5.1), absent on a fault-free circuit. */
   readonly fault?: string | null;
+  /** The facts taken from a card's own stated healthy reading (only with `assume: "healthy"`); absent or empty otherwise. */
+  readonly assumed?: readonly AssumedFact[];
 }
 
 export type CircuitResult = { ok: true; circuit: Circuit } | { ok: false; reasons: string[] };
@@ -111,6 +129,13 @@ export interface BenchCircuitOptions {
    * (`gpio_electrical`). Only while powered. Default none.
    */
   readonly drive?: ReadonlyMap<string, "high" | "low">;
+  /**
+   * Opt-in. `"healthy"`: where a part has no lab model, a pin pair the card itself gives a
+   * healthy reading for (a part-alone `checks.meter` entry for the placed variant) is modelled
+   * from that statement, and listed in `Circuit.assumed`. Pairs with no statement stay
+   * `unknown-path`. Default: nothing is assumed.
+   */
+  readonly assume?: "healthy";
 }
 
 export function partNode(ref: string, pin: string): NodeId {
@@ -160,7 +185,45 @@ function diodePins(pins: PinList): { anode: string; cathode: string } | null {
   return anode !== undefined && cathode !== undefined ? { anode: anode.id, cathode: cathode.id } : null;
 }
 
-function partElements(part: BenchPart, card: IGORPartCard, held: ReadonlySet<string>, missing: MissingValue[]): Element[] {
+/** The card's own part-alone statement of a healthy reading between two pins of the placed variant, as an element, or null. */
+function statedPath(part: BenchPart, card: IGORPartCard, a: string, b: string, assumed: AssumedFact[]): Element[] | null | "none" {
+  const variant = part.variant ?? card.variants?.find((v) => v.default === true)?.id;
+  for (const m of card.checks.meter) {
+    const vs = (m as { variants?: readonly string[] }).variants;
+    if (vs !== undefined && (variant === undefined || !vs.includes(variant))) continue;
+    if (m.phase !== "part-alone" || !m.red.startsWith("pin:") || !m.black.startsWith("pin:")) continue;
+    const r = m.red.slice(4);
+    const k = m.black.slice(4);
+    if (!((r === a && k === b) || (r === b && k === a))) continue;
+    const e = (m.expect ?? {}) as { state?: string; min?: number; max?: number; unit?: string };
+    const source = `card:${card.id}.checks.meter.${m.id}`;
+    const id = `${part.ref}:${a}~${b}`;
+    const n = (x: string) => partNode(part.ref, x);
+    if (e.state === "open" || e.state === "no-continuity") {
+      assumed.push({ ref: part.ref, pins: [a, b], source, says: `${part.ref} is open between ${a} and ${b}, as the card's check ${m.id} expects.` });
+      return "none";
+    }
+    if (e.state === "continuity") {
+      assumed.push({ ref: part.ref, pins: [a, b], source, says: `${part.ref} joins ${a} and ${b}, as the card's check ${m.id} expects.` });
+      return [{ kind: "wire", id, a: n(a), b: n(b) }];
+    }
+    if (e.unit === "ohm" && typeof e.min === "number" && typeof e.max === "number" && m.mode === "resistance") {
+      const mid = (e.min + e.max) / 2;
+      assumed.push({ ref: part.ref, pins: [a, b], source, says: `${part.ref} reads between ${e.min} and ${e.max} ohm from ${a} to ${b}, as the card's check ${m.id} expects.` });
+      return [{ kind: "resistor", id, ref: part.ref, a: n(a), b: n(b), ohms: mid, tolerance_pct: mid === 0 ? 0 : ((e.max - e.min) / (e.max + e.min)) * 100 }];
+    }
+  }
+  return null;
+}
+
+function partElements(
+  part: BenchPart,
+  card: IGORPartCard,
+  held: ReadonlySet<string>,
+  missing: MissingValue[],
+  assume: "healthy" | undefined = undefined,
+  assumed: AssumedFact[] = [],
+): Element[] {
   const where = `part:${part.ref}`;
   const pins = pinsOf(card, part.variant);
   if (isResistorCard(card, pins)) {
@@ -209,6 +272,14 @@ function partElements(part: BenchPart, card: IGORPartCard, held: ReadonlySet<str
   const out: Element[] = [];
   for (let i = 0; i < ids.length; i++) {
     for (let j = i + 1; j < ids.length; j++) {
+      if (assume === "healthy") {
+        const stated = statedPath(part, card, ids[i], ids[j], assumed);
+        if (stated === "none") continue;
+        if (stated !== null) {
+          out.push(...stated);
+          continue;
+        }
+      }
       out.push({
         kind: "unknown-path",
         id: `${part.ref}:${ids[i]}~${ids[j]}`,
@@ -282,6 +353,7 @@ export function circuitFromBench(bench: Bench, library: Library, profile: IGORBo
   };
   const missing: MissingValue[] = [];
   const elements: Element[] = [];
+  const assumed: AssumedFact[] = [];
 
   for (const w of [...bench.wires].sort((x, y) => compareText(x.id, y.id))) {
     const a = strip(w.from, `Wire ${w.id}`);
@@ -299,7 +371,7 @@ export function circuitFromBench(bench: Bench, library: Library, profile: IGORBo
       const s = strip(leg.hole, `${part.ref} leg ${leg.pin}`);
       if (s !== null) elements.push({ kind: "wire", id: `leg:${part.ref}.${leg.pin}#${i}`, a: partNode(part.ref, leg.pin), b: s });
     });
-    elements.push(...partElements(part, card, held, missing));
+    elements.push(...partElements(part, card, held, missing, options.assume, assumed));
   }
 
   let board: CircuitBoard | null = null;
@@ -359,7 +431,7 @@ export function circuitFromBench(bench: Bench, library: Library, profile: IGORBo
   if (reasons.length > 0) return { ok: false, reasons };
   return {
     ok: true,
-    circuit: { nodes: nodesOf(elements), elements, missing, reference, board, powered },
+    circuit: { nodes: nodesOf(elements), elements, missing, reference, board, powered, ...(assumed.length > 0 ? { assumed } : {}) },
   };
 }
 
@@ -375,16 +447,36 @@ export function nodesOf(elements: readonly Element[]): NodeId[] {
 }
 
 /**
+ * A part on its own with only the card's own stated healthy reading between pins `a` and `b`
+ * (a card statement is end-to-end between its two pins: it already includes every path through
+ * a third pin). Null when the card states nothing for that pair. Used by the opt-in
+ * assumed-healthy basis for a part-alone gate.
+ */
+export function statedPairCircuit(part: BenchPart, library: Library, a: string, b: string): CircuitResult | null {
+  const card = library.partCards.get(part.part)?.card;
+  if (card === undefined) return null;
+  const assumed: AssumedFact[] = [];
+  const stated = statedPath(part, card, a, b, assumed);
+  if (stated === null) return null;
+  const elements = stated === "none" ? [] : stated;
+  const nodes = [partNode(part.ref, a), partNode(part.ref, b)].sort(compareText);
+  return { ok: true, circuit: { nodes, elements, missing: [], reference: null, board: null, powered: false, assumed } };
+}
+
+/**
  * A part on its own, nothing wired (a part-alone gate): its own elements, every
  * pin a node of its own, no board and no breadboard. Reasons when the card is
  * not in the library.
  */
-export function partAloneCircuit(part: BenchPart, library: Library): CircuitResult {
+export function partAloneCircuit(part: BenchPart, library: Library, assume?: "healthy"): CircuitResult {
   const card = library.partCards.get(part.part)?.card;
   if (card === undefined) return { ok: false, reasons: [`${part.ref} uses card ${part.part}, which is not in the library.`] };
   const missing: MissingValue[] = [];
-  const elements = partElements(part, card, new Set<string>(), missing);
-  return { ok: true, circuit: { nodes: nodesOf(elements), elements, missing, reference: null, board: null, powered: false } };
+  const assumed: AssumedFact[] = [];
+  const elements = partElements(part, card, new Set<string>(), missing, assume, assumed);
+  // An assumed open path leaves a pin with no element; it is still a node of its own.
+  const nodes = [...new Set([...nodesOf(elements), ...(assumed.length > 0 ? pinsOf(card, part.variant).map((p) => partNode(part.ref, p.id)) : [])])].sort(compareText);
+  return { ok: true, circuit: { nodes, elements, missing, reference: null, board: null, powered: false, ...(assumed.length > 0 ? { assumed } : {}) } };
 }
 
 /** The two nodes an element joins, as [a, b] (anode first for a diode, plus first for a source). */

@@ -12,8 +12,8 @@
 import type { GuideGate, IGORBoardProfile, IGORBuildGuide, IGORPlan, Library } from "../parts";
 import { stripOf } from "../planner";
 import { circuitAt, flatSteps, stepOfGate } from "./build";
-import { partAloneCircuit } from "./circuit";
-import type { Circuit, CircuitResult, MeterMode, NodeId } from "./circuit";
+import { partAloneCircuit, statedPairCircuit } from "./circuit";
+import type { AssumedFact, Circuit, CircuitResult, MeterMode, NodeId } from "./circuit";
 import { heldJoins } from "./connectivity";
 import type { PlannerFault } from "./fault-apply";
 import { measure, meetsReading } from "./meter";
@@ -24,6 +24,26 @@ export interface LabContext {
   readonly plan: IGORPlan;
   readonly library: Library;
   readonly profile: IGORBoardProfile;
+  /**
+   * Opt-in. `"healthy"`: a reading the lab cannot decide from the cards and the board profile
+   * is retried with the cards' own stated healthy readings standing in for the missing models.
+   * The result carries `basis: "assumed-healthy"` and names the missing fact. Default: none,
+   * and an unknown reading never passes.
+   */
+  readonly assume?: "healthy";
+}
+
+/** How a reading was reached: from the model alone, or with a card's stated healthy reading standing in for a missing one. */
+export type Basis = "solved" | "assumed-healthy";
+
+/** A reading with its basis (the shared shape of a gate reading and a two-probe reading). */
+export interface BasedReading {
+  readonly reading: Reading;
+  readonly basis: Basis;
+  /** The first missing fact that made the model-only reading unknown (set whenever the basis is assumed-healthy, and on an unknown reading); null otherwise. */
+  readonly missing: string | null;
+  /** The assumptions the reading rests on; empty unless the basis is assumed-healthy. */
+  readonly assumed: readonly AssumedFact[];
 }
 
 export interface GateRead {
@@ -36,6 +56,29 @@ export interface GateRead {
   readonly simulated: true;
   /** Why there is no reading or no pass, in a sentence; empty when the gate passed. */
   readonly note: string;
+  /** `solved` unless `LabContext.assume` was set and the reading needed it. */
+  readonly basis: Basis;
+  /** The missing fact behind an assumed-healthy or unknown reading, else null. */
+  readonly missing: string | null;
+  /** The assumptions an assumed-healthy reading rests on; empty otherwise. */
+  readonly assumed: readonly AssumedFact[];
+}
+
+/**
+ * Reads two nodes on `plain` (the model alone). When `assumed` is given and the plain
+ * reading is unknown, reads again on `assumed`; a decided result there is returned
+ * with `basis: "assumed-healthy"`, the plain reading's reason as the missing fact, and the
+ * assumptions. A decided plain reading is never replaced.
+ */
+export function measureBased(plain: Circuit, assumed: Circuit | null, red: NodeId, black: NodeId, mode: MeterMode): BasedReading {
+  const first = measure(withNodes(plain, [red, black]), red, black, mode);
+  if (first.kind !== "unknown") return { reading: first, basis: "solved", missing: null, assumed: [] };
+  if (assumed !== null && (assumed.assumed?.length ?? 0) > 0) {
+    const second = measure(withNodes(assumed, [red, black]), red, black, mode);
+    if (second.kind !== "unknown") return { reading: second, basis: "assumed-healthy", missing: first.reason, assumed: assumed.assumed ?? [] };
+    return { reading: second, basis: "solved", missing: second.reason, assumed: [] };
+  }
+  return { reading: first, basis: "solved", missing: first.reason, assumed: [] };
 }
 
 /** The meter mode a gate is read in, or null when it is not a meter reading. */
@@ -102,7 +145,7 @@ function withNodes(circuit: Circuit, nodes: readonly NodeId[]): Circuit {
 }
 
 function none(gate: GuideGate, stepIndex: number, mode: MeterMode | null, note: string): GateRead {
-  return { gateId: gate.id, stepIndex, mode, reading: null, pass: null, simulated: true, note };
+  return { gateId: gate.id, stepIndex, mode, reading: null, pass: null, simulated: true, note, basis: "solved", missing: null, assumed: [] };
 }
 
 /**
@@ -115,31 +158,55 @@ export function readGate(ctx: LabContext, gate: GuideGate, fault: PlannerFault |
   if (mode === null || gate.expect === null) return none(gate, stepIndex, null, "This check is not a meter reading.");
   if (stepIndex < 0) return none(gate, stepIndex, mode, `Gate ${gate.id} is not a step of the guide.`);
 
-  let built: CircuitResult;
-  if (gate.phase === "part-alone") {
-    const entry = ctx.plan.parts.find((p) => p.ref === gate.ref);
-    if (entry === undefined) return none(gate, stepIndex, mode, `${gate.ref} is not in the plan.`);
-    built = partAloneCircuit(
-      { ref: entry.ref, part: entry.part, ...(entry.value !== undefined ? { value: entry.value } : {}), ...(entry.variant !== undefined ? { variant: entry.variant } : {}), legs: [] },
-      ctx.library,
-    );
-  } else {
-    built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, stepIndex, fault, { held: heldOf(gate, ctx) });
-  }
+  const build = (assume: "healthy" | undefined): CircuitResult => {
+    if (gate.phase === "part-alone") {
+      const entry = ctx.plan.parts.find((p) => p.ref === gate.ref);
+      if (entry === undefined) return { ok: false, reasons: [`${gate.ref} is not in the plan.`] };
+      return partAloneCircuit(
+        { ref: entry.ref, part: entry.part, ...(entry.value !== undefined ? { value: entry.value } : {}), ...(entry.variant !== undefined ? { variant: entry.variant } : {}), legs: [] },
+        ctx.library,
+        assume,
+      );
+    }
+    return circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, stepIndex, fault, { held: heldOf(gate, ctx), ...(assume !== undefined ? { assume } : {}) });
+  };
+  const built = build(undefined);
   if (!built.ok) return none(gate, stepIndex, mode, built.reasons.join(" "));
   const red = probeNode(built.circuit, ctx.profile, gate, "red");
   const black = probeNode(built.circuit, ctx.profile, gate, "black");
+  let assumedBuilt: CircuitResult | null = null;
+  if (ctx.assume === "healthy") {
+    assumedBuilt = build("healthy");
+    // A part-alone gate on a pair the card itself states a healthy reading for: that statement is end-to-end, so it is the reading.
+    const entry = gate.phase === "part-alone" ? ctx.plan.parts.find((p) => p.ref === gate.ref) : undefined;
+    if (entry !== undefined && red?.startsWith("part:") === true && black?.startsWith("part:") === true) {
+      const pin = (n: string) => n.slice(n.indexOf(".") + 1);
+      const pair = statedPairCircuit(
+        { ref: entry.ref, part: entry.part, ...(entry.value !== undefined ? { value: entry.value } : {}), ...(entry.variant !== undefined ? { variant: entry.variant } : {}), legs: [] },
+        ctx.library,
+        pin(red),
+        pin(black),
+      );
+      if (pair !== null) assumedBuilt = pair;
+    }
+  }
   // A strip no element touches is a real, isolated node; a part pin the part does not have is not.
-  const absentPin = [red, black].find((n) => n !== null && n.startsWith("part:") && !built.circuit.nodes.includes(n));
-  const reading: Reading =
+  const absentPin = [red, black].find((n) => n !== null && n.startsWith("part:") && !built.circuit.nodes.includes(n) && !(assumedBuilt?.ok === true && assumedBuilt.circuit.nodes.includes(n)));
+  const based: BasedReading =
     red === null || black === null
-      ? { kind: "unknown", reason: "A probe is not on anything in this build yet.", simulated: true }
+      ? { reading: { kind: "unknown", reason: "A probe is not on anything in this build yet.", simulated: true }, basis: "solved", missing: "A probe is not on anything in this build yet.", assumed: [] }
       : absentPin !== undefined
-        ? { kind: "unknown", reason: `The check puts a probe on ${absentPin?.slice(5)}, which is not a pin of that part as chosen in the plan.`, simulated: true }
-        : measure(withNodes(built.circuit, [red, black]), red, black, mode);
+        ? {
+            reading: { kind: "unknown", reason: `The check puts a probe on ${absentPin?.slice(5)}, which is not a pin of that part as chosen in the plan.`, simulated: true },
+            basis: "solved",
+            missing: `${absentPin?.slice(5)} is not a pin of that part as chosen in the plan.`,
+            assumed: [],
+          }
+        : measureBased(built.circuit, assumedBuilt?.ok === true ? assumedBuilt.circuit : null, red, black, mode);
+  const reading = based.reading;
   const pass = meetsReading(reading, gate.expect as GateExpect);
   const note = pass ? "" : reading.kind === "unknown" ? reading.reason : "The reading is outside what the check expects.";
-  return { gateId: gate.id, stepIndex, mode, reading, pass, simulated: true, note };
+  return { gateId: gate.id, stepIndex, mode, reading, pass, simulated: true, note, basis: based.basis, missing: based.missing, assumed: based.assumed };
 }
 
 /** Every gate of the guide read in step order. */

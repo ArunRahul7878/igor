@@ -102,3 +102,41 @@ for (const [stem, blocked] of [
     });
   });
 }
+
+// The same walk with the opt-in assumed-healthy basis: what it moves, and what still blocks "alive".
+for (const [stem, blocked, assumedIds] of [
+  ["blink-button", BLOCKED_BLINK, []],
+  ["plant-alarm", BLOCKED_PLANT.filter((id) => id !== "card:BZ1:not-shorted-module"), ["card:BZ1:not-shorted-module"]],
+] as const) {
+  describe(`L4 (model, assume healthy): judge path of ${stem}`, () => {
+    const base = rigNamed(stem).ctx;
+    const ctx = { ...base, assume: "healthy" as const };
+
+    it("finds the judge fault, reads it outside the gate's expectation, and is never alive with it in", () => {
+      const j = judgeFault(ctx);
+      expect(j.ok).toBe(true);
+      if (!j.ok) return;
+      const gate = ctx.guide.gates.find((g) => g.id === j.gateId)!;
+      const bad = readGate(ctx, gate, j.fault.fault);
+      expect(bad.pass).toBe(false);
+      expect(bad.reading?.kind).not.toBe("unknown");
+      expect(simulateRun(ctx, new Set(), j.fault.fault).alive).toBe(false);
+    });
+
+    it("after the fix only the gates with no stated healthy reading still block, and every assumed reading is flagged", () => {
+      const fixed = readAllGates(ctx, null);
+      expect(fixed.filter((g) => g.pass === false && g.reading?.kind !== "unknown")).toEqual([]);
+      expect(fixed.filter((g) => g.pass === false).map((g) => g.gateId)).toEqual(blocked);
+      const flagged = fixed.filter((g) => g.basis === "assumed-healthy");
+      expect(flagged.map((g) => g.gateId)).toEqual(assumedIds);
+      for (const g of flagged) {
+        expect(g.pass).toBe(true);
+        expect(g.missing).toMatch(/\S/);
+        expect(g.assumed.length).toBeGreaterThan(0);
+      }
+      // Never alive while a gate is blocked; and said so, naming the first.
+      expect(simulateRun(ctx, new Set()).alive).toBe(blocked.length === 0);
+      if (blocked.length > 0) expect(notAlive(ctx, null)).toContain(`Check ${blocked[0]} did not pass`);
+    });
+  });
+}

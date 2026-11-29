@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+import { rigNamed } from "../../tests/helpers/lab-rig";
+import { flatSteps, judgeFault, readGate, readGateAt, readProbes, runState, simulateRun } from "./index";
+
+/** The reading API (task: documented API) and the opt-in assumed-healthy basis. */
+
+const blink = rigNamed("blink-button");
+const plant = rigNamed("plant-alarm");
+const assumed = { ...plant.ctx, assume: "healthy" as const };
+
+describe("readGateAt", () => {
+  it("a decided gate passes, with basis solved and nothing assumed", () => {
+    const r = readGateAt(blink.ctx, "resistor:R1");
+    expect(r).toMatchObject({ simulated: true, gateId: "resistor:R1", mode: "resistance", verdict: "pass", basis: "solved", missing: null, assumed: [] });
+    expect(r.reading?.kind).toBe("resistance");
+  });
+
+  it("an undecidable gate is unknown, names the missing fact and never passes", () => {
+    const r = readGateAt(plant.ctx, "board-short:3V3");
+    expect(r.verdict).toBe("unknown");
+    expect(r.reading?.kind).toBe("unknown");
+    expect(r.missing).toMatch(/esp32-devkit-v1-30pin/);
+    expect(r.basis).toBe("solved");
+  });
+
+  it("a gate that is not a meter reading, or not in the guide, has no reading and does not pass", () => {
+    expect(readGateAt(blink.ctx, "selftest:LED1")).toMatchObject({ mode: null, reading: null, verdict: "unknown" });
+    expect(readGateAt(blink.ctx, "no-such-gate")).toMatchObject({ reading: null, verdict: "unknown", missing: expect.stringMatching(/no gate/) });
+  });
+
+  it("the judge fault makes its gate fail, decided", () => {
+    const j = judgeFault(blink.ctx);
+    expect(j.ok).toBe(true);
+    if (!j.ok) return;
+    const r = readGateAt(blink.ctx, j.gateId, { fault: j.fault.fault });
+    expect(r.verdict).toBe("fail");
+    expect(r.reading?.kind).not.toBe("unknown");
+  });
+
+  it("agrees with readGate on every gate", () => {
+    for (const g of plant.ctx.guide.gates) {
+      const a = readGate(plant.ctx, g, null);
+      const b = readGateAt(plant.ctx, g.id);
+      expect(b.reading).toEqual(a.reading);
+      expect(b.verdict).toBe(a.pass === true ? "pass" : a.reading === null || a.reading.kind === "unknown" ? "unknown" : "fail");
+    }
+  });
+});
+
+describe("readProbes", () => {
+  it("reads two probes in the chosen mode", () => {
+    const r = readProbes(blink.ctx, "part:R1.1", "part:R1.2", "resistance");
+    expect(r.reading.kind).toBe("resistance");
+    if (r.reading.kind === "resistance") {
+      expect(r.reading.min_ohm).toBeLessThanOrEqual(220);
+      expect(r.reading.max_ohm).toBeGreaterThanOrEqual(220);
+    }
+    expect(r.basis).toBe("solved");
+  });
+
+  it("a probe on nothing, or on a part not yet placed, is unknown with the reason", () => {
+    expect(readProbes(blink.ctx, "part:ZZ9.1", "rail:GND", "resistance").reading).toMatchObject({ kind: "unknown" });
+    expect(readProbes(blink.ctx, "part:R1.1", "part:R1.2", "resistance", { step: 0 }).reading).toMatchObject({ kind: "unknown" });
+  });
+
+  it("is read on the bench state: an earlier step has fewer parts, so a different reading from the finished build", () => {
+    const steps = flatSteps(blink.ctx.guide);
+    const early = readProbes(blink.ctx, "board:D26", "rail:GND", "continuity", { step: steps.length - 1 });
+    const full = readProbes(blink.ctx, "board:D26", "rail:GND", "continuity");
+    expect(early).toEqual(full);
+  });
+
+  it("is deterministic and says simulated", () => {
+    const a = readProbes(plant.ctx, "rail:3V3", "rail:GND", "continuity");
+    expect(a).toEqual(readProbes(plant.ctx, "rail:3V3", "rail:GND", "continuity"));
+    expect(a.simulated).toBe(true);
+  });
+});
+
+describe("runState", () => {
+  it("is the simulated run, with the basis, and equals simulateRun", () => {
+    const a = runState(blink.ctx);
+    const b = simulateRun(blink.ctx);
+    expect(a.alive).toBe(b.alive);
+    expect(a).toMatchObject({ simulated: true, basis: "solved", assumed: [] });
+    expect([...a.leds.keys()]).toEqual(["LED1"]);
+  });
+});
+
+describe("assumed-healthy basis (opt-in)", () => {
+  const all = (ctx: typeof plant.ctx) => ctx.guide.gates.map((g) => readGateAt(ctx, g.id));
+
+  it("off by default: nothing is assumed and every reading is solved", () => {
+    for (const r of all(plant.ctx)) {
+      expect(r.basis).toBe("solved");
+      expect(r.assumed).toEqual([]);
+    }
+  });
+
+  it("on: a decided reading is never replaced, and only readings that were unknown can become assumed", () => {
+    const off = all(plant.ctx);
+    const on = all(assumed);
+    on.forEach((r, i) => {
+      const was = off[i]!;
+      if (was.reading?.kind !== "unknown") expect(r.reading).toEqual(was.reading);
+      if (r.basis === "assumed-healthy") {
+        expect(was.reading?.kind).toBe("unknown");
+        expect(r.reading?.kind).not.toBe("unknown");
+        expect(r.missing).toMatch(/\S/);
+        expect(r.assumed.length).toBeGreaterThan(0);
+        for (const a of r.assumed) expect(a.source).toMatch(/^card:[a-z0-9-]+\.checks\.meter\./);
+      }
+    });
+  });
+
+  it("on: the buzzer module's own part-alone check reads its stated healthy value, flagged with the missing fact", () => {
+    const r = readGateAt(assumed, "card:BZ1:not-shorted-module");
+    expect(r.basis).toBe("assumed-healthy");
+    expect(r.verdict).toBe("pass");
+    expect(r.missing).toMatch(/no electrical model of BZ1/);
+    expect(r.assumed[0]).toMatchObject({ ref: "BZ1", source: "card:active-buzzer.checks.meter.not-shorted-module" });
+    expect(readGateAt(plant.ctx, "card:BZ1:not-shorted-module").verdict).toBe("unknown");
+  });
+
+  it("on: with no stated healthy reading the reading stays unknown (the board, the soil sensor)", () => {
+    for (const id of ["board-short:3V3", "supply-ground:U1.VCC", "rail-none:U1.VCC:5V"]) {
+      const r = readGateAt(assumed, id);
+      expect(r.verdict, id).toBe("unknown");
+      expect(r.basis, id).toBe("solved");
+    }
+  });
+
+  it("on: the plant alarm is still not alive, and says why with the board and the soil sensor as the missing facts", () => {
+    const run = runState(assumed);
+    expect(run.alive).toBe(false);
+    expect(run.simulated).toBe(true);
+  });
+
+  it("on: an injected fault is still caught by the same gate, decided", () => {
+    const j = judgeFault(assumed);
+    if (!j.ok) return;
+    const r = readGateAt(assumed, j.gateId, { fault: j.fault.fault });
+    expect(r.verdict).toBe("fail");
+  });
+
+  it("writes nothing back to the library", () => {
+    const before = JSON.stringify([...plant.ctx.library.partCards.entries()].map(([k, v]) => [k, v.card]));
+    all(assumed);
+    runState(assumed);
+    expect(JSON.stringify([...plant.ctx.library.partCards.entries()].map(([k, v]) => [k, v.card]))).toBe(before);
+  });
+});

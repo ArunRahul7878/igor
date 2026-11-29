@@ -28,6 +28,11 @@ import { fcParams } from "./helpers/fc-config";
 
 const context = realContext();
 
+/** Example builds, default basis: damaging faults, caught by a decided wrong reading, caught only as unknown. */
+const PINNED_DEFAULT = { damaging: 389, decided: 313, onlyUnknown: 76 };
+/** The same with `assume: "healthy"`. */
+const PINNED_ASSUMED = { damaging: 389, decided: 313, onlyUnknown: 76 };
+
 function partition(c: Circuit): string {
   const parent = new Map<string, string>();
   const find = (x: string): string => {
@@ -108,36 +113,53 @@ function checkHarmless(ctx: LabContext, f: Fault): string | null {
 }
 
 describe("P6 (lab half): every damaging fault makes an unpowered gate fail before power", () => {
-  it("holds for every damaging fault of every example build; harmless faults fail no clean gate", () => {
+  const examples = (assume: boolean) => {
     let damaging = 0;
     let decided = 0;
     const uncaught: string[] = [];
     const onlyUnknown: string[] = [];
     const harmless: string[] = [];
     for (const rig of exampleRigs()) {
-      for (const f of plannerFaults(rig.ctx.guide, rig.ctx.plan, rig.ctx.library)!) {
+      const ctx: LabContext = assume ? { ...rig.ctx, assume: "healthy" } : rig.ctx;
+      for (const f of plannerFaults(ctx.guide, ctx.plan, ctx.library)!) {
         if (f.damaging !== null) {
           damaging++;
-          const o = catchFault(rig.ctx, f);
+          const o = catchFault(ctx, f);
           if (!o.caught) uncaught.push(`${rig.stem}: ${f.id}`);
           else if (o.decided) decided++;
           else onlyUnknown.push(`${rig.stem}: ${f.id} (${o.gate})`);
         }
-        const h = checkHarmless(rig.ctx, f);
+        const h = checkHarmless(ctx, f);
         if (h !== null) harmless.push(`${rig.stem}: ${h}`);
       }
     }
-    expect(uncaught).toEqual([]);
-    expect(harmless).toEqual([]);
-    expect(damaging).toBeGreaterThan(50);
-    expect(decided).toBeGreaterThan(damaging / 2);
+    return { damaging, decided, uncaught, onlyUnknown, harmless };
+  };
+
+  it("holds for every damaging fault of every example build; harmless faults fail no clean gate", () => {
+    const r = examples(false);
+    expect(r.uncaught).toEqual([]);
+    expect(r.harmless).toEqual([]);
+    expect(r.damaging).toBeGreaterThan(50);
+    expect(r.decided).toBeGreaterThan(r.damaging / 2);
     // Faults caught only as `unknown` (the lab cannot decide the reading): listed, never silent.
-    expect(onlyUnknown.length).toBeLessThan(damaging);
+    expect(r.onlyUnknown.length).toBeLessThan(r.damaging);
+    expect({ damaging: r.damaging, decided: r.decided, onlyUnknown: r.onlyUnknown.length }).toEqual(PINNED_DEFAULT);
+  }, 60000);
+
+  it("with the assumed-healthy basis: nothing uncaught, no harmless fault fails a clean gate, decided never shrinks", () => {
+    const off = examples(false);
+    const on = examples(true);
+    expect(on.uncaught).toEqual([]);
+    expect(on.harmless).toEqual([]);
+    expect(on.damaging).toBe(off.damaging);
+    expect(on.decided).toBeGreaterThanOrEqual(off.decided);
+    expect({ damaging: on.damaging, decided: on.decided, onlyUnknown: on.onlyUnknown.length }).toEqual(PINNED_ASSUMED);
   }, 60000);
 
   const runOn = () =>
     fc.assert(
-      fc.property(arbRulePlan(context.library), fc.nat(), (generated, pick) => {
+      fc.property(arbRulePlan(context.library, 1), fc.nat(), (generated, pick) => {
         let plan = generated;
         if (!checkPlan(plan, context).buildable) {
           const accepted = acceptFixes(plan, context);

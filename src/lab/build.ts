@@ -59,6 +59,8 @@ export interface CircuitAtOptions {
   readonly powered?: boolean;
   /** Output pins the firmware drives (printed label to level), only while powered. */
   readonly drive?: ReadonlyMap<string, "high" | "low">;
+  /** Opt-in assumed-healthy basis, see `BenchCircuitOptions.assume`. Default: none. */
+  readonly assume?: "healthy";
 }
 
 /** The bench (what sits in which hole) after the steps up to and including `stepIndex`. */
@@ -128,7 +130,7 @@ export function circuitAt(
   const b = benchAt(guide, plan, profile, stepIndex);
   if (!b.ok) return b;
   const powered = options.powered ?? poweredAt(flatSteps(guide), stepIndex);
-  const base = circuitFromBench(b.bench, library, profile, { held: options.held, powered, drive: options.drive });
+  const base = circuitFromBench(b.bench, library, profile, { held: options.held, powered, drive: options.drive, assume: options.assume });
   if (!base.ok || fault === null) return base;
   return { ok: true, circuit: applyPlannerFault(base.circuit, fault) };
 }
