@@ -69,4 +69,11 @@
   - `src/connect/igor-prompt-text.ts` (added `- Use only the parts I name and add nothing else.` under `WIRING RULES`)
   - `docs/igor-prompt.md` (regenerated via `npm run generate:prompt`, verified deterministic and `<= 1300` words by `src/connect/igor-prompt.test.ts`)
 - **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in changed files), `test:fast -- --maxWorkers=4` (179/179 files, 1643/1643 tests), and `build` (39/39 static pages) all green.
-- **All 6 phases complete.** Commits remain local on branch `sheets` per Arun's override (ready to push on approval).
+- **All 6 phases complete.** Commits remain local on branch `sheets` per Arun's override (ready to push on approval):
+  - Phase 1 (Model): `4b44bcc`
+  - Phase 2 (Layout): `35b937f`
+  - Phase 3 (Pages): `85edafd`
+  - Phase 4 (Front doors): `bc4cd67`
+  - Phase 5 (For your coding AI): `8df8cdd`
+  - Phase 6 (Prompt line): `4b3a9af`
+  - Plus final `docs/kiro-log.md` entry.
