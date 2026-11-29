@@ -804,10 +804,8 @@ class LoadChecker {
       const [a, b] = cap.nets;
       const across = (a === sNet && b === gNet) || (a === gNet && b === sNet);
       if (!across || cap.value === null) continue;
-      const tol =
-        cap.card.interface.type === "passive" ? (cap.card.interface.tolerance_pct ?? 0) : 0;
-      const worst = (cap.value * (1 - tol / PCT) * MILLI * MILLI);
-      microfarad += roundMinDown(worst, REPORT_DECIMALS);
+      // The card's recommendation is nominal, so the plan's nominal value is compared with it.
+      microfarad += roundMinDown(cap.value * MILLI * MILLI, REPORT_DECIMALS);
     }
     if (microfarad >= surge.bulk_cap_uf_min) return;
     const fix = this.capFix(part, pins, sNet, Math.max(FIX_DEFAULTS.servo_cap_uf, surge.bulk_cap_uf_min));
@@ -828,20 +826,29 @@ class LoadChecker {
     microfarad: number,
   ): Fix | null {
     const card = this.cardOfKind("capacitor");
+    if (card === null) return null;
+    // The smallest real variant of the capacitor card whose nominal value meets the recommendation.
+    let chosen: { id: string; value: string; uf: number } | null = null;
+    for (const v of card.variants ?? []) {
+      const nominal = (v.interface as { nominal_value?: unknown } | undefined)?.nominal_value;
+      const text = typeof nominal === "string" ? nominal : null;
+      const parsed = text === null ? null : parseValue(text);
+      if (text === null || parsed === null || !parsed.ok || parsed.value.unit !== "farad") continue;
+      const uf = parsed.value.value * MILLI * MILLI;
+      if (uf < microfarad) continue;
+      if (chosen === null || uf < chosen.uf) chosen = { id: v.id, value: text, uf };
+    }
+    if (chosen === null) return null;
     const ref = this.freshRef("C");
-    if (card === null || ref === null) return null;
+    if (ref === null) return null;
     const plus = card.pins.find((p) => p.role === "anode") ?? card.pins[0];
     const minus = card.pins.find((p) => p.role === "cathode") ?? card.pins[1];
-    // The check counts a capacitor at its lowest value, so size the offered one up by its tolerance.
-    const tol = card.interface.type === "passive" ? (card.interface.tolerance_pct ?? 0) : 0;
-    if (tol >= PCT) return null;
-    const sized = Math.ceil(microfarad / (1 - tol / PCT) / FIX_ROUND_OHM) * FIX_ROUND_OHM;
-    const value = formatValue({ value: sized / MILLI / MILLI, unit: "farad" });
+    const value = chosen.value;
     return {
       id: `bulk-cap:${part.ref}`,
       summary: `Add a ${value} capacitor ${ref} across ${part.ref}'s supply and ground, stripe side to ground.`,
       ops: [
-        { op: "add-part", part: { ref, part: card.id, value, name: "Bulk capacitor" } },
+        { op: "add-part", part: { ref, part: card.id, variant: chosen.id, value, name: "Bulk capacitor" } },
         { op: "add-connection", from: `${ref}.${plus.id}`, to: `${part.ref}.${pins.supply.id}` },
         { op: "add-connection", from: `${ref}.${minus.id}`, to: `${part.ref}.${pins.ground.id}` },
       ],

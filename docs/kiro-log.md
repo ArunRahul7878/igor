@@ -300,3 +300,11 @@ Fixed by a Claude Sonnet agent (not Kiro), in code built by Kiro (`src/rules/rul
 - Gap: a potentiometer (a passive card) with its high end on VIN and its wiper on an ADC pin raised nothing, because `rules/analog.ts` only read analog-interface cards.
 - Change: for a passive card, a pin with role `analog-out` is treated as a divider tap. The worst case is the highest rail on the card's terminal pins (maximum from the board profile); the limit is the same one the analog rule already uses (the 3V3 rail maximum). `ANALOG_OVER_RANGE` is raised, and the fix moves the high end to 3V3.
 - Tests: `src/rules/analog-passive-divider.test.ts`; `servo-pot-vin.igor.json` in the contract test (not in the page's example list).
+
+## 2026-11-29 - post-spec fix by a Claude Sonnet agent, to be reviewed by Kiro: bulk capacitor compared nominal to nominal
+
+- Gap: a plan with a 470uF capacitor still raised `BULK_CAP_MISSING` because the check counted the part at 80 % of its mark (tolerance), and the fix offered a computed 590uF.
+- Change: `rules/loads.ts` compares the plan's nominal value with the card's `bulk_cap_uf_min`. The fix is a real variant of the capacitor card: the smallest whose nominal value meets the recommendation (new optional, additive `interface.nominal_value`, overridden per variant), added with its `variant` id. When no variant is large enough, no fix is offered.
+- Not done: voltage rating. The card schema has no rated-voltage field, so there is nothing for the rule to check against the rail maximum; it stays a hand check on `capacitor-electrolytic`. Needs a schema field first.
+- Tests: `loads-budget.test.ts` 8.7 cases rewritten for the new meaning (the old ones asserted the 80 % rule and the computed value), contract test for `servo-pot`.
+- Still open, not touched: a reversed electrolytic capacitor raises nothing at plan level; the GY-521 `min_v` of 3.3 V gives `SUPPLY_MARGINAL` on 3V3.

@@ -93,10 +93,11 @@ describe("starter plans: real checkPlan findings", () => {
       "warning:SURGE_ABOVE_BUDGET:M1",
     ]);
     const cap = r.problems.find((p) => p.code === "BULK_CAP_MISSING");
-    // The fix is a capacitor part with the plan's polarised pins, sized above 470 uF
-    // because the card's 20 % tolerance is counted at its lowest value.
+    // The fix is a real variant of the capacitor card: the smallest whose nominal value meets 470 uF.
     const ops = cap?.fix?.ops ?? [];
-    expect(ops.some((o) => o.op === "add-part" && o.part.part === "capacitor-electrolytic")).toBe(true);
+    expect(ops.find((o) => o.op === "add-part")).toMatchObject({
+      part: { part: "capacitor-electrolytic", variant: "470uf-25v", value: "470uF" },
+    });
     expect(r.buildable).toBe(false);
   });
 
@@ -129,5 +130,18 @@ describe("starter plans: real checkPlan findings", () => {
     // The card names AD0 as the select pin, so the fix is a wire, not a parameter.
     expect(clash?.fix?.ops).toEqual([{ op: "add-connection", from: "U2.AD0", to: "board.3V3" }]);
     expect(r.buildable).toBe(false);
+  });
+});
+
+describe("nominal bulk capacitor", () => {
+  it("a 470uF capacitor across the servo satisfies the 470 uF recommendation", () => {
+    const plan = load("servo-pot.igor.json") as {
+      parts: unknown[];
+      connections: unknown[];
+    };
+    plan.parts.push({ ref: "C1", part: "capacitor-electrolytic", variant: "470uf-25v", value: "470uF" });
+    plan.connections.push({ from: "C1.+", to: "M1.VCC" }, { from: "C1.-", to: "M1.GND" });
+    const r = checkPlan(plan, { library, validator });
+    expect(r.problems.map((p) => p.code)).not.toContain("BULK_CAP_MISSING");
   });
 });

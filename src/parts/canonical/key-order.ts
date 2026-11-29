@@ -181,7 +181,7 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
       },
       {
         object: {
-          keys: ["type", "passive_kind", "value_required", "tolerance_pct", "power_rating_w", "bridge_ohm", "rated_output_mv_per_v", "note"],
+          keys: ["type", "passive_kind", "value_required", "nominal_value", "tolerance_pct", "power_rating_w", "bridge_ohm", "rated_output_mv_per_v", "note"],
           tags: { type: "passive" },
           props: {
             bridge_ohm: { object: { keys: ["min", "max"] } },

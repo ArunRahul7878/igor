@@ -95,12 +95,23 @@ const diode = (): Record<string, unknown> =>
     value_required: false,
   });
 
-/** Electrolytic capacitor, 20 % tolerance: counted at 80 % of its marked value. */
-const capacitor = (): Record<string, unknown> =>
-  passive("cap-test", "capacitor", [pin("P", "anode", "passive"), pin("N", "cathode", "passive")], {
+/** Electrolytic capacitor with three real variants (100, 470 and 1000 uF). A mark is compared as nominal. */
+const capacitor = (): Record<string, unknown> => {
+  const c = passive("cap-test", "capacitor", [pin("P", "anode", "passive"), pin("N", "cathode", "passive")], {
     value_required: true,
     tolerance_pct: 20,
   });
+  const v = (id: string, nominal: string, isDefault = false): Record<string, unknown> => ({
+    id,
+    name: id,
+    how_to_tell: "marked",
+    ...(isDefault ? { default: true } : {}),
+    pin_order: ["P", "N"],
+    interface: { nominal_value: nominal },
+  });
+  c.variants = [v("uf-470", "470uF", true), v("uf-1000", "1000uF"), v("uf-100", "100uF")];
+  return c;
+};
 
 /** NPN switch: base (digital-in), then collector and emitter as terminals. */
 function transistor(): Record<string, unknown> {
@@ -361,31 +372,37 @@ describe("Requirements 8.7 and 8.8: surge capacitor and budget", () => {
       ],
     );
 
-  it("8.7 passes with 1000uF, fails with 330uF and with none", () => {
-    // The SG90 card needs at least 470 uF. The capacitor card has 20 % tolerance, so a
-    // part counts at 80 % of its mark: 1000 x 0.8 = 800 uF (enough), 330 x 0.8 = 264 uF (not).
+  it("8.7 passes with 470uF and 1000uF (nominal), fails with 330uF and with none", () => {
+    // The SG90 card recommends 470 uF. The recommendation is nominal, so a 470 uF part meets it.
     const lib = withCards(capacitor());
     expect(find(run(servo("1000uF"), lib), "BULK_CAP_MISSING")).toHaveLength(0);
+    expect(find(run(servo("470uF"), lib), "BULK_CAP_MISSING")).toHaveLength(0);
     const small = find(run(servo("330uF"), lib), "BULK_CAP_MISSING");
     expect(small).toHaveLength(1);
-    expect(small[0].reason).toContain("264");
+    expect(small[0].reason).toContain("330");
     expect(find(run(servo(null), lib), "BULK_CAP_MISSING")).toHaveLength(1);
   });
 
-  it("8.7 offers a capacitor that passes at its lowest value", () => {
-    // 470 / 0.8 = 587.5 uF, rounded up to 590 uF; 590 x 0.8 = 472 uF, at least 470.
+  it("8.7 offers the smallest real variant that meets the recommendation, never a computed value", () => {
     const found = find(run(servo(null), withCards(capacitor())), "BULK_CAP_MISSING");
     expect(found).toHaveLength(1);
     const added = addedParts(found[0]);
-    expect(added).toEqual([expect.objectContaining({ part: "cap-test" })]);
-    const parsed = parseValue(String(added[0].value));
-    expect(parsed.ok && parsed.value.value * 0.8 * 1e6 >= 470).toBe(true);
+    expect(added).toEqual([expect.objectContaining({ part: "cap-test", variant: "uf-470", value: "470uF" })]);
     expect(ops(found[0])).toEqual(
       expect.arrayContaining([
         { op: "add-connection", from: "C1.P", to: "U1.VCC" },
         { op: "add-connection", from: "C1.N", to: "U1.GND" },
       ]),
     );
+  });
+
+  it("8.7 with no variant large enough, no fix is offered", () => {
+    const c = capacitor();
+    c.variants = (c.variants as Array<Record<string, unknown>>).filter((v) => v.id === "uf-100");
+    (c.variants as Array<Record<string, unknown>>)[0].default = true;
+    const found = find(run(servo(null), withCards(c)), "BULK_CAP_MISSING");
+    expect(found).toHaveLength(1);
+    expect(found[0].fix).toBeNull();
   });
 
   it("8.8 warns when the surge is above the rail budget, and not when below", () => {

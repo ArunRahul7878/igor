@@ -154,6 +154,10 @@ passive_kind: ("bridge" | "resistor" | "capacitor" | "diode" | "potentiometer")
  * True when a plan entry must carry a value (e.g. 220R).
  */
 value_required?: boolean
+/**
+ * Value of the part this variant stands for, in plan form (e.g. 470uF). Lets a fix offer a real variant. A variant overrides it in its interface block.
+ */
+nominal_value?: string
 tolerance_pct?: number
 power_rating_w?: number
 bridge_ohm?: {

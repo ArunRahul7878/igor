@@ -61,7 +61,10 @@
       "pin_order": [
         "+",
         "-"
-      ]
+      ],
+      "interface": {
+        "nominal_value": "470uF"
+      }
     },
     {
       "id": "100uf-25v",
@@ -71,6 +74,9 @@
         "+",
         "-"
       ],
+      "interface": {
+        "nominal_value": "100uF"
+      },
       "notes": "The servo card asks for 470 µF, so a 100 µF part does not satisfy the bulk-capacitor rule for it."
     }
   ],
@@ -125,8 +131,9 @@
     "type": "passive",
     "passive_kind": "capacitor",
     "value_required": true,
+    "nominal_value": "470uF",
     "tolerance_pct": 20,
-    "note": "Tolerance is plus or minus 20 % (Panasonic FR-A series at 120 Hz, 20 C), so a marked 470 µF part can be as low as 376 µF. Polarised: the stripe leg is minus and goes to GND. The rated voltage printed on the sleeve must be at least 10 V on a 5 V rail; 25 V parts are the usual choice. No rated-voltage field exists in the card schema, so it is a hand check."
+    "note": "Tolerance is plus or minus 20 % (Panasonic FR-A series at 120 Hz, 20 C), a marked 470 µF part can read as low as 376 µF, but IGOR compares the marked (nominal) value with the card's recommendation. Polarised: the stripe leg is minus and goes to GND. The rated voltage printed on the sleeve must be at least 10 V on a 5 V rail; 25 V parts are the usual choice. No rated-voltage field exists in the card schema, so it is a hand check."
   },
   "runtime": {
     "driver": "none",

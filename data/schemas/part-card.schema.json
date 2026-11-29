@@ -526,6 +526,7 @@
             "type": { "const": "passive" },
             "passive_kind": { "enum": ["bridge", "resistor", "capacitor", "diode", "potentiometer"] },
             "value_required": { "description": "True when a plan entry must carry a value (e.g. 220R).", "type": "boolean" },
+            "nominal_value": { "description": "Value of the part this variant stands for, in plan form (e.g. 470uF). Lets a fix offer a real variant. A variant overrides it in its interface block.", "type": "string" },
             "tolerance_pct": { "type": "number" },
             "power_rating_w": { "type": "number" },
             "bridge_ohm": {
