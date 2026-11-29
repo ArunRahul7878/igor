@@ -791,7 +791,7 @@ function nextLabel(screens: readonly Screen[], index: number): string {
   return "Next";
 }
 
-function HoleList({ holes }: { holes: string[] }) {
+function HoleList({ holes, wire }: { holes: string[]; wire: boolean }) {
   if (holes.length === 0) return null;
   return (
     <ul className="mt-4 space-y-1.5">
@@ -799,7 +799,7 @@ function HoleList({ holes }: { holes: string[] }) {
         <li key={h} className="flex items-baseline gap-3 text-[15px] text-[#c9c5b9]">
           <span className="w-12 shrink-0 rounded bg-[#f2b33d] px-1.5 py-0.5 text-center font-bold text-[#1a1405]"
             style={{ fontFamily: "var(--font-plex-mono), ui-monospace, monospace" }}>
-            {holes.length === 2 ? (i === 0 ? "from" : "to") : i + 1}
+            {wire ? (i === 0 ? "from" : "to") : i + 1}
           </span>
           <span>{capitalise(holeWords(h))}</span>
         </li>
@@ -876,7 +876,7 @@ function StepPanel({ step, alive, answers, onAnswer, labelsDiffer, onLabelsDiffe
           )}
         </div>
       )}
-      {showHoles && <HoleList holes={step.callouts} />}
+      {showHoles && <HoleList holes={step.callouts} wire={step.action.kind === "wire"} />}
       {isAlive && alive !== undefined && (
         <>
           <button
