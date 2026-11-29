@@ -191,10 +191,18 @@ export function runOf(
   stepIndex?: number,
   /** Output pin levels to use instead of the ones the plan's behaviour gives (tests, and what-if). */
   drive?: ReadonlyMap<string, "high" | "low">,
-): Omit<RunState, "alive" | "basis" | "assumed"> {
+): Omit<RunState, "alive"> {
   const last = stepIndex ?? flatSteps(ctx.guide).length - 1;
-  const base = { simulated: true as const, leds: new Map(), buzzers: new Map(), soil: new Map() };
   const built = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, last, fault, { held, powered: true, drive: drive ?? driveFor(ctx, held), ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
+  const assumed: readonly AssumedFact[] = ctx.assume === "healthy" && built.ok ? (built.circuit.assumed ?? []) : [];
+  const base = {
+    simulated: true as const,
+    leds: new Map(),
+    buzzers: new Map(),
+    soil: new Map(),
+    basis: assumed.length > 0 ? ("assumed-healthy" as const) : ("solved" as const),
+    assumed,
+  };
   if (!built.ok) return { ...base, solved: false, reason: built.reasons.join(" ") };
   const s = solved(built.circuit);
   if (!s.ok) return { ...base, solved: false, reason: s.reason };
@@ -221,10 +229,10 @@ export function runOf(
       soil.set(p.ref, { aout_v: (iface.out_min_v + iface.out_max_v) / 2 });
     }
   }
-  return { simulated: true, solved: true, reason: "", leds, buzzers, soil };
+  return { ...base, simulated: true, solved: true, reason: "", leds, buzzers, soil };
 }
 
-function activeOf(run: Omit<RunState, "alive" | "basis" | "assumed">, ref: string): boolean | null {
+function activeOf(run: Omit<RunState, "alive">, ref: string): boolean | null {
   const led = run.leds.get(ref);
   if (led !== undefined) return led.lit;
   const bz = run.buzzers.get(ref);
@@ -258,7 +266,5 @@ export function notAlive(ctx: LabContext, fault: PlannerFault | null): string | 
 /** The run with `held` buttons down, with every value simulated and `alive` derived. */
 export function simulateRun(ctx: LabContext, held: ReadonlySet<string> = new Set(), fault: PlannerFault | null = null): RunState {
   const run = runOf(ctx, held, fault);
-  const last = circuitAt(ctx.guide, ctx.plan, ctx.library, ctx.profile, flatSteps(ctx.guide).length - 1, fault, { held, powered: true, ...(ctx.assume !== undefined ? { assume: ctx.assume } : {}) });
-  const assumed = ctx.assume === "healthy" && last.ok ? (last.circuit.assumed ?? []) : [];
-  return { ...run, alive: notAlive(ctx, fault) === null, basis: assumed.length > 0 ? "assumed-healthy" : "solved", assumed };
+  return { ...run, alive: notAlive(ctx, fault) === null };
 }
