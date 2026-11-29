@@ -4,6 +4,7 @@
   "kind": "component",
   "identity": {
     "name": "LED, 5 mm (or 3 mm) through-hole",
+    "short_name": "LED",
     "category": "indicator",
     "summary": "Single-colour indicator LED. Always needs a series resistor. Long leg is +.",
     "aliases": [

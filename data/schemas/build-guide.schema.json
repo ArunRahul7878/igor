@@ -326,6 +326,13 @@
           "items": {
             "$ref": "#/$defs/placementHole"
           }
+        },
+        "covers": {
+          "description": "Holes the part's body sits over, from the card's footprint covers (optional, additive: guide-quality work). No pin or wire end of anything else goes in them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/mainHole"
+          }
         }
       }
     },

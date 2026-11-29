@@ -4,6 +4,7 @@
   "kind": "passive",
   "identity": {
     "name": "Load cell, 4-wire",
+    "short_name": "load cell",
     "category": "sensor",
     "summary": "Strain-gauge bridge with four wires. Connects to a bridge amplifier such as the HX711, never straight to the board.",
     "aliases": [

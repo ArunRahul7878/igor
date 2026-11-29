@@ -212,9 +212,10 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
   },
   "part-card/footprint": {
     object: {
-      keys: ["origin", "anchor_pin", "pins"],
+      keys: ["origin", "anchor_pin", "pins", "covers"],
       props: {
         pins: { array: { object: { keys: ["pin_id", "d_column", "d_half"] } } },
+        covers: { array: { object: { keys: ["d_column_min", "d_column_max", "rows_same", "rows_other"] } } },
       },
     },
   },
@@ -232,9 +233,10 @@ export const SHAPE_DEFS: Readonly<Record<string, Shape>> = {
   },
   "build-guide/placement": {
     object: {
-      keys: ["ref", "kind", "breadboard", "rotation", "holes"],
+      keys: ["ref", "kind", "breadboard", "rotation", "holes", "covers"],
       props: {
         holes: { array: { object: { keys: ["pin_id", "hole", "net"], props: { hole: { ref: "build-guide/hole" } } } } },
+        covers: { array: { ref: "build-guide/mainHole" } },
       },
     },
   },
@@ -338,7 +340,7 @@ export const ROOT_SHAPES: Readonly<Record<DocKind, Shape>> = {
       props: {
         identity: {
           object: {
-            keys: ["name", "category", "summary", "aliases", "markings", "lookalikes", "image"],
+            keys: ["name", "short_name", "category", "summary", "aliases", "markings", "lookalikes", "image"],
             props: {
               markings: { array: { object: { keys: ["text", "where", "note"] } } },
               lookalikes: { array: { object: { keys: ["name", "how_to_tell", "part"] } } },

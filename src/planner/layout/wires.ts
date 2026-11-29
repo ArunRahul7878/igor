@@ -6,7 +6,10 @@
  * of the breadboard that holds the part, and each rail in use gets one
  * Feeder_Wire from its header pin's Strip. Holes are picked deterministically:
  * terminal holes by ascending row letter, rail holes nearest the other end's
- * column (lower column on a tie).
+ * column (lower column on a tie). No wire end goes in a hole under a part's body
+ * (the placement's `covers`), and of the free holes the pair whose straight line
+ * passes over the fewest part bodies wins, the order above breaking ties
+ * (guide-quality work: a wire over a body hides the part and is hard to push in).
  *
  * Wire ids: feeders first (stage S0), then by the Module of the later-placed
  * part, then by the connection's endpoint text (never its array position,
@@ -80,6 +83,7 @@ export function buildWires(
   const holeOfPin = new Map<string, Hole[]>();
   const boardOfRef = new Map<string, BreadboardId>();
   for (const p of layout.placements) {
+    for (const h of p.covers ?? []) occupied.add(holeId(h));
     for (const h of p.holes) {
       occupied.add(holeId(h.hole));
       const key = p.ref === null ? `board.${h.pin_id}` : `${p.ref}.${h.pin_id}`;
@@ -154,17 +158,19 @@ export function buildWires(
 
   drafts.sort((a, b) => a.stageIndex - b.stageIndex || compareText(a.sortKey, b.sortKey));
 
-  const firstFree = (strips: readonly string[], nearColumn: number | null): Hole | null => {
+  /** Free holes of the strips, in preference order: terminal holes by row letter, rail holes nearest `nearColumn`. */
+  const freeHoles = (strips: readonly string[], nearColumn: number | null): Hole[] => {
+    const out: Hole[] = [];
     for (const strip of strips) {
       const holes = holesOfStrip(grid, strip).filter((h) => !occupied.has(holeId(h)));
-      if (holes.length === 0) continue;
-      if (nearColumn !== null && isRailHole(holes[0])) {
+      if (nearColumn !== null && holes.length > 0 && isRailHole(holes[0])) {
         holes.sort((x, y) => Math.abs(columnOf(x) - nearColumn) - Math.abs(columnOf(y) - nearColumn) || columnOf(x) - columnOf(y));
       }
-      return holes[0];
+      out.push(...holes);
     }
-    return null;
+    return out;
   };
+  const bodies = bodyBoxes(layout.placements);
   const noFree = (strips: readonly string[]): { blocker: PlannerProblem } => ({
     blocker: plannerBlocker("LAYOUT_NO_FREE_HOLE", LAYOUT_RULE, {
       message: `There is no free hole left in strip ${strips.join(" or ")} for another wire.`,
@@ -180,11 +186,21 @@ export function buildWires(
     const railFirst = d.from.length > 0 && d.from.every(isRailStrip);
     const first = railFirst ? d.to : d.from;
     const second = railFirst ? d.from : d.to;
-    const a = firstFree(first, null);
-    if (a === null) return noFree(first);
+    const firsts = freeHoles(first, null);
+    if (firsts.length === 0) return noFree(first);
+    let best: { a: Hole; b: Hole; cost: number } | null = null;
+    for (const a of firsts) {
+      const seconds = freeHoles(second, columnOf(a));
+      for (const b of seconds) {
+        const cost = crossings(a, b, bodies);
+        if (best === null || cost < best.cost) best = { a, b, cost };
+        if (cost === 0) break;
+      }
+      if (best !== null && best.cost === 0) break;
+    }
+    if (best === null) return noFree(second);
+    const { a, b } = best;
     occupied.add(holeId(a));
-    const b = firstFree(second, columnOf(a));
-    if (b === null) return noFree(second);
     occupied.add(holeId(b));
     const [from, to] = railFirst ? [b, a] : [a, b];
     wires.push({
@@ -199,6 +215,78 @@ export function buildWires(
     });
   }
   return { wires };
+}
+
+// ---------------------------------------------------------------------------
+// Bodies a wire should not pass over
+// ---------------------------------------------------------------------------
+
+/**
+ * Position across a breadboard in hole pitches from its left edge (outer left
+ * rail 2 ... row a 5 ... e 9, the gap, f 12 ... j 16 ... outer right rail 19).
+ * Only the order and rough spacing matter: it decides whether a straight wire
+ * passes over a body. Structural, not electrical.
+ */
+const ACROSS: Readonly<Record<string, number>> = {
+  a: 5, b: 6, c: 7, d: 8, e: 9, f: 12, g: 13, h: 14, i: 15, j: 16,
+};
+
+function acrossOf(hole: Hole): number {
+  if (!isRailHole(hole)) return ACROSS[hole.row] ?? 0;
+  const left = hole.rail.startsWith("L");
+  const outer = hole.rail.endsWith("-");
+  return left ? (outer ? 2 : 3) : outer ? 19 : 18;
+}
+
+interface BodyBox {
+  breadboard: BreadboardId;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/** One box per placed part (not the board): its pin holes and the holes under its body, most of a pitch out (the drawn body is wider than its holes). */
+function bodyBoxes(placements: readonly Placement[]): BodyBox[] {
+  const out: BodyBox[] = [];
+  for (const p of placements) {
+    if (p.ref === null) continue;
+    const holes = [...p.holes.map((h) => h.hole), ...(p.covers ?? [])];
+    if (holes.length === 0) continue;
+    const xs = holes.map(acrossOf);
+    const ys = holes.map(columnOf);
+    const pad = 0.9;
+    out.push({ breadboard: p.breadboard, x0: Math.min(...xs) - pad, x1: Math.max(...xs) + pad, y0: Math.min(...ys) - pad, y1: Math.max(...ys) + pad });
+  }
+  return out;
+}
+
+/** How many bodies the straight line from `a` to `b` passes over (same breadboard only). */
+function crossings(a: Hole, b: Hole, boxes: readonly BodyBox[]): number {
+  if (a.breadboard !== b.breadboard) return 0;
+  const ax = acrossOf(a);
+  const ay = columnOf(a);
+  const dx = acrossOf(b) - ax;
+  const dy = columnOf(b) - ay;
+  let n = 0;
+  for (const box of boxes) {
+    if (box.breadboard !== a.breadboard) continue;
+    // Liang-Barsky: does the segment meet the box?
+    let t0 = 0;
+    let t1 = 1;
+    let meets = true;
+    for (const [p, q] of [[-dx, ax - box.x0], [dx, box.x1 - ax], [-dy, ay - box.y0], [dy, box.y1 - ay]] as const) {
+      if (p === 0) {
+        if (q < 0) meets = false;
+        continue;
+      }
+      const t = q / p;
+      if (p < 0) t0 = Math.max(t0, t);
+      else t1 = Math.min(t1, t);
+    }
+    if (meets && t0 <= t1) n++;
+  }
+  return n;
 }
 
 /** Requirement 5.2: fixed colours by net role, other signals from the palette in order of first use. */

@@ -4,6 +4,7 @@
   "kind": "actuator",
   "identity": {
     "name": "Active buzzer",
+    "short_name": "buzzer",
     "category": "indicator",
     "summary": "Beeps at a fixed pitch whenever it has DC power. Sold bare (two legs) or on a small 3-pin module.",
     "aliases": [
@@ -241,6 +242,14 @@
           "d_column": 3,
           "d_half": "same"
         }
+      ],
+      "covers": [
+        {
+          "d_column_min": 0,
+          "d_column_max": 3,
+          "rows_same": 3,
+          "rows_other": 0
+        }
       ]
     }
   },
@@ -426,6 +435,18 @@
         "affects": [
           "physical.footprint",
           "variants[module-low-trigger].footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "body-covers",
+        "what": "The round 12 mm body of the bare buzzer sits over its legs' row and the two rows beside it on the same side of the gap, from the + leg's column to the − leg's column.",
+        "how": "Push the bare buzzer in with its legs in row e, three columns apart, and look at which holes the body hides.",
+        "expect": "Rows c, d and e of the four columns from the + leg to the − leg are hidden; rows a and b and the other side of the gap are free.",
+        "affects": [
+          "physical.footprint.covers"
         ],
         "safety": false,
         "done": false,

@@ -4,6 +4,7 @@
   "kind": "module",
   "identity": {
     "name": "HX711 load-cell amplifier module",
+    "short_name": "HX711",
     "category": "amplifier",
     "summary": "24-bit amplifier and ADC for a 4-wire load cell. Two signal wires to the board (DT and SCK).",
     "aliases": [

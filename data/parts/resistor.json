@@ -4,6 +4,7 @@
   "kind": "passive",
   "identity": {
     "name": "Resistor, through-hole, 1/4 W",
+    "short_name": "resistor",
     "category": "passive",
     "summary": "Generic resistor. Every plan entry carries its value (220R, 2.2k, 4.7k). Used for LED current limiting, dividers and pull-ups.",
     "aliases": [
@@ -59,6 +60,14 @@
             "pin_id": "2",
             "d_column": 4,
             "d_half": "same"
+          }
+        ],
+        "covers": [
+          {
+            "d_column_min": 1,
+            "d_column_max": 3,
+            "rows_same": 1,
+            "rows_other": 0
           }
         ]
       }
@@ -138,6 +147,14 @@
           "pin_id": "2",
           "d_column": 4,
           "d_half": "same"
+        }
+      ],
+      "covers": [
+        {
+          "d_column_min": 1,
+          "d_column_max": 3,
+          "rows_same": 1,
+          "rows_other": 0
         }
       ]
     }
@@ -226,6 +243,19 @@
         "affects": [
           "physical.footprint",
           "variants[metal-1pct].footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "body-covers",
+        "what": "The body lies flat between the two legs, over the three holes between them in the legs' row.",
+        "how": "Bend the legs, push the resistor in four columns apart and look at which holes of that row the body hides.",
+        "expect": "The three holes between the legs, in the legs' row, are hidden; the rows beside it are free.",
+        "affects": [
+          "physical.footprint.covers",
+          "variants[metal-1pct].footprint.covers"
         ],
         "safety": false,
         "done": false,

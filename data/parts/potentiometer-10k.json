@@ -4,6 +4,7 @@
   "kind": "passive",
   "identity": {
     "name": "Potentiometer, 10 kilohm linear (B10K), three terminals",
+    "short_name": "knob",
     "category": "input",
     "summary": "Rotary knob with three terminals. The two outer terminals go across the supply and the middle one (the wiper) gives a voltage between them. IGOR uses it as an analog divider on 3V3.",
     "aliases": [

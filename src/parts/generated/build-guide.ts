@@ -99,6 +99,10 @@ kind: ("board" | "footprint" | "lead-terminal")
 breadboard: ("A" | "B")
 rotation: (0 | 180)
 holes: PlacementHole[]
+/**
+ * Holes the part's body sits over, from the card's footprint covers (optional, additive: guide-quality work). No pin or wire end of anything else goes in them.
+ */
+covers?: MainHole[]
 }
 export interface PlacementHole {
 /**

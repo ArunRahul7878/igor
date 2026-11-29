@@ -4,6 +4,7 @@
   "kind": "passive",
   "identity": {
     "name": "Capacitor, aluminium electrolytic, radial, polarised",
+    "short_name": "capacitor",
     "category": "passive",
     "summary": "Polarised bulk capacitor. Used across a servo's supply and ground so a start-up surge does not reset the board. The leg under the stripe is minus and goes to GND.",
     "aliases": [
@@ -92,6 +93,14 @@
             "d_column": 1,
             "d_half": "same"
           }
+        ],
+        "covers": [
+          {
+            "d_column_min": 0,
+            "d_column_max": 1,
+            "rows_same": 2,
+            "rows_other": 0
+          }
         ]
       }
     }
@@ -175,6 +184,14 @@
           "pin_id": "-",
           "d_column": 2,
           "d_half": "same"
+        }
+      ],
+      "covers": [
+        {
+          "d_column_min": 0,
+          "d_column_max": 2,
+          "rows_same": 2,
+          "rows_other": 0
         }
       ]
     }
@@ -329,6 +346,19 @@
         "affects": [
           "physical.footprint",
           "variants[100uf-25v].footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "body-covers",
+        "what": "The can stands on its legs; its round foot covers the legs' row and the row beside it, over the columns between and at the legs.",
+        "how": "Push the capacitor in with its legs in row e and look straight down at which holes its foot hides.",
+        "expect": "The 470 µF (10 mm) can hides rows d and e of its three columns; the 100 µF (6.3 mm) can hides rows d and e of its two columns.",
+        "affects": [
+          "physical.footprint.covers",
+          "variants[100uf-25v].footprint.covers"
         ],
         "safety": false,
         "done": false,

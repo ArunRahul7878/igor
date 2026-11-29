@@ -4,6 +4,7 @@
   "kind": "module",
   "identity": {
     "name": "BME280 temperature, humidity and pressure sensor module",
+    "short_name": "BME280",
     "category": "sensor",
     "summary": "I2C environmental sensor. 3.3 V part: the common 6-pin purple board must never see 5 V.",
     "aliases": [
@@ -305,6 +306,14 @@
           "d_column": 5,
           "d_half": "same"
         }
+      ],
+      "covers": [
+        {
+          "d_column_min": 0,
+          "d_column_max": 5,
+          "rows_same": 0,
+          "rows_other": 1
+        }
       ]
     }
   },
@@ -517,6 +526,18 @@
         "affects": [
           "physical.footprint",
           "variants[gy-4pin-5v].footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "body-covers",
+        "what": "With the header in the row next to the centre gap, the small board lies flat across the gap and just reaches the first row of the other side, for the six header columns.",
+        "how": "Push the BME280 breakout in with its header in row e and the board lying across the gap; look at which holes of row f it hides.",
+        "expect": "Row f of the six header columns is under the board; rows a to d on the header's side stay free for wires.",
+        "affects": [
+          "physical.footprint.covers"
         ],
         "safety": false,
         "done": false,

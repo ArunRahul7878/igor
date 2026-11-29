@@ -4,6 +4,7 @@
   "kind": "module",
   "identity": {
     "name": "HC-SR04 ultrasonic distance sensor",
+    "short_name": "HC-SR04",
     "category": "sensor",
     "summary": "Measures 2 cm to 4 m by timing an echo. Needs 5 V, and its Echo pin outputs 5 V, which is too high for the ESP32 without a divider.",
     "aliases": [

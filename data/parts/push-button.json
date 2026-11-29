@@ -4,6 +4,7 @@
   "kind": "component",
   "identity": {
     "name": "Push button (tactile switch, 6 mm)",
+    "short_name": "button",
     "category": "input",
     "summary": "Momentary switch. Wired between a board pin and GND, using the board's internal pull-up: reads high normally, low while pressed.",
     "aliases": [
@@ -155,6 +156,14 @@
           "d_column": 2,
           "d_half": "b"
         }
+      ],
+      "covers": [
+        {
+          "d_column_min": 0,
+          "d_column_max": 2,
+          "rows_same": 1,
+          "rows_other": 1
+        }
       ]
     }
   },
@@ -303,6 +312,18 @@
         "expect": "Matches physical.footprint.pins.",
         "affects": [
           "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "body-covers",
+        "what": "The square body sits over the gap between the two pairs of legs: the hole between them on each side of the gap (row e and row f of the middle column) is under the body.",
+        "how": "Press the button in across the centre gap and try to push a jumper into the middle column, rows e and f.",
+        "expect": "Those two holes are under the body; every other hole of the four columns' strips is free.",
+        "affects": [
+          "physical.footprint.covers"
         ],
         "safety": false,
         "done": false,

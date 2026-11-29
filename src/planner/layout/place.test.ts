@@ -102,10 +102,10 @@ describe("placeAll", () => {
       const h = layout.placements.find((p) => p.ref === ref)?.holes[0].hole;
       return h !== undefined && "column" in h ? `${h.column}${h.half}` : "";
     };
-    // Module order is LED1, R1, LED2, R2, LED3, R3. LED1 takes 16-17 in half t and R1 16 and 20 in
-    // half b, so LED2 cannot start at 16 in either half and moves on to 17-18 in half b; R2 takes
-    // 18 and 22 in half t, so LED3 moves on to 19-20 in half t.
-    expect([first("LED1"), first("R1"), first("LED2"), first("R2"), first("LED3")]).toEqual(["16t", "16b", "17b", "18t", "19t"]);
+    // Module order is LED1, R1, LED2, R2, LED3, R3. Every part keeps one clear column beside its
+    // pins and body (guide-quality work), so they line up in half t: LED1 16-17, R1 19-23 (its body
+    // over 20-22), LED2 25-26, R2 28-32, LED3 34-35.
+    expect([first("LED1"), first("R1"), first("LED2"), first("R2"), first("LED3")]).toEqual(["16t", "19t", "25t", "28t", "34t"]);
   });
 
   it("returns LAYOUT_DOES_NOT_FIT when no column fits (4.4)", () => {

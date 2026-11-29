@@ -166,7 +166,8 @@ describe("planGuideParts on the nine example plans", () => {
       };
     };
     expect(summary("blink-button")).toEqual({ faults: 56, matter: 46, damaging: 25, caught: 46 });
-    expect(summary("plant-alarm")).toEqual({ faults: 118, matter: 95, damaging: 46, caught: 95 });
+    // 119 since bodies keep a clear column between parts (guide-quality work): one more one-column-off move stays on the board.
+    expect(summary("plant-alarm")).toEqual({ faults: 119, matter: 95, damaging: 46, caught: 95 });
   });
 
   it("adds a continuity gate per feeder wire in S0, so a missing or misplaced feeder is caught before first power", () => {

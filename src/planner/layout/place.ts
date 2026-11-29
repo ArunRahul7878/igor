@@ -13,14 +13,22 @@
  * supply rail its breadboard cannot carry (each usable rail carries one net)
  * also collides. On a collision: the next column, then the other breadboard,
  * then LAYOUT_DOES_NOT_FIT.
+ *
+ * Bodies (guide-quality work): a footprint's optional `covers` boxes name the
+ * holes the part's body sits over. No pin goes in a covered hole, no body covers
+ * a pin or another body, and the covered holes are recorded on the placement so
+ * no wire end lands there either. Every part keeps a clear column between its
+ * columns (pins and body) and the next part's; a module (card kind `module`) keeps
+ * two. A flying-lead part's leads go in consecutive columns of one half, like a
+ * header, so the lead reads as one plug.
  */
-import type { Hole, Placement } from "../../parts";
+import type { Hole, MainHole, Placement } from "../../parts";
 import { buildNetlist, labelNode, netOf } from "../../rules";
 import type { Net, ResolvedPart, ResolvedPlan } from "../../rules";
 import { headerPinsOfNode } from "../pins/assign";
 import { compareText, plannerBlocker } from "../types";
 import type { Footprint, Module, PlannerProblem } from "../types";
-import { ROWS_B, ROWS_T, mainHole, stripOf, usableRails } from "./breadboard-model";
+import { ROWS_B, ROWS_T, holeId, mainHole, stripOf, usableRails } from "./breadboard-model";
 import type { BreadboardGrid, BreadboardId, Half, RowLetter } from "./breadboard-model";
 
 export const LAYOUT_RULE = "layout";
@@ -101,6 +109,38 @@ class Board {
   readonly strips = new Map<string, string>();
   /** Rail name (per breadboard) -> net. */
   readonly rails = new Map<string, string>();
+  /** Holes a placed part's pin sits in, and holes under a placed part's body (hole ids). */
+  readonly pinHoles = new Set<string>();
+  readonly covered = new Set<string>();
+  /** Column band (pins and body) of every placed part, with the clear columns it keeps. */
+  readonly bands: { min: number; max: number; clear: number }[] = [];
+}
+
+/** Clear columns a part keeps beside it: two for a module, one for anything else. */
+function clearanceOf(part: ResolvedPart): number {
+  return part.card?.kind === "module" ? 2 : 1;
+}
+
+/** Rows of one half counted from the centre gap (e first on half t, f first on half b). */
+function rowsFromGap(half: Half): readonly RowLetter[] {
+  return half === "t" ? [...ROWS_T].reverse() : ROWS_B;
+}
+
+/** Holes under the body of a footprint placed at `column` with its anchor on `anchorHalf`. */
+export function coveredHoles(footprint: Footprint, bb: BreadboardId, column: number, anchorHalf: Half, columns: number): MainHole[] {
+  const out = new Map<string, MainHole>();
+  for (const box of footprint.covers ?? []) {
+    for (let c = column + box.d_column_min; c <= column + box.d_column_max; c++) {
+      if (c < 1 || c > columns) continue;
+      for (const [half, depth] of [[anchorHalf, box.rows_same], [otherHalf(anchorHalf), box.rows_other]] as const) {
+        for (const row of rowsFromGap(half).slice(0, depth)) {
+          const h = mainHole(bb, c, row);
+          out.set(holeId(h), h);
+        }
+      }
+    }
+  }
+  return [...out.values()].sort((a, b) => a.column - b.column || compareText(a.row, b.row));
 }
 
 class LayoutState {
@@ -161,6 +201,7 @@ export function placeAll(
       if (hole.column > grid.columns) throw new Error(`header ${header.id} runs past column ${grid.columns}`);
       const pinId = `${header.id}.${label}`;
       state.board(mount.breadboard).strips.set(stripOf(hole), `board.${pinId}`);
+      state.board(mount.breadboard).pinHoles.add(holeId(hole));
       boardHoles.push({ pin_id: pinId, hole, net: netName(lookup, labelNode(label, resolved.board)) });
     });
   }
@@ -204,7 +245,7 @@ function legsAt(
   bb: BreadboardId,
   column: number,
   anchorHalf: Half,
-): { pinId: string; hole: Hole & { column: number } }[] {
+): { pinId: string; hole: MainHole }[] {
   if (footprint === null) return [];
   return footprint.pins.map((p) => {
     const half: Half = p.d_half === "same" ? anchorHalf : anchorHalf === "t" ? p.d_half : otherHalf(p.d_half);
@@ -227,33 +268,56 @@ function placePart(
   const needs = railNeeds(resolved, lookup, part.ref);
   const pinNet = (pinId: string): string | null => netName(lookup, `part:${part.ref}.${pinId}`);
 
+  const clear = clearanceOf(part);
   for (const bb of boards) {
     const rails = state.railsFor(bb, needs);
     if (rails === null) continue;
     const board = state.board(bb);
     const outside = (c: number) => c < block.first || c > block.last;
     const free = (hole: Hole & { column: number }) =>
-      hole.column >= 1 && hole.column <= grid.columns && outside(hole.column) && !board.strips.has(stripOf(hole));
+      hole.column >= 1 &&
+      hole.column <= grid.columns &&
+      outside(hole.column) &&
+      !board.strips.has(stripOf(hole)) &&
+      !board.covered.has(holeId(hole));
+    /** Pins and body clear of every placed part's band, and the body over no pin or body. */
+    const fits = (legs: readonly { hole: MainHole }[], covers: readonly MainHole[]): boolean => {
+      const cols = [...legs.map((l) => l.hole.column), ...covers.map((h) => h.column)];
+      const min = Math.min(...cols);
+      const max = Math.max(...cols);
+      if (board.bands.some((b) => min <= b.max + Math.max(b.clear, clear) && max >= b.min - Math.max(b.clear, clear))) return false;
+      return covers.every((h) => outside(h.column) && !board.pinHoles.has(holeId(h)) && !board.covered.has(holeId(h)));
+    };
 
-    let legs: { pinId: string; hole: Hole & { column: number } }[] | null = null;
+    let legs: { pinId: string; hole: MainHole }[] | null = null;
+    let covers: MainHole[] = [];
     if (footprint === null) {
-      legs = leadTerminals(part, bb, grid.columns, halfOrder(grid, bb), free);
+      legs = leadTerminals(part, bb, grid.columns, halfOrder(grid, bb), free, (ls) => fits(ls, []));
     } else {
       const singleHalf = footprint.pins.every((p) => p.d_half === "same");
       const halves: Half[] = singleHalf ? halfOrder(grid, bb) : ["t"];
       outer: for (let column = 1; column <= grid.columns; column++) {
         for (const half of halves) {
           const candidate = legsAt(part, footprint, bb, column, half);
-          if (candidate.every((l) => free(l.hole))) {
-            legs = candidate;
-            break outer;
-          }
+          if (!candidate.every((l) => free(l.hole))) continue;
+          const own = new Set(candidate.map((l) => holeId(l.hole)));
+          const body = coveredHoles(footprint, bb, column, half, grid.columns).filter((h) => !own.has(holeId(h)));
+          if (!fits(candidate, body)) continue;
+          legs = candidate;
+          covers = body;
+          break outer;
         }
       }
     }
     if (legs === null) continue;
 
-    for (const l of legs) board.strips.set(stripOf(l.hole), `${part.ref}.${l.pinId}`);
+    for (const l of legs) {
+      board.strips.set(stripOf(l.hole), `${part.ref}.${l.pinId}`);
+      board.pinHoles.add(holeId(l.hole));
+    }
+    for (const h of covers) board.covered.add(holeId(h));
+    const cols = [...legs.map((l) => l.hole.column), ...covers.map((h) => h.column)];
+    board.bands.push({ min: Math.min(...cols), max: Math.max(...cols), clear });
     for (const [net, rail] of rails) board.rails.set(rail, net);
     return {
       ref: part.ref,
@@ -261,6 +325,7 @@ function placePart(
       breadboard: bb,
       rotation: 0,
       holes: legs.map((l) => ({ pin_id: l.pinId, hole: l.hole, net: pinNet(l.pinId) })),
+      ...(covers.length > 0 ? { covers } : {}),
     };
   }
   return null;
@@ -275,31 +340,24 @@ function halfOrder(grid: BreadboardGrid, bb: BreadboardId): Half[] {
   return sides.has("t") || !sides.has("b") ? ["t", "b"] : ["b", "t"];
 }
 
-/** Requirement 3.3: one hole in a free column strip per lead, in pin order, lowest column first. */
+/**
+ * Requirement 3.3: one hole in a free column strip per lead, in pin order, lowest
+ * column first; the leads take consecutive columns of one half, as the plug at
+ * the end of the lead holds them.
+ */
 function leadTerminals(
   part: ResolvedPart,
   bb: BreadboardId,
   columns: number,
   halves: readonly Half[],
-  free: (hole: Hole & { column: number }) => boolean,
-): { pinId: string; hole: Hole & { column: number } }[] | null {
-  const out: { pinId: string; hole: Hole & { column: number } }[] = [];
-  const used = new Set<string>();
-  for (const pin of part.pins) {
-    let found: (Hole & { column: number }) | null = null;
-    search: for (let column = 1; column <= columns; column++) {
-      for (const half of halves) {
-        const hole = mainHole(bb, column, rowNearGap(half));
-        if (free(hole) && !used.has(stripOf(hole))) {
-          found = hole;
-          break search;
-        }
-      }
+  free: (hole: MainHole) => boolean,
+  fits: (legs: readonly { hole: MainHole }[]) => boolean,
+): { pinId: string; hole: MainHole }[] | null {
+  for (let column = 1; column + part.pins.length - 1 <= columns; column++) {
+    for (const half of halves) {
+      const legs = part.pins.map((pin, i) => ({ pinId: pin.id, hole: mainHole(bb, column + i, rowNearGap(half)) }));
+      if (legs.every((l) => free(l.hole)) && fits(legs)) return legs;
     }
-    if (found === null) return null;
-    used.add(stripOf(found));
-    out.push({ pinId: pin.id, hole: found });
   }
-  return out;
+  return null;
 }
-

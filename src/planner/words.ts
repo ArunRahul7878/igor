@@ -147,8 +147,10 @@ export function wordsFor(resolved: ResolvedPlan, placements: readonly Placement[
   const parts = new Map<string, PartWords>();
   for (const p of resolved.parts) {
     const cardName = p.card?.identity.name ?? p.entry.name ?? p.ref;
+    // The card's short name when it has one ("soil sensor"), else its name cut to its head.
+    const short = p.card?.identity.short_name ?? shortName(cardName);
     const shared = (sameCard.get(p.card?.id ?? p.ref) ?? 0) > 1;
-    const name = shared ? lowerCommonNoun(p.entry.name ?? `${shortName(cardName)} ${p.ref}`) : shortName(cardName);
+    const name = shared ? lowerCommonNoun(p.entry.name ?? `${short} ${p.ref}`) : short;
     const iface = p.card?.interface as { type?: string; polarized?: boolean } | undefined;
     const plainLegs = p.pins.length === 2 && iface?.type === "passive" && iface.polarized !== true;
     parts.set(p.ref, { name, pins: p.pins.map((x) => ({ id: x.id, label: x.label })), plainLegs });

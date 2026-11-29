@@ -4,6 +4,7 @@
   "kind": "module",
   "identity": {
     "name": "MPU-6050 six-axis accelerometer and gyroscope, GY-521 breakout",
+    "short_name": "MPU-6050",
     "category": "sensor",
     "summary": "I2C motion sensor on the common 8-pin GY-521 board. Has a 3.3 V regulator and I2C pull-ups on the board. Address is 0x68, or 0x69 when AD0 is tied high. Two boards on one bus need AD0 of one tied to 3V3.",
     "aliases": [
@@ -380,6 +381,14 @@
           "d_column": 7,
           "d_half": "same"
         }
+      ],
+      "covers": [
+        {
+          "d_column_min": 0,
+          "d_column_max": 7,
+          "rows_same": 0,
+          "rows_other": 3
+        }
       ]
     }
   },
@@ -728,6 +737,18 @@
         "expect": "PWR_MGMT_1 is 0x6B and 0x00 wakes the chip; GYRO_CONFIG 0x1B and ACCEL_CONFIG 0x1C at 0x00 give +/-250 deg/s and +/-2 g; 16384 counts per g, 131 counts per deg/s, temperature raw/340 + 36.53. Flat and still: accel_z_g near 1 (or -1), accel_x_g and accel_y_g near 0, each gyro within +/-5 deg/s, temperature_c a few degrees above room temperature.",
         "affects": [
           "runtime.i2c"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "body-covers",
+        "what": "With the header in the row next to the centre gap, the board lies flat across the gap, over the first three rows of the other side, for the eight header columns.",
+        "how": "Push the GY-521 in with its header in row e and the board lying across the gap; look at which holes of rows f to j the board hides.",
+        "expect": "Rows f, g and h of the eight header columns are under the board; rows a to d on the header's side stay free for wires.",
+        "affects": [
+          "physical.footprint.covers"
         ],
         "safety": false,
         "done": false,

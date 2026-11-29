@@ -16,6 +16,11 @@
       "additionalProperties": false,
       "properties": {
         "name": { "type": "string", "minLength": 1 },
+        "short_name": {
+          "description": "The name a guide uses on screen, as a person would say it at the bench (\"soil sensor\", \"OLED\"). Optional; added by the guide-quality work on spec 4. Not an electrical fact.",
+          "type": "string",
+          "minLength": 1
+        },
         "category": { "enum": ["sensor", "display", "actuator", "input", "indicator", "amplifier", "passive"] },
         "summary": { "type": "string" },
         "aliases": {
@@ -351,6 +356,21 @@
                     "description": "same: the anchor's half. t or b: that half, with the anchor in half t at rotation 0.",
                     "enum": ["t", "b", "same"]
                   }
+                }
+              }
+            },
+            "covers": {
+              "description": "Holes the part's body sits over, so no other pin or wire end can go in them. Each box runs from d_column_min to d_column_max (columns from the anchor's column) and, counted from the centre gap, over rows_same rows of the anchor's half and rows_other rows of the other half (5 is the whole half). Optional and additive (guide-quality work on spec 3): left out when the body's place is not known; the footprint's origin applies, and a hand check lists this path in its affects.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["d_column_min", "d_column_max", "rows_same", "rows_other"],
+                "additionalProperties": false,
+                "properties": {
+                  "d_column_min": { "type": "integer" },
+                  "d_column_max": { "type": "integer" },
+                  "rows_same": { "type": "integer", "minimum": 0, "maximum": 5 },
+                  "rows_other": { "type": "integer", "minimum": 0, "maximum": 5 }
                 }
               }
             }

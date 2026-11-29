@@ -4,6 +4,7 @@
   "kind": "module",
   "identity": {
     "name": "Capacitive soil moisture sensor v1.2",
+    "short_name": "soil sensor",
     "category": "sensor",
     "summary": "Analog sensor: output voltage falls as the soil gets wetter. Three pins.",
     "aliases": [

@@ -406,9 +406,9 @@
           "pin_id": "A",
           "hole": {
             "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "f"
+            "column": 20,
+            "half": "t",
+            "row": "e"
           },
           "net": "part:LED1.A"
         },
@@ -416,9 +416,9 @@
           "pin_id": "K",
           "hole": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "f"
+            "column": 21,
+            "half": "t",
+            "row": "e"
           },
           "net": "GND"
         }
@@ -434,9 +434,9 @@
           "pin_id": "1",
           "hole": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "f"
+            "column": 23,
+            "half": "t",
+            "row": "e"
           },
           "net": "board:D26"
         },
@@ -444,11 +444,31 @@
           "pin_id": "2",
           "hole": {
             "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "f"
+            "column": 27,
+            "half": "t",
+            "row": "e"
           },
           "net": "part:LED1.A"
+        }
+      ],
+      "covers": [
+        {
+          "breadboard": "A",
+          "column": 24,
+          "half": "t",
+          "row": "e"
+        },
+        {
+          "breadboard": "A",
+          "column": 25,
+          "half": "t",
+          "row": "e"
+        },
+        {
+          "breadboard": "A",
+          "column": 26,
+          "half": "t",
+          "row": "e"
         }
       ]
     },
@@ -462,7 +482,7 @@
           "pin_id": "A",
           "hole": {
             "breadboard": "A",
-            "column": 19,
+            "column": 29,
             "half": "t",
             "row": "e"
           },
@@ -472,7 +492,7 @@
           "pin_id": "A",
           "hole": {
             "breadboard": "A",
-            "column": 19,
+            "column": 29,
             "half": "b",
             "row": "f"
           },
@@ -482,7 +502,7 @@
           "pin_id": "B",
           "hole": {
             "breadboard": "A",
-            "column": 21,
+            "column": 31,
             "half": "t",
             "row": "e"
           },
@@ -492,11 +512,25 @@
           "pin_id": "B",
           "hole": {
             "breadboard": "A",
-            "column": 21,
+            "column": 31,
             "half": "b",
             "row": "f"
           },
           "net": "GND"
+        }
+      ],
+      "covers": [
+        {
+          "breadboard": "A",
+          "column": 30,
+          "half": "t",
+          "row": "e"
+        },
+        {
+          "breadboard": "A",
+          "column": 30,
+          "half": "b",
+          "row": "f"
         }
       ]
     },
@@ -510,7 +544,7 @@
           "pin_id": "GND",
           "hole": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "e"
           },
@@ -520,9 +554,9 @@
           "pin_id": "VCC",
           "hole": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "f"
+            "column": 35,
+            "half": "t",
+            "row": "e"
           },
           "net": "3V3"
         },
@@ -530,7 +564,7 @@
           "pin_id": "AOUT",
           "hole": {
             "breadboard": "A",
-            "column": 22,
+            "column": 36,
             "half": "t",
             "row": "e"
           },
@@ -640,15 +674,15 @@
       "id": "W06",
       "from": {
         "breadboard": "A",
-        "column": 22,
-        "half": "b",
-        "row": "g"
+        "column": 27,
+        "half": "t",
+        "row": "a"
       },
       "to": {
         "breadboard": "A",
-        "column": 16,
-        "half": "b",
-        "row": "g"
+        "column": 20,
+        "half": "t",
+        "row": "a"
       },
       "colour": "white",
       "length_class": "medium",
@@ -660,14 +694,14 @@
       "id": "W07",
       "from": {
         "breadboard": "A",
-        "column": 17,
-        "half": "b",
-        "row": "g"
+        "column": 21,
+        "half": "t",
+        "row": "a"
       },
       "to": {
         "breadboard": "A",
         "rail": "L-",
-        "index": 17
+        "index": 21
       },
       "colour": "black",
       "length_class": "short",
@@ -685,12 +719,12 @@
       },
       "to": {
         "breadboard": "A",
-        "column": 18,
-        "half": "b",
-        "row": "g"
+        "column": 23,
+        "half": "t",
+        "row": "a"
       },
       "colour": "purple",
-      "length_class": "medium",
+      "length_class": "long",
       "connection_index": 6,
       "stage_id": "S2",
       "net": "board:D26"
@@ -699,9 +733,9 @@
       "id": "W09",
       "from": {
         "breadboard": "A",
-        "column": 19,
-        "half": "t",
-        "row": "a"
+        "column": 29,
+        "half": "b",
+        "row": "g"
       },
       "to": {
         "breadboard": "A",
@@ -710,7 +744,7 @@
         "row": "f"
       },
       "colour": "grey",
-      "length_class": "medium",
+      "length_class": "long",
       "connection_index": 9,
       "stage_id": "S3",
       "net": "board:D27"
@@ -719,14 +753,14 @@
       "id": "W10",
       "from": {
         "breadboard": "A",
-        "column": 21,
+        "column": 31,
         "half": "t",
         "row": "a"
       },
       "to": {
         "breadboard": "A",
         "rail": "L-",
-        "index": 21
+        "index": 31
       },
       "colour": "black",
       "length_class": "short",
@@ -738,14 +772,14 @@
       "id": "W11",
       "from": {
         "breadboard": "A",
-        "column": 20,
+        "column": 34,
         "half": "t",
         "row": "a"
       },
       "to": {
         "breadboard": "A",
         "rail": "L-",
-        "index": 19
+        "index": 34
       },
       "colour": "black",
       "length_class": "short",
@@ -757,14 +791,14 @@
       "id": "W12",
       "from": {
         "breadboard": "A",
-        "column": 20,
-        "half": "b",
-        "row": "g"
+        "column": 35,
+        "half": "t",
+        "row": "a"
       },
       "to": {
         "breadboard": "A",
         "rail": "L+",
-        "index": 19
+        "index": 35
       },
       "colour": "orange",
       "length_class": "short",
@@ -776,7 +810,7 @@
       "id": "W13",
       "from": {
         "breadboard": "A",
-        "column": 22,
+        "column": 36,
         "half": "t",
         "row": "a"
       },
@@ -852,7 +886,7 @@
     {
       "id": "S1",
       "kind": "module",
-      "title": "STEP 1/4 — active buzzer",
+      "title": "STEP 1/4 — buzzer",
       "parent": null,
       "steps": [
         {
@@ -864,7 +898,7 @@
           "id": "S1.2",
           "kind": "confirm-labels",
           "ref": "BZ1",
-          "text": "Before the active buzzer goes in, read the labels printed on it and do the checks on the part alone.",
+          "text": "Before the buzzer goes in, read the labels printed on it and do the checks on the part alone.",
           "gate_ids": [
             "card:BZ1:not-shorted",
             "imported-supply-ground:BZ1.VCC",
@@ -890,13 +924,13 @@
           "id": "S1.6",
           "kind": "place-part",
           "ref": "BZ1",
-          "text": "Push the active buzzer into the left breadboard, its VCC pin in column 16, row e, its I/O pin in column 17, row e and its GND pin in column 18, row e."
+          "text": "Push the buzzer into the left breadboard, its VCC pin in column 16, row e, its I/O pin in column 17, row e and its GND pin in column 18, row e."
         },
         {
           "id": "S1.7",
           "kind": "place-wire",
           "wire_id": "W03",
-          "text": "On the left breadboard, push one end of a short black wire into column 18, row a, next to the active buzzer's GND pin, and the other end into the − rail (blue line) at column 18."
+          "text": "On the left breadboard, push one end of a short black wire into column 18, row a, next to the buzzer's GND pin, and the other end into the − rail (blue line) at column 18."
         },
         {
           "id": "S1.8",
@@ -907,7 +941,7 @@
           "id": "S1.9",
           "kind": "place-wire",
           "wire_id": "W04",
-          "text": "On the left breadboard, push one end of a medium green wire into column 8, row f, next to the board's D25 pin, and the other end into column 17, row a, next to the active buzzer's I/O pin."
+          "text": "On the left breadboard, push one end of a medium green wire into column 8, row f, next to the board's D25 pin, and the other end into column 17, row a, next to the buzzer's I/O pin."
         },
         {
           "id": "S1.10",
@@ -918,7 +952,7 @@
           "id": "S1.11",
           "kind": "place-wire",
           "wire_id": "W05",
-          "text": "On the left breadboard, push one end of a short orange wire into column 16, row a, next to the active buzzer's VCC pin, and the other end into the + rail (red line) at column 16."
+          "text": "On the left breadboard, push one end of a short orange wire into column 16, row a, next to the buzzer's VCC pin, and the other end into the + rail (red line) at column 16."
         },
         {
           "id": "S1.12",
@@ -1022,19 +1056,19 @@
           "id": "S2.8",
           "kind": "place-part",
           "ref": "LED1",
-          "text": "Push the LED into the left breadboard, its long leg (+) in column 16, row f and its short leg (-) in column 17, row f."
+          "text": "Push the LED into the left breadboard, its long leg (+) in column 20, row e and its short leg (-) in column 21, row e."
         },
         {
           "id": "S2.9",
           "kind": "place-part",
           "ref": "R1",
-          "text": "Push the resistor into the left breadboard, one leg in column 18, row f and the other leg in column 22, row f."
+          "text": "Push the resistor into the left breadboard, one leg in column 23, row e and the other leg in column 27, row e."
         },
         {
           "id": "S2.10",
           "kind": "place-wire",
           "wire_id": "W06",
-          "text": "On the left breadboard, push one end of a medium white wire into column 22, row g, next to the other leg of the resistor, and the other end into column 16, row g, next to the LED's long leg (+)."
+          "text": "On the left breadboard, push one end of a medium white wire into column 27, row a, next to the other leg of the resistor, and the other end into column 20, row a, next to the LED's long leg (+)."
         },
         {
           "id": "S2.11",
@@ -1045,7 +1079,7 @@
           "id": "S2.12",
           "kind": "place-wire",
           "wire_id": "W07",
-          "text": "On the left breadboard, push one end of a short black wire into column 17, row g, next to the LED's short leg (-), and the other end into the − rail (blue line) at column 17."
+          "text": "On the left breadboard, push one end of a short black wire into column 21, row a, next to the LED's short leg (-), and the other end into the − rail (blue line) at column 21."
         },
         {
           "id": "S2.13",
@@ -1056,7 +1090,7 @@
           "id": "S2.14",
           "kind": "place-wire",
           "wire_id": "W08",
-          "text": "On the left breadboard, push one end of a medium purple wire into column 9, row f, next to the board's D26 pin, and the other end into column 18, row g, next to one leg of the resistor."
+          "text": "On the left breadboard, push one end of a long purple wire into column 9, row f, next to the board's D26 pin, and the other end into column 23, row a, next to one leg of the resistor."
         },
         {
           "id": "S2.15",
@@ -1108,7 +1142,7 @@
     {
       "id": "S3",
       "kind": "module",
-      "title": "STEP 3/4 — push button",
+      "title": "STEP 3/4 — button",
       "parent": null,
       "steps": [
         {
@@ -1120,7 +1154,7 @@
           "id": "S3.2",
           "kind": "confirm-labels",
           "ref": "SW1",
-          "text": "Before the push button goes in, read the labels printed on it and do the checks on the part alone.",
+          "text": "Before the button goes in, read the labels printed on it and do the checks on the part alone.",
           "gate_ids": [
             "label-confirm:SW1"
           ]
@@ -1134,13 +1168,13 @@
           "id": "S3.4",
           "kind": "place-part",
           "ref": "SW1",
-          "text": "Push the push button into the left breadboard across the centre gap, its one side in column 19, rows e and f and its other side in column 21, rows e and f."
+          "text": "Push the button into the left breadboard across the centre gap, its one side in column 29, rows e and f and its other side in column 31, rows e and f."
         },
         {
           "id": "S3.5",
           "kind": "place-wire",
           "wire_id": "W09",
-          "text": "On the left breadboard, push one end of a medium grey wire into column 19, row a, next to the push button's one side, and the other end into column 10, row f, next to the board's D27 pin."
+          "text": "On the left breadboard, push one end of a long grey wire into column 29, row g, next to the button's one side, and the other end into column 10, row f, next to the board's D27 pin."
         },
         {
           "id": "S3.6",
@@ -1151,7 +1185,7 @@
           "id": "S3.7",
           "kind": "place-wire",
           "wire_id": "W10",
-          "text": "On the left breadboard, push one end of a short black wire into column 21, row a, next to the push button's other side, and the other end into the − rail (blue line) at column 21."
+          "text": "On the left breadboard, push one end of a short black wire into column 31, row a, next to the button's other side, and the other end into the − rail (blue line) at column 31."
         },
         {
           "id": "S3.8",
@@ -1203,7 +1237,7 @@
     {
       "id": "S4",
       "kind": "module",
-      "title": "STEP 4/4 — capacitive soil moisture sensor v1.2",
+      "title": "STEP 4/4 — soil sensor",
       "parent": null,
       "steps": [
         {
@@ -1215,7 +1249,7 @@
           "id": "S4.2",
           "kind": "confirm-labels",
           "ref": "U1",
-          "text": "Before the capacitive soil moisture sensor v1.2 goes in, read the labels printed on it and do the checks on the part alone.",
+          "text": "Before the soil sensor goes in, read the labels printed on it and do the checks on the part alone.",
           "gate_ids": [
             "imported-supply-ground:U1.VCC",
             "label-confirm:U1"
@@ -1235,13 +1269,13 @@
           "id": "S4.5",
           "kind": "place-part",
           "ref": "U1",
-          "text": "Push the leads of the capacitive soil moisture sensor v1.2 into the left breadboard across the centre gap, its GND pin in column 20, row e, its VCC pin in column 20, row f and its AOUT pin in column 22, row e."
+          "text": "Push the leads of the soil sensor into the left breadboard, its GND pin in column 34, row e, its VCC pin in column 35, row e and its AOUT pin in column 36, row e."
         },
         {
           "id": "S4.6",
           "kind": "place-wire",
           "wire_id": "W11",
-          "text": "On the left breadboard, push one end of a short black wire into column 20, row a, next to the capacitive soil moisture sensor v1.2's GND pin, and the other end into the − rail (blue line) at column 19."
+          "text": "On the left breadboard, push one end of a short black wire into column 34, row a, next to the soil sensor's GND pin, and the other end into the − rail (blue line) at column 34."
         },
         {
           "id": "S4.7",
@@ -1252,7 +1286,7 @@
           "id": "S4.8",
           "kind": "place-wire",
           "wire_id": "W12",
-          "text": "On the left breadboard, push one end of a short orange wire into column 20, row g, next to the capacitive soil moisture sensor v1.2's VCC pin, and the other end into the + rail (red line) at column 19."
+          "text": "On the left breadboard, push one end of a short orange wire into column 35, row a, next to the soil sensor's VCC pin, and the other end into the + rail (red line) at column 35."
         },
         {
           "id": "S4.9",
@@ -1299,7 +1333,7 @@
     {
       "id": "S4a",
       "kind": "sub",
-      "title": "STEP 4/4 — capacitive soil moisture sensor v1.2 (one wire held back)",
+      "title": "STEP 4/4 — soil sensor (one wire held back)",
       "parent": "S4",
       "steps": [
         {
@@ -1311,7 +1345,7 @@
           "id": "S4a.2",
           "kind": "place-wire",
           "wire_id": "W13",
-          "text": "On the left breadboard, push one end of a long brown wire into column 22, row a, next to the capacitive soil moisture sensor v1.2's AOUT pin, and the other end into column 4, row f, next to the board's D34 pin."
+          "text": "On the left breadboard, push one end of a long brown wire into column 36, row a, next to the soil sensor's AOUT pin, and the other end into column 4, row f, next to the board's D34 pin."
         },
         {
           "id": "S4a.3",
@@ -1542,7 +1576,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -1567,7 +1601,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -1687,7 +1721,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -1712,7 +1746,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -1832,7 +1866,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -1857,7 +1891,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -1926,76 +1960,50 @@
       "fault_signature": [
         {
           "rank": 1,
-          "id": "off:W12.from>A.g21",
-          "sentence": "The end of the orange wire that belongs next to the capacitive soil moisture sensor v1.2's VCC pin is one column off: it is in column 21, row g instead of column 20, row g.",
-          "fix": "Unplug USB, then move that end of the orange wire from column 21, row g to column 20, row g.",
+          "id": "off:W11.from>A.a35",
+          "sentence": "The end of the black wire that belongs next to the soil sensor's GND pin is one column off: it is in column 35, row a instead of column 34, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 35, row a to column 34, row a.",
+          "kind": "one-column-off",
+          "suspect": {
+            "wire": "W11"
+          },
+          "should_be": {
+            "breadboard": "A",
+            "column": 34,
+            "half": "t",
+            "row": "a"
+          },
+          "moved_to": {
+            "breadboard": "A",
+            "column": 35,
+            "half": "t",
+            "row": "a"
+          },
+          "faulted_reading": {
+            "kind": "continuity",
+            "value": true
+          }
+        },
+        {
+          "rank": 1,
+          "id": "off:W12.from>A.a34",
+          "sentence": "The end of the orange wire that belongs next to the soil sensor's VCC pin is one column off: it is in column 34, row a instead of column 35, row a.",
+          "fix": "Unplug USB, then move that end of the orange wire from column 34, row a to column 35, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W12"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
-          },
-          "moved_to": {
-            "breadboard": "A",
-            "column": 21,
-            "half": "b",
-            "row": "g"
-          },
-          "faulted_reading": {
-            "kind": "continuity",
-            "value": true
-          }
-        },
-        {
-          "rank": 2,
-          "id": "gap:W11.from>A.j20",
-          "sentence": "The end of the black wire that belongs next to the capacitive soil moisture sensor v1.2's GND pin is across the centre gap: it is in column 20, row j instead of column 20, row a.",
-          "fix": "Unplug USB, then move that end of the black wire from column 20, row j to column 20, row a.",
-          "kind": "across-gap",
-          "suspect": {
-            "wire": "W11"
-          },
-          "should_be": {
-            "breadboard": "A",
-            "column": 20,
+            "column": 35,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "j"
-          },
-          "faulted_reading": {
-            "kind": "continuity",
-            "value": true
-          }
-        },
-        {
-          "rank": 2,
-          "id": "gap:W12.from>A.d20",
-          "sentence": "The end of the orange wire that belongs next to the capacitive soil moisture sensor v1.2's VCC pin is across the centre gap: it is in column 20, row d instead of column 20, row g.",
-          "fix": "Unplug USB, then move that end of the orange wire from column 20, row d to column 20, row g.",
-          "kind": "across-gap",
-          "suspect": {
-            "wire": "W12"
-          },
-          "should_be": {
-            "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
-          },
-          "moved_to": {
-            "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
-            "row": "d"
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -2055,7 +2063,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -2080,7 +2088,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -2105,22 +2113,22 @@
         {
           "rank": 3,
           "id": "swap:W11.from~W12.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the capacitive soil moisture sensor v1.2's GND pin is where the orange wire's end for the + rail (red line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 20, row a, the orange wire's end in the + rail (red line) at column 19.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the soil sensor's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 34, row a, the orange wire's end in the + rail (red line) at column 35.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L+",
-            "index": 19
+            "index": 35
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -2130,8 +2138,8 @@
         {
           "rank": 3,
           "id": "swap:W11.to~W12.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the capacitive soil moisture sensor v1.2's VCC pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 19, the orange wire's end in column 20, row g.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the soil sensor's VCC pin belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 34, the orange wire's end in column 35, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
@@ -2139,13 +2147,13 @@
           "should_be": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 19
+            "index": 34
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
+            "column": 35,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -2199,76 +2207,50 @@
       "fault_signature": [
         {
           "rank": 1,
-          "id": "off:W12.from>A.g21",
-          "sentence": "The end of the orange wire that belongs next to the capacitive soil moisture sensor v1.2's VCC pin is one column off: it is in column 21, row g instead of column 20, row g.",
-          "fix": "Unplug USB, then move that end of the orange wire from column 21, row g to column 20, row g.",
+          "id": "off:W11.from>A.a35",
+          "sentence": "The end of the black wire that belongs next to the soil sensor's GND pin is one column off: it is in column 35, row a instead of column 34, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 35, row a to column 34, row a.",
+          "kind": "one-column-off",
+          "suspect": {
+            "wire": "W11"
+          },
+          "should_be": {
+            "breadboard": "A",
+            "column": 34,
+            "half": "t",
+            "row": "a"
+          },
+          "moved_to": {
+            "breadboard": "A",
+            "column": 35,
+            "half": "t",
+            "row": "a"
+          },
+          "faulted_reading": {
+            "kind": "continuity",
+            "value": true
+          }
+        },
+        {
+          "rank": 1,
+          "id": "off:W12.from>A.a34",
+          "sentence": "The end of the orange wire that belongs next to the soil sensor's VCC pin is one column off: it is in column 34, row a instead of column 35, row a.",
+          "fix": "Unplug USB, then move that end of the orange wire from column 34, row a to column 35, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W12"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
-          },
-          "moved_to": {
-            "breadboard": "A",
-            "column": 21,
-            "half": "b",
-            "row": "g"
-          },
-          "faulted_reading": {
-            "kind": "continuity",
-            "value": true
-          }
-        },
-        {
-          "rank": 2,
-          "id": "gap:W11.from>A.j20",
-          "sentence": "The end of the black wire that belongs next to the capacitive soil moisture sensor v1.2's GND pin is across the centre gap: it is in column 20, row j instead of column 20, row a.",
-          "fix": "Unplug USB, then move that end of the black wire from column 20, row j to column 20, row a.",
-          "kind": "across-gap",
-          "suspect": {
-            "wire": "W11"
-          },
-          "should_be": {
-            "breadboard": "A",
-            "column": 20,
+            "column": 35,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "j"
-          },
-          "faulted_reading": {
-            "kind": "continuity",
-            "value": true
-          }
-        },
-        {
-          "rank": 2,
-          "id": "gap:W12.from>A.d20",
-          "sentence": "The end of the orange wire that belongs next to the capacitive soil moisture sensor v1.2's VCC pin is across the centre gap: it is in column 20, row d instead of column 20, row g.",
-          "fix": "Unplug USB, then move that end of the orange wire from column 20, row d to column 20, row g.",
-          "kind": "across-gap",
-          "suspect": {
-            "wire": "W12"
-          },
-          "should_be": {
-            "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
-          },
-          "moved_to": {
-            "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
-            "row": "d"
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -2328,7 +2310,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -2353,7 +2335,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -2378,22 +2360,22 @@
         {
           "rank": 3,
           "id": "swap:W11.from~W12.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the capacitive soil moisture sensor v1.2's GND pin is where the orange wire's end for the + rail (red line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 20, row a, the orange wire's end in the + rail (red line) at column 19.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the soil sensor's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 34, row a, the orange wire's end in the + rail (red line) at column 35.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L+",
-            "index": 19
+            "index": 35
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -2403,8 +2385,8 @@
         {
           "rank": 3,
           "id": "swap:W11.to~W12.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the capacitive soil moisture sensor v1.2's VCC pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 19, the orange wire's end in column 20, row g.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the soil sensor's VCC pin belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 34, the orange wire's end in column 35, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
@@ -2412,13 +2394,13 @@
           "should_be": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 19
+            "index": 34
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
+            "column": 35,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -2435,7 +2417,7 @@
       "kind": "resistance",
       "source": "gates",
       "title": "Buzzer is not a dead short",
-      "text": "Set the meter to ohms (Ω) with the active buzzer on its own and touch the red probe to the active buzzer's POS pin and the black probe to the active buzzer's NEG pin: it should read more than 30 Ω; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to ohms (Ω) with the buzzer on its own and touch the red probe to the buzzer's POS pin and the black probe to the buzzer's NEG pin: it should read more than 30 Ω; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": null,
       "black": null,
       "red_probe": "pin:POS",
@@ -2556,16 +2538,16 @@
       "kind": "continuity",
       "source": "gates",
       "title": "Closes when pressed",
-      "text": "Hold the push button down, set the meter to beep and touch the red probe to the push button's one side and the black probe to the push button's other side: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Hold the button down, set the meter to beep and touch the red probe to the button's one side and the black probe to the button's other side: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 19,
+        "column": 29,
         "half": "t",
         "row": "e"
       },
       "black": {
         "breadboard": "A",
-        "column": 21,
+        "column": 31,
         "half": "t",
         "row": "e"
       },
@@ -2600,16 +2582,16 @@
       "kind": "isolation",
       "source": "gates",
       "title": "Open when not pressed",
-      "text": "Set the meter to beep and touch the red probe to the push button's one side and the black probe to the push button's other side: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the button's one side and the black probe to the button's other side: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 19,
+        "column": 29,
         "half": "t",
         "row": "e"
       },
       "black": {
         "breadboard": "A",
-        "column": 21,
+        "column": 31,
         "half": "t",
         "row": "e"
       },
@@ -2636,50 +2618,24 @@
       ],
       "fault_signature": [
         {
-          "rank": 1,
-          "id": "off:W03.from>A.a19",
-          "sentence": "The end of the black wire that belongs next to the active buzzer's GND pin is one column off: it is in column 19, row a instead of column 18, row a.",
-          "fix": "Unplug USB, then move that end of the black wire from column 19, row a to column 18, row a.",
-          "kind": "one-column-off",
-          "suspect": {
-            "wire": "W03"
-          },
-          "should_be": {
-            "breadboard": "A",
-            "column": 18,
-            "half": "t",
-            "row": "a"
-          },
-          "moved_to": {
-            "breadboard": "A",
-            "column": 19,
-            "half": "t",
-            "row": "a"
-          },
-          "faulted_reading": {
-            "kind": "continuity",
-            "value": true
-          }
-        },
-        {
           "rank": 3,
           "id": "swap:W09.from~W10.to",
-          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the push button's one side is where the black wire's end for the − rail (blue line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 19, row a, the black wire's end in the − rail (blue line) at column 21.",
+          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the button's one side is where the black wire's end for the − rail (blue line) belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 29, row g, the black wire's end in the − rail (blue line) at column 31.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W09"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 19,
-            "half": "t",
-            "row": "a"
+            "column": 29,
+            "half": "b",
+            "row": "g"
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 21
+            "index": 31
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -2689,8 +2645,8 @@
         {
           "rank": 3,
           "id": "swap:W09.to~W10.from",
-          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the board's D27 pin is where the black wire's end for the push button's other side belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 10, row f, the black wire's end in column 21, row a.",
+          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the board's D27 pin is where the black wire's end for the button's other side belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 10, row f, the black wire's end in column 31, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W09"
@@ -2703,7 +2659,7 @@
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 21,
+            "column": 31,
             "half": "t",
             "row": "a"
           },
@@ -2722,16 +2678,16 @@
       "kind": "bound",
       "source": "gates",
       "title": "Output in dry air",
-      "text": "With USB plugged in, set the meter to DC volts and touch the red probe to the capacitive soil moisture sensor v1.2's AOUT pin and the black probe to the capacitive soil moisture sensor v1.2's GND pin: it should read 1.8 to 3 V; if it does not, find the cause before you go on.",
+      "text": "With USB plugged in, set the meter to DC volts and touch the red probe to the soil sensor's AOUT pin and the black probe to the soil sensor's GND pin: it should read 1.8 to 3 V; if it does not, find the cause before you go on.",
       "red": {
         "breadboard": "A",
-        "column": 22,
+        "column": 36,
         "half": "t",
         "row": "e"
       },
       "black": {
         "breadboard": "A",
-        "column": 20,
+        "column": 34,
         "half": "t",
         "row": "e"
       },
@@ -3153,7 +3109,7 @@
       "kind": "continuity",
       "source": "gates",
       "title": "BZ1 GND to GND",
-      "text": "Set the meter to beep and touch the red probe to the active buzzer's GND pin and the black probe to the board's GND pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the buzzer's GND pin and the black probe to the board's GND pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
         "column": 18,
@@ -3208,8 +3164,8 @@
         {
           "rank": 0,
           "id": "missing:W03",
-          "sentence": "The black wire from the active buzzer's GND pin to the − rail (blue line) is missing.",
-          "fix": "Unplug USB, then put in the black wire from the active buzzer's GND pin to the − rail (blue line), as the drawing shows.",
+          "sentence": "The black wire from the buzzer's GND pin to the − rail (blue line) is missing.",
+          "fix": "Unplug USB, then put in the black wire from the buzzer's GND pin to the − rail (blue line), as the drawing shows.",
           "kind": "missing-wire",
           "suspect": {
             "wire": "W03"
@@ -3276,7 +3232,7 @@
         {
           "rank": 1,
           "id": "off:W03.from>A.a17",
-          "sentence": "The end of the black wire that belongs next to the active buzzer's GND pin is one column off: it is in column 17, row a instead of column 18, row a.",
+          "sentence": "The end of the black wire that belongs next to the buzzer's GND pin is one column off: it is in column 17, row a instead of column 18, row a.",
           "fix": "Unplug USB, then move that end of the black wire from column 17, row a to column 18, row a.",
           "kind": "one-column-off",
           "suspect": {
@@ -3302,7 +3258,7 @@
         {
           "rank": 1,
           "id": "off:W03.from>A.a19",
-          "sentence": "The end of the black wire that belongs next to the active buzzer's GND pin is one column off: it is in column 19, row a instead of column 18, row a.",
+          "sentence": "The end of the black wire that belongs next to the buzzer's GND pin is one column off: it is in column 19, row a instead of column 18, row a.",
           "fix": "Unplug USB, then move that end of the black wire from column 19, row a to column 18, row a.",
           "kind": "one-column-off",
           "suspect": {
@@ -3354,7 +3310,7 @@
         {
           "rank": 2,
           "id": "gap:W03.from>A.j18",
-          "sentence": "The end of the black wire that belongs next to the active buzzer's GND pin is across the centre gap: it is in column 18, row j instead of column 18, row a.",
+          "sentence": "The end of the black wire that belongs next to the buzzer's GND pin is across the centre gap: it is in column 18, row j instead of column 18, row a.",
           "fix": "Unplug USB, then move that end of the black wire from column 18, row j to column 18, row a.",
           "kind": "across-gap",
           "suspect": {
@@ -3480,8 +3436,8 @@
         {
           "rank": 5,
           "id": "rotate:BZ1",
-          "sentence": "The active buzzer is in the wrong way round: its VCC pin is in column 18, row e.",
-          "fix": "Unplug USB, then lift the active buzzer out, turn it round and put it back as the drawing shows.",
+          "sentence": "The buzzer is in the wrong way round: its VCC pin is in column 18, row e.",
+          "fix": "Unplug USB, then lift the buzzer out, turn it round and put it back as the drawing shows.",
           "kind": "rotated-part",
           "suspect": {
             "ref": "BZ1"
@@ -3506,9 +3462,9 @@
       "text": "Set the meter to beep and touch the red probe to the LED's short leg (-) and the black probe to the board's GND pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 17,
-        "half": "b",
-        "row": "f"
+        "column": 21,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "A",
@@ -3625,24 +3581,24 @@
         },
         {
           "rank": 1,
-          "id": "off:W07.from>A.g16",
-          "sentence": "The end of the black wire that belongs next to the LED's short leg (-) is one column off: it is in column 16, row g instead of column 17, row g.",
-          "fix": "Unplug USB, then move that end of the black wire from column 16, row g to column 17, row g.",
+          "id": "off:W07.from>A.a20",
+          "sentence": "The end of the black wire that belongs next to the LED's short leg (-) is one column off: it is in column 20, row a instead of column 21, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 20, row a to column 21, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W07"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "column": 21,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
+            "column": 20,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -3651,24 +3607,24 @@
         },
         {
           "rank": 1,
-          "id": "off:W07.from>A.g18",
-          "sentence": "The end of the black wire that belongs next to the LED's short leg (-) is one column off: it is in column 18, row g instead of column 17, row g.",
-          "fix": "Unplug USB, then move that end of the black wire from column 18, row g to column 17, row g.",
+          "id": "off:W07.from>A.a22",
+          "sentence": "The end of the black wire that belongs next to the LED's short leg (-) is one column off: it is in column 22, row a instead of column 21, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 22, row a to column 21, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W07"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "column": 21,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 22,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -3703,24 +3659,24 @@
         },
         {
           "rank": 2,
-          "id": "gap:W07.from>A.d17",
-          "sentence": "The end of the black wire that belongs next to the LED's short leg (-) is across the centre gap: it is in column 17, row d instead of column 17, row g.",
-          "fix": "Unplug USB, then move that end of the black wire from column 17, row d to column 17, row g.",
+          "id": "gap:W07.from>A.j21",
+          "sentence": "The end of the black wire that belongs next to the LED's short leg (-) is across the centre gap: it is in column 21, row j instead of column 21, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 21, row j to column 21, row a.",
           "kind": "across-gap",
           "suspect": {
             "wire": "W07"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "column": 21,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 17,
-            "half": "t",
-            "row": "d"
+            "column": 21,
+            "half": "b",
+            "row": "j"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -3831,22 +3787,22 @@
           "rank": 3,
           "id": "swap:W06.from~W07.from",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the other leg of the resistor is where the black wire's end for the LED's short leg (-) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 22, row g, the black wire's end in column 17, row g.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 27, row a, the black wire's end in column 21, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "g"
+            "column": 27,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "column": 21,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -3857,21 +3813,21 @@
           "rank": 3,
           "id": "swap:W06.from~W07.to",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the other leg of the resistor is where the black wire's end for the − rail (blue line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 22, row g, the black wire's end in the − rail (blue line) at column 17.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 27, row a, the black wire's end in the − rail (blue line) at column 21.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "g"
+            "column": 27,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 17
+            "index": 21
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -3882,22 +3838,22 @@
           "rank": 3,
           "id": "swap:W06.to~W07.from",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the LED's long leg (+) is where the black wire's end for the LED's short leg (-) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 16, row g, the black wire's end in column 17, row g.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 20, row a, the black wire's end in column 21, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
+            "column": 20,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "column": 21,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -3908,21 +3864,21 @@
           "rank": 3,
           "id": "swap:W06.to~W07.to",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the LED's long leg (+) is where the black wire's end for the − rail (blue line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 16, row g, the black wire's end in the − rail (blue line) at column 17.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 20, row a, the black wire's end in the − rail (blue line) at column 21.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
+            "column": 20,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 17
+            "index": 21
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -3932,7 +3888,7 @@
         {
           "rank": 5,
           "id": "rotate:LED1",
-          "sentence": "The LED is in the wrong way round: its long leg (+) is in column 17, row f.",
+          "sentence": "The LED is in the wrong way round: its long leg (+) is in column 21, row e.",
           "fix": "Unplug USB, then lift the LED out, turn it round and put it back as the drawing shows.",
           "kind": "rotated-part",
           "suspect": {
@@ -3955,10 +3911,10 @@
       "kind": "continuity",
       "source": "gates",
       "title": "SW1 other side to GND",
-      "text": "Set the meter to beep and touch the red probe to the push button's other side and the black probe to the board's GND pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the button's other side and the black probe to the board's GND pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 21,
+        "column": 31,
         "half": "t",
         "row": "e"
       },
@@ -4010,8 +3966,8 @@
         {
           "rank": 0,
           "id": "missing:W10",
-          "sentence": "The black wire from the push button's other side to the − rail (blue line) is missing.",
-          "fix": "Unplug USB, then put in the black wire from the push button's other side to the − rail (blue line), as the drawing shows.",
+          "sentence": "The black wire from the button's other side to the − rail (blue line) is missing.",
+          "fix": "Unplug USB, then put in the black wire from the button's other side to the − rail (blue line), as the drawing shows.",
           "kind": "missing-wire",
           "suspect": {
             "wire": "W10"
@@ -4077,22 +4033,22 @@
         },
         {
           "rank": 1,
-          "id": "off:W10.from>A.a20",
-          "sentence": "The end of the black wire that belongs next to the push button's other side is one column off: it is in column 20, row a instead of column 21, row a.",
-          "fix": "Unplug USB, then move that end of the black wire from column 20, row a to column 21, row a.",
+          "id": "off:W10.from>A.a30",
+          "sentence": "The end of the black wire that belongs next to the button's other side is one column off: it is in column 30, row a instead of column 31, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 30, row a to column 31, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W10"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 21,
+            "column": 31,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
+            "column": 30,
             "half": "t",
             "row": "a"
           },
@@ -4103,22 +4059,22 @@
         },
         {
           "rank": 1,
-          "id": "off:W10.from>A.a22",
-          "sentence": "The end of the black wire that belongs next to the push button's other side is one column off: it is in column 22, row a instead of column 21, row a.",
-          "fix": "Unplug USB, then move that end of the black wire from column 22, row a to column 21, row a.",
+          "id": "off:W10.from>A.a32",
+          "sentence": "The end of the black wire that belongs next to the button's other side is one column off: it is in column 32, row a instead of column 31, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 32, row a to column 31, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W10"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 21,
+            "column": 31,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 22,
+            "column": 32,
             "half": "t",
             "row": "a"
           },
@@ -4256,21 +4212,21 @@
         {
           "rank": 3,
           "id": "swap:W09.from~W10.from",
-          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the push button's one side is where the black wire's end for the push button's other side belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 19, row a, the black wire's end in column 21, row a.",
+          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the button's one side is where the black wire's end for the button's other side belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 29, row g, the black wire's end in column 31, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W09"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 19,
-            "half": "t",
-            "row": "a"
+            "column": 29,
+            "half": "b",
+            "row": "g"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 21,
+            "column": 31,
             "half": "t",
             "row": "a"
           },
@@ -4282,22 +4238,22 @@
         {
           "rank": 3,
           "id": "swap:W09.from~W10.to",
-          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the push button's one side is where the black wire's end for the − rail (blue line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 19, row a, the black wire's end in the − rail (blue line) at column 21.",
+          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the button's one side is where the black wire's end for the − rail (blue line) belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 29, row g, the black wire's end in the − rail (blue line) at column 31.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W09"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 19,
-            "half": "t",
-            "row": "a"
+            "column": 29,
+            "half": "b",
+            "row": "g"
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 21
+            "index": 31
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -4307,8 +4263,8 @@
         {
           "rank": 3,
           "id": "swap:W09.to~W10.from",
-          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the board's D27 pin is where the black wire's end for the push button's other side belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 10, row f, the black wire's end in column 21, row a.",
+          "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the board's D27 pin is where the black wire's end for the button's other side belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 10, row f, the black wire's end in column 31, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W09"
@@ -4321,7 +4277,7 @@
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 21,
+            "column": 31,
             "half": "t",
             "row": "a"
           },
@@ -4334,7 +4290,7 @@
           "rank": 3,
           "id": "swap:W09.to~W10.to",
           "sentence": "Two wires have swapped one end: the grey wire's end that belongs next to the board's D27 pin is where the black wire's end for the − rail (blue line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 10, row f, the black wire's end in the − rail (blue line) at column 21.",
+          "fix": "Unplug USB, then swap those two ends back: the grey wire's end goes in column 10, row f, the black wire's end in the − rail (blue line) at column 31.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W09"
@@ -4348,7 +4304,7 @@
           "moved_to": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 21
+            "index": 31
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -4358,8 +4314,8 @@
         {
           "rank": 5,
           "id": "rotate:SW1",
-          "sentence": "The push button is in the wrong way round: its one side is in column 21, row f.",
-          "fix": "Unplug USB, then lift the push button out, turn it round and put it back as the drawing shows.",
+          "sentence": "The button is in the wrong way round: its one side is in column 31, row f.",
+          "fix": "Unplug USB, then lift the button out, turn it round and put it back as the drawing shows.",
           "kind": "rotated-part",
           "suspect": {
             "ref": "SW1"
@@ -4381,10 +4337,10 @@
       "kind": "continuity",
       "source": "gates",
       "title": "U1 GND to GND",
-      "text": "Set the meter to beep and touch the red probe to the capacitive soil moisture sensor v1.2's GND pin and the black probe to the board's GND pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the soil sensor's GND pin and the black probe to the board's GND pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 20,
+        "column": 34,
         "half": "t",
         "row": "e"
       },
@@ -4436,8 +4392,8 @@
         {
           "rank": 0,
           "id": "missing:W11",
-          "sentence": "The black wire from the capacitive soil moisture sensor v1.2's GND pin to the − rail (blue line) is missing.",
-          "fix": "Unplug USB, then put in the black wire from the capacitive soil moisture sensor v1.2's GND pin to the − rail (blue line), as the drawing shows.",
+          "sentence": "The black wire from the soil sensor's GND pin to the − rail (blue line) is missing.",
+          "fix": "Unplug USB, then put in the black wire from the soil sensor's GND pin to the − rail (blue line), as the drawing shows.",
           "kind": "missing-wire",
           "suspect": {
             "wire": "W11"
@@ -4503,22 +4459,22 @@
         },
         {
           "rank": 1,
-          "id": "off:W11.from>A.a19",
-          "sentence": "The end of the black wire that belongs next to the capacitive soil moisture sensor v1.2's GND pin is one column off: it is in column 19, row a instead of column 20, row a.",
-          "fix": "Unplug USB, then move that end of the black wire from column 19, row a to column 20, row a.",
+          "id": "off:W11.from>A.a33",
+          "sentence": "The end of the black wire that belongs next to the soil sensor's GND pin is one column off: it is in column 33, row a instead of column 34, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 33, row a to column 34, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W11"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 19,
+            "column": 33,
             "half": "t",
             "row": "a"
           },
@@ -4529,22 +4485,22 @@
         },
         {
           "rank": 1,
-          "id": "off:W11.from>A.a21",
-          "sentence": "The end of the black wire that belongs next to the capacitive soil moisture sensor v1.2's GND pin is one column off: it is in column 21, row a instead of column 20, row a.",
-          "fix": "Unplug USB, then move that end of the black wire from column 21, row a to column 20, row a.",
+          "id": "off:W11.from>A.a35",
+          "sentence": "The end of the black wire that belongs next to the soil sensor's GND pin is one column off: it is in column 35, row a instead of column 34, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 35, row a to column 34, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W11"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 21,
+            "column": 35,
             "half": "t",
             "row": "a"
           },
@@ -4581,22 +4537,22 @@
         },
         {
           "rank": 2,
-          "id": "gap:W11.from>A.j20",
-          "sentence": "The end of the black wire that belongs next to the capacitive soil moisture sensor v1.2's GND pin is across the centre gap: it is in column 20, row j instead of column 20, row a.",
-          "fix": "Unplug USB, then move that end of the black wire from column 20, row j to column 20, row a.",
+          "id": "gap:W11.from>A.j34",
+          "sentence": "The end of the black wire that belongs next to the soil sensor's GND pin is across the centre gap: it is in column 34, row j instead of column 34, row a.",
+          "fix": "Unplug USB, then move that end of the black wire from column 34, row j to column 34, row a.",
           "kind": "across-gap",
           "suspect": {
             "wire": "W11"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "b",
             "row": "j"
           },
@@ -4715,10 +4671,10 @@
       "kind": "bound",
       "source": "gates",
       "title": "U1 AOUT output, signal wire not yet connected",
-      "text": "With USB plugged in, set the meter to DC volts and touch the red probe to the capacitive soil moisture sensor v1.2's AOUT pin and the black probe to the board's GND pin: it should read 0 to 3.4 V; if it does not, find the cause before you go on.",
+      "text": "With USB plugged in, set the meter to DC volts and touch the red probe to the soil sensor's AOUT pin and the black probe to the board's GND pin: it should read 0 to 3.4 V; if it does not, find the cause before you go on.",
       "red": {
         "breadboard": "A",
-        "column": 22,
+        "column": 36,
         "half": "t",
         "row": "e"
       },
@@ -4758,7 +4714,7 @@
       "kind": "isolation",
       "source": "gates",
       "title": "BZ1 VCC is not shorted to GND",
-      "text": "Set the meter to beep with the active buzzer on its own and touch the red probe to the active buzzer's VCC pin and the black probe to the active buzzer's GND pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep with the buzzer on its own and touch the red probe to the buzzer's VCC pin and the black probe to the buzzer's GND pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": null,
       "black": null,
       "red_probe": "ref:BZ1.VCC",
@@ -4791,7 +4747,7 @@
       "kind": "isolation",
       "source": "gates",
       "title": "U1 VCC is not shorted to GND",
-      "text": "Set the meter to beep with the capacitive soil moisture sensor v1.2 on its own and touch the red probe to the capacitive soil moisture sensor v1.2's VCC pin and the black probe to the capacitive soil moisture sensor v1.2's GND pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep with the soil sensor on its own and touch the red probe to the soil sensor's VCC pin and the black probe to the soil sensor's GND pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": null,
       "black": null,
       "red_probe": "ref:U1.VCC",
@@ -4824,7 +4780,7 @@
       "kind": "label-confirm",
       "source": "gates",
       "title": "BZ1: confirm the pin labels on your part",
-      "text": "Read the labels printed on the active buzzer and check each one against the drawing before it goes in; if one differs, stop and do not wire it.",
+      "text": "Read the labels printed on the buzzer and check each one against the drawing before it goes in; if one differs, stop and do not wire it.",
       "red": null,
       "black": null,
       "red_probe": "body:BZ1",
@@ -4911,7 +4867,7 @@
       "kind": "label-confirm",
       "source": "gates",
       "title": "SW1: confirm the pin labels on your part",
-      "text": "Read the labels printed on the push button and check each one against the drawing before it goes in; if one differs, stop and do not wire it.",
+      "text": "Read the labels printed on the button and check each one against the drawing before it goes in; if one differs, stop and do not wire it.",
       "red": null,
       "black": null,
       "red_probe": "body:SW1",
@@ -4940,7 +4896,7 @@
       "kind": "label-confirm",
       "source": "gates",
       "title": "U1: confirm the pin labels on your part",
-      "text": "Read the labels printed on the capacitive soil moisture sensor v1.2 and check each one against the drawing before it goes in; if one differs, stop and do not wire it.",
+      "text": "Read the labels printed on the soil sensor and check each one against the drawing before it goes in; if one differs, stop and do not wire it.",
       "red": null,
       "black": null,
       "red_probe": "body:U1",
@@ -4972,15 +4928,15 @@
       "text": "Set the meter to the diode setting and touch the red probe to the LED's long leg (+) and the black probe to the LED's short leg (-): it should show a reading, not OL; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 16,
-        "half": "b",
-        "row": "f"
+        "column": 20,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "A",
-        "column": 17,
-        "half": "b",
-        "row": "f"
+        "column": 21,
+        "half": "t",
+        "row": "e"
       },
       "red_probe": "ref:LED1.A",
       "black_probe": "ref:LED1.K",
@@ -5012,7 +4968,7 @@
       "kind": "continuity",
       "source": "gates",
       "title": "BZ1 VCC to 3V3",
-      "text": "Set the meter to beep and touch the red probe to the active buzzer's VCC pin and the black probe to the board's 3V3 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the buzzer's VCC pin and the black probe to the board's 3V3 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
         "column": 16,
@@ -5066,8 +5022,8 @@
         {
           "rank": 0,
           "id": "missing:W05",
-          "sentence": "The orange wire from the active buzzer's VCC pin to the + rail (red line) is missing.",
-          "fix": "Unplug USB, then put in the orange wire from the active buzzer's VCC pin to the + rail (red line), as the drawing shows.",
+          "sentence": "The orange wire from the buzzer's VCC pin to the + rail (red line) is missing.",
+          "fix": "Unplug USB, then put in the orange wire from the buzzer's VCC pin to the + rail (red line), as the drawing shows.",
           "kind": "missing-wire",
           "suspect": {
             "wire": "W05"
@@ -5134,7 +5090,7 @@
         {
           "rank": 1,
           "id": "off:W05.from>A.a15",
-          "sentence": "The end of the orange wire that belongs next to the active buzzer's VCC pin is one column off: it is in column 15, row a instead of column 16, row a.",
+          "sentence": "The end of the orange wire that belongs next to the buzzer's VCC pin is one column off: it is in column 15, row a instead of column 16, row a.",
           "fix": "Unplug USB, then move that end of the orange wire from column 15, row a to column 16, row a.",
           "kind": "one-column-off",
           "suspect": {
@@ -5160,7 +5116,7 @@
         {
           "rank": 1,
           "id": "off:W05.from>A.a17",
-          "sentence": "The end of the orange wire that belongs next to the active buzzer's VCC pin is one column off: it is in column 17, row a instead of column 16, row a.",
+          "sentence": "The end of the orange wire that belongs next to the buzzer's VCC pin is one column off: it is in column 17, row a instead of column 16, row a.",
           "fix": "Unplug USB, then move that end of the orange wire from column 17, row a to column 16, row a.",
           "kind": "one-column-off",
           "suspect": {
@@ -5212,7 +5168,7 @@
         {
           "rank": 2,
           "id": "gap:W05.from>A.j16",
-          "sentence": "The end of the orange wire that belongs next to the active buzzer's VCC pin is across the centre gap: it is in column 16, row j instead of column 16, row a.",
+          "sentence": "The end of the orange wire that belongs next to the buzzer's VCC pin is across the centre gap: it is in column 16, row j instead of column 16, row a.",
           "fix": "Unplug USB, then move that end of the orange wire from column 16, row j to column 16, row a.",
           "kind": "across-gap",
           "suspect": {
@@ -5338,7 +5294,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -5364,7 +5320,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -5389,7 +5345,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -5438,7 +5394,7 @@
         {
           "rank": 3,
           "id": "swap:W04.from~W05.from",
-          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the board's D25 pin is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the board's D25 pin is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the green wire's end goes in column 8, row f, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -5489,7 +5445,7 @@
         {
           "rank": 3,
           "id": "swap:W04.to~W05.from",
-          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the active buzzer's I/O pin is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the buzzer's I/O pin is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the green wire's end goes in column 17, row a, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -5515,7 +5471,7 @@
         {
           "rank": 3,
           "id": "swap:W04.to~W05.to",
-          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the active buzzer's I/O pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the buzzer's I/O pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the green wire's end goes in column 17, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -5540,8 +5496,8 @@
         {
           "rank": 5,
           "id": "rotate:BZ1",
-          "sentence": "The active buzzer is in the wrong way round: its VCC pin is in column 18, row e.",
-          "fix": "Unplug USB, then lift the active buzzer out, turn it round and put it back as the drawing shows.",
+          "sentence": "The buzzer is in the wrong way round: its VCC pin is in column 18, row e.",
+          "fix": "Unplug USB, then lift the buzzer out, turn it round and put it back as the drawing shows.",
           "kind": "rotated-part",
           "suspect": {
             "ref": "BZ1"
@@ -5563,12 +5519,12 @@
       "kind": "continuity",
       "source": "gates",
       "title": "U1 VCC to 3V3",
-      "text": "Set the meter to beep and touch the red probe to the capacitive soil moisture sensor v1.2's VCC pin and the black probe to the board's 3V3 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the soil sensor's VCC pin and the black probe to the board's 3V3 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 20,
-        "half": "b",
-        "row": "f"
+        "column": 35,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "B",
@@ -5617,8 +5573,8 @@
         {
           "rank": 0,
           "id": "missing:W12",
-          "sentence": "The orange wire from the capacitive soil moisture sensor v1.2's VCC pin to the + rail (red line) is missing.",
-          "fix": "Unplug USB, then put in the orange wire from the capacitive soil moisture sensor v1.2's VCC pin to the + rail (red line), as the drawing shows.",
+          "sentence": "The orange wire from the soil sensor's VCC pin to the + rail (red line) is missing.",
+          "fix": "Unplug USB, then put in the orange wire from the soil sensor's VCC pin to the + rail (red line), as the drawing shows.",
           "kind": "missing-wire",
           "suspect": {
             "wire": "W12"
@@ -5684,24 +5640,24 @@
         },
         {
           "rank": 1,
-          "id": "off:W12.from>A.g19",
-          "sentence": "The end of the orange wire that belongs next to the capacitive soil moisture sensor v1.2's VCC pin is one column off: it is in column 19, row g instead of column 20, row g.",
-          "fix": "Unplug USB, then move that end of the orange wire from column 19, row g to column 20, row g.",
+          "id": "off:W12.from>A.a34",
+          "sentence": "The end of the orange wire that belongs next to the soil sensor's VCC pin is one column off: it is in column 34, row a instead of column 35, row a.",
+          "fix": "Unplug USB, then move that end of the orange wire from column 34, row a to column 35, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W12"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
+            "column": 35,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 19,
-            "half": "b",
-            "row": "g"
+            "column": 34,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -5710,24 +5666,24 @@
         },
         {
           "rank": 1,
-          "id": "off:W12.from>A.g21",
-          "sentence": "The end of the orange wire that belongs next to the capacitive soil moisture sensor v1.2's VCC pin is one column off: it is in column 21, row g instead of column 20, row g.",
-          "fix": "Unplug USB, then move that end of the orange wire from column 21, row g to column 20, row g.",
+          "id": "off:W12.from>A.a36",
+          "sentence": "The end of the orange wire that belongs next to the soil sensor's VCC pin is one column off: it is in column 36, row a instead of column 35, row a.",
+          "fix": "Unplug USB, then move that end of the orange wire from column 36, row a to column 35, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W12"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
+            "column": 35,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 21,
-            "half": "b",
-            "row": "g"
+            "column": 36,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -5762,24 +5718,24 @@
         },
         {
           "rank": 2,
-          "id": "gap:W12.from>A.d20",
-          "sentence": "The end of the orange wire that belongs next to the capacitive soil moisture sensor v1.2's VCC pin is across the centre gap: it is in column 20, row d instead of column 20, row g.",
-          "fix": "Unplug USB, then move that end of the orange wire from column 20, row d to column 20, row g.",
+          "id": "gap:W12.from>A.j35",
+          "sentence": "The end of the orange wire that belongs next to the soil sensor's VCC pin is across the centre gap: it is in column 35, row j instead of column 35, row a.",
+          "fix": "Unplug USB, then move that end of the orange wire from column 35, row j to column 35, row a.",
           "kind": "across-gap",
           "suspect": {
             "wire": "W12"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
+            "column": 35,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "t",
-            "row": "d"
+            "column": 35,
+            "half": "b",
+            "row": "j"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -5889,23 +5845,23 @@
         {
           "rank": 3,
           "id": "swap:W11.from~W12.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the capacitive soil moisture sensor v1.2's GND pin is where the orange wire's end for the capacitive soil moisture sensor v1.2's VCC pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 20, row a, the orange wire's end in column 20, row g.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the soil sensor's GND pin is where the orange wire's end for the soil sensor's VCC pin belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 34, row a, the orange wire's end in column 35, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
+            "column": 35,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -5915,22 +5871,22 @@
         {
           "rank": 3,
           "id": "swap:W11.from~W12.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the capacitive soil moisture sensor v1.2's GND pin is where the orange wire's end for the + rail (red line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 20, row a, the orange wire's end in the + rail (red line) at column 19.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the soil sensor's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 34, row a, the orange wire's end in the + rail (red line) at column 35.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L+",
-            "index": 19
+            "index": 35
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -5940,8 +5896,8 @@
         {
           "rank": 3,
           "id": "swap:W11.to~W12.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the capacitive soil moisture sensor v1.2's VCC pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 19, the orange wire's end in column 20, row g.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the soil sensor's VCC pin belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 34, the orange wire's end in column 35, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
@@ -5949,13 +5905,13 @@
           "should_be": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 19
+            "index": 34
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
+            "column": 35,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -5966,7 +5922,7 @@
           "rank": 3,
           "id": "swap:W11.to~W12.to",
           "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the + rail (red line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 19, the orange wire's end in the + rail (red line) at column 19.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 34, the orange wire's end in the + rail (red line) at column 35.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
@@ -5974,12 +5930,12 @@
           "should_be": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 19
+            "index": 34
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L+",
-            "index": 19
+            "index": 35
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -5996,7 +5952,7 @@
       "kind": "isolation",
       "source": "gates",
       "title": "BZ1 VCC is not on 5V",
-      "text": "Set the meter to beep and touch the red probe to the active buzzer's VCC pin and the black probe to the board's VIN pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the buzzer's VCC pin and the black probe to the board's VIN pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
         "column": 16,
@@ -6040,12 +5996,12 @@
       "kind": "isolation",
       "source": "gates",
       "title": "U1 VCC is not on 5V",
-      "text": "Set the meter to beep and touch the red probe to the capacitive soil moisture sensor v1.2's VCC pin and the black probe to the board's VIN pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the soil sensor's VCC pin and the black probe to the board's VIN pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 20,
-        "half": "b",
-        "row": "f"
+        "column": 35,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "A",
@@ -6087,15 +6043,15 @@
       "text": "Set the meter to ohms (Ω) and touch the red probe to one leg of the resistor and the black probe to the other leg of the resistor: it should read 209 Ω to 231 Ω; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 18,
-        "half": "b",
-        "row": "f"
+        "column": 23,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "A",
-        "column": 22,
-        "half": "b",
-        "row": "f"
+        "column": 27,
+        "half": "t",
+        "row": "e"
       },
       "red_probe": "ref:R1.1",
       "black_probe": "ref:R1.2",
@@ -6130,16 +6086,16 @@
           "rank": 3,
           "id": "swap:W06.from~W08.from",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the other leg of the resistor is where the purple wire's end for the board's D26 pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 22, row g, the purple wire's end in column 9, row f.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 27, row a, the purple wire's end in column 9, row f.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "g"
+            "column": 27,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
@@ -6157,22 +6113,22 @@
           "rank": 3,
           "id": "swap:W06.to~W08.to",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the LED's long leg (+) is where the purple wire's end for one leg of the resistor belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 16, row g, the purple wire's end in column 18, row g.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 20, row a, the purple wire's end in column 23, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
+            "column": 20,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 23,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "resistance",
@@ -6190,7 +6146,7 @@
       "kind": "self-test",
       "source": "gates",
       "title": "Board self-test: Active buzzer",
-      "text": "With USB plugged in, IGOR tests the active buzzer from the board: did you hear three short beeps?",
+      "text": "With USB plugged in, IGOR tests the buzzer from the board: did you hear three short beeps?",
       "red": {
         "breadboard": "A",
         "column": 17,
@@ -6253,9 +6209,9 @@
       "text": "With USB plugged in, IGOR tests the LED from the board: did the LED blink three times?",
       "red": {
         "breadboard": "A",
-        "column": 16,
-        "half": "b",
-        "row": "f"
+        "column": 20,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "A",
@@ -6310,10 +6266,10 @@
       "kind": "self-test",
       "source": "gates",
       "title": "Board self-test: Push button (tactile switch, 6 mm)",
-      "text": "With USB plugged in, IGOR tests the push button from the board: press and release the button once.",
+      "text": "With USB plugged in, IGOR tests the button from the board: press and release the button once.",
       "red": {
         "breadboard": "A",
-        "column": 19,
+        "column": 29,
         "half": "t",
         "row": "e"
       },
@@ -6367,10 +6323,10 @@
       "kind": "self-test",
       "source": "gates",
       "title": "Board self-test: Capacitive soil moisture sensor v1.2",
-      "text": "With USB plugged in, IGOR tests the capacitive soil moisture sensor v1.2 from the board: first hold the sensor in the air, then when asked, dip the blade in a glass of water up to the white line.",
+      "text": "With USB plugged in, IGOR tests the soil sensor from the board: first hold the sensor in the air, then when asked, dip the blade in a glass of water up to the white line.",
       "red": {
         "breadboard": "A",
-        "column": 22,
+        "column": 36,
         "half": "t",
         "row": "e"
       },
@@ -6431,7 +6387,7 @@
       "kind": "continuity",
       "source": "gates",
       "title": "BZ1 I/O to D25",
-      "text": "Set the meter to beep and touch the red probe to the active buzzer's I/O pin and the black probe to the board's D25 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the buzzer's I/O pin and the black probe to the board's D25 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
         "column": 17,
@@ -6469,8 +6425,8 @@
         {
           "rank": 0,
           "id": "missing:W04",
-          "sentence": "The green wire from the board's D25 pin to the active buzzer's I/O pin is missing.",
-          "fix": "Unplug USB, then put in the green wire from the board's D25 pin to the active buzzer's I/O pin, as the drawing shows.",
+          "sentence": "The green wire from the board's D25 pin to the buzzer's I/O pin is missing.",
+          "fix": "Unplug USB, then put in the green wire from the board's D25 pin to the buzzer's I/O pin, as the drawing shows.",
           "kind": "missing-wire",
           "suspect": {
             "wire": "W04"
@@ -6537,7 +6493,7 @@
         {
           "rank": 1,
           "id": "off:W04.to>A.a16",
-          "sentence": "The end of the green wire that belongs next to the active buzzer's I/O pin is one column off: it is in column 16, row a instead of column 17, row a.",
+          "sentence": "The end of the green wire that belongs next to the buzzer's I/O pin is one column off: it is in column 16, row a instead of column 17, row a.",
           "fix": "Unplug USB, then move that end of the green wire from column 16, row a to column 17, row a.",
           "kind": "one-column-off",
           "suspect": {
@@ -6563,7 +6519,7 @@
         {
           "rank": 1,
           "id": "off:W04.to>A.a18",
-          "sentence": "The end of the green wire that belongs next to the active buzzer's I/O pin is one column off: it is in column 18, row a instead of column 17, row a.",
+          "sentence": "The end of the green wire that belongs next to the buzzer's I/O pin is one column off: it is in column 18, row a instead of column 17, row a.",
           "fix": "Unplug USB, then move that end of the green wire from column 18, row a to column 17, row a.",
           "kind": "one-column-off",
           "suspect": {
@@ -6615,7 +6571,7 @@
         {
           "rank": 2,
           "id": "gap:W04.to>A.j17",
-          "sentence": "The end of the green wire that belongs next to the active buzzer's I/O pin is across the centre gap: it is in column 17, row j instead of column 17, row a.",
+          "sentence": "The end of the green wire that belongs next to the buzzer's I/O pin is across the centre gap: it is in column 17, row j instead of column 17, row a.",
           "fix": "Unplug USB, then move that end of the green wire from column 17, row j to column 17, row a.",
           "kind": "across-gap",
           "suspect": {
@@ -6641,7 +6597,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W04.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the green wire's end for the board's D25 pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the green wire's end for the board's D25 pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the green wire's end in column 8, row f.",
           "kind": "swapped-wires",
           "suspect": {
@@ -6667,7 +6623,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W04.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the green wire's end for the active buzzer's I/O pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the green wire's end for the buzzer's I/O pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the green wire's end in column 17, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -6718,7 +6674,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W04.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the green wire's end for the active buzzer's I/O pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the green wire's end for the buzzer's I/O pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the green wire's end in column 17, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -6753,9 +6709,9 @@
       "text": "Set the meter to beep and touch the red probe to one leg of the resistor and the black probe to the board's D26 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 18,
-        "half": "b",
-        "row": "f"
+        "column": 23,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "A",
@@ -6855,24 +6811,24 @@
         },
         {
           "rank": 1,
-          "id": "off:W08.to>A.g17",
-          "sentence": "The end of the purple wire that belongs next to one leg of the resistor is one column off: it is in column 17, row g instead of column 18, row g.",
-          "fix": "Unplug USB, then move that end of the purple wire from column 17, row g to column 18, row g.",
+          "id": "off:W08.to>A.a22",
+          "sentence": "The end of the purple wire that belongs next to one leg of the resistor is one column off: it is in column 22, row a instead of column 23, row a.",
+          "fix": "Unplug USB, then move that end of the purple wire from column 22, row a to column 23, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W08"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 23,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "column": 22,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -6881,24 +6837,24 @@
         },
         {
           "rank": 1,
-          "id": "off:W08.to>A.g19",
-          "sentence": "The end of the purple wire that belongs next to one leg of the resistor is one column off: it is in column 19, row g instead of column 18, row g.",
-          "fix": "Unplug USB, then move that end of the purple wire from column 19, row g to column 18, row g.",
+          "id": "off:W08.to>A.a24",
+          "sentence": "The end of the purple wire that belongs next to one leg of the resistor is one column off: it is in column 24, row a instead of column 23, row a.",
+          "fix": "Unplug USB, then move that end of the purple wire from column 24, row a to column 23, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W08"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 23,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 19,
-            "half": "b",
-            "row": "g"
+            "column": 24,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -6933,24 +6889,24 @@
         },
         {
           "rank": 2,
-          "id": "gap:W08.to>A.d18",
-          "sentence": "The end of the purple wire that belongs next to one leg of the resistor is across the centre gap: it is in column 18, row d instead of column 18, row g.",
-          "fix": "Unplug USB, then move that end of the purple wire from column 18, row d to column 18, row g.",
+          "id": "gap:W08.to>A.j23",
+          "sentence": "The end of the purple wire that belongs next to one leg of the resistor is across the centre gap: it is in column 23, row j instead of column 23, row a.",
+          "fix": "Unplug USB, then move that end of the purple wire from column 23, row j to column 23, row a.",
           "kind": "across-gap",
           "suspect": {
             "wire": "W08"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 23,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 18,
-            "half": "t",
-            "row": "d"
+            "column": 23,
+            "half": "b",
+            "row": "j"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -6961,16 +6917,16 @@
           "rank": 3,
           "id": "swap:W06.from~W08.from",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the other leg of the resistor is where the purple wire's end for the board's D26 pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 22, row g, the purple wire's end in column 9, row f.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 27, row a, the purple wire's end in column 9, row f.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "g"
+            "column": 27,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
@@ -6987,22 +6943,22 @@
           "rank": 3,
           "id": "swap:W06.from~W08.to",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the other leg of the resistor is where the purple wire's end for one leg of the resistor belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 22, row g, the purple wire's end in column 18, row g.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 27, row a, the purple wire's end in column 23, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "g"
+            "column": 27,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 23,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -7013,16 +6969,16 @@
           "rank": 3,
           "id": "swap:W06.to~W08.from",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the LED's long leg (+) is where the purple wire's end for the board's D26 pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 16, row g, the purple wire's end in column 9, row f.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 20, row a, the purple wire's end in column 9, row f.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
+            "column": 20,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
@@ -7039,22 +6995,22 @@
           "rank": 3,
           "id": "swap:W06.to~W08.to",
           "sentence": "Two wires have swapped one end: the white wire's end that belongs next to the LED's long leg (+) is where the purple wire's end for one leg of the resistor belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 16, row g, the purple wire's end in column 18, row g.",
+          "fix": "Unplug USB, then swap those two ends back: the white wire's end goes in column 20, row a, the purple wire's end in column 23, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
+            "column": 20,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 23,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -7065,16 +7021,16 @@
           "rank": 3,
           "id": "swap:W07.from~W08.from",
           "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the LED's short leg (-) is where the purple wire's end for the board's D26 pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 17, row g, the purple wire's end in column 9, row f.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 21, row a, the purple wire's end in column 9, row f.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W07"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "column": 21,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
@@ -7091,22 +7047,22 @@
           "rank": 3,
           "id": "swap:W07.from~W08.to",
           "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the LED's short leg (-) is where the purple wire's end for one leg of the resistor belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 17, row g, the purple wire's end in column 18, row g.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 21, row a, the purple wire's end in column 23, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W07"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "column": 21,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 23,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -7117,7 +7073,7 @@
           "rank": 3,
           "id": "swap:W07.to~W08.from",
           "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the purple wire's end for the board's D26 pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 17, the purple wire's end in column 9, row f.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 21, the purple wire's end in column 9, row f.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W07"
@@ -7125,7 +7081,7 @@
           "should_be": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 17
+            "index": 21
           },
           "moved_to": {
             "breadboard": "A",
@@ -7142,7 +7098,7 @@
           "rank": 3,
           "id": "swap:W07.to~W08.to",
           "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the purple wire's end for one leg of the resistor belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 17, the purple wire's end in column 18, row g.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 21, the purple wire's end in column 23, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W07"
@@ -7150,13 +7106,13 @@
           "should_be": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 17
+            "index": 21
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 18,
-            "half": "b",
-            "row": "g"
+            "column": 23,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -7166,7 +7122,7 @@
         {
           "rank": 5,
           "id": "rotate:R1",
-          "sentence": "The resistor is in the wrong way round: its one leg of the resistor is in column 22, row f.",
+          "sentence": "The resistor is in the wrong way round: its one leg of the resistor is in column 27, row e.",
           "fix": "Unplug USB, then lift the resistor out, turn it round and put it back as the drawing shows.",
           "kind": "rotated-part",
           "suspect": {
@@ -7189,10 +7145,10 @@
       "kind": "continuity",
       "source": "gates",
       "title": "SW1 one side to D27",
-      "text": "Set the meter to beep and touch the red probe to the push button's one side and the black probe to the board's D27 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the button's one side and the black probe to the board's D27 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 19,
+        "column": 29,
         "half": "t",
         "row": "e"
       },
@@ -7227,8 +7183,8 @@
         {
           "rank": 0,
           "id": "missing:W09",
-          "sentence": "The grey wire from the push button's one side to the board's D27 pin is missing.",
-          "fix": "Unplug USB, then put in the grey wire from the push button's one side to the board's D27 pin, as the drawing shows.",
+          "sentence": "The grey wire from the button's one side to the board's D27 pin is missing.",
+          "fix": "Unplug USB, then put in the grey wire from the button's one side to the board's D27 pin, as the drawing shows.",
           "kind": "missing-wire",
           "suspect": {
             "wire": "W09"
@@ -7242,24 +7198,24 @@
         },
         {
           "rank": 1,
-          "id": "off:W09.from>A.a18",
-          "sentence": "The end of the grey wire that belongs next to the push button's one side is one column off: it is in column 18, row a instead of column 19, row a.",
-          "fix": "Unplug USB, then move that end of the grey wire from column 18, row a to column 19, row a.",
+          "id": "off:W09.from>A.g28",
+          "sentence": "The end of the grey wire that belongs next to the button's one side is one column off: it is in column 28, row g instead of column 29, row g.",
+          "fix": "Unplug USB, then move that end of the grey wire from column 28, row g to column 29, row g.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W09"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 19,
-            "half": "t",
-            "row": "a"
+            "column": 29,
+            "half": "b",
+            "row": "g"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 18,
-            "half": "t",
-            "row": "a"
+            "column": 28,
+            "half": "b",
+            "row": "g"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -7268,24 +7224,24 @@
         },
         {
           "rank": 1,
-          "id": "off:W09.from>A.a20",
-          "sentence": "The end of the grey wire that belongs next to the push button's one side is one column off: it is in column 20, row a instead of column 19, row a.",
-          "fix": "Unplug USB, then move that end of the grey wire from column 20, row a to column 19, row a.",
+          "id": "off:W09.from>A.g30",
+          "sentence": "The end of the grey wire that belongs next to the button's one side is one column off: it is in column 30, row g instead of column 29, row g.",
+          "fix": "Unplug USB, then move that end of the grey wire from column 30, row g to column 29, row g.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W09"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 19,
-            "half": "t",
-            "row": "a"
+            "column": 29,
+            "half": "b",
+            "row": "g"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "t",
-            "row": "a"
+            "column": 30,
+            "half": "b",
+            "row": "g"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -7373,8 +7329,8 @@
         {
           "rank": 5,
           "id": "rotate:SW1",
-          "sentence": "The push button is in the wrong way round: its one side is in column 21, row f.",
-          "fix": "Unplug USB, then lift the push button out, turn it round and put it back as the drawing shows.",
+          "sentence": "The button is in the wrong way round: its one side is in column 31, row f.",
+          "fix": "Unplug USB, then lift the button out, turn it round and put it back as the drawing shows.",
           "kind": "rotated-part",
           "suspect": {
             "ref": "SW1"
@@ -7396,10 +7352,10 @@
       "kind": "continuity",
       "source": "gates",
       "title": "U1 AOUT to D34",
-      "text": "Set the meter to beep and touch the red probe to the capacitive soil moisture sensor v1.2's AOUT pin and the black probe to the board's D34 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the soil sensor's AOUT pin and the black probe to the board's D34 pin: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 22,
+        "column": 36,
         "half": "t",
         "row": "e"
       },
@@ -7434,8 +7390,8 @@
         {
           "rank": 0,
           "id": "missing:W13",
-          "sentence": "The brown wire from the capacitive soil moisture sensor v1.2's AOUT pin to the board's D34 pin is missing.",
-          "fix": "Unplug USB, then put in the brown wire from the capacitive soil moisture sensor v1.2's AOUT pin to the board's D34 pin, as the drawing shows.",
+          "sentence": "The brown wire from the soil sensor's AOUT pin to the board's D34 pin is missing.",
+          "fix": "Unplug USB, then put in the brown wire from the soil sensor's AOUT pin to the board's D34 pin, as the drawing shows.",
           "kind": "missing-wire",
           "suspect": {
             "wire": "W13"
@@ -7449,22 +7405,22 @@
         },
         {
           "rank": 1,
-          "id": "off:W13.from>A.a21",
-          "sentence": "The end of the brown wire that belongs next to the capacitive soil moisture sensor v1.2's AOUT pin is one column off: it is in column 21, row a instead of column 22, row a.",
-          "fix": "Unplug USB, then move that end of the brown wire from column 21, row a to column 22, row a.",
+          "id": "off:W13.from>A.a35",
+          "sentence": "The end of the brown wire that belongs next to the soil sensor's AOUT pin is one column off: it is in column 35, row a instead of column 36, row a.",
+          "fix": "Unplug USB, then move that end of the brown wire from column 35, row a to column 36, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W13"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
+            "column": 36,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 21,
+            "column": 35,
             "half": "t",
             "row": "a"
           },
@@ -7475,22 +7431,22 @@
         },
         {
           "rank": 1,
-          "id": "off:W13.from>A.a23",
-          "sentence": "The end of the brown wire that belongs next to the capacitive soil moisture sensor v1.2's AOUT pin is one column off: it is in column 23, row a instead of column 22, row a.",
-          "fix": "Unplug USB, then move that end of the brown wire from column 23, row a to column 22, row a.",
+          "id": "off:W13.from>A.a37",
+          "sentence": "The end of the brown wire that belongs next to the soil sensor's AOUT pin is one column off: it is in column 37, row a instead of column 36, row a.",
+          "fix": "Unplug USB, then move that end of the brown wire from column 37, row a to column 36, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W13"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
+            "column": 36,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 23,
+            "column": 37,
             "half": "t",
             "row": "a"
           },
@@ -7553,22 +7509,22 @@
         },
         {
           "rank": 2,
-          "id": "gap:W13.from>A.j22",
-          "sentence": "The end of the brown wire that belongs next to the capacitive soil moisture sensor v1.2's AOUT pin is across the centre gap: it is in column 22, row j instead of column 22, row a.",
-          "fix": "Unplug USB, then move that end of the brown wire from column 22, row j to column 22, row a.",
+          "id": "gap:W13.from>A.j36",
+          "sentence": "The end of the brown wire that belongs next to the soil sensor's AOUT pin is across the centre gap: it is in column 36, row j instead of column 36, row a.",
+          "fix": "Unplug USB, then move that end of the brown wire from column 36, row j to column 36, row a.",
           "kind": "across-gap",
           "suspect": {
             "wire": "W13"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
+            "column": 36,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 22,
+            "column": 36,
             "half": "b",
             "row": "j"
           },
@@ -7651,7 +7607,7 @@
         {
           "rank": 1,
           "id": "off:W04.to>A.a16",
-          "sentence": "The end of the green wire that belongs next to the active buzzer's I/O pin is one column off: it is in column 16, row a instead of column 17, row a.",
+          "sentence": "The end of the green wire that belongs next to the buzzer's I/O pin is one column off: it is in column 16, row a instead of column 17, row a.",
           "fix": "Unplug USB, then move that end of the green wire from column 16, row a to column 17, row a.",
           "kind": "one-column-off",
           "suspect": {
@@ -7677,7 +7633,7 @@
         {
           "rank": 1,
           "id": "off:W05.from>A.a17",
-          "sentence": "The end of the orange wire that belongs next to the active buzzer's VCC pin is one column off: it is in column 17, row a instead of column 16, row a.",
+          "sentence": "The end of the orange wire that belongs next to the buzzer's VCC pin is one column off: it is in column 17, row a instead of column 16, row a.",
           "fix": "Unplug USB, then move that end of the orange wire from column 17, row a to column 16, row a.",
           "kind": "one-column-off",
           "suspect": {
@@ -7703,7 +7659,7 @@
         {
           "rank": 3,
           "id": "swap:W04.from~W05.from",
-          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the board's D25 pin is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the board's D25 pin is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the green wire's end goes in column 8, row f, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -7729,7 +7685,7 @@
         {
           "rank": 3,
           "id": "swap:W04.to~W05.to",
-          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the active buzzer's I/O pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the green wire's end that belongs next to the buzzer's I/O pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the green wire's end goes in column 17, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -8015,7 +7971,60 @@
           "fix": "Unplug USB. Pull the wire out of D34 and look for a wire in the same row."
         }
       ],
-      "fault_signature": [],
+      "fault_signature": [
+        {
+          "rank": 1,
+          "id": "off:W12.from>A.a36",
+          "sentence": "The end of the orange wire that belongs next to the soil sensor's VCC pin is one column off: it is in column 36, row a instead of column 35, row a.",
+          "fix": "Unplug USB, then move that end of the orange wire from column 36, row a to column 35, row a.",
+          "kind": "one-column-off",
+          "suspect": {
+            "wire": "W12"
+          },
+          "should_be": {
+            "breadboard": "A",
+            "column": 35,
+            "half": "t",
+            "row": "a"
+          },
+          "moved_to": {
+            "breadboard": "A",
+            "column": 36,
+            "half": "t",
+            "row": "a"
+          },
+          "faulted_reading": {
+            "kind": "continuity",
+            "value": true
+          }
+        },
+        {
+          "rank": 1,
+          "id": "off:W13.from>A.a35",
+          "sentence": "The end of the brown wire that belongs next to the soil sensor's AOUT pin is one column off: it is in column 35, row a instead of column 36, row a.",
+          "fix": "Unplug USB, then move that end of the brown wire from column 35, row a to column 36, row a.",
+          "kind": "one-column-off",
+          "suspect": {
+            "wire": "W13"
+          },
+          "should_be": {
+            "breadboard": "A",
+            "column": 36,
+            "half": "t",
+            "row": "a"
+          },
+          "moved_to": {
+            "breadboard": "A",
+            "column": 35,
+            "half": "t",
+            "row": "a"
+          },
+          "faulted_reading": {
+            "kind": "continuity",
+            "value": true
+          }
+        }
+      ],
       "self_test": null
     },
     {
@@ -8069,7 +8078,7 @@
       "kind": "isolation",
       "source": "gates",
       "title": "BZ1 VCC is not shorted to GND",
-      "text": "Set the meter to beep and touch the red probe to the active buzzer's VCC pin and the black probe to the active buzzer's GND pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the buzzer's VCC pin and the black probe to the buzzer's GND pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
         "column": 16,
@@ -8183,7 +8192,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -8208,7 +8217,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -8240,16 +8249,16 @@
       "kind": "isolation",
       "source": "gates",
       "title": "U1 VCC is not shorted to GND",
-      "text": "Set the meter to beep and touch the red probe to the capacitive soil moisture sensor v1.2's VCC pin and the black probe to the capacitive soil moisture sensor v1.2's GND pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
+      "text": "Set the meter to beep and touch the red probe to the soil sensor's VCC pin and the black probe to the soil sensor's GND pin: it should stay silent; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 20,
-        "half": "b",
-        "row": "f"
+        "column": 35,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "A",
-        "column": 20,
+        "column": 34,
         "half": "t",
         "row": "e"
       },
@@ -8354,7 +8363,7 @@
         {
           "rank": 3,
           "id": "swap:W03.from~W05.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the active buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the buzzer's GND pin is where the orange wire's end for the + rail (red line) belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 18, row a, the orange wire's end in the + rail (red line) at column 16.",
           "kind": "swapped-wires",
           "suspect": {
@@ -8379,7 +8388,7 @@
         {
           "rank": 3,
           "id": "swap:W03.to~W05.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the active buzzer's VCC pin belongs.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the buzzer's VCC pin belongs.",
           "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 18, the orange wire's end in column 16, row a.",
           "kind": "swapped-wires",
           "suspect": {
@@ -8404,22 +8413,22 @@
         {
           "rank": 3,
           "id": "swap:W11.from~W12.to",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the capacitive soil moisture sensor v1.2's GND pin is where the orange wire's end for the + rail (red line) belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 20, row a, the orange wire's end in the + rail (red line) at column 19.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the soil sensor's GND pin is where the orange wire's end for the + rail (red line) belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in column 34, row a, the orange wire's end in the + rail (red line) at column 35.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 20,
+            "column": 34,
             "half": "t",
             "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
             "rail": "L+",
-            "index": 19
+            "index": 35
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -8429,8 +8438,8 @@
         {
           "rank": 3,
           "id": "swap:W11.to~W12.from",
-          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the capacitive soil moisture sensor v1.2's VCC pin belongs.",
-          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 19, the orange wire's end in column 20, row g.",
+          "sentence": "Two wires have swapped one end: the black wire's end that belongs next to the − rail (blue line) is where the orange wire's end for the soil sensor's VCC pin belongs.",
+          "fix": "Unplug USB, then swap those two ends back: the black wire's end goes in the − rail (blue line) at column 34, the orange wire's end in column 35, row a.",
           "kind": "swapped-wires",
           "suspect": {
             "wire": "W11"
@@ -8438,13 +8447,13 @@
           "should_be": {
             "breadboard": "A",
             "rail": "L-",
-            "index": 19
+            "index": 34
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 20,
-            "half": "b",
-            "row": "g"
+            "column": 35,
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -8464,15 +8473,15 @@
       "text": "Set the meter to beep and touch the red probe to the LED's long leg (+) and the black probe to the other leg of the resistor: it should beep; if it does not, keep USB unplugged and find the cause, because a skipped check blocks “It's alive!”.",
       "red": {
         "breadboard": "A",
-        "column": 16,
-        "half": "b",
-        "row": "f"
+        "column": 20,
+        "half": "t",
+        "row": "e"
       },
       "black": {
         "breadboard": "A",
-        "column": 22,
-        "half": "b",
-        "row": "f"
+        "column": 27,
+        "half": "t",
+        "row": "e"
       },
       "red_probe": "ref:LED1.A",
       "black_probe": "ref:R1.2",
@@ -8514,102 +8523,102 @@
         },
         {
           "rank": 1,
-          "id": "off:W06.from>A.g21",
-          "sentence": "The end of the white wire that belongs next to the other leg of the resistor is one column off: it is in column 21, row g instead of column 22, row g.",
-          "fix": "Unplug USB, then move that end of the white wire from column 21, row g to column 22, row g.",
+          "id": "off:W06.from>A.a26",
+          "sentence": "The end of the white wire that belongs next to the other leg of the resistor is one column off: it is in column 26, row a instead of column 27, row a.",
+          "fix": "Unplug USB, then move that end of the white wire from column 26, row a to column 27, row a.",
           "kind": "one-column-off",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "g"
+            "column": 27,
+            "half": "t",
+            "row": "a"
+          },
+          "moved_to": {
+            "breadboard": "A",
+            "column": 26,
+            "half": "t",
+            "row": "a"
+          },
+          "faulted_reading": {
+            "kind": "continuity",
+            "value": false
+          }
+        },
+        {
+          "rank": 1,
+          "id": "off:W06.from>A.a28",
+          "sentence": "The end of the white wire that belongs next to the other leg of the resistor is one column off: it is in column 28, row a instead of column 27, row a.",
+          "fix": "Unplug USB, then move that end of the white wire from column 28, row a to column 27, row a.",
+          "kind": "one-column-off",
+          "suspect": {
+            "wire": "W06"
+          },
+          "should_be": {
+            "breadboard": "A",
+            "column": 27,
+            "half": "t",
+            "row": "a"
+          },
+          "moved_to": {
+            "breadboard": "A",
+            "column": 28,
+            "half": "t",
+            "row": "a"
+          },
+          "faulted_reading": {
+            "kind": "continuity",
+            "value": false
+          }
+        },
+        {
+          "rank": 1,
+          "id": "off:W06.to>A.a19",
+          "sentence": "The end of the white wire that belongs next to the LED's long leg (+) is one column off: it is in column 19, row a instead of column 20, row a.",
+          "fix": "Unplug USB, then move that end of the white wire from column 19, row a to column 20, row a.",
+          "kind": "one-column-off",
+          "suspect": {
+            "wire": "W06"
+          },
+          "should_be": {
+            "breadboard": "A",
+            "column": 20,
+            "half": "t",
+            "row": "a"
+          },
+          "moved_to": {
+            "breadboard": "A",
+            "column": 19,
+            "half": "t",
+            "row": "a"
+          },
+          "faulted_reading": {
+            "kind": "continuity",
+            "value": false
+          }
+        },
+        {
+          "rank": 1,
+          "id": "off:W06.to>A.a21",
+          "sentence": "The end of the white wire that belongs next to the LED's long leg (+) is one column off: it is in column 21, row a instead of column 20, row a.",
+          "fix": "Unplug USB, then move that end of the white wire from column 21, row a to column 20, row a.",
+          "kind": "one-column-off",
+          "suspect": {
+            "wire": "W06"
+          },
+          "should_be": {
+            "breadboard": "A",
+            "column": 20,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
             "column": 21,
-            "half": "b",
-            "row": "g"
-          },
-          "faulted_reading": {
-            "kind": "continuity",
-            "value": false
-          }
-        },
-        {
-          "rank": 1,
-          "id": "off:W06.from>A.g23",
-          "sentence": "The end of the white wire that belongs next to the other leg of the resistor is one column off: it is in column 23, row g instead of column 22, row g.",
-          "fix": "Unplug USB, then move that end of the white wire from column 23, row g to column 22, row g.",
-          "kind": "one-column-off",
-          "suspect": {
-            "wire": "W06"
-          },
-          "should_be": {
-            "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "g"
-          },
-          "moved_to": {
-            "breadboard": "A",
-            "column": 23,
-            "half": "b",
-            "row": "g"
-          },
-          "faulted_reading": {
-            "kind": "continuity",
-            "value": false
-          }
-        },
-        {
-          "rank": 1,
-          "id": "off:W06.to>A.g15",
-          "sentence": "The end of the white wire that belongs next to the LED's long leg (+) is one column off: it is in column 15, row g instead of column 16, row g.",
-          "fix": "Unplug USB, then move that end of the white wire from column 15, row g to column 16, row g.",
-          "kind": "one-column-off",
-          "suspect": {
-            "wire": "W06"
-          },
-          "should_be": {
-            "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
-          },
-          "moved_to": {
-            "breadboard": "A",
-            "column": 15,
-            "half": "b",
-            "row": "g"
-          },
-          "faulted_reading": {
-            "kind": "continuity",
-            "value": false
-          }
-        },
-        {
-          "rank": 1,
-          "id": "off:W06.to>A.g17",
-          "sentence": "The end of the white wire that belongs next to the LED's long leg (+) is one column off: it is in column 17, row g instead of column 16, row g.",
-          "fix": "Unplug USB, then move that end of the white wire from column 17, row g to column 16, row g.",
-          "kind": "one-column-off",
-          "suspect": {
-            "wire": "W06"
-          },
-          "should_be": {
-            "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
-          },
-          "moved_to": {
-            "breadboard": "A",
-            "column": 17,
-            "half": "b",
-            "row": "g"
+            "half": "t",
+            "row": "a"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -8618,24 +8627,24 @@
         },
         {
           "rank": 2,
-          "id": "gap:W06.from>A.d22",
-          "sentence": "The end of the white wire that belongs next to the other leg of the resistor is across the centre gap: it is in column 22, row d instead of column 22, row g.",
-          "fix": "Unplug USB, then move that end of the white wire from column 22, row d to column 22, row g.",
+          "id": "gap:W06.from>A.j27",
+          "sentence": "The end of the white wire that belongs next to the other leg of the resistor is across the centre gap: it is in column 27, row j instead of column 27, row a.",
+          "fix": "Unplug USB, then move that end of the white wire from column 27, row j to column 27, row a.",
           "kind": "across-gap",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 22,
-            "half": "b",
-            "row": "g"
+            "column": 27,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 22,
-            "half": "t",
-            "row": "d"
+            "column": 27,
+            "half": "b",
+            "row": "j"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -8644,24 +8653,24 @@
         },
         {
           "rank": 2,
-          "id": "gap:W06.to>A.d16",
-          "sentence": "The end of the white wire that belongs next to the LED's long leg (+) is across the centre gap: it is in column 16, row d instead of column 16, row g.",
-          "fix": "Unplug USB, then move that end of the white wire from column 16, row d to column 16, row g.",
+          "id": "gap:W06.to>A.j20",
+          "sentence": "The end of the white wire that belongs next to the LED's long leg (+) is across the centre gap: it is in column 20, row j instead of column 20, row a.",
+          "fix": "Unplug USB, then move that end of the white wire from column 20, row j to column 20, row a.",
           "kind": "across-gap",
           "suspect": {
             "wire": "W06"
           },
           "should_be": {
             "breadboard": "A",
-            "column": 16,
-            "half": "b",
-            "row": "g"
+            "column": 20,
+            "half": "t",
+            "row": "a"
           },
           "moved_to": {
             "breadboard": "A",
-            "column": 16,
-            "half": "t",
-            "row": "d"
+            "column": 20,
+            "half": "b",
+            "row": "j"
           },
           "faulted_reading": {
             "kind": "continuity",
@@ -8671,7 +8680,7 @@
         {
           "rank": 5,
           "id": "rotate:LED1",
-          "sentence": "The LED is in the wrong way round: its long leg (+) is in column 17, row f.",
+          "sentence": "The LED is in the wrong way round: its long leg (+) is in column 21, row e.",
           "fix": "Unplug USB, then lift the LED out, turn it round and put it back as the drawing shows.",
           "kind": "rotated-part",
           "suspect": {
@@ -8687,7 +8696,7 @@
         {
           "rank": 5,
           "id": "rotate:R1",
-          "sentence": "The resistor is in the wrong way round: its one leg of the resistor is in column 22, row f.",
+          "sentence": "The resistor is in the wrong way round: its one leg of the resistor is in column 27, row e.",
           "fix": "Unplug USB, then lift the resistor out, turn it round and put it back as the drawing shows.",
           "kind": "rotated-part",
           "suspect": {
@@ -8728,12 +8737,14 @@
     {
       "source_id": "push-button",
       "hand_check_ids": [
+        "body-covers",
         "footprint-holes"
       ]
     },
     {
       "source_id": "resistor",
       "hand_check_ids": [
+        "body-covers",
         "footprint-holes"
       ]
     }

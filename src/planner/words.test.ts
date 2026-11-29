@@ -56,7 +56,7 @@ describe("words", () => {
     }
     const led = steps.find((x) => x.kind === "place-part" && x.ref === "LED1");
     expect(led !== undefined && "text" in led ? led.text : "").toBe(
-      "Push the LED into the left breadboard, its long leg (+) in column 16, row f and its short leg (-) in column 17, row f.",
+      "Push the LED into the left breadboard, its long leg (+) in column 20, row e and its short leg (-) in column 21, row e.",
     );
   });
 

@@ -110,7 +110,7 @@ export function collectUnverifiedFacts(
 ): UnverifiedFact[] {
   if (footprint === null || footprint.origin !== "ai-draft") return [];
   const path = footprintPath(card, variantId);
-  return [{ source_id: card.id, hand_check_ids: openChecks(card.trust.hand_checks, (a) => a === path) }];
+  return [{ source_id: card.id, hand_check_ids: openChecks(card.trust.hand_checks, (a) => a === path || a.startsWith(`${path}.`)) }];
 }
 
 /**

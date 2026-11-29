@@ -245,6 +245,10 @@ id: string
 kind: ("module" | "component" | "actuator" | "passive")
 identity: {
 name: string
+/**
+ * The name a guide uses on screen, as a person would say it at the bench ("soil sensor", "OLED"). Optional; added by the guide-quality work on spec 4. Not an electrical fact.
+ */
+short_name?: string
 category: ("sensor" | "display" | "actuator" | "input" | "indicator" | "amplifier" | "passive")
 summary: string
 /**
@@ -862,6 +866,15 @@ d_column: number
  */
 d_half: ("t" | "b" | "same")
 }[]
+/**
+ * Holes the part's body sits over, so no other pin or wire end can go in them. Each box runs from d_column_min to d_column_max (columns from the anchor's column) and, counted from the centre gap, over rows_same rows of the anchor's half and rows_other rows of the other half (5 is the whole half). Optional and additive (guide-quality work on spec 3): left out when the body's place is not known; the footprint's origin applies, and a hand check lists this path in its affects.
+ */
+covers?: {
+d_column_min: number
+d_column_max: number
+rows_same: number
+rows_other: number
+}[]
 })
 }
 checks: {
@@ -955,6 +968,15 @@ d_column: number
  * same: the anchor's half. t or b: that half, with the anchor in half t at rotation 0.
  */
 d_half: ("t" | "b" | "same")
+}[]
+/**
+ * Holes the part's body sits over, so no other pin or wire end can go in them. Each box runs from d_column_min to d_column_max (columns from the anchor's column) and, counted from the centre gap, over rows_same rows of the anchor's half and rows_other rows of the other half (5 is the whole half). Optional and additive (guide-quality work on spec 3): left out when the body's place is not known; the footprint's origin applies, and a hand check lists this path in its affects.
+ */
+covers?: {
+d_column_min: number
+d_column_max: number
+rows_same: number
+rows_other: number
 }[]
 })
 }

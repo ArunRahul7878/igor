@@ -4,6 +4,7 @@
   "kind": "module",
   "identity": {
     "name": "SSD1306 OLED display, 0.96 inch, 128x64, I2C",
+    "short_name": "OLED",
     "category": "display",
     "summary": "Small 4-pin I2C display. The pin order differs between sellers: GND-VCC or VCC-GND first.",
     "aliases": [
