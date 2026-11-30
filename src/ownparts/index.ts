@@ -21,3 +21,14 @@ export {
   mapSketchToCard,
 } from "./sketch/card-mapper";
 export type { MapCardInput } from "./sketch/card-mapper";
+export { decodeMyParts, encodeMyParts } from "./store/parts-store-codec";
+export type { MyPartsReadResult } from "./store/parts-store-codec";
+export {
+  loadMyParts,
+  MAX_OWN_PARTS,
+  MY_PARTS_KEY,
+  removeOwnCard,
+  saveOwnCard,
+} from "./store/parts-store";
+export type { SaveResult } from "./store/parts-store";
+export { mergeLibrary } from "./library/merge";

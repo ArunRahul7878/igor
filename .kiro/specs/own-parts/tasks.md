@@ -75,21 +75,21 @@ Conventions that apply to every task:
     - O2 and O10 fuzz `name`, `printed` and `notes` with trust and tolerance phrases, then compare against the same sketch with those strings replaced by neutral text.
     - Run the gate with `npm run test:property`, commit `feat(ownparts): map sketches to imported cards [spec own-parts task 3]`, push.
 
-- [ ] 4. Store codec, Parts_Store and merged library
-  - [ ] 4.1 Implement the Parts_Store_Codec and the Parts_Store
+- [x] 4. Store codec, Parts_Store and merged library
+  - [x] 4.1 Implement the Parts_Store_Codec and the Parts_Store
     - Files: `src/ownparts/store/parts-store-codec.ts`, `src/ownparts/store/parts-store.ts`, `src/ownparts/store/parts-store-codec.test.ts`, `src/ownparts/store/parts-store.test.ts`.
     - Exports: `encodeMyParts`, `decodeMyParts` (pure; skips entries that fail the card schema or have `trust.level !== "imported"`; invalid JSON gives an empty list and a note), and `MY_PARTS_KEY = "igor.my-parts.v1"`, `loadMyParts`, `saveOwnCard`, `removeOwnCard` (every `localStorage` call in try/catch, no network).
     - `saveOwnCard` replaces by id, refuses a 21st distinct card with a Plain_Sentence, never overwrites stored text it could not read, and falls back to a "gone when the page closes" sentence when storage fails.
     - Tests with a mocked storage: save, save-same gives one card; remove; 21st refused; one bad entry skipped and counted (singular and plural sentences); invalid JSON leaves stored text untouched; a `verified` entry is skipped; `setItem` throwing gives the session-only sentence.
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.6, 7.7, 7.8, 7.9, 7.10, 14.1_
 
-  - [ ] 4.2 Implement `mergeLibrary`
+  - [x] 4.2 Implement `mergeLibrary`
     - Files: `src/ownparts/library/merge.ts`, `src/ownparts/library/merge.test.ts`.
     - Export: `mergeLibrary(base: Library, ownCards: readonly IGORPartCard[]): Library`. Builds a fresh `partCards` map, base ids win, Own_Card order kept, drops an Own_Card that fails the card schema or is not `imported`, leaves `base` and its inner maps untouched, reuses `boardProfiles`, `recipes` and `duplicates` by reference.
     - Tests: a built-in id wins over a same-id Own_Card; an empty list returns equal cards; `base` is unchanged (deep-freeze it in the test); an Own_Card found by id, name and alias through the existing `findById` and `findByText` from `src/parts`.
     - _Requirements: 8.1, 8.2, 8.3, 8.5, 8.6, 8.7_
 
-  - [ ] 4.3 Write property tests for the store and merge
+  - [x] 4.3 Write property tests for the store and merge
     - Files: `tests/property/own-parts-o3-store-round-trip.property.test.ts`; extend `own-parts-o9-deterministic.property.test.ts` with the `mergeLibrary` half.
     - **Property 3: My_Parts round-trips through storage**
     - **Property 9: Pure functions are deterministic** (merge half)
