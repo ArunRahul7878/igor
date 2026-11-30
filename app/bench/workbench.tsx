@@ -1322,6 +1322,11 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
   );
   return (
     <Panel tone={allPass === false || harmed ? "warn" : "ok"} title={harmed ? "Powered, but a part would be harmed (simulated)" : allPass === false ? "Powered, but a check failed (simulated)" : "It's alive! (simulated)"}>
+      {!harmed && allPass !== false && (
+        <p className="mb-1 text-[13px] leading-snug text-[#c9c5b9]" data-testid="alive-program-note">
+          This shows the wiring working. The full program comes from your coding AI: use Copy for AI on the sheets.
+        </p>
+      )}
       {run.harms.map((h) => <p key={h.ref} className="mb-1 text-[15px] font-semibold leading-snug text-[#f6a58a]" data-testid="lab-harm">{h.words}</p>)}
       {controls.length > 0 && (
         <ul className="space-y-1" data-testid="controls">

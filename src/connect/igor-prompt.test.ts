@@ -26,6 +26,9 @@ describe("igorPrompt", () => {
     expect(text).toContain("- Signal pins you may use: D4 D13");
     expect(text).toContain("- I2C: SDA on D21, SCL on D22.");
     expect(text).toContain("{{IGOR_URL}}");
+    expect(text).toContain(
+      `If the project needs more than that (random choice, scores, timing, a game), describe it in "summary" and write rules that prove each part works, for example: when button 1 is pressed, LED 1 on, otherwise off. The person's coding AI writes the full program later.`,
+    );
   });
 
   it("does not depend on the order cards were loaded", () => {

@@ -96,6 +96,9 @@ describe("A powered bench responds to its inputs", () => {
     const controls = screen.getByTestId("controls");
     const rules = screen.getByTestId("rules");
     expect(controls.compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("alive-program-note").textContent).toBe(
+      "This shows the wiring working. The full program comes from your coding AI: use Copy for AI on the sheets.",
+    );
   });
 
   it("actions are said with units from the card's parameter keys, never as raw parameter lists", () => {

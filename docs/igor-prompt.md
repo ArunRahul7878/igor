@@ -105,7 +105,7 @@ FORMAT RULES
 - Each connection joins exactly two pins: "<ref>.<pin>" or "board.<label>". One entry per wire. A pin may appear in several entries.
 - "op" is one of: lt le gt ge eq ne. "for_ms" (optional) means the condition must hold that long.
 - To show values on the display: "display": [ { "target": "DS1", "lines": ["Temp {U1.temperature_c:1} C", "Hum {U1.humidity_pct:0} %"] } ]  (up to 4 lines, about 21 characters each; the number after ":" is decimals).
-- "behavior" may use only the readings and actions listed for each part. If the project needs more than that, describe it in "summary" and keep "rules" simple.
+- "behavior" may use only the readings and actions listed for each part. If the project needs more than that (random choice, scores, timing, a game), describe it in "summary" and write rules that prove each part works, for example: when button 1 is pressed, LED 1 on, otherwise off. The person's coding AI writes the full program later.
 - "wifi": true only if the project needs Wi-Fi.
 - Use only the fields shown. Do not add "revision".
 ````
