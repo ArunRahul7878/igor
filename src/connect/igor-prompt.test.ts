@@ -35,6 +35,24 @@ describe("igorPrompt", () => {
     const reversed = { ...library, partCards: new Map([...library.partCards].reverse()) };
     expect(igorPrompt(reversed, profile)).toBe(igorPrompt(library, profile));
   });
+
+  it("places optional project text only after MY PROJECT:, collapses line breaks, caps at 500 chars, and keeps placeholder when omitted", () => {
+    const base = igorPrompt(library, profile);
+    expect(base.startsWith("MY PROJECT: <describe what you want to build, in your own words>\n")).toBe(true);
+    expect(igorPrompt(library, profile, "   \n  ")).toBe(base);
+
+    const withProject = igorPrompt(library, profile, "A plant alarm\nthat beeps\r\nwhen soil is dry");
+    const firstNl = withProject.indexOf("\n");
+    expect(withProject.slice(0, firstNl)).toBe("MY PROJECT: A plant alarm that beeps when soil is dry");
+    // Everything after the first line is byte-for-byte identical to the base prompt.
+    expect(withProject.slice(firstNl)).toBe(base.slice(base.indexOf("\n")));
+    // The project text appears only on the MY PROJECT line.
+    expect(withProject.slice(firstNl)).not.toContain("A plant alarm that beeps when soil is dry");
+
+    const longText = "x".repeat(650);
+    const capped = igorPrompt(library, profile, longText);
+    expect(capped.slice(0, capped.indexOf("\n"))).toBe(`MY PROJECT: ${"x".repeat(500)}`);
+  });
 });
 
 describe("docs/igor-prompt.md", () => {

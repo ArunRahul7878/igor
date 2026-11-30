@@ -15,12 +15,26 @@ const planOf = (id: string) => EXAMPLES.find((e) => e.id === id)!.plan;
 const paste = (text: string) => fireEvent.change(screen.getByLabelText("The AI's answer"), { target: { value: text } });
 
 describe("paste door", () => {
-  it("copies the IGOR prompt with the site address filled in, and says nothing leaves the browser", async () => {
+  it("requires a project description before copying, shows the warning and focuses the box, then copies with MY PROJECT filled in", async () => {
     const user = userEvent.setup();
     render(<PasteFlow prompt={prompt} />);
     expect(screen.getByText("Nothing leaves your browser.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Copy the IGOR prompt" }));
+
+    const box = screen.getByLabelText(/What do you want to build\?/i) as HTMLTextAreaElement;
+    expect(box.placeholder).toBe("A plant alarm that beeps when the soil is dry");
+    expect(box.maxLength).toBe(500);
+
+    // Empty box: copies nothing, shows warning, moves focus into the box.
+    await user.click(screen.getByRole("button", { name: "Copy the prompt for my AI" }));
+    expect(screen.getByTestId("project-error").textContent).toBe("Say what you want to build first.");
+    expect(document.activeElement).toBe(box);
+
+    // Filled box (with line breaks): copies prompt with collapsed single-line MY PROJECT: and filled URL.
+    fireEvent.change(box, { target: { value: "A plant alarm\nthat beeps when dry" } });
+    expect(screen.queryByTestId("project-error")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Copy the prompt for my AI" }));
     const copied = await navigator.clipboard.readText();
+    expect(copied.startsWith("MY PROJECT: A plant alarm that beeps when dry\n")).toBe(true);
     expect(copied).not.toContain("{{IGOR_URL}}");
     expect(copied).toContain(`Paste this plan into IGOR at ${window.location.origin}`);
   });
@@ -156,7 +170,7 @@ describe("paste door", () => {
     paste("Sure! Here is how I would wire it: connect the LED to pin 5 with a resistor.");
     await user.click(screen.getByRole("button", { name: "Check it" }));
     expect(within(screen.getByRole("alert")).getByText("This looks like a normal chat answer. Ask the AI again with the IGOR prompt so IGOR can read it.")).toBeTruthy();
-    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Copy the IGOR prompt" })).toBeTruthy();
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Copy the prompt for my AI" })).toBeTruthy();
     expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toMatch(/Sure! Here is how/);
     expect(screen.queryByTestId("verdict-line")).toBeNull();
   });

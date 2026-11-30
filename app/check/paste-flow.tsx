@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Component, useMemo, useState } from "react";
+import { Component, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { checkPlan } from "../../src/rules";
-import { igorPrompt } from "../../src/connect/igor-prompt";
+import { MAX_PROJECT_CHARS, igorPrompt, sanitizeProjectText } from "../../src/connect/igor-prompt";
 import type { IGORPartCard, IGORPlan } from "../../src/parts";
 import { buildCheckView, buildRevisionView } from "../../src/render";
 import { GUIDE_PLAN_KEY, buildLink, plannerGuideFor } from "../../src/render/build-link";
@@ -128,41 +128,76 @@ function benchCanSetOut(plan: unknown): boolean {
   }
 }
 
-function CopyPrompt({ prompt, className }: { prompt: string | null; className: string }) {
+function applyProjectLine(prompt: string, project: string): string {
+  const clean = sanitizeProjectText(project);
+  if (clean === "") return prompt;
+  if (prompt.startsWith("MY PROJECT:")) {
+    const nl = prompt.indexOf("\n");
+    return nl === -1 ? `MY PROJECT: ${clean}` : `MY PROJECT: ${clean}${prompt.slice(nl)}`;
+  }
+  return prompt;
+}
+
+function CopyPrompt({
+  prompt,
+  project,
+  onEmptyProject,
+  label = "Copy the prompt for my AI",
+  className,
+}: {
+  prompt: string | null;
+  project: string;
+  onEmptyProject: () => void;
+  label?: string;
+  className: string;
+}) {
   const context = useLibraryContext();
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
   const effectivePrompt = useMemo(() => {
     const hasOwn = [...context.library.partCards.values()].some(
       (e) => e.card.trust.origin === "user-import",
     );
-    if (!hasOwn) return prompt;
+    if (!hasOwn) return prompt === null ? null : applyProjectLine(prompt, project);
     const profile = context.library.boardProfiles.get("esp32-devkit-v1-30pin")?.board;
-    if (profile === undefined) return prompt;
-    return igorPrompt(context.library, profile);
-  }, [context.library, prompt]);
+    if (profile === undefined) return prompt === null ? null : applyProjectLine(prompt, project);
+    return igorPrompt(context.library, profile, project);
+  }, [context.library, prompt, project]);
   if (effectivePrompt === null) return null;
   return (
     <button
       type="button"
-      onClick={async () =>
+      onClick={async () => {
+        if (sanitizeProjectText(project) === "") {
+          setCopied("idle");
+          onEmptyProject();
+          return;
+        }
         setCopied(
           (await copyText(fillPromptUrl(effectivePrompt, window.location.origin))) ? "copied" : "failed",
-        )
-      }
+        );
+      }}
       className={className}
     >
-      {copied === "copied" ? "Copied. Paste it into your AI chat" : copied === "failed" ? "Copy did not work. Try again" : "Copy the IGOR prompt"}
+      {copied === "copied" ? "Copied. Paste it into your AI chat" : copied === "failed" ? "Copy did not work. Try again" : label}
     </button>
   );
 }
 
 export default function PasteFlow({ prompt }: { prompt: string | null }) {
   const context = useLibraryContext();
+  const [project, setProject] = useState("");
+  const [projectError, setProjectError] = useState<string | null>(null);
+  const projectRef = useRef<HTMLTextAreaElement | null>(null);
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ words: string; chat: boolean } | null>(null);
   // Only examples the bench can set out are offered (decided by the planner, not by a list of ids).
   const examples = useMemo(() => EXAMPLES.filter((ex) => benchCanSetOut(ex.plan)), []);
+
+  const requireProject = () => {
+    setProjectError("Say what you want to build first.");
+    projectRef.current?.focus();
+  };
 
   /** Reads the text first: a text with no plan stays on this screen, text kept, with one sentence saying what to do. */
   const submit = (t: string) => {
@@ -200,8 +235,35 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
       <h1 className="text-2xl font-semibold tracking-tight text-[#ebe7db] lg:text-4xl">Paste the AI&apos;s plan</h1>
       <div className="grid gap-x-10 gap-y-3 lg:grid-cols-2 lg:items-start">
         <div className="flex flex-col gap-3">
-          <p className="text-[16px] leading-snug text-[#ebe7db]"><span className="mr-2 font-bold text-[#f2b33d]">1</span>Copy the IGOR prompt and give it to your AI with your idea.</p>
-          <CopyPrompt prompt={prompt} className={btnSecondary} />
+          <div className="space-y-2">
+            <label htmlFor="project-idea" className="block text-[16px] leading-snug text-[#ebe7db]">
+              <span className="mr-2 font-bold text-[#f2b33d]">1</span>What do you want to build?
+            </label>
+            <textarea
+              ref={projectRef}
+              id="project-idea"
+              value={project}
+              maxLength={MAX_PROJECT_CHARS}
+              onChange={(e) => {
+                setProject(e.target.value.slice(0, MAX_PROJECT_CHARS));
+                if (projectError !== null) setProjectError(null);
+              }}
+              rows={2}
+              placeholder="A plant alarm that beeps when the soil is dry"
+              className="w-full rounded-lg border border-[#2a3033] bg-[#0b0d0e] p-3 text-[15px] text-[#ebe7db] placeholder:text-[#6f7872]"
+            />
+            {projectError !== null && (
+              <p role="alert" data-testid="project-error" className="text-[14px] font-semibold text-[#ffd9d2]">
+                {projectError}
+              </p>
+            )}
+            <CopyPrompt
+              prompt={prompt}
+              project={project}
+              onEmptyProject={requireProject}
+              className={btnSecondary}
+            />
+          </div>
           <p className="text-[16px] leading-snug text-[#ebe7db]"><span className="mr-2 font-bold text-[#f2b33d]">2</span>Paste its answer here.</p>
           <label htmlFor="paste-plan" className="sr-only">The AI&apos;s answer</label>
           <textarea
@@ -219,7 +281,14 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
           {problem !== null && (
             <div className="space-y-2 rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3" role="alert">
               <p className="text-[15px] leading-snug text-[#ffd9d2]">{problem.words}</p>
-              {problem.chat && <CopyPrompt prompt={prompt} className="min-h-11 rounded-lg border-2 border-[#f2b33d] px-4 text-[15px] font-bold text-[#f2b33d]" />}
+              {problem.chat && (
+                <CopyPrompt
+                  prompt={prompt}
+                  project={project}
+                  onEmptyProject={requireProject}
+                  className="min-h-11 rounded-lg border-2 border-[#f2b33d] px-4 text-[15px] font-bold text-[#f2b33d]"
+                />
+              )}
             </div>
           )}
           <button type="button" onClick={() => submit(text)} className={btnPrimary}>Check it</button>

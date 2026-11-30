@@ -77,11 +77,29 @@ function partLine(card: IGORPartCard): string {
   return parts.join(" ");
 }
 
+/** Maximum character length for a person's project description on the MY PROJECT line. */
+export const MAX_PROJECT_CHARS = 500;
+
+/** Collapses line breaks to spaces, trims, and caps the person's project text as plain data. */
+export function sanitizeProjectText(project: string): string {
+  return project
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_PROJECT_CHARS)
+    .trim();
+}
+
 /** The whole prompt: the text inside the code block of docs/igor-prompt.md. */
-export function igorPrompt(library: Library, profile: IGORBoardProfile): string {
+export function igorPrompt(library: Library, profile: IGORBoardProfile, project?: string): string {
   const ids = [...library.partCards.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   const lines = ids.map((id) => partLine((library.partCards.get(id) as { card: IGORPartCard }).card));
-  return HEAD + boardLines(profile) + PARTS_HEADER + lines.join("\n") + "\n" + TAIL;
+  const cleanProject = project === undefined ? "" : sanitizeProjectText(project);
+  const head =
+    cleanProject === ""
+      ? HEAD
+      : `MY PROJECT: ${cleanProject}${HEAD.slice(HEAD.indexOf("\n"))}`;
+  return head + boardLines(profile) + PARTS_HEADER + lines.join("\n") + "\n" + TAIL;
 }
 
 /** The word count the size test applies: whitespace-separated tokens. */

@@ -209,10 +209,15 @@ describe("check page unknown-part add flow (Task 7.4)", () => {
       configurable: true,
     });
 
-    const basePrompt = "STATIC_BASE_PROMPT {{IGOR_URL}}";
+    const basePrompt = "MY PROJECT: <placeholder>\nSTATIC_BASE_PROMPT {{IGOR_URL}}";
     render(<PasteFlow prompt={basePrompt} />);
-    await user.click(screen.getByRole("button", { name: "Copy the IGOR prompt" }));
-    expect(writeText).toHaveBeenLastCalledWith(`STATIC_BASE_PROMPT ${window.location.origin}`);
+    fireEvent.change(screen.getByLabelText(/What do you want to build\?/i), {
+      target: { value: "IR sensor turns on an LED" },
+    });
+    await user.click(screen.getByRole("button", { name: "Copy the prompt for my AI" }));
+    expect(writeText).toHaveBeenLastCalledWith(
+      `MY PROJECT: IR sensor turns on an LED\nSTATIC_BASE_PROMPT ${window.location.origin}`,
+    );
 
     // Save FC-51 into My_Parts and notify the merged library hook.
     const fc51Sketch = JSON.parse(fc51Raw) as ownparts.PartSketch;
@@ -224,8 +229,9 @@ describe("check page unknown-part add flow (Task 7.4)", () => {
     ownparts.saveOwnCard(fc51Card, baseContext.validator);
     notifyMyPartsChanged();
 
-    await user.click(screen.getByRole("button", { name: /Copied|Copy the IGOR prompt/ }));
+    await user.click(screen.getByRole("button", { name: /Copied|Copy the prompt for my AI/ }));
     const copied = writeText.mock.calls.at(-1)?.[0] as string;
+    expect(copied.startsWith("MY PROJECT: IR sensor turns on an LED\n")).toBe(true);
     const between = copied.slice(copied.indexOf("PARTS  ("), copied.indexOf("END PARTS"));
     expect(between).toContain(`${fc51Card.id} — ${fc51Card.identity.name} (your own part).`);
     expect(between).toContain("Pins: VCC GND OUT.");
