@@ -79,6 +79,7 @@ function loadSchemas(schemaDir: string): SchemaSources {
     recipe: get("recipe"),
     igorPlan: get("igor-plan"),
     buildGuide: get("build-guide"),
+    partSketch: get("part-sketch"),
   };
 }
 

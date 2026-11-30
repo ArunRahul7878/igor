@@ -30,6 +30,7 @@ import schemas_build_guide_schema from "../../../data/schemas/build-guide.schema
 import schemas_common_schema from "../../../data/schemas/common.schema.json";
 import schemas_igor_plan_schema from "../../../data/schemas/igor-plan.schema.json";
 import schemas_part_card_schema from "../../../data/schemas/part-card.schema.json";
+import schemas_part_sketch_schema from "../../../data/schemas/part-sketch.schema.json";
 import schemas_recipe_schema from "../../../data/schemas/recipe.schema.json";
 export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "active-buzzer.json", json: parts_active_buzzer },
@@ -63,5 +64,6 @@ export const SCHEMAS_DOCS: readonly NamedDocument[] = [
   { fileName: "common.schema.json", json: schemas_common_schema },
   { fileName: "igor-plan.schema.json", json: schemas_igor_plan_schema },
   { fileName: "part-card.schema.json", json: schemas_part_card_schema },
+  { fileName: "part-sketch.schema.json", json: schemas_part_sketch_schema },
   { fileName: "recipe.schema.json", json: schemas_recipe_schema },
 ];

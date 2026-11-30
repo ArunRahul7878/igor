@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/part-sketch.schema.json",
+  "title": "IGOR part sketch",
+  "type": "object",
+  "required": [
+    "igor_part",
+    "name",
+    "printed",
+    "pins",
+    "supply",
+    "output_level",
+    "current_ma",
+    "i2c_address",
+    "notes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "igor_part": {
+      "const": "1.0"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "printed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "body_colour": {
+      "type": ["string", "null"]
+    },
+    "size_mm": {
+      "type": ["object", "null"],
+      "required": ["w", "h"],
+      "additionalProperties": false,
+      "properties": {
+        "w": { "type": "number" },
+        "h": { "type": "number" }
+      }
+    },
+    "pins": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["label", "role"],
+        "additionalProperties": false,
+        "properties": {
+          "label": { "type": "string" },
+          "role": {
+            "enum": [
+              "power",
+              "ground",
+              "digital_out",
+              "digital_in",
+              "analog_out",
+              "i2c_sda",
+              "i2c_scl"
+            ]
+          },
+          "idle": {
+            "enum": ["high", "low", null]
+          }
+        }
+      }
+    },
+    "supply": {
+      "type": ["object", "null"],
+      "required": ["min_v", "max_v"],
+      "additionalProperties": false,
+      "properties": {
+        "min_v": { "type": ["number", "null"] },
+        "max_v": { "type": ["number", "null"] }
+      }
+    },
+    "output_level": {
+      "enum": ["follows_supply", "3v3", "5v", null]
+    },
+    "current_ma": {
+      "type": ["number", "null"]
+    },
+    "i2c_address": {
+      "type": ["string", "null"],
+      "pattern": "^0x[0-9A-Fa-f]{2}$"
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}
