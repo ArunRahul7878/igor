@@ -32,3 +32,5 @@ export {
 } from "./store/parts-store";
 export type { SaveResult } from "./store/parts-store";
 export { mergeLibrary } from "./library/merge";
+export { buildPartPrompt } from "./prompt/part-prompt";
+export type { UnknownEntryInput } from "./prompt/part-prompt";

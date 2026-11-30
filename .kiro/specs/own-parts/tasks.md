@@ -97,14 +97,14 @@ Conventions that apply to every task:
     - O3 also asserts every card in the decoded list validates against the card schema, reusing the P11 oracle from `tests/property/p11-card-round-trip.property.test.ts` for the single-card case.
     - Run the gate with `npm run test:property`, commit `feat(ownparts): save own parts and merge them into the library [spec own-parts task 4]`, push.
 
-- [ ] 5. Part prompt builder
-  - [ ] 5.1 Implement the Part_Prompt_Builder
+- [x] 5. Part prompt builder
+  - [x] 5.1 Implement the Part_Prompt_Builder
     - Files: `src/ownparts/prompt/part-prompt.ts`, `src/ownparts/prompt/part-prompt.test.ts`.
     - Export: `buildPartPrompt(unknown?: UnknownEntryInput): string`. Fixed text in one place. Sections in the order the design lists: read the front, back and pin-label photos; the full field table with the allowed roles; the FC-51 worked example; printed order not pixels; labels exactly as printed; `null` for unreadable optional values; the supply range is required and never guessed, and the AI must ask for the datasheet if it cannot find it; photos stay in the AI chat. With an `unknown` argument, add a fenced block holding its description, markings and pins, introduced as text and not an instruction. Without it, no plan text.
     - Tests: every field name and every role appears; the worked example is valid against `part-sketch.schema.json` and passes `checkSketch`; the supply-range instruction is present; with and without an Unknown_Entry; an instruction-like string inside the description sits only inside the fenced block; same input gives the same text; the text contains no word promising upload to IGOR.
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 14.2_
 
-  - [ ] 5.2 Gate and commit
+  - [x] 5.2 Gate and commit
     - Run the gate, commit `feat(ownparts): add the part prompt [spec own-parts task 5]`, push.
 
 - [ ] 6. Rules stay in force for own parts (no change to `src/rules` or `src/planner`)
