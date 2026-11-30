@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { IGORPlan } from "../../src/parts";
 import { GUIDE_PLAN_KEY, circuitKey, isExampleCircuit } from "../../src/render/build-link";
 import { planVerdict } from "../../src/render/plan-verdict";
-import { SheetPackView, sheetPageCount } from "../../src/render/sheets";
+import { SheetPackView, CopyAiButton, downloadSheetsPdf, sheetPageCount } from "../../src/render/sheets";
 import { variantQuestions, withVariant } from "../../src/render/variant-choice";
 import { checkPlan } from "../../src/rules";
 import { layoutSheet } from "../../src/sheets/layout";
@@ -50,6 +50,8 @@ export default function SheetsPage({ id }: { id: string }) {
   const basePlan: IGORPlan | null = handedPlan ?? rawExample;
 
   const [picks, setPicks] = useState<Record<string, string>>({});
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const questions = useMemo(
     () => (basePlan === null ? [] : variantQuestions(basePlan, checkPlan(basePlan, context), context.library)),
     [basePlan],
@@ -135,6 +137,19 @@ export default function SheetsPage({ id }: { id: string }) {
   const { pack } = packResult;
   const pages = sheetPageCount(pack);
 
+  const handleDownloadPdf = async () => {
+    if (downloadingPdf) return;
+    setPdfError(null);
+    setDownloadingPdf(true);
+    try {
+      await downloadSheetsPdf(pack, layout);
+    } catch {
+      setPdfError("Could not build the PDF on this device. Try Print / Save as PDF.");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
+
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sheet-toolbar sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#2a2f34] bg-[#101316]/95 px-4 py-3 backdrop-blur">
@@ -151,21 +166,41 @@ export default function SheetsPage({ id }: { id: string }) {
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href={id === "plan" ? "/bench/plan" : `/bench/${id}`}
             className="rounded-lg border border-[#30363c] px-3 py-2 text-sm font-medium text-[#d6d2c4] hover:border-[#555e66] hover:text-white"
           >
             Build it on screen
           </Link>
+          <CopyAiButton
+            text={pack.aiText}
+            label="Copy for AI"
+            copiedLabel="Copied!"
+            resetMs={2000}
+            className="cursor-pointer rounded-lg border border-[#4a5562] bg-[#1e242b] px-3.5 py-2 text-sm font-semibold text-[#ebe7db] hover:border-[#718096] hover:bg-[#272f38]"
+          />
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={downloadingPdf}
+            className="cursor-pointer rounded-lg bg-[#f2b33d] px-3.5 py-2 text-sm font-bold text-[#1a1405] hover:bg-[#f7c560] disabled:cursor-wait disabled:opacity-70"
+          >
+            {downloadingPdf ? "Building PDF…" : "Download PDF"}
+          </button>
           <button
             type="button"
             onClick={() => window.print()}
-            className="cursor-pointer rounded-lg bg-[#f2b33d] px-4 py-2 text-sm font-bold text-[#1a1405] hover:bg-[#f7c560]"
+            className="cursor-pointer rounded-lg border border-[#f2b33d]/60 px-3.5 py-2 text-sm font-semibold text-[#f6d48a] hover:bg-[#2a2414]"
           >
             Print / Save as PDF
           </button>
         </div>
+        {pdfError !== null && (
+          <p role="alert" className="w-full text-xs text-[#f6d48a]">
+            {pdfError}
+          </p>
+        )}
       </header>
 
       <main className="sheets-stage flex-1 overflow-x-auto">

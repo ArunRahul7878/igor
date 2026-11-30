@@ -33,8 +33,9 @@ import { deRef, plannedBuild } from "../render/planner-guide";
 // Public types
 // ---------------------------------------------------------------------------
 
-export type SheetJumper = "F–M" | "F–F";
+export type SheetJumper = "F–M" | "F–F" | "M–M";
 export type SheetPartKind = "module" | "symbol";
+export type SheetPlacement = "top" | "bottom";
 export type SheetSymbolKind = "resistor" | "led" | "capacitor" | "button" | "buzzer";
 
 export interface SheetPartPin {
@@ -57,6 +58,8 @@ export interface SheetPart {
   /** Formatted passive value for display, e.g. "220 Ω". */
   valueLabel?: string;
   kind: SheetPartKind;
+  /** Side of the board where this part is placed: modules with bottom-row signal pins sit below. */
+  placement: SheetPlacement;
   symbolKind?: SheetSymbolKind;
   /** True for display modules drawn with a dark glass inset. */
   screen: boolean;
@@ -178,7 +181,9 @@ export interface SheetPack {
   wires: SheetWire[];
   steps: SheetStep[];
   colourLegend: SheetColourLegendItem[];
-  jumperCounts: { fm: number; ff: number };
+  jumperCounts: { fm: number; ff: number; mm?: number };
+  /** Page 1 PARTS NEEDED list: board, grouped parts with qty + value/variant, breadboard, jumper counts. */
+  partsNeeded: string[];
   rules: string[];
   neverRules: string[];
   aiText: string;
@@ -209,6 +214,29 @@ function cap(s: string): string {
 function listWords(items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/**
+ * Rounds decimal numbers in human-facing text to two significant figures while keeping
+ * whole numbers whole (e.g. "0.17316 mA" -> "0.17 mA", "220 Ω" -> "220 Ω", "v1.2" untouched).
+ */
+export function roundHumanNumbers(text: string): string {
+  return text.replace(/(?<![A-Za-z0-9._])(\d+\.\d+)(?![A-Za-z0-9.])/g, (match) => {
+    const n = Number(match);
+    if (!Number.isFinite(n)) return match;
+    if (n === 0 || Number.isInteger(n)) return String(Math.round(n));
+    if (Math.abs(n) >= 100) return String(Math.round(n));
+    const rounded = Number(n.toPrecision(2));
+    if (Number.isInteger(rounded)) return String(rounded);
+    // Avoid scientific notation for small positive numbers like 0.00046 -> "0.00046"
+    const s = String(rounded);
+    if (s.includes("e-")) {
+      const [, expStr] = s.split("e-");
+      const decimals = Number(expStr) + 1;
+      return rounded.toFixed(decimals).replace(/0+$/, "").replace(/\.$/, "");
+    }
+    return s;
+  });
 }
 
 function prettyValue(raw: string | undefined): string | undefined {
@@ -1172,9 +1200,9 @@ function buildAiText(
       }
     }
     const colour = p.variant ?? "red";
-    const toGnd = cathodeNet?.klass === "ground" ? " to GND" : "";
+    const toGnd = cathodeNet?.klass === "ground" ? "cathode - to GND" : `cathode - to ${boardPinOnNet(cathodeNet) ?? "?"}`;
     const through = viaRes !== null ? ` through ${viaRes}` : "";
-    lines.push(`${p.ref} ${colour} LED, active high on ${gpio ?? "?"}${through}${toGnd}`);
+    lines.push(`${p.ref} ${colour} LED, active high on ${gpio ?? "?"}${through} (anode +, ${toGnd})`);
     handledRefs.add(p.ref);
   }
 
@@ -1193,7 +1221,13 @@ function buildAiText(
     if (p.symbolKind === "capacitor") {
       const pos = pinTarget(p.ref, "+") ?? "?";
       const neg = pinTarget(p.ref, "-") ?? "?";
-      lines.push(`${p.ref} ${p.value ?? "capacitor"} across ${pos} and ${neg}`);
+      lines.push(`${p.ref} ${p.value ?? "capacitor"} polarised (+ to ${pos}, stripe - to ${neg})`);
+      continue;
+    }
+    if (p.symbolKind === "buzzer") {
+      const pos = pinTarget(p.ref, "+") ?? "?";
+      const neg = pinTarget(p.ref, "-") ?? "?";
+      lines.push(`${p.ref} buzzer polarised (+ to ${pos}, - to ${neg})`);
       continue;
     }
 
@@ -1249,7 +1283,7 @@ function buildAiText(
     lines.push(`${p.ref} ${p.value ?? "resistor"} between ${a} and ${b}`);
   }
 
-  // 4. Unused pins + VIN note on one line
+  // 4. Unused pins + pins never to use on one line
   const unusedNotes = parts
     .filter((p) => p.kind === "module")
     .map((p) => {
@@ -1257,7 +1291,13 @@ function buildAiText(
       return u.length > 0 ? `Unused on ${p.ref}: ${u.join(" ")}.` : null;
     })
     .filter((x): x is string => x !== null);
-  if (!uses5V) unusedNotes.push("Nothing on VIN.");
+  const neverBoardPins = [
+    ...new Set(board.pins.filter((bp) => bp.class === "never").map((bp) => bp.label)),
+  ];
+  if (!uses5V && !neverBoardPins.includes("VIN")) neverBoardPins.push("VIN");
+  if (neverBoardPins.length > 0) {
+    unusedNotes.push(`Never use: ${neverBoardPins.join(" ")}.`);
+  }
   if (unusedNotes.length > 0) lines.push(unusedNotes.join("  "));
 
   // 5. Behaviour rules
@@ -1384,6 +1424,42 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     }
   }
 
+  // Board pin lookup (right header = top row, left header = bottom row)
+  const rightHeader = board.headers.find((h) => h.id === "right");
+  const leftHeader = board.headers.find((h) => h.id === "left");
+  const topLabels = rightHeader?.pins ?? [];
+  const botLabels = leftHeader?.pins ?? [];
+  const topLabelSet = new Set(topLabels);
+  const botLabelSet = new Set(botLabels);
+
+  // Determine which modules have their signal board pins exclusively on the board's bottom row
+  // (e.g. plant-alarm's buzzer on D25, soil sensor on D34, servo-pot's knob on D34) so they sit
+  // cleanly below the board with pins facing up instead of looping round the ESP32.
+  const bottomRowModuleRefs = new Set<string>();
+  const sigSidesByRef = new Map<string, { top: number; bottom: number }>();
+  for (const net of activeNets) {
+    if (net.klass !== "signal") continue;
+    const boardPinsOnNet = net.members.filter((m) => m.startsWith("board:")).map((m) => m.slice(6));
+    if (boardPinsOnNet.length === 0) continue;
+    let hasTop = false;
+    let hasBot = false;
+    for (const lbl of boardPinsOnNet) {
+      if (topLabelSet.has(lbl)) hasTop = true;
+      else if (botLabelSet.has(lbl)) hasBot = true;
+    }
+    for (const m of net.members) {
+      if (!m.startsWith("part:")) continue;
+      const ref = m.slice(5, m.indexOf(".", 5));
+      const rec = sigSidesByRef.get(ref) ?? { top: 0, bottom: 0 };
+      if (hasTop) rec.top++;
+      if (hasBot) rec.bottom++;
+      sigSidesByRef.set(ref, rec);
+    }
+  }
+  for (const [ref, rec] of sigSidesByRef) {
+    if (rec.bottom > 0 && rec.top === 0) bottomRowModuleRefs.add(ref);
+  }
+
   // Build SheetParts (ordered by step, then module stage order)
   const usedPartPins = new Set<string>();
   for (const net of netlist.nets) {
@@ -1403,6 +1479,8 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     const variant = card !== null ? variantOfPart(card, rp.entry.variant) : undefined;
     const orderedPins = orderedPinsOf(rp);
     const symKind = symbolKindOf(card, orderedPins.length);
+    const placement: SheetPlacement =
+      symKind !== undefined || bottomRowModuleRefs.has(rp.ref) ? "bottom" : "top";
     const sp: SheetPart = {
       ref: rp.ref,
       partId: rp.entry.part,
@@ -1412,6 +1490,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       ...(rp.entry.value !== undefined ? { value: rp.entry.value } : {}),
       ...(rp.entry.value !== undefined ? { valueLabel: prettyValue(rp.entry.value) } : {}),
       kind: symKind !== undefined ? "symbol" : "module",
+      placement,
       ...(symKind !== undefined ? { symbolKind: symKind } : {}),
       screen: card?.identity.category === "display",
       bodyColor: moduleBodyColor(card, variant),
@@ -1427,11 +1506,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     partsByRef.set(sp.ref, sp);
   }
 
-  // Board pin lookup (right header = top row, left header = bottom row)
-  const rightHeader = board.headers.find((h) => h.id === "right");
-  const leftHeader = board.headers.find((h) => h.id === "left");
-  const topLabels = rightHeader?.pins ?? [];
-  const botLabels = leftHeader?.pins ?? [];
   const boardPinMeta = new Map<string, BoardPin>();
   for (const bp of board.pins) {
     boardPinMeta.set(`${bp.header}:${bp.label}`, bp);
@@ -1474,12 +1548,15 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   const p5v = partMembersOf(powerNetByClass.get("supply-5v"));
   const pGnd = partMembersOf(powerNetByClass.get("ground"));
 
-  const topGndPins = pGnd.filter((x) => partsByRef.get(x.ref)?.kind === "module");
-  const botGndPins = pGnd.filter((x) => partsByRef.get(x.ref)?.kind === "symbol");
-  // When top modules use the − rail and there is exactly one bottom symbol on GND,
-  // connect that symbol directly to the board's bottom GND pin (by VIN), matching reference/page1..5.
+  const hasTopParts = parts.some((p) => p.placement === "top");
+  const topGndPins = pGnd.filter((x) => partsByRef.get(x.ref)?.placement === "top");
+  const botSymbolGndPins = pGnd.filter((x) => partsByRef.get(x.ref)?.kind === "symbol");
+  // When top parts exist and there is a single bottom symbol on GND (with >= 2 other GND pins
+  // remaining for the rail), wire that symbol directly to Board GND (by VIN) as in reference/page1..5.
   const directBotGndPin =
-    hasDualGnd && topGndPins.length >= 2 && botGndPins.length === 1 ? botGndPins[0] : null;
+    hasDualGnd && hasTopParts && pGnd.length >= 3 && botSymbolGndPins.length === 1 && topGndPins.length >= 1
+      ? botSymbolGndPins[0]
+      : null;
   const gndRailPins =
     directBotGndPin !== null
       ? pGnd.filter((x) => !(x.ref === directBotGndPin.ref && x.pinId === directBotGndPin.pinId))
@@ -1637,6 +1714,9 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     Math.min(...pms.map((pm) => stepOfRef.get(pm.ref) ?? 1));
 
   // 1. Power rail nets (3V3, 5V, GND)
+  // When every part sits below the board (no top modules and no columns), the breadboard rail
+  // sits below the board too, so GND feeds directly from Board GND (by VIN) on the bottom edge.
+  const bottomRailLayout = !hasTopParts && columns.length === 0 && !usesBothRails;
   const addPowerRail = (
     rail: SheetRail,
     pms: readonly { ref: string; pinId: string }[],
@@ -1645,7 +1725,9 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     const bpLabel = railBoardLabel(
       rail.net === "3V3" ? "supply-3v3" : rail.net === "5V" ? "supply-5v" : "ground",
     );
-    const bp = findBoardPin(bpLabel, "top");
+    const preferSide: "top" | "bottom" =
+      rail.net === "GND" && bottomRailLayout && hasBotGnd ? "bottom" : "top";
+    const bp = findBoardPin(bpLabel, preferSide);
     markBoardUsed(bp.side, bp.label);
     const feederStep = firstStepOf(pms);
     drafts.push({
@@ -1976,8 +2058,17 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       }
     }
 
-    const beforeChecks = buildBeforeLines(requiredUnpowered, requiredLabels, optionalChecks, stepParts);
-    const works = buildWorksLines(st, isLast, planner, resolved, partsByRef, fixedPlan.behavior?.summary);
+    const beforeChecks = buildBeforeLines(requiredUnpowered, requiredLabels, optionalChecks, stepParts).map(
+      (c) => ({ ...c, text: roundHumanNumbers(c.text) }),
+    );
+    const works = buildWorksLines(
+      st,
+      isLast,
+      planner,
+      resolved,
+      partsByRef,
+      fixedPlan.behavior?.summary,
+    ).map((line) => roundHumanNumbers(line));
 
     // Step sub-line: mention rails/columns introduced in this step + wire range.
     const wireRange =
@@ -2003,7 +2094,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       number: st.number,
       stageId: st.stageId,
       title: st.title,
-      subLine: subParts.join(" "),
+      subLine: roundHumanNumbers(subParts.join(" ")),
       partRefs: [...st.partRefs],
       before: beforeChecks.map((c) => c.text),
       beforeChecks,
@@ -2021,11 +2112,11 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       ? wordsFor(resolved, planner.placements, planner.wires)
       : { part: (ref: string) => `the ${partNameMap.get(ref) ?? ref}` };
   const allRefs = resolved.parts.map((p) => p.ref);
-  const notes = rawNotes.map((n) => deRef(n, allRefs, words));
+  const notes = rawNotes.map((n) => roundHumanNumbers(deRef(n, allRefs, words)));
 
-  const verdictParts: string[] = [verdict.headline];
+  const verdictParts: string[] = [roundHumanNumbers(verdict.headline)];
   if (notes.length > 0) {
-    verdictParts.push(`Note: ${firstSentence(notes[0])}`);
+    verdictParts.push(`Note: ${roundHumanNumbers(firstSentence(notes[0]))}`);
   }
   const supplyTag =
     uses3V3 && uses5V
@@ -2038,7 +2129,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   if (supplyTag !== null && verdictParts.join(" · ").length < 95) {
     verdictParts.push(supplyTag);
   }
-  const verdictLine = verdictParts.join(" · ");
+  const verdictLine = roundHumanNumbers(verdictParts.join(" · "));
 
   // Wire colour legend (one entry per colour actually used on the wires)
   const colourLegend: SheetColourLegendItem[] = [];
@@ -2071,9 +2162,72 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     colourLegend.push({ colour: w.colour, label: netLabelForLegend(w) });
   }
 
-  // Jumper counts
+  // Jumper counts (exact per-type totals matching the wire list)
   const fm = wires.filter((w) => w.jumper === "F–M").length;
   const ff = wires.filter((w) => w.jumper === "F–F").length;
+  const mm = wires.filter((w) => w.jumper === "M–M").length;
+
+  // PARTS NEEDED box (page 1): board, every part grouped by quantity + value/variant, breadboard, jumpers.
+  const boardNeededName = board.identity.name.replace(/\s*\(\d+-pin\)\s*$/i, "").trim();
+  const partNeededLabel = (p: SheetPart): string => {
+    const rp = resolved.parts.find((x) => x.ref === p.ref);
+    const card = rp?.card ?? null;
+    const variant = card !== null ? variantOfPart(card, p.variant) : undefined;
+    if (p.symbolKind === "resistor") {
+      return `resistor ${p.valueLabel ?? p.value ?? ""}`.trim();
+    }
+    if (p.symbolKind === "led") {
+      const colour = p.variant ?? variant?.name?.toLowerCase() ?? "";
+      const size = /5\s*mm/i.test(card?.identity.name ?? "") ? "5 mm" : "";
+      return ["LED", colour, size].filter(Boolean).join(" ");
+    }
+    if (p.symbolKind === "capacitor") {
+      return `capacitor ${p.valueLabel ?? p.value ?? ""}`.trim();
+    }
+    if (p.symbolKind === "button") return "push button";
+    if (p.symbolKind === "buzzer") return "active buzzer";
+    const baseName = card?.identity.short_name ?? p.name;
+    if (card?.identity.category === "display") {
+      const vShort = variant?.name ? ` (${variant.name})` : "";
+      return `SSD1306 ${baseName}${vShort}`;
+    }
+    if (card?.id === "mpu6050-gy521") return "MPU-6050 (GY-521)";
+    if (card?.id === "hc-sr04") return "HC-SR04 (5 V)";
+    if (card?.id === "sg90-servo" || card?.id === "servo-sg90" || /^sg90\b/i.test(card?.identity.name ?? "")) {
+      return "SG90 servo";
+    }
+    if (card?.id === "potentiometer-10k") return "10 kΩ potentiometer";
+    if (card?.id === "load-cell-4wire") return "4-wire load cell";
+    if (card?.id === "active-buzzer") return "active buzzer (3-pin)";
+    if (card?.id === "soil-moisture-capacitive") return "soil sensor";
+    if (card?.id === "bme280") return "BME280 (6-pin 3.3 V)";
+    if (card?.id === "hx711") return "HX711 (load cell amp)";
+    if (variant !== undefined && (card?.variants?.length ?? 0) > 1) {
+      return `${baseName} (${variant.name})`;
+    }
+    return baseName;
+  };
+  const partQtyOrder: string[] = [];
+  const partQtyMap = new Map<string, number>();
+  for (const p of parts) {
+    const label = roundHumanNumbers(partNeededLabel(p));
+    if (!partQtyMap.has(label)) partQtyOrder.push(label);
+    partQtyMap.set(label, (partQtyMap.get(label) ?? 0) + 1);
+  }
+  const partsNeeded: string[] = [`1 × ${boardNeededName}`];
+  for (const lbl of partQtyOrder) {
+    partsNeeded.push(`${partQtyMap.get(lbl)!} × ${lbl}`);
+  }
+  if (rails.length > 0 || columns.length > 0) {
+    partsNeeded.push("1 × breadboard");
+  }
+  const jumperBits: string[] = [];
+  if (fm > 0) jumperBits.push(`${fm} F–M`);
+  if (ff > 0) jumperBits.push(`${ff} F–F`);
+  if (mm > 0) jumperBits.push(`${mm} M–M`);
+  if (jumperBits.length > 0) {
+    partsNeeded.push(`Jumpers: ${jumperBits.join(", ")}`);
+  }
 
   // Rules box (page 1)
   const rules: string[] = [
@@ -2117,7 +2271,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   ];
 
   // FOR YOUR CODING AI text block
-  const aiText = buildAiText(fixedPlan, resolved, parts, netByNode, board, uses5V);
+  const aiText = roundHumanNumbers(buildAiText(fixedPlan, resolved, parts, netByNode, board, uses5V));
 
   return {
     ok: true,
@@ -2136,9 +2290,10 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       wires,
       steps,
       colourLegend,
-      jumperCounts: { fm, ff },
-      rules,
-      neverRules,
+      jumperCounts: mm > 0 ? { fm, ff, mm } : { fm, ff },
+      partsNeeded,
+      rules: rules.map(roundHumanNumbers),
+      neverRules: neverRules.map(roundHumanNumbers),
       aiText,
     },
   };

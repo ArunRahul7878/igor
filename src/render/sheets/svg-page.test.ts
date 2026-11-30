@@ -40,10 +40,16 @@ describe("standalone SVG sheet export", () => {
     expect(svgs[0]).toContain("column 10 · SCL");
     expect(svgs[0]).toContain("column 12 · SDA");
     expect(svgs[0]).toContain("VIN (5 V): nothing here");
-    expect(svgs[0]).toContain("13 F–M and 3 F–F jumper wires");
+    expect(svgs[0]).toContain("PARTS NEEDED");
+    expect(svgs[0]).toContain("1 × ESP32 DevKit V1");
+    expect(svgs[0]).toContain("1 × resistor 220 Ω");
+    expect(svgs[0]).toContain("1 × LED green 5 mm");
+    expect(svgs[0]).toContain("1 × breadboard");
+    expect(svgs[0]).toContain("Jumpers: 13 F–M, 3 F–F");
     expect(svgs[0]).toContain("resistor to LED");
     expect(svgs[4]).toContain("The same 16 wires as the drawings, in build order.");
-    expect(svgs[4]).toContain("FOR YOUR CODING AI · THE SAME PLAN IN 9 LINES");
+    expect(svgs[4]).toMatch(/FOR YOUR CODING AI · THE SAME PLAN IN \d+ LINES/);
+    expect(svgs[4]).toContain("Never use:");
   });
 
   it("exports every example plan cleanly with labeled rails/columns, non-overlapping module pins, and no jargon", () => {

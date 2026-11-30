@@ -2,11 +2,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXAMPLES } from "../../app/check/examples";
 import SheetsPage from "../../app/sheets/sheets-page";
 import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
+import * as downloadPdfMod from "../../src/render/sheets/download-pdf";
 
 const REF_PLAN_TEXT = readFileSync(
   resolve(__dirname, "../../docs/briefs/sheets/reference/mpu-oled-led.igor.json"),
@@ -29,12 +30,14 @@ describe("wiring sheets page (/sheets/[id])", () => {
     expect(container.querySelectorAll('[data-sheet^="step-"]').length).toBeGreaterThanOrEqual(2);
 
     expect(screen.getByText("Everything on one page")).toBeTruthy();
+    expect(screen.getByText("PARTS NEEDED")).toBeTruthy();
     expect(screen.getByText("HOW TO READ IT")).toBeTruthy();
     expect(screen.getByText("WIRE COLOURS")).toBeTruthy();
-    expect(screen.getByText("YOU NEED")).toBeTruthy();
     expect(screen.getByText("RULES")).toBeTruthy();
     expect(screen.getByText("NEVER")).toBeTruthy();
     expect(screen.getByText(/FOR YOUR CODING AI/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy for AI" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download PDF" })).toBeTruthy();
 
     const printBtn = screen.getByRole("button", { name: "Print / Save as PDF" });
     fireEvent.click(printBtn);
@@ -54,8 +57,14 @@ describe("wiring sheets page (/sheets/[id])", () => {
     expect(screen.getByText(/page 1\/5/)).toBeTruthy();
     expect(screen.getByText(/page 5\/5/)).toBeTruthy();
 
-    // Overview details match reference/page1.png
-    expect(screen.getByText("13 F–M and 3 F–F jumper wires")).toBeTruthy();
+    // Overview details match reference/page1.png + PARTS NEEDED
+    const partsBox = container.querySelector('[data-box="parts-needed"]') as HTMLElement;
+    expect(partsBox).toBeTruthy();
+    expect(partsBox.textContent).toContain("1 × ESP32 DevKit V1");
+    expect(partsBox.textContent).toContain("1 × resistor 220 Ω");
+    expect(partsBox.textContent).toContain("1 × LED green 5 mm");
+    expect(partsBox.textContent).toContain("1 × breadboard");
+    expect(partsBox.textContent).toContain("Jumpers: 13 F–M, 3 F–F");
     expect(container.textContent).toContain("column 10 · SCL");
     expect(container.textContent).toContain("column 12 · SDA");
     expect(container.textContent).toContain("VIN (5 V): nothing here");
@@ -96,6 +105,79 @@ describe("wiring sheets page (/sheets/[id])", () => {
     expect(copied).toContain("0x68");
     expect(copied.split("\n").length).toBeLessThanOrEqual(12);
     expect(copyBtn.textContent).toBe("Copied");
+  });
+
+  it("shows a prominent 'Copy for AI' button in the toolbar with a 2-second 'Copied!' state and textarea fallback", async () => {
+    vi.useFakeTimers();
+    try {
+      sessionStorage.setItem(GUIDE_PLAN_KEY, REF_PLAN_TEXT);
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true,
+      });
+
+      const { container } = render(<SheetsPage id="plan" />);
+      const toolbar = container.querySelector("header.sheet-toolbar") as HTMLElement;
+      expect(toolbar).toBeTruthy();
+      const btn = within(toolbar).getByRole("button", { name: "Copy for AI" });
+      expect(btn.className).not.toMatch(/\bhidden\b/);
+
+      await act(async () => {
+        fireEvent.click(btn);
+      });
+
+      expect(writeText).toHaveBeenCalledTimes(1);
+      const copied = writeText.mock.calls[0][0] as string;
+      expect(copied).toContain("ESP32 DevKit V1");
+      expect(copied).toContain("GPIO21");
+      expect(copied).toContain("GPIO22");
+      expect(copied).toContain("GPIO26");
+      expect(copied).toContain("anode +");
+      expect(copied).toContain("0x68");
+      expect(copied).toContain("Never use:");
+      expect(copied).toContain("Behaviour:");
+      expect(btn.textContent).toBe("Copied!");
+
+      await act(async () => {
+        vi.advanceTimersByTime(1999);
+      });
+      expect(btn.textContent).toBe("Copied!");
+
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(btn.textContent).toBe("Copy for AI");
+
+      // Fallback to textarea + execCommand when navigator.clipboard is unavailable (mobile browsers)
+      Object.defineProperty(navigator, "clipboard", {
+        value: undefined,
+        configurable: true,
+      });
+      const execSpy = vi.fn().mockReturnValue(true);
+      Object.defineProperty(document, "execCommand", {
+        value: execSpy,
+        configurable: true,
+      });
+
+      await act(async () => {
+        fireEvent.click(btn);
+      });
+      expect(execSpy).toHaveBeenCalledWith("copy");
+      expect(btn.textContent).toBe("Copied!");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("triggers Download PDF from the toolbar alongside desktop Print", async () => {
+    const dlSpy = vi.spyOn(downloadPdfMod, "downloadSheetsPdf").mockResolvedValue(undefined);
+    render(<SheetsPage id="plant-alarm" />);
+    const dlBtn = screen.getByRole("button", { name: "Download PDF" });
+    await act(async () => {
+      fireEvent.click(dlBtn);
+    });
+    expect(dlSpy).toHaveBeenCalledTimes(1);
   });
 
   it("asks the variant question first on weather-station, then renders the sheets once picked", () => {

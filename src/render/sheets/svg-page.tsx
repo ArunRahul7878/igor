@@ -93,13 +93,6 @@ export function wrapMonoLines(text: string, maxWidth: number, fontSize: number):
   return out;
 }
 
-function jumperNeedLine(fm: number, ff: number): string {
-  if (fm > 0 && ff > 0) return `${fm} F–M and ${ff} F–F jumper wires`;
-  if (fm > 0) return `${fm} F–M jumper ${fm === 1 ? "wire" : "wires"}`;
-  if (ff > 0) return `${ff} F–F jumper ${ff === 1 ? "wire" : "wires"}`;
-  return "Jumper wires";
-}
-
 function paginateWireList(wires: readonly SheetWire[]): SheetWire[][] {
   if (wires.length <= 22) return [[...wires]];
   const pages: SheetWire[][] = [];
@@ -278,6 +271,7 @@ const LEAD_BOLD_PREFIXES = [
   "Numbers",
   "Rails and columns",
   "Yellow",
+  "F–M / F–F / M–M",
   "F–M / F–F",
   "Nothing goes to VIN.",
   "VIN:",
@@ -373,20 +367,30 @@ function OverviewSvgPage({
   const usesBreadboard = layout.railStrips.length > 0 || layout.columns.length > 0;
   const howItems = [
     "Dot = the wire ends there.",
-    "A wire that crosses a rail or another wire without a dot is not joined to it.",
-    "Numbers = build order, and the row in the wire list (last page).",
+    "Crossings without a dot are not joined.",
+    "Numbers = build order and wire list row (last page).",
     ...(usesBreadboard
       ? [
-          "Rails and columns are pieces of your breadboard. Every hole along a rail is joined; so are the five holes of a column.",
+          "Rails and columns are breadboard pieces; holes in each are joined.",
         ]
       : []),
     "Yellow on step pages = the ends you wire in that step.",
-    "F–M / F–F = the jumper wire to use.",
+    "F–M / F–F / M–M = the jumper wire to use.",
   ];
-  const legendItems = pack.colourLegend.slice(0, 8);
-  const rowsPerCol = legendItems.length > 6 ? 4 : 3;
-  const legendRowStep = legendItems.length > 6 ? 13.5 : 16;
-  const youNeedY = legendItems.length > 6 ? BOX_Y + 108 : BOX_Y + 98;
+  const legendItems = pack.colourLegend.slice(0, 16);
+  const twoColLegend = legendItems.length > 8;
+  const rowsPerCol = twoColLegend ? Math.ceil(legendItems.length / 2) : legendItems.length;
+  const legendRowStep = twoColLegend
+    ? Math.min(16, Math.floor(126 / Math.max(1, rowsPerCol)))
+    : legendItems.length <= 6
+      ? 18
+      : legendItems.length === 7
+        ? 16.5
+        : 15;
+  const legendFontSize = twoColLegend ? 8.0 : legendItems.length > 6 ? 8.6 : 9.1;
+  const partsDense = pack.partsNeeded.length > 8;
+  const partsTwoCol = pack.partsNeeded.length > 10;
+  const partsMid = Math.ceil(pack.partsNeeded.length / 2);
 
   return (
     <svg
@@ -405,70 +409,104 @@ function OverviewSvgPage({
       />
       <SheetDiagramLayers layout={layout} activeStep={null} />
 
-      <SvgBox x={32} y={BOX_Y} w={390} h={BOX_H} title="HOW TO READ IT">
-        <SvgBullets x={44} y={BOX_Y + 26} w={366} maxY={BOX_Y + BOX_H - 8} items={howItems} />
+      <SvgBox x={32} y={BOX_Y} w={248} h={BOX_H} title="PARTS NEEDED">
+        {partsTwoCol ? (
+          <g>
+            <SvgBullets
+              x={44}
+              y={BOX_Y + 25}
+              w={110}
+              maxY={BOX_Y + BOX_H - 7}
+              items={pack.partsNeeded.slice(0, partsMid)}
+              fontSize={7.8}
+              lineHeight={10.8}
+            />
+            <SvgBullets
+              x={158}
+              y={BOX_Y + 25}
+              w={110}
+              maxY={BOX_Y + BOX_H - 7}
+              items={pack.partsNeeded.slice(partsMid)}
+              fontSize={7.8}
+              lineHeight={10.8}
+            />
+          </g>
+        ) : (
+          <SvgBullets
+            x={44}
+            y={BOX_Y + 25}
+            w={224}
+            maxY={BOX_Y + BOX_H - 7}
+            items={pack.partsNeeded}
+            fontSize={partsDense ? 8.1 : 8.7}
+            lineHeight={partsDense ? 11.4 : 13.0}
+          />
+        )}
       </SvgBox>
 
-      <SvgBox x={434} y={BOX_Y} w={318} h={BOX_H} title="WIRE COLOURS">
+      <SvgBox x={290} y={BOX_Y} w={232} h={BOX_H} title="WIRE COLOURS">
         <g>
           {legendItems.map((item, i) => {
-            const cx = 446 + Math.floor(i / rowsPerCol) * 150;
-            const cy = BOX_Y + 34 + (i % rowsPerCol) * legendRowStep;
+            const colIdx = twoColLegend ? Math.floor(i / rowsPerCol) : 0;
+            const rowIdx = twoColLegend ? i % rowsPerCol : i;
+            const cx = 302 + colIdx * 106;
+            const cy = BOX_Y + 34 + rowIdx * legendRowStep;
             const hex = wireHex(item.colour);
             const white = isWhiteWire(item.colour);
+            const swW = twoColLegend ? 16 : 22;
+            const swH = twoColLegend ? 5 : 6;
+            const textGap = twoColLegend ? 22 : 30;
+            const labelMaxW = twoColLegend ? 82 : 178;
             return (
               <g key={`${item.colour}-${item.label}`}>
                 <rect
                   x={cx}
-                  y={cy - 4}
-                  width={22}
-                  height={6}
-                  rx={3}
+                  y={cy - swH / 2 - 1}
+                  width={swW}
+                  height={swH}
+                  rx={swH / 2}
                   fill={hex}
                   stroke={white ? "#111111" : "none"}
                   strokeWidth={white ? 0.8 : 0}
                 />
                 <text
-                  x={cx + 30}
+                  x={cx + textGap}
                   y={cy + 2.4}
                   fontFamily={SHEET_FONT_SANS}
-                  fontSize={legendItems.length > 6 ? 8.6 : 9.2}
+                  fontSize={legendFontSize}
                   fontWeight={400}
                   fill={SHEET_INK}
                 >
-                  {clipSans(item.label, 114, 9.2)}
+                  {clipSans(item.label, labelMaxW, legendFontSize)}
                 </text>
               </g>
             );
           })}
-          <text
-            x={446}
-            y={youNeedY}
-            fontFamily={SHEET_FONT_SANS}
-            fontSize={8.6}
-            fontWeight={700}
-            fill={SHEET_SUB}
-            letterSpacing="1.3"
-          >
-            YOU NEED
-          </text>
-          <SvgBullets
-            x={446}
-            y={youNeedY + 8}
-            w={294}
-            maxY={BOX_Y + BOX_H - 6}
-            items={[
-              jumperNeedLine(pack.jumperCounts.fm, pack.jumperCounts.ff),
-              usesBreadboard
-                ? "A breadboard, a multimeter, a USB cable"
-                : "A multimeter, a USB cable",
-            ]}
-          />
         </g>
       </SvgBox>
 
-      <SvgBox x={764} y={BOX_Y} w={327} h={BOX_H} title="RULES">
-        <SvgBullets x={776} y={BOX_Y + 26} w={304} maxY={BOX_Y + BOX_H - 8} items={pack.rules} />
+      <SvgBox x={532} y={BOX_Y} w={278} h={BOX_H} title="HOW TO READ IT">
+        <SvgBullets
+          x={544}
+          y={BOX_Y + 25}
+          w={254}
+          maxY={BOX_Y + BOX_H - 7}
+          items={howItems}
+          fontSize={8.5}
+          lineHeight={11.4}
+        />
+      </SvgBox>
+
+      <SvgBox x={820} y={BOX_Y} w={271} h={BOX_H} title="RULES">
+        <SvgBullets
+          x={832}
+          y={BOX_Y + 25}
+          w={247}
+          maxY={BOX_Y + BOX_H - 7}
+          items={pack.rules}
+          fontSize={8.5}
+          lineHeight={11.4}
+        />
       </SvgBox>
     </svg>
   );

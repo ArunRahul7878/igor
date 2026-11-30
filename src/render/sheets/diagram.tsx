@@ -226,6 +226,9 @@ function renderModule(mod: LayoutModule) {
   const { x, y, w, h } = mod.box;
   const cx = x + w / 2;
   const pinLabelSize = mod.pins.length > 8 ? 6.6 : 7.2;
+  const pinsOnTop = mod.pinSide === "top";
+  const screenH = pinsOnTop ? Math.max(24, h - 32) : 30;
+  const screenY = pinsOnTop ? y + 25 : y + 8;
 
   return (
     <g key={mod.ref} data-module={mod.ref}>
@@ -234,9 +237,9 @@ function renderModule(mod: LayoutModule) {
         <>
           <rect
             x={x + 10}
-            y={y + 8}
+            y={screenY}
             width={Math.max(20, w - 20)}
-            height={30}
+            height={screenH}
             rx={3}
             fill="#0a0f14"
             stroke="#4b6584"
@@ -244,7 +247,7 @@ function renderModule(mod: LayoutModule) {
           />
           <text
             x={cx}
-            y={y + 27}
+            y={screenY + screenH / 2 + 4}
             fontFamily={SHEET_FONT_SANS}
             fontSize={10}
             fontWeight={700}
@@ -256,7 +259,7 @@ function renderModule(mod: LayoutModule) {
           {mod.subtitle.length > 0 && (
             <text
               x={cx}
-              y={y - 6}
+              y={pinsOnTop ? y + h + 11 : y - 6}
               fontFamily={SHEET_FONT_SANS}
               fontSize={7.6}
               fontWeight={400}
@@ -271,7 +274,7 @@ function renderModule(mod: LayoutModule) {
         <>
           <text
             x={cx}
-            y={y + 22}
+            y={pinsOnTop ? (mod.subtitle.length > 0 ? y + h - 22 : y + h - 16) : y + 22}
             fontFamily={SHEET_FONT_SANS}
             fontSize={w < 96 ? 10 : 11.5}
             fontWeight={700}
@@ -283,7 +286,7 @@ function renderModule(mod: LayoutModule) {
           {mod.subtitle.length > 0 && (
             <text
               x={cx}
-              y={y + 34}
+              y={pinsOnTop ? y + h - 10 : y + 34}
               fontFamily={SHEET_FONT_SANS}
               fontSize={7.6}
               fontWeight={400}
@@ -300,7 +303,7 @@ function renderModule(mod: LayoutModule) {
         <g key={`${mod.ref}-${pin.id}`}>
           <rect
             x={pin.x - 4}
-            y={y + h - 7}
+            y={pinsOnTop ? y - 1 : y + h - 7}
             width={8}
             height={8}
             rx={1.5}
@@ -308,7 +311,7 @@ function renderModule(mod: LayoutModule) {
           />
           <text
             x={pin.x}
-            y={y + h - 12}
+            y={pinsOnTop ? y + 18 : y + h - 12}
             fontFamily={SHEET_FONT_MONO}
             fontSize={pinLabelSize}
             fontWeight={pin.used ? 700 : 500}

@@ -10,13 +10,6 @@ import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
 import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
 import "./sheets.css";
 
-function jumperNeedLine(fm: number, ff: number): string {
-  if (fm > 0 && ff > 0) return `${fm} F–M and ${ff} F–F jumper wires`;
-  if (fm > 0) return `${fm} F–M jumper ${fm === 1 ? "wire" : "wires"}`;
-  if (ff > 0) return `${ff} F–F jumper ${ff === 1 ? "wire" : "wires"}`;
-  return "Jumper wires";
-}
-
 function SheetHeader({
   packTitle,
   title,
@@ -158,8 +151,11 @@ function OverviewSheet({
   totalPages: number;
 }) {
   const usesBreadboard = layout.railStrips.length > 0 || layout.columns.length > 0;
-  const legendItems = pack.colourLegend.slice(0, 8);
+  const legendItems = pack.colourLegend.slice(0, 16);
+  const twoColLegend = legendItems.length > 8;
   const compactLegend = legendItems.length > 6;
+  const denseParts = pack.partsNeeded.length > 8;
+  const twoColParts = pack.partsNeeded.length > 10;
 
   return (
     <article
@@ -187,100 +183,110 @@ function OverviewSheet({
           height: 168,
           margin: "2px 32px 24px",
           display: "grid",
-          gridTemplateColumns: "390px 318px 327px",
-          gap: 12,
+          gridTemplateColumns: "248px 232px 278px 271px",
+          gap: 10,
           flexShrink: 0,
         }}
       >
-        {/* Box 1: HOW TO READ IT */}
-        <section className="sheet-box">
+        {/* Box 1: PARTS NEEDED */}
+        <section className="sheet-box" data-box="parts-needed">
+          <h3 className="sheet-box-title">PARTS NEEDED</h3>
+          <ul
+            className="sheet-bullets"
+            style={{
+              marginTop: denseParts ? 4 : 6,
+              fontSize: twoColParts ? 7.8 : denseParts ? 8.1 : 8.7,
+              lineHeight: twoColParts ? "11.2px" : denseParts ? "11.8px" : "13.2px",
+              display: twoColParts ? "grid" : "block",
+              gridTemplateColumns: twoColParts ? "1fr 1fr" : undefined,
+              columnGap: twoColParts ? 10 : undefined,
+            }}
+          >
+            {pack.partsNeeded.map((item, i) => (
+              <li key={i} style={{ marginTop: i === 0 || twoColParts ? 0 : denseParts ? 1 : 2 }}>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Box 2: WIRE COLOURS */}
+        <section className="sheet-box" data-box="wire-colours">
+          <h3 className="sheet-box-title">WIRE COLOURS</h3>
+          <div
+            style={{
+              marginTop: compactLegend ? 6 : 8,
+              display: "grid",
+              gridTemplateColumns: twoColLegend ? "1fr 1fr" : "1fr",
+              columnGap: 8,
+              rowGap: twoColLegend ? 4 : compactLegend ? 4 : 6,
+            }}
+          >
+            {legendItems.map((item) => (
+              <div
+                key={`${item.colour}-${item.label}`}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: twoColLegend ? 6 : 8,
+                  fontSize: twoColLegend ? 8.0 : compactLegend ? 8.6 : 9.1,
+                  lineHeight: "12px",
+                  color: SHEET_INK,
+                  minWidth: 0,
+                }}
+              >
+                <WireSwatch colour={item.colour} width={twoColLegend ? 16 : 22} height={twoColLegend ? 5 : 6} />
+                <span
+                  style={{
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {item.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Box 3: HOW TO READ IT */}
+        <section className="sheet-box" data-box="how-to-read">
           <h3 className="sheet-box-title">HOW TO READ IT</h3>
-          <ul className="sheet-bullets">
+          <ul
+            className="sheet-bullets"
+            style={{ marginTop: 5, fontSize: 8.5, lineHeight: "11.4px" }}
+          >
             <li>
               <strong>Dot</strong> = the wire ends there.
             </li>
             <li>
-              A wire that crosses a rail or another wire <strong>without a dot</strong> is not
-              joined to it.
+              Crossings <strong>without a dot</strong> are not joined.
             </li>
             <li>
-              <strong>Numbers</strong> = build order, and the row in the wire list (last page).
+              <strong>Numbers</strong> = build order and wire list row (last page).
             </li>
             {usesBreadboard && (
               <li>
-                <strong>Rails and columns</strong> are pieces of your breadboard. Every hole along a
-                rail is joined; so are the five holes of a column.
+                <strong>Rails and columns</strong> are breadboard pieces; holes in each are joined.
               </li>
             )}
             <li>
               <strong>Yellow</strong> on step pages = the ends you wire in that step.
             </li>
             <li>
-              <strong>F–M / F–F</strong> = the jumper wire to use.
+              <strong>F–M / F–F / M–M</strong> = the jumper wire to use.
             </li>
           </ul>
         </section>
 
-        {/* Box 2: WIRE COLOURS + YOU NEED */}
-        <section
-          className="sheet-box"
-          style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}
-        >
-          <div>
-            <h3 className="sheet-box-title">WIRE COLOURS</h3>
-            <div
-              style={{
-                marginTop: compactLegend ? 6 : 8,
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                columnGap: 10,
-                rowGap: compactLegend ? 3 : 6,
-              }}
-            >
-              {legendItems.map((item) => (
-                <div
-                  key={`${item.colour}-${item.label}`}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 8,
-                    fontSize: compactLegend ? 8.6 : 9.2,
-                    color: SHEET_INK,
-                    minWidth: 0,
-                  }}
-                >
-                  <WireSwatch colour={item.colour} width={22} height={6} />
-                  <span
-                    style={{
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {item.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div style={{ marginTop: 6 }}>
-            <h3 className="sheet-box-title">YOU NEED</h3>
-            <ul className="sheet-bullets" style={{ marginTop: 4 }}>
-              <li>{jumperNeedLine(pack.jumperCounts.fm, pack.jumperCounts.ff)}</li>
-              <li>
-                {usesBreadboard
-                  ? "A breadboard, a multimeter, a USB cable"
-                  : "A multimeter, a USB cable"}
-              </li>
-            </ul>
-          </div>
-        </section>
-
-        {/* Box 3: RULES */}
-        <section className="sheet-box">
+        {/* Box 4: RULES */}
+        <section className="sheet-box" data-box="rules">
           <h3 className="sheet-box-title">RULES</h3>
-          <ul className="sheet-bullets">
+          <ul
+            className="sheet-bullets"
+            style={{ marginTop: 5, fontSize: 8.5, lineHeight: "11.4px" }}
+          >
             {pack.rules.map((rule, i) => (
               <li key={i}>{formatRuleLine(rule)}</li>
             ))}
@@ -610,7 +616,7 @@ function WireListSheet({
                     text={pack.aiText}
                     label="Copy"
                     copiedLabel="Copied"
-                    className="sheet-no-print cursor-pointer rounded border border-[#c9ccd3] bg-[#ffffff] px-2.5 py-0.5 text-[10px] font-semibold text-[#1d1d1f] hover:bg-[#f3f4f6]"
+                    className="sheet-no-print cursor-pointer rounded-md bg-[#1d1d1f] px-3 py-1 text-[11px] font-bold text-white shadow-sm hover:bg-[#374151]"
                   />
                 )}
               </div>

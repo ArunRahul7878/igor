@@ -2,23 +2,47 @@
 
 import { useEffect, useRef, useState } from "react";
 
-async function copyText(text: string): Promise<boolean> {
+/**
+ * Copies plain text to the clipboard using `navigator.clipboard.writeText` first,
+ * falling back to an off-screen editable `<textarea>` + `execCommand("copy")` so it
+ * works reliably in mobile Safari, Android browsers, and non-HTTPS local previews.
+ */
+export async function copyTextToClipboard(text: string): Promise<boolean> {
   try {
-    if (navigator.clipboard?.writeText !== undefined) {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText !== undefined) {
       await navigator.clipboard.writeText(text);
       return true;
     }
   } catch {
-    // Fall through to legacy textarea copy.
+    // Fall through to legacy textarea copy (common on iOS Safari / HTTP origins).
   }
   try {
+    if (typeof document === "undefined") return false;
     const ta = document.createElement("textarea");
     ta.value = text;
-    ta.setAttribute("readonly", "");
+    ta.setAttribute("aria-hidden", "true");
     ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.left = "0";
+    ta.style.width = "2em";
+    ta.style.height = "2em";
+    ta.style.padding = "0";
+    ta.style.border = "none";
+    ta.style.outline = "none";
+    ta.style.boxShadow = "none";
+    ta.style.background = "transparent";
     ta.style.opacity = "0";
+    ta.style.fontSize = "16px"; // Prevents iOS Safari auto-zoom on focus
+    ta.contentEditable = "true";
+    ta.readOnly = false;
     document.body.appendChild(ta);
+    ta.focus();
     ta.select();
+    try {
+      ta.setSelectionRange(0, text.length);
+    } catch {
+      // Some older engines ignore setSelectionRange on detached/hidden elements.
+    }
     const ok = document.execCommand("copy");
     document.body.removeChild(ta);
     return ok;
@@ -30,8 +54,9 @@ async function copyText(text: string): Promise<boolean> {
 export function CopyAiButton({
   text,
   label = "Copy",
-  copiedLabel = "Copied",
+  copiedLabel = "Copied!",
   failedLabel = "Copy failed",
+  resetMs = 2000,
   className,
   ariaLabel,
 }: {
@@ -39,6 +64,7 @@ export function CopyAiButton({
   label?: string;
   copiedLabel?: string;
   failedLabel?: string;
+  resetMs?: number;
   className?: string;
   ariaLabel?: string;
 }) {
@@ -52,10 +78,10 @@ export function CopyAiButton({
   }, []);
 
   const handleCopy = async () => {
-    const ok = await copyText(text);
+    const ok = await copyTextToClipboard(text);
     setStatus(ok ? "copied" : "failed");
     if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setStatus("idle"), 2500);
+    timerRef.current = setTimeout(() => setStatus("idle"), resetMs);
   };
 
   return (

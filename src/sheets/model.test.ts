@@ -8,7 +8,7 @@ import { buildNetlist, checkPlan, resolvePlan } from "../rules";
 import { planVerdict } from "../render/plan-verdict";
 import { plannedBuild } from "../render/planner-guide";
 import { variantQuestions, withVariant } from "../render/variant-choice";
-import { sheetPack } from "./model";
+import { roundHumanNumbers, sheetPack } from "./model";
 import type { SheetEndpoint, SheetPack } from "./model";
 
 const REF_PLAN = JSON.parse(
@@ -331,5 +331,92 @@ describe("sheetPack model", () => {
     const res = sheetPack("weather-station", rawWeather, context);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.code).toBe("OPEN_BLOCKERS");
+  });
+
+  it("rounds numbers in notes and boxes to two significant figures while keeping whole numbers whole", () => {
+    expect(roundHumanNumbers("LED draws 0.17316 mA from D26.")).toBe("LED draws 0.17 mA from D26.");
+    expect(roundHumanNumbers("Voltage is 3.304 V and current is 12.67 mA.")).toBe(
+      "Voltage is 3.3 V and current is 13 mA.",
+    );
+    expect(roundHumanNumbers("Keep 220 Ω, 470 µF, 5 V, 30 pin, and soil v1.2 intact.")).toBe(
+      "Keep 220 Ω, 470 µF, 5 V, 30 pin, and soil v1.2 intact.",
+    );
+    expect(roundHumanNumbers("123.456 mA and 100.00 mA")).toBe("123 mA and 100 mA");
+    expect(roundHumanNumbers("0.004567 A")).toBe("0.0046 A");
+
+    for (const entry of ALL_CASES) {
+      const res = sheetPack(entry.id, entry.plan, context);
+      expect(res.ok, entry.id).toBe(true);
+      if (!res.ok) continue;
+      const texts = [
+        res.pack.verdictLine,
+        ...res.pack.notes,
+        ...res.pack.rules,
+        ...res.pack.neverRules,
+        ...res.pack.steps.flatMap((s) => [s.subLine, ...s.before, ...s.works]),
+      ];
+      for (const t of texts) {
+        expect(t, `${entry.id}: unrounded decimal in "${t}"`).not.toMatch(/\b\d+\.\d{3,}\b/);
+      }
+    }
+  });
+
+  it("builds PARTS NEEDED with board, quantities + values/variants, breadboard, and exact jumper counts", () => {
+    const refRes = sheetPack("ref-mpu-oled-led", REF_PLAN, context);
+    expect(refRes.ok).toBe(true);
+    if (!refRes.ok) return;
+    expect(refRes.pack.partsNeeded).toContain("1 × ESP32 DevKit V1");
+    expect(refRes.pack.partsNeeded).toContain("1 × resistor 220 Ω");
+    expect(refRes.pack.partsNeeded).toContain("1 × LED green 5 mm");
+    expect(refRes.pack.partsNeeded).toContain("1 × breadboard");
+    expect(refRes.pack.partsNeeded).toContain("Jumpers: 13 F–M, 3 F–F");
+
+    const dualPlan = ALL_CASES.find((p) => p.id === "dual-mpu6050")!.plan;
+    const dualRes = sheetPack("dual-mpu6050", dualPlan, context);
+    expect(dualRes.ok).toBe(true);
+    if (dualRes.ok) {
+      expect(dualRes.pack.partsNeeded).toContain("2 × MPU-6050 (GY-521)");
+    }
+
+    for (const entry of ALL_CASES) {
+      const res = sheetPack(entry.id, entry.plan, context);
+      expect(res.ok, entry.id).toBe(true);
+      if (!res.ok) continue;
+      const { pack } = res;
+      const fm = pack.wires.filter((w) => w.jumper === "F–M").length;
+      const ff = pack.wires.filter((w) => w.jumper === "F–F").length;
+      const mm = pack.wires.filter((w) => w.jumper === "M–M").length;
+      const expectedBits: string[] = [];
+      if (fm > 0) expectedBits.push(`${fm} F–M`);
+      if (ff > 0) expectedBits.push(`${ff} F–F`);
+      if (mm > 0) expectedBits.push(`${mm} M–M`);
+      expect(pack.partsNeeded[0], `${entry.id} board`).toMatch(/^1 × ESP32/);
+      expect(pack.partsNeeded, `${entry.id} jumpers`).toContain(`Jumpers: ${expectedBits.join(", ")}`);
+    }
+  });
+
+  it("includes polarity, I2C addresses, GPIO map, never-use pins, and behaviour in the coding-AI text", () => {
+    const refRes = sheetPack("ref-mpu-oled-led", REF_PLAN, context);
+    expect(refRes.ok).toBe(true);
+    if (!refRes.ok) return;
+    const ai = refRes.pack.aiText;
+    expect(ai).toContain("ESP32 DevKit V1");
+    expect(ai).toContain("GPIO21");
+    expect(ai).toContain("GPIO22");
+    expect(ai).toContain("GPIO26");
+    expect(ai).toContain("anode +");
+    expect(ai).toContain("0x68");
+    expect(ai).toContain("Never use:");
+    expect(ai).toContain("EN TX0 RX0");
+    expect(ai).toContain("VIN");
+    expect(ai).toContain("Behaviour:");
+
+    const servoPlan = ALL_CASES.find((p) => p.id === "servo-pot")!.plan;
+    const servoRes = sheetPack("servo-pot", servoPlan, context);
+    expect(servoRes.ok).toBe(true);
+    if (servoRes.ok) {
+      expect(servoRes.pack.aiText).toContain("polarised");
+      expect(servoRes.pack.aiText).toContain("Never use:");
+    }
   });
 });

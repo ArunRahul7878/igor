@@ -118,3 +118,32 @@
     - *Fixed:* Standalone SVG export + tight `NEVER` box.
     - *Remaining:* Card self-test line says `"the Sensor A"` / `"the Sensor B"` (capitalised plan names from the example JSON); visually clean otherwise.
 - **Gate:** `validate:data`, `typecheck`, `lint` (0 errors, 0 warnings in changed/added files), `test:fast -- --maxWorkers=4` (180/180 files, 1,645/1,645 tests), and `build` (39/39 static pages) all green. Local commits only, no push.
+
+## Phone-test fix round — Done
+
+- **Scope check:** Touched only `src/sheets/`, `src/render/sheets/`, `app/sheets/`, `tests/component/sheets-page.test.tsx`, `docs/briefs/sheets/shots/`, and `docs/briefs/sheets/STATUS.md`. Zero edits to `.kiro`, `src/rules`, `src/planner`, `src/lab`, `data`, or `firmware`. **Zero new dependencies** (`package.json` unchanged).
+- **Five fixes implemented:**
+  1. **Layout (`src/sheets/model.ts`, `src/sheets/layout.ts`, `src/render/sheets/diagram.tsx`):**
+     - Modules whose signal pins sit exclusively on the ESP32's bottom row (`plant-alarm`'s buzzer on D25 and soil sensor on D34; `servo-pot`'s 10 kΩ potentiometer on D34) are now placed below the board with their pads facing up (`pinSide: "top"`), eliminating cross-board loops for those signals.
+     - When every part sits below the board (`plant-alarm`, `blink-button`), the breadboard rail strip sits cleanly below the board (`y = 342`), `Board GND (by VIN)` feeds `− rail` straight vertically, and `Board 3V3` takes one clean run round the nearer end.
+     - Accurate horizontal lane counting, expanded dense lower channels (`ultrasonic-distance`), and wider 14 px side bypass corridors keep parallel ground/power runs evenly separated and never touching side by side.
+     - Badge placement avoids both 90° wire corners and orthogonal wire crossings (junctions) with a 14 px preferred clearance.
+     - The reference plan (`ref`) keeps its exact top-module layout matching `reference/page1.png`.
+  2. **Rounding (`src/sheets/model.ts`):**
+     - Added `roundHumanNumbers()` rounding decimal measurements to two significant figures (`0.17316 mA` → `0.17 mA`) while leaving whole numbers and version tokens (`v1.2`) untouched; applied to verdict lines, notes, step copy, rules, never-rules, and coding-AI text.
+  3. **PARTS NEEDED (`src/sheets/model.ts`, `src/render/sheets/sheet-pack.tsx`, `src/render/sheets/svg-page.tsx`):**
+     - Replaced Page 1's `YOU NEED` section with a dedicated `PARTS NEEDED` box in a rebalanced 4-box bottom strip (`PARTS NEEDED` 248 px | `WIRE COLOURS` 232 px | `HOW TO READ IT` 278 px | `RULES` 271 px), listing the board, every part with quantity and value or variant (e.g. `1 × ESP32 DevKit V1`, `1 × resistor 220 Ω`, `1 × LED green 5 mm`), `1 × breadboard`, and exact jumper counts per type matching the wire list (`F–M`, `F–F`, `M–M`), with zero clipped text across all 9 plans.
+  4. **Copy for AI (`app/sheets/sheets-page.tsx`, `src/render/sheets/copy-ai-button.tsx`, `src/render/sheets/sheet-pack.tsx`, `src/sheets/model.ts`):**
+     - Added a prominent `'Copy for AI'` button directly in the sticky sheets toolbar next to Download PDF / Print on every screen size, showing `'Copied!'` for 2 seconds (`2000 ms`), backed by `navigator.clipboard.writeText` with an iOS/Android-safe `<textarea>` + `execCommand("copy")` fallback.
+     - Enriched `pack.aiText` with explicit polarity of polarised parts (LED, capacitor, buzzer) and explicit `Never use:` pins alongside board, GPIO numbers, I2C addresses, and behaviour summary.
+     - Upgraded the Wire list sheet's `'Copy'` button to a high-contrast dark pill so it is easy to spot on phones as well.
+  5. **PDF on mobile (`src/render/sheets/pdf-writer.ts`, `src/render/sheets/download-pdf.ts`, `app/sheets/sheets-page.tsx`):**
+     - Added a `'Download PDF'` toolbar button alongside the desktop `'Print / Save as PDF'` button (preserving the clean `@media print` multi-page layout).
+     - Implemented a small hand-written, zero-dependency PDF-1.4 JPEG writer (`buildJpegPdf`, `pdfFilename`) that embeds one A4 landscape (`841.89 × 595.28 pt`) `/DCTDecode` JPEG per page with exact 20-byte `xref` offsets; `downloadSheetsPdf` rasterizes every standalone SVG page from `sheetPageSvgElements(pack, layout)` onto a 2× white-filled `<canvas>` and downloads `<plan title> wiring sheets.pdf`.
+- **Tests added / updated:**
+  - `src/sheets/model.test.ts`: rounding (`roundHumanNumbers` + all plans), `partsNeeded` (board, grouped quantities/values/variants, breadboard, exact jumper counts), and `aiText` (polarity + `Never use:` pins + GPIO + I2C + behaviour).
+  - `src/sheets/layout.test.ts`: bottom-row placement & non-looping signal paths on `plant-alarm`, mixed layout on `servo-pot`, and reference layout preservation on `ref`.
+  - `src/render/sheets/pdf-writer.test.ts`: verifies `%PDF-1.4` header, `%%EOF`, `/Count`, A4 landscape `MediaBox`, `/DCTDecode` image XObjects, verbatim binary JPEG payload bytes, exact `startxref` and 20-byte `xref` byte offsets, error handling, and `pdfFilename`.
+  - `src/render/sheets/svg-page.test.ts` & `tests/component/sheets-page.test.tsx`: `PARTS NEEDED` assertions, toolbar `'Copy for AI'` 2-second `'Copied!'` state + mobile textarea fallback, and `'Download PDF'` button click.
+- **Re-exported SVGs & audits:** Re-exported all 38 standalone SVGs in `docs/briefs/sheets/shots/`; automated overlap/bounds/clipping/badge/parallel-wire audits report 0 issues across all 9 plans.
+- **Gate:** `validate:data` (26 files, 0 errors), `typecheck` (0 errors), `lint` (0 errors, 0 warnings in touched files), `test:fast -- --maxWorkers=4` (181/181 files, 1,654/1,654 tests), and `build` (39/39 static pages) all green.

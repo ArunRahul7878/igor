@@ -246,6 +246,54 @@ describe("sheet layout hard rules", () => {
     assertHardRules(res.pack, layout, "dual-rail");
   });
 
+  it("places bottom-row-signal parts below the board with pins facing up so wires stop looping round ESP32", () => {
+    const plantPlan = EXAMPLES.find((e) => e.id === "plant-alarm")!.plan as IGORPlan;
+    const plantRes = sheetPack("plant-alarm", plantPlan, context);
+    expect(plantRes.ok).toBe(true);
+    if (!plantRes.ok) return;
+    const plantLayout = layoutSheet(plantRes.pack);
+    const boardBot = plantLayout.board.box.y + plantLayout.board.box.h;
+
+    expect(plantLayout.modules.length).toBeGreaterThanOrEqual(2);
+    for (const mod of plantLayout.modules) {
+      expect(mod.pinSide, `plant-alarm ${mod.ref} pinSide`).toBe("top");
+      expect(mod.box.y, `plant-alarm ${mod.ref} below board`).toBeGreaterThan(boardBot);
+    }
+    // Buzzer I/O (D25) and Soil AOUT (D34) signal wires stay entirely below the board (never loop above ESP32).
+    const sigWires = plantLayout.wires.filter((w) => w.net !== "3V3" && w.net !== "GND");
+    expect(sigWires.length).toBeGreaterThanOrEqual(2);
+    for (const w of sigWires) {
+      const minY = Math.min(...w.path.map((p) => p.y));
+      expect(minY, `plant-alarm wire ${w.number} stays below board`).toBeGreaterThanOrEqual(boardBot - 1);
+    }
+
+    // Servo-pot: knob (D34, bottom row) goes below the board; servo (D18, top row) stays above.
+    const servoPlan = EXAMPLES.find((e) => e.id === "servo-pot")!.plan as IGORPlan;
+    const servoRes = sheetPack("servo-pot", servoPlan, context);
+    expect(servoRes.ok).toBe(true);
+    if (servoRes.ok) {
+      const servoLayout = layoutSheet(servoRes.pack);
+      const pot = servoLayout.modules.find((m) => m.name.toLowerCase().includes("pot") || m.ref === "RV1");
+      const servo = servoLayout.modules.find((m) => m.name.toLowerCase().includes("servo") || m.ref === "M1");
+      expect(pot?.pinSide).toBe("top");
+      expect(pot!.box.y).toBeGreaterThan(servoLayout.board.box.y + servoLayout.board.box.h);
+      expect(servo?.pinSide).toBe("bottom");
+      expect(servo!.box.y + servo!.box.h).toBeLessThan(servoLayout.board.box.y);
+    }
+
+    // Reference plan preserves top-module layout matching reference/page1.png.
+    const refRes = sheetPack("ref-mpu-oled-led", REF_PLAN, context);
+    expect(refRes.ok).toBe(true);
+    if (refRes.ok) {
+      const refLayout = layoutSheet(refRes.pack);
+      for (const mod of refLayout.modules) {
+        expect(mod.pinSide).toBe("bottom");
+        expect(mod.box.y + mod.box.h).toBeLessThan(refLayout.board.box.y);
+      }
+      expect(refLayout.railStrips[0].box.y + refLayout.railStrips[0].box.h).toBeLessThan(refLayout.board.box.y);
+    }
+  });
+
   it("fast-check property: randomized combinations of parts and safe board pins satisfy all four hard rules", () => {
     const SAFE_DIGITAL = ["D23", "D19", "D18", "D4", "D13", "D27", "D26", "D25", "D32", "D33", "TX2", "RX2"];
     const SAFE_ANALOG = ["D34", "D35", "VP", "VN"];
