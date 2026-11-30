@@ -68,12 +68,29 @@ describe("readPastedSketch and printSketch", () => {
     expect(res).toEqual({ ok: true, sketch: fc51 });
   });
 
-  it("returns a plain sentence when no part description is present", () => {
-    const res = readPastedSketch("I looked at the photos and it seems to be a blue module.", validator);
+  it("returns a plain two-sentence message when no JSON is present (e.g. AI declined)", () => {
+    const res = readPastedSketch("I looked at the photos and I cannot read the pin labels clearly.", validator);
     expect(res.ok).toBe(false);
     if (!res.ok) {
-      expect(res.headline).toMatch(/could not find a part description/i);
-      expect(res.headline).toMatch(/whole answer/i);
+      expect(res.headline).toBe(
+        "IGOR found no part description in that text. If your AI said why it could not describe the part, read its answer: IGOR needs the printed pin labels and a supply voltage.",
+      );
+    }
+  });
+
+  it("distinguishes JSON without igor_part 1.0 from plain prose and points back to the part prompt", () => {
+    const wrongTag = readPastedSketch('{"igor_part": "2.0", "name": "Sensor"}', validator);
+    expect(wrongTag.ok).toBe(false);
+    if (!wrongTag.ok) {
+      expect(wrongTag.headline).toMatch(/JSON, but not an IGOR part sketch/i);
+      expect(wrongTag.headline).toMatch(/Copy the part prompt again/i);
+    }
+
+    const noTag = readPastedSketch('Here you go:\n```json\n{"name": "Water sensor", "pins": ["+", "-", "S"]}\n```', validator);
+    expect(noTag.ok).toBe(false);
+    if (!noTag.ok) {
+      expect(noTag.headline).toMatch(/JSON, but not an IGOR part sketch/i);
+      expect(noTag.headline).toMatch(/Copy the part prompt again/i);
     }
   });
 

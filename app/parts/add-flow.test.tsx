@@ -92,4 +92,35 @@ describe("AddPartFlow and PartBlock", () => {
     expect(screen.getByText("<img src=x>")).toBeTruthy();
     expect(document.querySelector("img")).toBeNull();
   });
+
+  it("explains what is wrong for prose-only declines, non-sketch JSON, and sketches missing required fields (FIX-ROUND-1 item 2)", () => {
+    render(<AddPartFlow draftedOn="2026-11-30" />);
+    const box = screen.getByLabelText(/Paste the AI's part description/i);
+
+    // 1. No JSON at all (AI declined).
+    fireEvent.change(box, {
+      target: { value: "Sorry, the photo is blurry so I cannot read the supply voltage." },
+    });
+    expect(screen.getByRole("alert").textContent).toBe(
+      "IGOR found no part description in that text. If your AI said why it could not describe the part, read its answer: IGOR needs the printed pin labels and a supply voltage.",
+    );
+
+    // 2. JSON found, but missing or wrong igor_part.
+    fireEvent.change(box, {
+      target: { value: '{"name": "Water sensor", "pins": ["+", "-", "S"]}' },
+    });
+    expect(screen.getByRole("alert").textContent).toMatch(/JSON, but not an IGOR part sketch/i);
+    expect(screen.getByRole("alert").textContent).toMatch(/Copy the part prompt again/i);
+
+    // 3. Sketch missing a required field names it plainly ("pins is missing").
+    const withoutPins = { ...fc51Sketch } as Record<string, unknown>;
+    delete withoutPins.pins;
+    fireEvent.change(box, { target: { value: JSON.stringify(withoutPins) } });
+    expect(screen.getByRole("alert").textContent).toMatch(/pins is missing/i);
+
+    // 4. Sketch missing supply names it plainly ("supply needs a lowest and a highest voltage").
+    const withoutSupply = { ...fc51Sketch, supply: null };
+    fireEvent.change(box, { target: { value: JSON.stringify(withoutSupply) } });
+    expect(screen.getByRole("alert").textContent).toMatch(/supply needs a lowest and a highest voltage/i);
+  });
 });

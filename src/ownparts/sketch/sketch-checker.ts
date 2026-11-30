@@ -48,21 +48,38 @@ function formatBound(value: unknown): string {
   return String(value);
 }
 
+function humanField(path: string): string {
+  const parts = path.split("/").filter((p) => p.length > 0);
+  if (parts.length === 0) return "the part description";
+  if (parts[0] === "pins" && parts.length >= 2 && /^\d+$/.test(parts[1])) {
+    const pinNum = Number(parts[1]) + 1;
+    return parts.length >= 3 ? `pin ${pinNum} ${parts[2]}` : `pin ${pinNum}`;
+  }
+  return parts.join(".");
+}
+
 function plainSchemaMessage(issue: SchemaIssue): string {
   const req = /must have required property '([^']+)'/.exec(issue.message);
   if (req !== null) {
-    return `The part description is missing "${req[1]}". Ask the AI to include it.`;
+    const missingField = req[1];
+    if (issue.path === "/" || issue.path === "") {
+      return `${missingField} is missing. Ask the AI to include it.`;
+    }
+    return `${humanField(issue.path)} is missing ${missingField}. Ask the AI to include it.`;
   }
   if (/must NOT have additional properties/.test(issue.message)) {
     return "The part description has an extra field IGOR does not know. Ask the AI to use only the listed fields.";
   }
   if (issue.path === "/i2c_address") {
-    return "The I2C address is not written as a hex byte like 0x3C. Ask the AI to check it.";
+    return "i2c_address is not written as a hex byte like 0x3C. Ask the AI to check it.";
   }
   if (issue.path === "/name") {
-    return "The part description needs a name. Ask the AI to name the part.";
+    return "name is missing or empty. Ask the AI to name the part.";
   }
-  return `The part description has an invalid value at ${issue.path}. Ask the AI to check the format.`;
+  if (issue.path === "/output_level") {
+    return "output_level must be follows_supply, 3v3, 5v, or null. Ask the AI to check it.";
+  }
+  return `${humanField(issue.path)} has the wrong format. Ask the AI to check it.`;
 }
 
 function checkSupply(raw: Record<string, unknown>): SketchIssue | null {
@@ -70,7 +87,7 @@ function checkSupply(raw: Record<string, unknown>): SketchIssue | null {
     return {
       code: "OWN_PART_SUPPLY_RANGE_MISSING",
       message:
-        "IGOR needs to know what voltage the part runs on. Read the supply voltage from the part or its datasheet and ask the AI to include it.",
+        "supply needs a lowest and a highest voltage. Read the supply voltage from the part or its datasheet and ask the AI to include it.",
     };
   }
   if (!isPlainObject(raw.supply)) {
@@ -85,7 +102,7 @@ function checkSupply(raw: Record<string, unknown>): SketchIssue | null {
     return {
       code: "OWN_PART_SUPPLY_RANGE_MISSING",
       message:
-        "IGOR needs to know what voltage the part runs on. Read the supply voltage from the part or its datasheet and ask the AI to include it.",
+        "supply needs a lowest and a highest voltage. Read the supply voltage from the part or its datasheet and ask the AI to include it.",
     };
   }
   const minV = raw.supply.min_v;

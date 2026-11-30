@@ -12,8 +12,10 @@ export type SketchReadResult =
   | { ok: true; sketch: PartSketch }
   | { ok: false; headline: string };
 
-const HEADLINE_NO_SKETCH =
-  "IGOR could not find a part description in that text. Paste the AI's whole answer.";
+const HEADLINE_NO_JSON =
+  "IGOR found no part description in that text. If your AI said why it could not describe the part, read its answer: IGOR needs the printed pin labels and a supply voltage.";
+const HEADLINE_NOT_A_SKETCH =
+  "That text has JSON, but not an IGOR part sketch. Copy the part prompt again and ask the AI to answer in exactly that form.";
 const HEADLINE_IS_PLAN =
   "This looks like a plan, not a part. Paste it on the check-a-plan page instead.";
 const HEADLINE_CUT_OFF =
@@ -108,10 +110,11 @@ function isPlanObject(obj: Record<string, unknown>, validator: SchemaValidator):
  */
 export function readPastedSketch(text: string, validator: SchemaValidator): SketchReadResult {
   if (typeof text !== "string" || text.trim() === "") {
-    return { ok: false, headline: HEADLINE_NO_SKETCH };
+    return { ok: false, headline: HEADLINE_NO_JSON };
   }
 
   let sawPlan = false;
+  let sawOtherJson = false;
   let sawMalformedOrTruncated = false;
 
   // 1. Fenced code blocks in document order.
@@ -129,6 +132,7 @@ export function readPastedSketch(text: string, validator: SchemaValidator): Sket
           return { ok: true, sketch: parsed as unknown as PartSketch };
         }
         if (isPlanObject(parsed, validator)) sawPlan = true;
+        else sawOtherJson = true;
       }
     } catch {
       // Fall through to object scan inside this fenced block.
@@ -141,6 +145,7 @@ export function readPastedSketch(text: string, validator: SchemaValidator): Sket
           return { ok: true, sketch: obj as unknown as PartSketch };
         }
         if (isPlanObject(obj, validator)) sawPlan = true;
+        else sawOtherJson = true;
       }
     }
   }
@@ -153,6 +158,7 @@ export function readPastedSketch(text: string, validator: SchemaValidator): Sket
       return { ok: true, sketch: obj as unknown as PartSketch };
     }
     if (isPlanObject(obj, validator)) sawPlan = true;
+    else sawOtherJson = true;
   }
 
   if (sawPlan) {
@@ -161,7 +167,10 @@ export function readPastedSketch(text: string, validator: SchemaValidator): Sket
   if (sawMalformedOrTruncated) {
     return { ok: false, headline: HEADLINE_CUT_OFF };
   }
-  return { ok: false, headline: HEADLINE_NO_SKETCH };
+  if (sawOtherJson) {
+    return { ok: false, headline: HEADLINE_NOT_A_SKETCH };
+  }
+  return { ok: false, headline: HEADLINE_NO_JSON };
 }
 
 /**
