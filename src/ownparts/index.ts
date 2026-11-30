@@ -19,6 +19,7 @@ export {
   bodyColourOfCard,
   DEFAULT_OWN_PART_COLOUR,
   mapSketchToCard,
+  migrateOwnCard,
 } from "./sketch/card-mapper";
 export type { MapCardInput } from "./sketch/card-mapper";
 export { decodeMyParts, encodeMyParts } from "./store/parts-store-codec";

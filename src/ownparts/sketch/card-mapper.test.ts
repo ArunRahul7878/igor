@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createSchemaValidator, validateDocument } from "../../parts";
-import type { SchemaSources } from "../../parts";
+import { createSchemaValidator, runIntegrityChecks, validateDocument } from "../../parts";
+import type { IGORPartCard, Library, SchemaSources } from "../../parts";
 import type { PartSketch } from "../index";
-import { ABS_MAX_MARGIN_V, bodyColourOfCard, mapSketchToCard } from "./card-mapper";
+import { ABS_MAX_MARGIN_V, bodyColourOfCard, mapSketchToCard, migrateOwnCard } from "./card-mapper";
 
 const ROOT = resolve(__dirname, "..", "..", "..");
 const SCHEMA_DIR = join(ROOT, "data", "schemas");
@@ -53,7 +53,7 @@ describe("mapSketchToCard", () => {
       typ_v: 4.15,
       max_v: 5,
       abs_max_v: 5 + ABS_MAX_MARGIN_V,
-      recommended_rail: "5V",
+      recommended_rail: "3V3",
     });
     expect(card.electrical.logic).toEqual({
       family: "follows-supply",
@@ -81,7 +81,19 @@ describe("mapSketchToCard", () => {
       { text: "VCC GND OUT", where: "silkscreen" },
     ]);
     expect(card.identity.aliases).toEqual(["IR obstacle sensor", "FC-51", "VCC GND OUT"]);
-    expect(card.runtime.driver).toBe("none");
+    expect(card.runtime).toEqual({
+      driver: "digital-in",
+      readings: [
+        {
+          id: "active",
+          unit: "bool",
+          description: "1 while OUT is at its active level (low), 0 otherwise.",
+          calibration: "none",
+        },
+      ],
+      actions: [],
+    });
+    expect(card.code?.snippet.globals).toContain("{{pin.OUT}}");
     expect(card.checks.self_test).toBeNull();
     expect(card.trust.level).toBe("imported");
     expect(card.trust.verified).toBe(false);
@@ -193,6 +205,131 @@ describe("mapSketchToCard", () => {
     expect(noisy.electrical.logic.tolerant_5v).toBeNull();
     expect(noisy.electrical.logic.output_high_max_v).toBeNull();
     expect(noisy.checks.self_test).toBeNull();
-    expect(noisy.runtime.driver).toBe("none");
+    expect(noisy.runtime).toEqual(baseline.runtime);
+  });
+
+  it("derives runtime drivers for all four Amendment 1 cases and passes schema + integrity checks", () => {
+    const checkCard = (card: IGORPartCard) => {
+      expect(validateDocument(validator, "part-card", `${card.id}.json`, card).issues).toEqual([]);
+      const singleLib: Library = {
+        partCards: new Map([[card.id, { fileName: `${card.id}.json`, card }]]),
+        boardProfiles: new Map(),
+        recipes: new Map(),
+        duplicates: [],
+      };
+      const errors = runIntegrityChecks(singleLib).filter(
+        (i) => i.severity === "error" && i.file === `${card.id}.json`,
+      );
+      expect(errors).toEqual([]);
+    };
+
+    // Row 1: single digital_out -> digital-in + active bool reading
+    const fc51 = mapSketchToCard({ sketch: loadFc51(), draftedOn: DRAFTED_ON });
+    checkCard(fc51);
+    expect(fc51.runtime.driver).toBe("digital-in");
+    expect(fc51.runtime.readings).toEqual([
+      {
+        id: "active",
+        unit: "bool",
+        description: "1 while OUT is at its active level (low), 0 otherwise.",
+        calibration: "none",
+      },
+    ]);
+
+    // Row 2: single analog_out -> adc + level_mv mV reading
+    const waterSketch: PartSketch = {
+      igor_part: "1.0",
+      name: "Water level sensor",
+      printed: ["+ - S"],
+      body_colour: "#9b2c2c",
+      size_mm: { w: 62, h: 20 },
+      pins: [
+        { label: "+", role: "power" },
+        { label: "-", role: "ground" },
+        { label: "S", role: "analog_out" },
+      ],
+      supply: { min_v: 3.3, max_v: 5 },
+      output_level: "follows_supply",
+      current_ma: 20,
+      i2c_address: null,
+      notes: ["Voltage rises as water covers the traces."],
+    };
+    const water = mapSketchToCard({ sketch: waterSketch, draftedOn: DRAFTED_ON });
+    checkCard(water);
+    expect(water.runtime).toEqual({
+      driver: "adc",
+      readings: [
+        {
+          id: "level_mv",
+          unit: "mV",
+          description: "Voltage on S, in millivolts.",
+          calibration: "none",
+        },
+      ],
+      actions: [],
+    });
+
+    // Row 3: single digital_in -> digital-out + on/off actions
+    const relaySketch: PartSketch = {
+      igor_part: "1.0",
+      name: "Mini laser diode module",
+      printed: ["VCC GND IN"],
+      body_colour: "#1f4fa3",
+      size_mm: null,
+      pins: [
+        { label: "VCC", role: "power" },
+        { label: "GND", role: "ground" },
+        { label: "IN", role: "digital_in", idle: "low" },
+      ],
+      supply: { min_v: 3.3, max_v: 5 },
+      output_level: "3v3",
+      current_ma: 15,
+      i2c_address: null,
+      notes: ["High turns the laser on."],
+    };
+    const relay = mapSketchToCard({ sketch: relaySketch, draftedOn: DRAFTED_ON });
+    checkCard(relay);
+    expect(relay.runtime).toEqual({
+      driver: "digital-out",
+      readings: [],
+      actions: [
+        { id: "on", description: "Turn on." },
+        { id: "off", description: "Turn off." },
+      ],
+    });
+
+    // Row 4: I2C or two signal pins -> driver none
+    const twoSigSketch: PartSketch = {
+      igor_part: "1.0",
+      name: "Dual output sensor",
+      printed: ["VCC GND DO AO"],
+      body_colour: null,
+      size_mm: null,
+      pins: [
+        { label: "VCC", role: "power" },
+        { label: "GND", role: "ground" },
+        { label: "DO", role: "digital_out", idle: "high" },
+        { label: "AO", role: "analog_out" },
+      ],
+      supply: { min_v: 3.3, max_v: 5 },
+      output_level: "follows_supply",
+      current_ma: 10,
+      i2c_address: null,
+      notes: ["Has both digital and analog outputs."],
+    };
+    const twoSig = mapSketchToCard({ sketch: twoSigSketch, draftedOn: DRAFTED_ON });
+    checkCard(twoSig);
+    expect(twoSig.runtime).toEqual({ driver: "none", readings: [], actions: [] });
+
+    // Migration of an old-shape card saved with driver: "none" upgrades it in place.
+    const legacyWater: IGORPartCard = {
+      ...water,
+      runtime: { driver: "none", readings: [], actions: [] },
+    };
+    delete (legacyWater as { code?: unknown }).code;
+    const migrated = migrateOwnCard(legacyWater);
+    expect(migrated.runtime).toEqual(water.runtime);
+    expect(migrated.code).toEqual(water.code);
+    checkCard(migrated);
   });
 });

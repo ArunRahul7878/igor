@@ -130,10 +130,62 @@ describe("igorPrompt with Own_Cards (spec own-parts, Task 8.2, Req 12)", () => {
     expect(added).toHaveLength(1);
     expect(added[0]).toContain(`${fc51Card.id} — ${fc51Card.identity.name} (your own part).`);
     expect(added[0]).toContain("Pins: VCC GND OUT.");
+    expect(added[0]).toContain("Readings: active.");
     // Every built-in line stays verbatim.
     for (const line of baseParts.lines) {
       expect(mergedParts.lines).toContain(line);
     }
+  });
+
+  it("lists Readings or Actions in the merged IGOR prompt for analog and digital-in Own_Cards (Amendment 1)", () => {
+    const waterCard = mapSketchToCard({
+      sketch: {
+        igor_part: "1.0",
+        name: "Water sensor",
+        printed: ["+ - S"],
+        body_colour: null,
+        size_mm: null,
+        pins: [
+          { label: "+", role: "power" },
+          { label: "-", role: "ground" },
+          { label: "S", role: "analog_out" },
+        ],
+        supply: { min_v: 3.3, max_v: 5 },
+        output_level: "follows_supply",
+        current_ma: 20,
+        i2c_address: null,
+        notes: [],
+      },
+      draftedOn: "2026-11-30",
+      takenIds: new Set(library.partCards.keys()),
+    });
+    const laserCard = mapSketchToCard({
+      sketch: {
+        igor_part: "1.0",
+        name: "Laser module",
+        printed: ["VCC GND IN"],
+        body_colour: null,
+        size_mm: null,
+        pins: [
+          { label: "VCC", role: "power" },
+          { label: "GND", role: "ground" },
+          { label: "IN", role: "digital_in", idle: "low" },
+        ],
+        supply: { min_v: 3.3, max_v: 5 },
+        output_level: "3v3",
+        current_ma: 15,
+        i2c_address: null,
+        notes: [],
+      },
+      draftedOn: "2026-11-30",
+      takenIds: new Set([...library.partCards.keys(), waterCard.id]),
+    });
+
+    const merged = mergeLibrary(library, [waterCard, laserCard], validator);
+    const text = igorPrompt(merged, profile);
+    const between = text.slice(text.indexOf("PARTS  ("), text.indexOf("END PARTS"));
+    expect(between).toContain(`${waterCard.id} — Water sensor (your own part). Pins: + - S. Power: 3V3. Readings: level_mv.`);
+    expect(between).toContain(`${laserCard.id} — Laser module (your own part). Pins: VCC GND IN. Power: 3V3. Actions: on off.`);
   });
 
   it("returns the same text for the same Merged_Library (12.6)", () => {

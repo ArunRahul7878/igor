@@ -34,7 +34,7 @@ export default function MakeClient() {
   const context = useLibraryContext();
   const [choices, setChoices] = useState<Choices>(EMPTY);
   const [openRef, setOpenRef] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ name: string; why: string } | null>(null);
+  const [notice, setNotice] = useState<{ name: string; why: string; tone?: "error" | "neutral"; linkToCheck?: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const [showSpares, setShowSpares] = useState(false);
   const library = context.library;
@@ -68,7 +68,11 @@ export default function MakeClient() {
     const name = card.identity.short_name ?? card.identity.name;
     const fixed = staticOffer(card, library);
     if (fixed !== null) {
-      setNotice({ name, why: fixed.status === "ok" ? "" : fixed.why });
+      if (fixed.status === "needs-ai") {
+        setNotice({ name, why: fixed.why, tone: "neutral", linkToCheck: true });
+      } else {
+        setNotice({ name, why: fixed.status === "ok" ? "" : fixed.why, tone: "error" });
+      }
       return;
     }
     const r = addBest(choices, card, context, BOARD_ID);
@@ -102,8 +106,31 @@ export default function MakeClient() {
       <section className="mt-4" aria-label="Parts">
         <Shelf library={library} board={BOARD_ID} choices={choices} offers={offers} onAdd={add} onRemoveOne={(ref) => change(removePart(choices, ref))} />
         {notice !== null && (
-          <p role="status" className="mt-2 rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-2.5 text-[15px] leading-snug text-[#ffd9d2]" data-testid="notice">
-            <span className="font-bold">{notice.name}: </span>{notice.why}
+          <p
+            role="status"
+            className={`mt-2 rounded-lg border-2 p-2.5 text-[15px] leading-snug ${
+              notice.tone === "neutral"
+                ? "border-[#3a443f] bg-[#1b211e] text-[#ebe7db]"
+                : "border-[#e5604d] bg-[#2a1714] text-[#ffd9d2]"
+            }`}
+            data-testid="notice"
+            data-tone={notice.tone ?? "error"}
+          >
+            {notice.tone === "neutral" ? (
+              <>
+                {notice.why}{" "}
+                {notice.linkToCheck && (
+                  <Link href="/check" className="font-semibold text-[#f2b33d] underline underline-offset-4">
+                    Go to Check a plan
+                  </Link>
+                )}
+              </>
+            ) : (
+              <>
+                <span className="font-bold">{notice.name}: </span>
+                {notice.why}
+              </>
+            )}
           </p>
         )}
         <div className="mt-3">

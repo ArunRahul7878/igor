@@ -147,6 +147,144 @@ function dedupeStrings(values: readonly string[]): string[] {
   return out;
 }
 
+function deriveOwnRuntimeAndCode(
+  pins: readonly Pin[],
+  iface: Interface,
+): { runtime: IGORPartCard["runtime"]; code?: IGORPartCard["code"] } {
+  const signalPins = pins.filter((p) => p.role !== "power" && p.role !== "ground");
+  if (signalPins.length !== 1) {
+    return { runtime: { driver: "none", readings: [], actions: [] } };
+  }
+
+  const sig = signalPins[0];
+  if (sig.role === "digital-out") {
+    const activeLevel =
+      iface.type === "digital" && iface.active_level === "low" ? "low" : "high";
+    return {
+      runtime: {
+        driver: "digital-in",
+        readings: [
+          {
+            id: "active",
+            unit: "bool",
+            description: `1 while ${sig.label} is at its active level (${activeLevel}), 0 otherwise.`,
+            calibration: "none",
+          },
+        ],
+        actions: [],
+      },
+      code: {
+        library: null,
+        snippet: {
+          globals: `const int {{ref}}_pin = {{pin.${sig.id}}};`,
+          setup: "pinMode({{ref}}_pin, INPUT);",
+          loop: `int active = digitalRead({{ref}}_pin) == ${activeLevel === "low" ? "LOW" : "HIGH"} ? 1 : 0;\nSerial.println(active);\ndelay(200);`,
+        },
+      },
+    };
+  }
+
+  if (sig.role === "analog-out") {
+    return {
+      runtime: {
+        driver: "adc",
+        readings: [
+          {
+            id: "level_mv",
+            unit: "mV",
+            description: `Voltage on ${sig.label}, in millivolts.`,
+            calibration: "none",
+          },
+        ],
+        actions: [],
+      },
+      code: {
+        library: null,
+        snippet: {
+          globals: `const int {{ref}}_pin = {{pin.${sig.id}}};`,
+          setup: "analogSetPinAttenuation({{ref}}_pin, ADC_11db);",
+          loop: "int mv = analogReadMilliVolts({{ref}}_pin);\nSerial.println(mv);\ndelay(200);",
+        },
+      },
+    };
+  }
+
+  if (sig.role === "digital-in") {
+    const activeLevel =
+      iface.type === "digital" && iface.active_level === "low" ? "low" : "high";
+    const activeToken = activeLevel === "low" ? "LOW" : "HIGH";
+    const idleToken = activeLevel === "low" ? "HIGH" : "LOW";
+    return {
+      runtime: {
+        driver: "digital-out",
+        readings: [],
+        actions: [
+          { id: "on", description: "Turn on." },
+          { id: "off", description: "Turn off." },
+        ],
+      },
+      code: {
+        library: null,
+        snippet: {
+          globals: `const int {{ref}}_pin = {{pin.${sig.id}}};`,
+          setup: `pinMode({{ref}}_pin, OUTPUT);\ndigitalWrite({{ref}}_pin, ${idleToken});`,
+          loop: `digitalWrite({{ref}}_pin, ${activeToken});\ndelay(500);\ndigitalWrite({{ref}}_pin, ${idleToken});\ndelay(500);`,
+        },
+      },
+    };
+  }
+
+  return { runtime: { driver: "none", readings: [], actions: [] } };
+}
+
+/**
+ * Upgrades an Own_Card saved before Amendment 1 (when `runtime.driver` was
+ * always `"none"` and 3.3–5 V parts recommended `"5V"`) so single-signal
+ * sensors and actuators gain their runtime driver, reading/actions, code
+ * snippet, and 3V3 rail preference without needing to be re-added.
+ * Idempotent and leaves built-in or already-migrated cards untouched.
+ */
+export function migrateOwnCard(card: IGORPartCard): IGORPartCard {
+  if (card.trust.origin !== "user-import") return card;
+
+  let next = card;
+  const sup = next.electrical.supply;
+  if (
+    sup !== null &&
+    sup.min_v <= 3.3 &&
+    sup.max_v >= 3.3 &&
+    sup.recommended_rail === "5V"
+  ) {
+    next = {
+      ...next,
+      electrical: {
+        ...next.electrical,
+        supply: {
+          ...sup,
+          recommended_rail: "3V3",
+        },
+      },
+    };
+  }
+
+  if (
+    next.runtime.driver === "none" &&
+    next.runtime.readings.length === 0 &&
+    next.runtime.actions.length === 0
+  ) {
+    const { runtime, code } = deriveOwnRuntimeAndCode(next.pins, next.interface);
+    if (runtime.driver !== "none") {
+      next = {
+        ...next,
+        runtime,
+        ...(next.code == null && code !== undefined ? { code } : {}),
+      };
+    }
+  }
+
+  return next;
+}
+
 /**
  * Extracts the display body colour carried on an Own_Card (or falls back to
  * IGOR's default module colour). Pure helper shared by UI and sheets.
@@ -184,7 +322,10 @@ export function mapSketchToCard(input: MapCardInput): IGORPartCard {
   const maxV = supply.max_v;
   const typV = (minV + maxV) / 2;
   const absMaxV = maxV + ABS_MAX_MARGIN_V;
-  const recommendedRail: "3V3" | "5V" = maxV > 3.6 ? "5V" : "3V3";
+  // Prefer 3V3 whenever 3.3 V falls within the stated operating range (matching built-in
+  // 3.3–5 V modules such as soil-moisture-capacitive and active-buzzer module-low-trigger),
+  // avoiding USB VIN's 5.25 V ceiling and keeping outputs within the ESP32's 3.3 V GPIO range.
+  const recommendedRail: "3V3" | "5V" = minV <= 3.3 && maxV >= 3.3 ? "3V3" : "5V";
 
   const id = deriveCardId(sketch.name, takenIds);
   const pinIds = assignPinIds(sketch.pins.map((p) => p.label));
@@ -229,6 +370,8 @@ export function mapSketchToCard(input: MapCardInput): IGORPartCard {
         : "follows-supply";
 
   const currentMa = sketch.current_ma ?? null;
+  const iface = selectInterface(sketch, maxV);
+  const { runtime, code } = deriveOwnRuntimeAndCode(pins, iface);
 
   return {
     schema_version: "1.0",
@@ -260,12 +403,8 @@ export function mapSketchToCard(input: MapCardInput): IGORPartCard {
         max: currentMa,
       },
     },
-    interface: selectInterface(sketch, maxV),
-    runtime: {
-      driver: "none",
-      readings: [],
-      actions: [],
-    },
+    interface: iface,
+    runtime,
     physical: {
       mount: "breadboard",
       connector: "male-header",
@@ -288,6 +427,7 @@ export function mapSketchToCard(input: MapCardInput): IGORPartCard {
       meter: [],
       self_test: null,
     },
+    ...(code !== undefined ? { code } : {}),
     trust: {
       level: "imported",
       verified: false,

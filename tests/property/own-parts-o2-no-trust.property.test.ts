@@ -42,7 +42,10 @@ describe("Property 2 (O2): No path raises trust", () => {
         expect(claimedCard.trust.verified_on).toBeNull();
         expect(claimedCard.trust.hand_checks.every((h) => h.done === false)).toBe(true);
         expect(claimedCard.checks.self_test).toBeNull();
-        expect(claimedCard.runtime.driver).toBe("none");
+        // Amendment 1 (Requirement 15): runtime driver depends solely on the signal pins,
+        // never on claims in notes/name/printed, and stays within the allowed set.
+        expect(claimedCard.runtime).toEqual(neutralCard.runtime);
+        expect(["none", "digital-in", "adc", "digital-out"]).toContain(claimedCard.runtime.driver);
       }),
       fcParams(),
     );

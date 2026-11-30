@@ -207,6 +207,16 @@ Conventions that apply to every task:
     - Run `npm ci`, `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:property`, `npm run build`, `npm run test:e2e`. Confirm O1 to O11 each ran at least 500 cases locally (`fcParams()`), that P11 and P12 still pass, that `git diff` against the start of the spec shows no change under `src/rules` or `src/planner`, that `package.json` gained only the `generate:part-prompt` script, and that the judge-path spec still passes with AI routes blocked. Fix any failure in the module that caused it, and for a property counterexample open a bugfix spec instead of patching around it. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 8.9, 12.5, 14.1, 14.3_
 
+## Amendment 1 (1 Dec 2026): written by Claude as director after testing, not by Kiro
+
+- [x] 12. Own parts that sense or act on `/make` and `/bench`
+  - [x] 12.1 Derive runtime drivers (`digital-in`, `adc`, `digital-out`, `none`), code snippets, and 3V3 rail preference for 3.3–5 V parts in `src/ownparts/sketch/card-mapper.ts`, and migrate previously saved cards on decode and library merge
+    - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.7_
+  - [x] 12.2 Tag non-behaviour `user-import` parts `"needs a plan from your AI"` on `/make` with a neutral notice and `/check` link, and add boolean sensor controls on `/bench`
+    - _Requirements: 15.5, 15.6_
+  - [x] 12.3 Tests: mapper cases for all four rows + schema & integrity checks, legacy card migration, merged IGOR prompt readings/actions, and component test from saved FC-51 & water sensor on `/make` through `/sheets/plan` and `/bench/plan`
+    - _Requirements: 15.1–15.7_
+
 ## Notes
 
 - Test sub-tasks are not marked optional. The workspace workflow says a task is not done until its tests pass, and the director requires O1 to O11 in the tasks that implement the behaviour.

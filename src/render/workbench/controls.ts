@@ -35,7 +35,7 @@ export interface Control {
   readonly why: string | null;
 }
 
-const PRESSED = (r: ReadingOption): boolean => r.kind === "bool";
+const PRESSED = (r: ReadingOption): boolean => r.kind === "bool" && r.reading === "pressed";
 
 /** Ends of the scale in the card's words: "0 = dry air, 100 = in water" or "Higher is drier". */
 function endsOf(hint: string): readonly [string, string] | null {
@@ -61,8 +61,9 @@ export function controlsOf(spec: BenchSpec): Control[] {
     const r = opts.readings.find((x) => `${x.ref}.${x.reading}` === key);
     if (r === undefined || PRESSED(r)) continue;
     const label = `${r.partName} ${r.label}`;
-    const base = { key, ref: r.ref, reading: r.reading, label, unitText: r.unitText, unit: r.unit, hint: r.description, ends: endsOf(r.description), step: r.step };
-    if (r.min === undefined || r.max === undefined) out.push({ ...base, min: 0, max: 0, initial: 0, simulated: false, why: CANNOT_SIMULATE });
+    const base = { key, ref: r.ref, reading: r.reading, label, unitText: r.unitText, unit: r.unit, hint: r.description, ends: r.kind === "bool" ? (["off", r.label] as const) : endsOf(r.description), step: r.step };
+    if (r.kind === "bool") out.push({ ...base, min: 0, max: 1, initial: 0, simulated: true, why: null });
+    else if (r.min === undefined || r.max === undefined) out.push({ ...base, min: 0, max: 0, initial: 0, simulated: false, why: CANNOT_SIMULATE });
     else out.push({ ...base, min: r.min, max: r.max, initial: defaultValue(r), simulated: true, why: null });
   }
   return out;
@@ -147,7 +148,7 @@ export function ruleViews(spec: BenchSpec, fires: readonly RuleFire[]): RuleView
     const r = opts.readings.find((x) => `${x.ref}.${x.reading}` === key);
     if (r === undefined || rule.when?.value === undefined) return [];
     const fire = fires.find((f) => f.index === index);
-    const live = fire?.value === null || fire === undefined ? null : r.kind === "bool" ? (fire.value >= 0.5 ? "pressed" : "not pressed") : `${trim(fire.value)}${r.unitText === "" ? "" : r.unitText === "%" ? "%" : ` ${r.unitText}`}`;
+    const live = fire?.value === null || fire === undefined ? null : r.kind === "bool" ? (fire.value >= 0.5 ? r.label : `not ${r.label}`) : `${trim(fire.value)}${r.unitText === "" ? "" : r.unitText === "%" ? "%" : ` ${r.unitText}`}`;
     return [{
       index,
       condition: conditionWords(r, (rule.when.op ?? "eq") as Cmp, rule.when.value),

@@ -321,3 +321,23 @@ Rules decide, the AI only reads. A Part_Sketch is data from an AI and from a pho
 | O9 | The Card_Mapper, the Sketch_Checker and the Merged_Library function are deterministic: the same input gives a deep-equal output. | 4.13, 5.22, 8.6 |
 | O10 | The mapped `abs_max_v` follows the one derivation rule (stated `max_v` plus the Abs_Max_Margin) and never gives more headroom than the sketch supports, whatever the sketch's notes and other fields say. | 5.15, 5.24 |
 | O11 | A sketch with a missing or invalid supply range is always refused with a Plain_Sentence, and a sketch with a valid range is never refused for it. | 4.9, 4.15, 4.16 |
+
+## Amendment 1 (1 Dec 2026): written by Claude as director after testing, not by Kiro
+
+### Requirement 15: Own parts that sense or act
+
+**User Story:** As a person who saved my own sensor or actuator, I want to tap it on `/make` and build a working plan, sheets, and live bench control with it, without re-adding parts I saved earlier.
+
+#### Acceptance Criteria
+
+1. WHEN a Part_Sketch has exactly one signal pin (a pin whose role is neither `power` nor `ground`):
+   - IF its role is `digital_out`, THE Card_Mapper SHALL set `runtime.driver` to `"digital-in"` with reading `active` (`unit: "bool"`, `"1 while <pin label> is at its active level (<low or high>), 0 otherwise."`, `calibration: "none"`).
+   - IF its role is `analog_out`, THE Card_Mapper SHALL set `runtime.driver` to `"adc"` with reading `level_mv` (`unit: "mV"`, `"Voltage on <pin label>, in millivolts."`, `calibration: "none"`).
+   - IF its role is `digital_in`, THE Card_Mapper SHALL set `runtime.driver` to `"digital-out"` with actions `on` and `off`.
+   - For all other pin shapes (I2C, two or more signal pins, or zero signal pins), THE Card_Mapper SHALL keep `runtime.driver` as `"none"` with empty `readings` and `actions`.
+2. THE Card_Mapper SHALL write a matching Arduino `code` snippet for single-signal Own_Cards so `sketchFor` works alongside `runConfigFor`, and SHALL keep `checks.self_test` as `null` and `trust.level` as `"imported"` on every Own_Card (amending Requirement 5.17 for `runtime.driver` only; `runtime` never depends on notes or trust claims).
+3. WHEN 3.3 V falls within a sketch's stated supply range (`min_v <= 3.3 && max_v >= 3.3`), THE Card_Mapper SHALL set `electrical.supply.recommended_rail` to `"3V3"` (matching built-in 3.3–5 V modules so `/make` wires them safely to 3V3 instead of USB VIN).
+4. WHEN an Own_Card saved prior to Amendment 1 is loaded from `My_Parts` or merged into a Library, THE Own_Parts_Module SHALL migrate its `runtime`, `code`, and 3.3 V-capable `recommended_rail` deterministically without requiring the person to re-add the part.
+5. WHEN an Own_Card still has no behaviour on `/make` (for example I2C or multi-signal modules), THE `/make` shelf SHALL tag it `"needs a plan from your AI"` and tapping it SHALL show a neutral notice (`"IGOR can wire and check <name>, but does not know what it measures. Ask your AI for a plan that uses it."`) with a link to `/check`, never showing the card's summary or note as the refusal reason.
+6. WHEN a plan on `/bench` reads an Own_Card's boolean `active` or millivolt `level_mv` reading, THE `/bench` powered panel SHALL provide a working control for that sensor.
+7. THE merged `IGOR_Prompt` SHALL list the derived `Readings` or `Actions` on each Own_Card line.

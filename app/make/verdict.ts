@@ -20,6 +20,8 @@ export type Offer =
   | { status: "ok"; variant?: string }
   /** The card does not say what the part senses or does: it works through another part. */
   | { status: "alone"; why: string }
+  /** A user-imported part that IGOR can wire and check, but whose readings/actions need a plan from an AI. */
+  | { status: "needs-ai"; why: string }
   /** The pin spacing of the real part has not been measured, so no bench can be set out. */
   | { status: "measure"; why: string }
   /** The rules or the planner refuse the plan with this part in it. One sentence. */
@@ -95,7 +97,15 @@ export function addBest(choices: Choices, card: IGORPartCard, context: RuleConte
 /** What a tile says that needs no planning: a part with nothing to say, or an unmeasured footprint. */
 export function staticOffer(card: IGORPartCard, library: Library): Offer | null {
   if (isHelper(card)) return { status: "alone", why: `${nameOf(card)} is a helper part: IGOR adds it where it is needed.` };
-  if (!hasBehaviour(card, library)) return { status: "alone", why: card.identity.summary };
+  if (!hasBehaviour(card, library)) {
+    if (card.trust.origin === "user-import") {
+      return {
+        status: "needs-ai",
+        why: `IGOR can wire and check ${nameOf(card)}, but does not know what it measures. Ask your AI for a plan that uses it.`,
+      };
+    }
+    return { status: "alone", why: card.identity.summary };
+  }
   if (unmeasured(card)) return { status: "measure", why: measureWhy(card) };
   return null;
 }

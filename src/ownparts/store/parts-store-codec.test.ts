@@ -99,4 +99,49 @@ describe("Parts_Store_Codec", () => {
       note: "IGOR could not read 1 saved part.",
     });
   });
+
+  it("migrates legacy saved Own_Cards (driver: none) on load so single-signal sensors gain runtime behaviour", () => {
+    const waterCard = mapSketchToCard({
+      sketch: {
+        igor_part: "1.0",
+        name: "Water sensor",
+        printed: ["+ - S"],
+        body_colour: "#9b2c2c",
+        size_mm: null,
+        pins: [
+          { label: "+", role: "power" },
+          { label: "-", role: "ground" },
+          { label: "S", role: "analog_out" },
+        ],
+        supply: { min_v: 3.3, max_v: 5 },
+        output_level: "follows_supply",
+        current_ma: 20,
+        i2c_address: null,
+        notes: ["Analog water sensor."],
+      },
+      draftedOn: "2026-11-30",
+    });
+    const legacyWater: IGORPartCard = {
+      ...waterCard,
+      runtime: { driver: "none", readings: [], actions: [] },
+    };
+    delete (legacyWater as { code?: unknown }).code;
+
+    const decoded = decodeMyParts(JSON.stringify([legacyWater]), validator);
+    expect(decoded.skipped).toBe(0);
+    expect(decoded.note).toBeNull();
+    expect(decoded.cards).toHaveLength(1);
+    expect(decoded.cards[0].runtime).toEqual({
+      driver: "adc",
+      readings: [
+        {
+          id: "level_mv",
+          unit: "mV",
+          description: "Voltage on S, in millivolts.",
+          calibration: "none",
+        },
+      ],
+      actions: [],
+    });
+  });
 });

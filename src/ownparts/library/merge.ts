@@ -11,6 +11,7 @@ import recipeSchema from "../../../data/schemas/recipe.schema.json";
 import igorPlanSchema from "../../../data/schemas/igor-plan.schema.json";
 import { createSchemaValidator, runIntegrityChecks, validateDocument } from "../../parts";
 import type { IGORPartCard, Library, SchemaValidator } from "../../parts";
+import { migrateOwnCard } from "../sketch/card-mapper";
 
 let defaultValidator: SchemaValidator | undefined;
 
@@ -71,10 +72,15 @@ export function mergeLibrary(
   const activeValidator = validator ?? getDefaultValidator();
   const partCards = new Map(base.partCards);
 
-  for (const card of ownCards) {
-    if (card === null || typeof card !== "object" || typeof card.id !== "string") continue;
-    if (partCards.has(card.id)) continue;
-    if (!isMergeableOwnCard(card, base, activeValidator)) continue;
+  for (const rawCard of ownCards) {
+    if (rawCard === null || typeof rawCard !== "object" || typeof rawCard.id !== "string") continue;
+    if (partCards.has(rawCard.id)) continue;
+    if (!isMergeableOwnCard(rawCard, base, activeValidator)) continue;
+    const migrated = migrateOwnCard(rawCard);
+    const card =
+      migrated !== rawCard && isMergeableOwnCard(migrated, base, activeValidator)
+        ? migrated
+        : rawCard;
     partCards.set(card.id, { fileName: `${card.id}.json`, card });
   }
 

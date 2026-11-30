@@ -1366,8 +1366,30 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
   );
 }
 
-/** One input: a slider across the card's range, or the disabled line when the lab has nothing honest to drive. */
+/** One input: a toggle for boolean sensors, a slider across the card's range, or the disabled line when the lab has nothing honest to drive. */
 function ControlRow({ c, value, run, onChange }: { c: Control; value: number; run: ReturnType<typeof runBench>; onChange: (v: number) => void }) {
+  if (c.unit === "bool") {
+    const active = value >= 0.5;
+    return (
+      <li className="rounded-lg border border-[#3a443f] px-2.5 py-1.5" data-testid={`control-${c.key}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[14px] font-semibold text-[#ebe7db]">{c.label}</span>
+          <button
+            type="button"
+            aria-pressed={active}
+            aria-label={c.label}
+            onClick={() => onChange(active ? 0 : 1)}
+            className={`min-h-10 rounded-lg border-2 px-3 text-[14px] font-bold ${
+              active ? "border-[#f2b33d] bg-[#f2b33d] text-[#1a1405]" : "border-[#f2b33d] text-[#f2b33d]"
+            }`}
+            data-testid={`toggle-${c.key}`}
+          >
+            {active ? cap(c.ends?.[1] ?? "active") : cap(c.ends?.[0] ?? "off")}
+          </button>
+        </div>
+      </li>
+    );
+  }
   const unit = c.unitText === "" ? "" : c.unitText === "%" || c.unitText === "°C" ? c.unitText : ` ${c.unitText}`;
   const volts = run.soil.get(c.ref);
   return (

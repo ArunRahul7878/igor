@@ -6,6 +6,7 @@
  */
 import { validateDocument } from "../../parts";
 import type { IGORPartCard, SchemaValidator } from "../../parts";
+import { migrateOwnCard } from "../sketch/card-mapper";
 
 export interface MyPartsReadResult {
   cards: IGORPartCard[];
@@ -60,7 +61,12 @@ export function decodeMyParts(text: string, validator: SchemaValidator): MyParts
   let skipped = 0;
   for (const entry of parsed) {
     if (isValidOwnCard(entry, validator)) {
-      cards.push(entry);
+      const migrated = migrateOwnCard(entry);
+      if (isValidOwnCard(migrated, validator)) {
+        cards.push(migrated);
+      } else {
+        cards.push(entry);
+      }
     } else {
       skipped += 1;
     }

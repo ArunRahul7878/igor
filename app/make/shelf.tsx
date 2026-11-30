@@ -13,6 +13,7 @@ const shortName = (c: IGORPartCard): string => c.identity.short_name ?? c.identi
 const TAGS: Record<Exclude<Offer["status"], "ok">, string> = {
   measure: "not ready: needs measuring",
   alone: "works with another part",
+  "needs-ai": "needs a plan from your AI",
   refused: "can't add: tap to see why",
 };
 
@@ -36,7 +37,14 @@ export function Shelf({ library, board, choices, offers, onAdd, onRemoveOne }: {
             >
               <PartPicture library={library} board={board} part={card.id} variant={card.variants?.find((v) => v.default === true)?.id ?? card.variants?.[0]?.id} label={`${shortName(card)}, drawn from its card`} />
               <span className="px-0.5 text-[14px] leading-tight font-semibold text-[#ebe7db]">{shortName(card)}</span>
-              {blocked && <span className="px-0.5 text-[12px] leading-tight text-[#f0a090]" data-testid={`tag-${card.id}`}>{TAGS[offer.status as Exclude<Offer["status"], "ok">]}</span>}
+              {blocked && (
+                <span
+                  className={`px-0.5 text-[12px] leading-tight ${offer.status === "needs-ai" ? "text-[#c9c5b9]" : "text-[#f0a090]"}`}
+                  data-testid={`tag-${card.id}`}
+                >
+                  {TAGS[offer.status as Exclude<Offer["status"], "ok">]}
+                </span>
+              )}
             </button>
             {count > 0 && last !== undefined && (
               <div className="absolute top-1 right-1 flex items-center gap-0.5">
