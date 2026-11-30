@@ -698,31 +698,35 @@ export function SheetPackView({
   const totalPages = 1 + pack.steps.length + wireListPages.length;
 
   return (
-    <div className="sheets-stack flex flex-col items-center gap-6 px-4 py-6">
-      <OverviewSheet pack={pack} layout={layout} totalPages={totalPages} />
+    <div className="sheets-stack flex flex-col items-center gap-4 px-3 py-4 sm:gap-6 sm:px-4 sm:py-6">
+      <div className="sheet-page-slot">
+        <OverviewSheet pack={pack} layout={layout} totalPages={totalPages} />
+      </div>
 
       {pack.steps.map((step) => (
-        <StepSheet
-          key={step.stageId}
-          pack={pack}
-          layout={layout}
-          step={step}
-          page={step.number + 1}
-          totalPages={totalPages}
-        />
+        <div key={step.stageId} className="sheet-page-slot">
+          <StepSheet
+            pack={pack}
+            layout={layout}
+            step={step}
+            page={step.number + 1}
+            totalPages={totalPages}
+          />
+        </div>
       ))}
 
       {wireListPages.map((chunk, idx) => (
-        <WireListSheet
-          key={`list-${idx}`}
-          pack={pack}
-          wires={chunk}
-          page={1 + pack.steps.length + idx + 1}
-          totalPages={totalPages}
-          continued={idx > 0}
-          showSideCards={idx === 0}
-          aiAction={idx === 0 ? aiAction : undefined}
-        />
+        <div key={`list-${idx}`} className="sheet-page-slot">
+          <WireListSheet
+            pack={pack}
+            wires={chunk}
+            page={1 + pack.steps.length + idx + 1}
+            totalPages={totalPages}
+            continued={idx > 0}
+            showSideCards={idx === 0}
+            aiAction={idx === 0 ? aiAction : undefined}
+          />
+        </div>
       ))}
     </div>
   );

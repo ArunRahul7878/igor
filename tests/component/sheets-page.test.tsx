@@ -201,6 +201,36 @@ describe("wiring sheets page (/sheets/[id])", () => {
     );
   });
 
+  it("scales on-screen sheets cleanly to fit a 360 px phone viewport without changing print/PDF output (FIX-ROUND-1 item 4)", () => {
+    const prevWidth = window.innerWidth;
+    try {
+      Object.defineProperty(window, "innerWidth", { value: 360, configurable: true });
+      const { container } = render(<SheetsPage id="plant-alarm" />);
+      const stage = container.querySelector("main.sheets-stage") as HTMLElement;
+      expect(stage).toBeTruthy();
+
+      const scale = Number(stage.getAttribute("data-sheet-scale"));
+      expect(scale).toBeGreaterThan(0.25);
+      expect(scale).toBeLessThan(0.35);
+      // Scaled width fits comfortably inside 360 px with breathing margin (no left cut-off).
+      expect(1123 * scale).toBeLessThanOrEqual(360);
+      expect(stage.style.getPropertyValue("--sheet-scale")).toBe(String(scale));
+      expect(container.querySelectorAll(".sheet-page-slot").length).toBe(
+        container.querySelectorAll("article.sheet-page").length,
+      );
+
+      // Print CSS keeps exact A4 landscape dimensions and resets transform: none !important.
+      const css = readFileSync(
+        resolve(__dirname, "../../src/render/sheets/sheets.css"),
+        "utf8",
+      );
+      expect(css).toMatch(/@media print[\s\S]*transform:\s*none\s*!important/);
+      expect(css).toMatch(/@media print[\s\S]*width:\s*297mm\s*!important/);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: prevWidth, configurable: true });
+    }
+  });
+
   it("renders every non-variant-ambiguous example cleanly (including servo-pot and loadcell-scale)", () => {
     for (const ex of EXAMPLES) {
       if (ex.id === "weather-station") continue;

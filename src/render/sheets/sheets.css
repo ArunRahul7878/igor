@@ -6,6 +6,14 @@
 .sheets-stage {
   background: #171a1e;
   min-height: 100%;
+  --sheet-scale: 1;
+}
+
+.sheet-page-slot {
+  width: calc(1123px * var(--sheet-scale, 1));
+  height: calc(794px * var(--sheet-scale, 1));
+  position: relative;
+  flex-shrink: 0;
 }
 
 .sheet-page {
@@ -21,6 +29,8 @@
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  transform: scale(var(--sheet-scale, 1));
+  transform-origin: top left;
 }
 
 .sheet-box {
@@ -85,15 +95,32 @@
     margin: 0 !important;
   }
 
+  .sheet-page-slot {
+    width: auto !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    break-after: page;
+    page-break-after: always;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .sheet-page-slot:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
   .sheet-page {
+    transform: none !important;
     width: 297mm !important;
     height: 209.5mm !important;
     max-height: 209.5mm !important;
     box-shadow: none !important;
     border-radius: 0 !important;
     margin: 0 !important;
-    break-after: page;
-    page-break-after: always;
+    break-after: auto;
+    page-break-after: auto;
     break-inside: avoid;
     page-break-inside: avoid;
   }

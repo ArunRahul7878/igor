@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import type { IGORPlan } from "../../src/parts";
 import { GUIDE_PLAN_KEY, circuitKey, isExampleCircuit } from "../../src/render/build-link";
 import { planVerdict } from "../../src/render/plan-verdict";
 import { SheetPackView, CopyAiButton, downloadSheetsPdf, sheetPageCount } from "../../src/render/sheets";
 import { variantQuestions, withVariant } from "../../src/render/variant-choice";
 import { checkPlan } from "../../src/rules";
-import { layoutSheet } from "../../src/sheets/layout";
+import { SHEET_WIDTH, layoutSheet } from "../../src/sheets/layout";
 import { sheetPack } from "../../src/sheets/model";
 import { VariantChooser } from "../check/check-client";
 import { EXAMPLES } from "../check/examples";
@@ -32,10 +33,19 @@ function useHandedPlan(): IGORPlan | null | undefined {
   return plan;
 }
 
+/** Scales the 1123 px on-screen sheet to fit narrow screens (e.g. 360 px phones) without affecting print or PDF. */
+export function sheetPreviewScale(availableWidth: number): number {
+  if (!Number.isFinite(availableWidth) || availableWidth <= 0) return 1;
+  const usable = Math.max(200, availableWidth - 24);
+  return Math.round(Math.min(1, usable / SHEET_WIDTH) * 10000) / 10000;
+}
+
 /** `/sheets/<id>`: printable A4 landscape wiring sheets for an example plan or `/sheets/plan`. */
 export default function SheetsPage({ id }: { id: string }) {
   const context = useLibraryContext();
   const handed = useHandedPlan();
+  const stageRef = useRef<HTMLElement | null>(null);
+  const [scale, setScale] = useState(1);
   const example = EXAMPLES.find((e) => e.id === id);
   const rawExample = (example?.plan as IGORPlan | undefined) ?? null;
   const fixedExample = useMemo(
@@ -80,6 +90,26 @@ export default function SheetsPage({ id }: { id: string }) {
     () => (packResult !== null && packResult.ok ? layoutSheet(packResult.pack) : null),
     [packResult],
   );
+  const hasStage = packResult !== null && packResult.ok && layout !== null;
+  useEffect(() => {
+    const update = () => {
+      const stageWidth = stageRef.current?.clientWidth ?? 0;
+      const w = stageWidth > 0 ? stageWidth : window.innerWidth;
+      setScale(sheetPreviewScale(w));
+    };
+    update();
+    window.addEventListener("resize", update);
+    const el = stageRef.current;
+    let ro: ResizeObserver | null = null;
+    if (el !== null && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(update);
+      ro.observe(el);
+    }
+    return () => {
+      window.removeEventListener("resize", update);
+      ro?.disconnect();
+    };
+  }, [hasStage]);
 
   if (plan === null) {
     if (id === "plan" && handed === undefined) {
@@ -204,7 +234,12 @@ export default function SheetsPage({ id }: { id: string }) {
         )}
       </header>
 
-      <main className="sheets-stage flex-1 overflow-x-auto">
+      <main
+        ref={stageRef}
+        className="sheets-stage flex-1 overflow-x-hidden"
+        data-sheet-scale={scale.toFixed(4)}
+        style={{ "--sheet-scale": String(scale) } as CSSProperties}
+      >
         <SheetPackView pack={pack} layout={layout} />
       </main>
     </div>
