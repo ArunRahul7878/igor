@@ -83,6 +83,12 @@ describe("the repo command hooks", () => {
       no: ["src/rules/index.ts", "README.md"],
       commands: ["npx vitest run tests/contract", "npm run firmware:test"],
     },
+    {
+      file: ".kiro/hooks/part-prompt-on-save.json",
+      yes: ["src/ownparts/prompt/part-prompt.ts"],
+      no: ["src/ownparts/index.ts", "docs/part-prompt.md"],
+      commands: ["npm run generate:part-prompt"],
+    },
   ];
 
   for (const c of cases) {
@@ -105,7 +111,7 @@ describe("the repo command hooks", () => {
   it("leaves no old-format *.kiro.hook file in .kiro/hooks", () => {
     const names = readdirSync(path.join(ROOT, ".kiro/hooks"));
     expect(names.filter((n) => n.endsWith(".kiro.hook"))).toEqual([]);
-    expect(names.sort()).toEqual(["test-firmware-contract-on-save.json", "test-rules-on-save.json", "validate-data-on-save.json"]);
+    expect(names.sort()).toEqual(["part-prompt-on-save.json", "test-firmware-contract-on-save.json", "test-rules-on-save.json", "validate-data-on-save.json"]);
   });
 
   it("leaves .kiro/hooks-paused as it was (it does not exist in this repository)", () => {
