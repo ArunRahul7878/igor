@@ -1,1 +1,30 @@
-export {};
+/**
+ * Public entry for src/ai: hosted AI configuration, pure REST provider adapter,
+ * and best-effort in-memory production limiter.
+ */
+export {
+  AI_TEMPERATURE,
+  DEFAULT_DAILY_CAP,
+  DEFAULT_LIMIT_PER_HOUR,
+  DEFAULT_TIMEOUT_MS,
+  isAiEnabled,
+  MAX_AI_BODY_BYTES,
+  MAX_AI_OWN_PARTS,
+  PART_MAX_TOKENS,
+  PLAN_MAX_TOKENS,
+  providerOrder,
+  readAiConfig,
+} from "./env";
+export type { AiConfig, AiEnvInput, AiProviderName, ProviderCredentials } from "./env";
+export { callAiWithFallback } from "./adapter";
+export type {
+  AiAttemptLog,
+  AiCallRequest,
+  AiCallResult,
+  AiImageInput,
+  AiImageMediaType,
+  AiJob,
+  FetchLike,
+} from "./adapter";
+export { AiRateLimiter, DAY_MS, HOUR_MS } from "./limiter";
+export type { AiLimitDecision, AiLimitOptions } from "./limiter";

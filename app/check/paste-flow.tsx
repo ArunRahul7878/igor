@@ -4,7 +4,9 @@ import Link from "next/link";
 import { Component, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { checkPlan } from "../../src/rules";
+import { MAX_AI_OWN_PARTS } from "../../src/ai/env";
 import { MAX_PROJECT_CHARS, igorPrompt, sanitizeProjectText } from "../../src/connect/igor-prompt";
+import { loadMyParts } from "../../src/ownparts";
 import type { IGORPartCard, IGORPlan } from "../../src/parts";
 import { buildCheckView, buildRevisionView } from "../../src/render";
 import { GUIDE_PLAN_KEY, buildLink, plannerGuideFor } from "../../src/render/build-link";
@@ -183,11 +185,32 @@ function CopyPrompt({
   );
 }
 
-export default function PasteFlow({ prompt }: { prompt: string | null }) {
+function aiFallbackSentence(reason: unknown): string {
+  if (reason === "limit") {
+    return "IGOR's AI has reached its limit for now, so copy the prompt for your own AI instead.";
+  }
+  if (reason === "off") {
+    return "IGOR's AI is turned off right now, so copy the prompt for your own AI instead.";
+  }
+  if (reason === "bad_input") {
+    return "IGOR could not send that sentence, so shorten it or copy the prompt for your own AI instead.";
+  }
+  return "IGOR's AI is busy right now, so copy the prompt for your own AI instead.";
+}
+
+export default function PasteFlow({
+  prompt,
+  aiEnabled = false,
+}: {
+  prompt: string | null;
+  aiEnabled?: boolean;
+}) {
   const context = useLibraryContext();
   const [project, setProject] = useState("");
   const [projectError, setProjectError] = useState<string | null>(null);
   const projectRef = useRef<HTMLTextAreaElement | null>(null);
+  const [aiAsking, setAiAsking] = useState(false);
+  const [aiFallback, setAiFallback] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ words: string; chat: boolean } | null>(null);
@@ -220,6 +243,50 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
     setProblem({ chat: false, words: `${read.headline} ${read.issues[0] ?? ""}`.trim() });
   };
 
+  const askAiForPlan = async () => {
+    if (sanitizeProjectText(project) === "") {
+      requireProject();
+      return;
+    }
+    setProjectError(null);
+    setAiFallback(null);
+    setProblem(null);
+    setAiAsking(true);
+    try {
+      const ownParts = loadMyParts(baseContext.validator).cards.slice(0, MAX_AI_OWN_PARTS);
+      const res = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job: "plan", project, ownParts }),
+      });
+      let data: unknown = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+      if (
+        res.ok &&
+        data !== null &&
+        typeof data === "object" &&
+        (data as { ok?: unknown }).ok === true &&
+        typeof (data as { text?: unknown }).text === "string"
+      ) {
+        const answer = (data as { text: string }).text;
+        setText(answer);
+        submit(answer);
+        return;
+      }
+      const reason =
+        data !== null && typeof data === "object" ? (data as { reason?: unknown }).reason : undefined;
+      setAiFallback(aiFallbackSentence(reason));
+    } catch {
+      setAiFallback(aiFallbackSentence("busy"));
+    } finally {
+      setAiAsking(false);
+    }
+  };
+
   if (submitted !== null) {
     return (
       <main className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pt-3 pb-8 lg:max-w-6xl lg:px-8 lg:pt-6">
@@ -228,6 +295,8 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
       </main>
     );
   }
+
+  const copyLabel = aiEnabled ? "Copy the prompt for my own AI" : "Copy the prompt for my AI";
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pt-3 pb-8 lg:max-w-5xl lg:px-8 lg:pt-6">
@@ -247,6 +316,7 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
               onChange={(e) => {
                 setProject(e.target.value.slice(0, MAX_PROJECT_CHARS));
                 if (projectError !== null) setProjectError(null);
+                if (aiFallback !== null) setAiFallback(null);
               }}
               rows={2}
               placeholder="A plant alarm that beeps when the soil is dry"
@@ -257,10 +327,35 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
                 {projectError}
               </p>
             )}
+            {aiEnabled && (
+              <button
+                type="button"
+                disabled={aiAsking}
+                onClick={askAiForPlan}
+                className={`${btnPrimary} disabled:cursor-wait disabled:opacity-75`}
+              >
+                Make my plan
+              </button>
+            )}
+            {aiAsking && (
+              <p role="status" data-testid="ai-waiting" className="text-[14px] text-[#f6d48a]">
+                Asking the AI. About ten seconds.
+              </p>
+            )}
+            {aiFallback !== null && (
+              <p
+                role="alert"
+                data-testid="ai-fallback"
+                className="rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3 text-[15px] leading-snug text-[#ffd9d2]"
+              >
+                {aiFallback}
+              </p>
+            )}
             <CopyPrompt
               prompt={prompt}
               project={project}
               onEmptyProject={requireProject}
+              label={copyLabel}
               className={btnSecondary}
             />
           </div>
@@ -286,13 +381,18 @@ export default function PasteFlow({ prompt }: { prompt: string | null }) {
                   prompt={prompt}
                   project={project}
                   onEmptyProject={requireProject}
+                  label={copyLabel}
                   className="min-h-11 rounded-lg border-2 border-[#f2b33d] px-4 text-[15px] font-bold text-[#f2b33d]"
                 />
               )}
             </div>
           )}
           <button type="button" onClick={() => submit(text)} className={btnPrimary}>Check it</button>
-          <p className="text-[13px] text-[#6f7872]">Nothing leaves your browser.</p>
+          <p className="text-[13px] text-[#6f7872]" data-testid="privacy-line">
+            {aiEnabled
+              ? "Make my plan sends your sentence to IGOR's server and an AI service. Nothing is stored. Everything else stays in your browser."
+              : "Nothing leaves your browser."}
+          </p>
         </div>
         <section aria-labelledby="ex">
           <h2 id="ex" className="text-base font-semibold text-[#ebe7db]">No plan yet? Try an example answer</h2>

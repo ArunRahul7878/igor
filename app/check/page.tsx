@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { isAiEnabled } from "../../src/ai";
 import PasteFlow from "./paste-flow";
 import { loadIgorPrompt } from "../start/prompt-source";
 
@@ -14,10 +17,17 @@ export const metadata: Metadata = {
 // Read once at build time, when this page is prerendered.
 const prompt = loadIgorPrompt();
 
+async function CheckFlow() {
+  await connection();
+  return <PasteFlow prompt={prompt} aiEnabled={isAiEnabled(process.env)} />;
+}
+
 export default function CheckPage() {
   return (
     <div className={`${plexSans.variable} ${plexMono.variable} flex flex-1 flex-col`} style={{ fontFamily: "var(--font-plex-sans), system-ui, sans-serif" }}>
-      <PasteFlow prompt={prompt} />
+      <Suspense fallback={<main className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pt-3 pb-8 lg:max-w-5xl lg:px-8 lg:pt-6" />}>
+        <CheckFlow />
+      </Suspense>
     </div>
   );
 }

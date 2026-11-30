@@ -1,0 +1,144 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { EXAMPLES } from "../../app/check/examples";
+import PasteFlow from "../../app/check/paste-flow";
+import { loadIgorPrompt } from "../../app/start/prompt-source";
+
+const prompt = loadIgorPrompt();
+const originalFetch = globalThis.fetch;
+
+beforeEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+  globalThis.fetch = originalFetch;
+  vi.restoreAllMocks();
+});
+
+describe("/check hosted AI flow (phase 2)", () => {
+  it("with AI off: shows no Make my plan button and keeps the local privacy line", () => {
+    render(<PasteFlow prompt={prompt} aiEnabled={false} />);
+    expect(screen.queryByRole("button", { name: "Make my plan" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy the prompt for my AI" })).toBeTruthy();
+    expect(screen.getByTestId("privacy-line").textContent).toBe("Nothing leaves your browser.");
+  });
+
+  it("with AI on: empty project box shows warning, focuses the box, and sends no request", async () => {
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const user = userEvent.setup();
+
+    render(<PasteFlow prompt={prompt} aiEnabled={true} />);
+    expect(screen.getByTestId("privacy-line").textContent).toBe(
+      "Make my plan sends your sentence to IGOR's server and an AI service. Nothing is stored. Everything else stays in your browser.",
+    );
+    expect(screen.getByRole("button", { name: "Copy the prompt for my own AI" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+    expect(screen.getByTestId("project-error").textContent).toBe(
+      "Say what you want to build first.",
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText(/What do you want to build/i));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("with AI on: shows waiting status, sends sentence to /api/ai, and lands on the verdict and sheets", async () => {
+    const safeExample = EXAMPLES.find((e) => e.id === "button-led") ?? EXAMPLES[0];
+    let resolveFetch!: (res: Response) => void;
+    const fetchSpy = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const user = userEvent.setup();
+
+    render(<PasteFlow prompt={prompt} aiEnabled={true} />);
+    await user.type(
+      screen.getByLabelText(/What do you want to build/i),
+      "A button that lights up an LED",
+    );
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+
+    expect(screen.getByTestId("ai-waiting").textContent).toBe("Asking the AI. About ten seconds.");
+    expect((screen.getByRole("button", { name: "Make my plan" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/ai");
+    expect(init.method).toBe("POST");
+    const sent = JSON.parse(String(init.body)) as {
+      job: string;
+      project: string;
+      ownParts: unknown[];
+    };
+    expect(sent.job).toBe("plan");
+    expect(sent.project).toBe("A button that lights up an LED");
+    expect(Array.isArray(sent.ownParts)).toBe(true);
+
+    resolveFetch(
+      new Response(JSON.stringify({ ok: true, text: JSON.stringify(safeExample.plan) }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await waitFor(() => expect(screen.getByTestId("verdict-line")).toBeTruthy());
+    expect(screen.getByRole("link", { name: "Get the wiring sheets" })).toBeTruthy();
+  });
+
+  it("on AI failure: shows one plain sentence and keeps the copy-prompt fallback working", async () => {
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: false, reason: "busy" }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const user = userEvent.setup();
+    const copied: string[] = [];
+    vi.spyOn(navigator.clipboard, "writeText").mockImplementation(async (t: string) => {
+      copied.push(t);
+    });
+    render(<PasteFlow prompt={prompt} aiEnabled={true} />);
+    await user.type(screen.getByLabelText(/What do you want to build/i), "A desk temperature alarm");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+
+    await waitFor(() => expect(screen.getByTestId("ai-fallback")).toBeTruthy());
+    expect(screen.getByTestId("ai-fallback").textContent).toMatch(/busy/i);
+
+    await user.click(screen.getByRole("button", { name: "Copy the prompt for my own AI" }));
+    expect(copied).toHaveLength(1);
+    expect(copied[0].startsWith("MY PROJECT: A desk temperature alarm\n")).toBe(true);
+  });
+
+  it("renders model output strictly as text, never as HTML markup", async () => {
+    const rawHtmlPayload = "<img src=x onerror=alert(1)><script>window.__xss=1</script>";
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: true, text: rawHtmlPayload }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const user = userEvent.setup();
+    const { container } = render(<PasteFlow prompt={prompt} aiEnabled={true} />);
+    await user.type(screen.getByLabelText(/What do you want to build/i), "An LED blinker");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toBe(
+      rawHtmlPayload,
+    );
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("script")).toBeNull();
+  });
+});
