@@ -200,4 +200,34 @@ describe("check page unknown-part add flow (Task 7.4)", () => {
     await user.click(screen.getByRole("button", { name: "Paste another plan" }));
     expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toBe(planText);
   });
+
+  it("copies the IGOR prompt with saved Own_Cards when My_Parts is non-empty, and the built-in prompt when empty (Req 12.1–12.4)", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const basePrompt = "STATIC_BASE_PROMPT {{IGOR_URL}}";
+    render(<PasteFlow prompt={basePrompt} />);
+    await user.click(screen.getByRole("button", { name: "Copy the IGOR prompt" }));
+    expect(writeText).toHaveBeenLastCalledWith(`STATIC_BASE_PROMPT ${window.location.origin}`);
+
+    // Save FC-51 into My_Parts and notify the merged library hook.
+    const fc51Sketch = JSON.parse(fc51Raw) as ownparts.PartSketch;
+    const fc51Card = ownparts.mapSketchToCard({
+      sketch: fc51Sketch,
+      draftedOn: "2026-11-30",
+      takenIds: new Set(baseContext.library.partCards.keys()),
+    });
+    ownparts.saveOwnCard(fc51Card, baseContext.validator);
+    notifyMyPartsChanged();
+
+    await user.click(screen.getByRole("button", { name: /Copied|Copy the IGOR prompt/ }));
+    const copied = writeText.mock.calls.at(-1)?.[0] as string;
+    const between = copied.slice(copied.indexOf("PARTS  ("), copied.indexOf("END PARTS"));
+    expect(between).toContain(`${fc51Card.id} — ${fc51Card.identity.name} (your own part).`);
+    expect(between).toContain("Pins: VCC GND OUT.");
+  });
 });

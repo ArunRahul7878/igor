@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Component, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { checkPlan } from "../../src/rules";
+import { igorPrompt } from "../../src/connect/igor-prompt";
 import type { IGORPartCard, IGORPlan } from "../../src/parts";
 import { buildCheckView, buildRevisionView } from "../../src/render";
 import { GUIDE_PLAN_KEY, buildLink, plannerGuideFor } from "../../src/render/build-link";
@@ -128,12 +129,26 @@ function benchCanSetOut(plan: unknown): boolean {
 }
 
 function CopyPrompt({ prompt, className }: { prompt: string | null; className: string }) {
+  const context = useLibraryContext();
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
-  if (prompt === null) return null;
+  const effectivePrompt = useMemo(() => {
+    const hasOwn = [...context.library.partCards.values()].some(
+      (e) => e.card.trust.origin === "user-import",
+    );
+    if (!hasOwn) return prompt;
+    const profile = context.library.boardProfiles.get("esp32-devkit-v1-30pin")?.board;
+    if (profile === undefined) return prompt;
+    return igorPrompt(context.library, profile);
+  }, [context.library, prompt]);
+  if (effectivePrompt === null) return null;
   return (
     <button
       type="button"
-      onClick={async () => setCopied((await copyText(fillPromptUrl(prompt, window.location.origin))) ? "copied" : "failed")}
+      onClick={async () =>
+        setCopied(
+          (await copyText(fillPromptUrl(effectivePrompt, window.location.origin))) ? "copied" : "failed",
+        )
+      }
       className={className}
     >
       {copied === "copied" ? "Copied. Paste it into your AI chat" : copied === "failed" ? "Copy did not work. Try again" : "Copy the IGOR prompt"}

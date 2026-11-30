@@ -152,20 +152,20 @@ Conventions that apply to every task:
   - [x] 7.5 Gate and commit
     - Run the gate including `npm run build`, commit `feat(app): add your own part from the check page [spec own-parts task 7]`, push.
 
-- [ ] 8. Sheets wording and the IGOR prompt
-  - [ ] 8.1 Check what the sheets already say about an imported part, and add only what is missing
+- [x] 8. Sheets wording and the IGOR prompt
+  - [x] 8.1 Check what the sheets already say about an imported part, and add only what is missing
     - Files: `src/sheets/model.ts` and `src/render/sheets/*` only if a gap is found; test file `src/sheets/own-part.test.ts`.
     - The design expects no sheets change. Requirement 11 still asks for specific wording, so first write the tests below against the existing code. Fix only a failing one, in the narrowest place, and keep every branch keyed on `trust` or `interface`, never on a card id. If a change is needed, say so in the commit message.
     - Tests on the sheet model for a plan using the FC-51 Own_Card: the module block lists pins in printed order with the card's colour rules; the Not_Checked_Note "your part, not hand-checked" appears on every page that shows the part; the CHECK IT WORKS panel says IGOR's board cannot test this part by itself and points to the plan text for a coding AI; the coding-AI text names the part as the person's own, with its pin labels, and says it is not hand-checked and has no firmware self-test; the labels-confirm line of BEFORE YOU POWER is kept; no self-test pass is claimed.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6_
 
-  - [ ] 8.2 Make the IGOR prompt list own parts
+  - [x] 8.2 Make the IGOR prompt list own parts
     - Files: the module behind `igorPrompt` (find it from `scripts/gen-igor-prompt.ts`), the "Copy the IGOR prompt" call sites in `app/start/prompt-source.ts` and `app/connect/*`, test file next to the prompt module.
     - With at least one Own_Card, build the prompt from the merged library. List each Own_Card (id, name, pin ids) between the existing `PARTS` and `END PARTS` markers in the built-in format, marked as the person's own part. With none, the text is identical to today's. Do not change `scripts/gen-igor-prompt.ts` output.
     - Tests: empty My_Parts gives text equal to the committed `docs/igor-prompt.md` body; one Own_Card adds one marked line between the markers and nothing else changes; same library gives the same text; `docs/igor-prompt.md` contains no Own_Card id (this test fails if an Own_Card is ever written to it).
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6_
 
-  - [ ] 8.3 Gate and commit
+  - [x] 8.3 Gate and commit
     - Run the gate including `npm run build`, commit `feat(sheets): say plainly what is not checked on own parts [spec own-parts task 8]`, push.
 
 - [ ] 9. FC-51 worked example, end to end

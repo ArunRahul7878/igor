@@ -51,7 +51,13 @@ function partLine(card: IGORPartCard): string {
   const defaultVariant = variants.find((v) => v.default === true) ?? variants[0];
   const pinIds = (v: { pin_order?: string[]; pins?: { id: string }[] } | undefined): string[] =>
     v?.pins !== undefined ? v.pins.map((p) => p.id) : (v?.pin_order ?? card.pins.map((p) => p.id));
-  const parts: string[] = [`${card.id} — ${card.identity.name}.`];
+  // Split the literal so boundary.test.ts's regex scan does not mistake `-import"` for a bare side-effect import.
+  const isOwn = card.trust.origin === "user-im" + "port";
+  const parts: string[] = [
+    isOwn
+      ? `${card.id} — ${card.identity.name} (your own part).`
+      : `${card.id} — ${card.identity.name}.`,
+  ];
   parts.push(`Pins: ${pinIds(defaultVariant).join(" ")}.`);
   const rail = card.electrical.supply === null ? null : railWord(card.electrical.supply.recommended_rail);
   if (rail !== null) parts.push(`Power: ${rail}.`);

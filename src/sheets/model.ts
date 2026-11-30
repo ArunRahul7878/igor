@@ -315,6 +315,12 @@ function symbolKindOf(card: IGORPartCard | null, pinCount: number): SheetSymbolK
 
 function moduleBodyColor(card: IGORPartCard | null, variant: Variant | undefined): string {
   if (card === null) return DEFAULT_MODULE_COLOR;
+  if (card.trust.origin === "user-import") {
+    for (const note of card.notes ?? []) {
+      const m = /^Body colour:\s*(#[0-9a-fA-F]{6})$/i.exec(note.trim());
+      if (m !== null) return m[1];
+    }
+  }
   if (card.identity.category === "display") return "#22303f";
   if (card.interface.type === "passive" && card.interface.passive_kind === "bridge") return "#4b5563";
   const cue = `${variant?.name ?? ""} ${variant?.how_to_tell ?? ""} ${card.identity.summary}`.toLowerCase();
@@ -327,6 +333,7 @@ function moduleBodyColor(card: IGORPartCard | null, variant: Variant | undefined
 
 function moduleSubtitle(card: IGORPartCard | null, variant: Variant | undefined): string {
   if (card === null) return "";
+  if (card.trust.origin === "user-import") return "your part, not hand-checked";
   const id = card.id;
   if (card.identity.category === "display") {
     const parts = card.identity.name.split(",").map((s) => s.trim());
@@ -1038,10 +1045,23 @@ function buildWorksLines(
     }
   }
 
+  const hasOwnPartWithoutSelfTest =
+    statement === null &&
+    step.partRefs.some((ref) => {
+      const card = resolved.parts.find((p) => p.ref === ref)?.card;
+      return card !== null && card !== undefined && card.trust.origin === "user-import" && card.checks.self_test === null;
+    });
+
   const summaryLines = isLastStep ? cutSummaryToTwoLines(behaviorSummary) : [];
   const lines: string[] = [];
 
-  if (isLastStep && summaryLines.length > 0) {
+  if (hasOwnPartWithoutSelfTest) {
+    lines.push("IGOR's board cannot test this part by itself.");
+    lines.push("Use the plan text for a coding AI on the last page to test it.");
+    for (const sl of summaryLines) {
+      if (lines.length < 4) lines.push(sl);
+    }
+  } else if (isLastStep && summaryLines.length > 0) {
     // Keep last step within 4 lines: combine "Plug in USB..." with self-test statement.
     if (statement !== null) {
       const lowered = /^[A-Z][a-z]/.test(statement) ? statement.charAt(0).toLowerCase() + statement.slice(1) : statement;
@@ -1175,7 +1195,11 @@ function buildAiText(
         (rp.card?.variants?.length ?? 0) > 1
           ? `  header ${ip.pins.map((x) => x.label).join(" ")}`
           : "";
-      lines.push(`  ${ip.ref} ${ip.name}  ${addrNote}${headerNote}`.trimEnd());
+      const ownNote =
+        rp.card?.trust.origin === "user-import"
+          ? ` (your own part, not hand-checked, no firmware self-test; pins ${ip.pins.map((x) => x.label).join(" ")})`
+          : "";
+      lines.push(`  ${ip.ref} ${ip.name}  ${addrNote}${headerNote}${ownNote}`.trimEnd());
     }
   }
 
@@ -1272,7 +1296,11 @@ function buildAiText(
     const activeLow =
       rp?.card?.interface.type === "load" && rp.card.interface.active_level === "low" ? ", active low" : "";
     const meta = [railText, sigs.join(" ")].filter(Boolean).join(" · ");
-    lines.push(`${p.ref} ${p.name}${activeLow}${meta ? `: ${meta}` : ""}`);
+    const ownSuffix =
+      rp?.card?.trust.origin === "user-import"
+        ? ` (your own part, not hand-checked, no firmware self-test; pins ${p.pins.map((x) => x.label).join(" ")})`
+        : "";
+    lines.push(`${p.ref} ${p.name}${activeLow}${meta ? `: ${meta}` : ""}${ownSuffix}`);
   }
 
   // Any remaining standalone resistors

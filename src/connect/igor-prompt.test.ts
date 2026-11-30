@@ -4,10 +4,14 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { promptFromDoc } from "../render/igor-prompt";
 import { library, profile } from "../../tests/helpers/connect-fixtures";
+import { loadRealLibrary } from "../../tests/property/helpers/real-library";
 import { replacePromptBlock } from "../../scripts/gen-igor-prompt";
+import type { PartSketch } from "../ownparts";
+import { mapSketchToCard, mergeLibrary } from "../ownparts";
 import { igorPrompt, wordCount } from "./igor-prompt";
 
 const DOC = path.resolve(__dirname, "../../docs/igor-prompt.md");
+const FC51_FIXTURE = path.resolve(__dirname, "../../tests/fixtures/own-parts/fc-51.sketch.json");
 
 describe("igorPrompt", () => {
   it("is deterministic", () => {
@@ -55,5 +59,86 @@ describe("docs/igor-prompt.md", () => {
   it("the home page still reads the committed file", () => {
     const src = readFileSync(path.resolve(__dirname, "../../app/start/prompt-source.ts"), "utf8");
     expect(src).toContain('"docs", "igor-prompt.md"');
+  });
+
+  it("contains built-in parts only and no Own_Card id (Req 12.5)", () => {
+    const body = promptFromDoc(readFileSync(DOC, "utf8")) ?? "";
+    const start = body.indexOf("PARTS  (");
+    const end = body.indexOf("END PARTS");
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const lines = body
+      .slice(start, end)
+      .split("\n")
+      .slice(1)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(line).not.toContain("(your own part)");
+      const id = line.split(" — ")[0];
+      const entry = library.partCards.get(id);
+      expect(entry).toBeDefined();
+      expect(entry?.card.trust.origin).not.toBe("user-import");
+    }
+    expect(body).not.toContain("ir-obstacle-sensor");
+  });
+});
+
+describe("igorPrompt with Own_Cards (spec own-parts, Task 8.2, Req 12)", () => {
+  const { validator } = loadRealLibrary();
+  const fc51Sketch = JSON.parse(readFileSync(FC51_FIXTURE, "utf8")) as PartSketch;
+  const fc51Card = mapSketchToCard({
+    sketch: fc51Sketch,
+    draftedOn: "2026-11-30",
+    takenIds: new Set(library.partCards.keys()),
+  });
+
+  it("gives text equal to the committed docs/igor-prompt.md body when My_Parts is empty (12.4)", () => {
+    const mergedEmpty = mergeLibrary(library, [], validator);
+    const committed = promptFromDoc(readFileSync(DOC, "utf8"));
+    expect(igorPrompt(mergedEmpty, profile)).toBe(committed);
+  });
+
+  it("adds exactly one marked line between PARTS and END PARTS for one Own_Card and changes nothing else (12.2, 12.3)", () => {
+    const baseText = igorPrompt(library, profile);
+    const merged = mergeLibrary(library, [fc51Card], validator);
+    const mergedText = igorPrompt(merged, profile);
+
+    const splitParts = (text: string) => {
+      const headerEnd = text.indexOf("\n", text.indexOf("PARTS  (")) + 1;
+      const footerStart = text.indexOf("END PARTS");
+      return {
+        before: text.slice(0, headerEnd),
+        lines: text
+          .slice(headerEnd, footerStart)
+          .split("\n")
+          .filter((l) => l.length > 0),
+        after: text.slice(footerStart),
+      };
+    };
+
+    const baseParts = splitParts(baseText);
+    const mergedParts = splitParts(mergedText);
+
+    expect(mergedParts.before).toBe(baseParts.before);
+    expect(mergedParts.after).toBe(baseParts.after);
+    expect(mergedParts.lines.length).toBe(baseParts.lines.length + 1);
+
+    const baseSet = new Set(baseParts.lines);
+    const added = mergedParts.lines.filter((l) => !baseSet.has(l));
+    expect(added).toHaveLength(1);
+    expect(added[0]).toContain(`${fc51Card.id} — ${fc51Card.identity.name} (your own part).`);
+    expect(added[0]).toContain("Pins: VCC GND OUT.");
+    // Every built-in line stays verbatim.
+    for (const line of baseParts.lines) {
+      expect(mergedParts.lines).toContain(line);
+    }
+  });
+
+  it("returns the same text for the same Merged_Library (12.6)", () => {
+    const mergedA = mergeLibrary(library, [fc51Card], validator);
+    const mergedB = mergeLibrary(library, [fc51Card], validator);
+    expect(igorPrompt(mergedA, profile)).toBe(igorPrompt(mergedB, profile));
   });
 });
