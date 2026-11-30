@@ -3,7 +3,7 @@
  */
 import { createAiRouteHandler } from "./handler";
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const handler = createAiRouteHandler();
 

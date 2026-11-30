@@ -330,3 +330,114 @@ describe("POST /api/ai handler (phase 3: part from photos)", () => {
     }
   });
 });
+
+describe("POST /api/ai handler (phase 4: tunable limits, error reason, cut status)", () => {
+  it("passes AI_PLAN_MAX_TOKENS, AI_PART_MAX_TOKENS, and AI_TIMEOUT_MS from env to the provider", async () => {
+    const seenMaxTokens: number[] = [];
+    const handler = createAiRouteHandler({
+      env: () =>
+        makeEnv({
+          AI_PLAN_MAX_TOKENS: "7500",
+          AI_PART_MAX_TOKENS: "3600",
+          AI_TIMEOUT_MS: "45000",
+        }),
+      fetchImpl: async (_url, init) => {
+        const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+          generationConfig?: { maxOutputTokens?: number };
+        };
+        if (typeof parsed.generationConfig?.maxOutputTokens === "number") {
+          seenMaxTokens.push(parsed.generationConfig.maxOutputTokens);
+        }
+        return new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      },
+      log: () => {},
+    });
+
+    expect((await handler(postJson({ job: "plan", project: "Ten-part station" }))).status).toBe(200);
+    expect(
+      (
+        await handler(
+          postJson({
+            job: "part",
+            images: [{ mediaType: "image/jpeg", base64: "AAAA" }],
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(seenMaxTokens).toEqual([7500, 3600]);
+  });
+
+  it("uses AI_TIMEOUT_MS from env when aborting a stalled provider", async () => {
+    const logs: AiAttemptLog[] = [];
+    const handler = createAiRouteHandler({
+      env: () => makeEnv({ AI_TIMEOUT_MS: "25" }),
+      fetchImpl: (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const err = new Error("aborted");
+            err.name = "AbortError";
+            reject(err);
+          });
+        }),
+      log: (entry) => logs.push(entry),
+    });
+
+    const res = await handler(postJson({ job: "plan", project: "Plant alarm" }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ ok: false, reason: "busy" });
+    expect(logs[0]?.status).toBe("timeout");
+  });
+
+  it("logs provider error reason on non-2xx and logs status cut while still returning partial text", async () => {
+    const logs: AiAttemptLog[] = [];
+    let attempt = 0;
+    const handler = createAiRouteHandler({
+      env: () =>
+        makeEnv({
+          ANTHROPIC_API_KEY: "stub-anthropic-key",
+          AI_ANTHROPIC_MODEL: "stub-anthropic-model",
+        }),
+      fetchImpl: async () => {
+        attempt += 1;
+        if (attempt === 1) {
+          return new Response(
+            JSON.stringify({
+              error: { code: 404, status: "NOT_FOUND", message: "bad model detail" },
+            }),
+            { status: 404, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            stop_reason: "max_tokens",
+            content: [{ type: "text", text: "{\"igor_plan\": \"1.0\", \"title\": \"Cut" }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      },
+      log: (entry) => logs.push(entry),
+    });
+
+    const res = await handler(postJson({ job: "plan", project: "Large alarm" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      text: "{\"igor_plan\": \"1.0\", \"title\": \"Cut",
+    });
+    expect(logs).toHaveLength(2);
+    expect(logs[0]).toMatchObject({
+      job: "plan",
+      provider: "gemini",
+      status: 404,
+      reason: "NOT_FOUND",
+    });
+    expect(logs[1]).toMatchObject({
+      job: "plan",
+      provider: "anthropic",
+      status: "cut",
+    });
+  });
+});

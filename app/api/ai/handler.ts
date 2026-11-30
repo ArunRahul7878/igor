@@ -9,11 +9,8 @@ import {
   AI_TEMPERATURE,
   AiRateLimiter,
   callAiWithFallback,
-  DEFAULT_TIMEOUT_MS,
   MAX_AI_BODY_BYTES,
   MAX_AI_OWN_PARTS,
-  PART_MAX_TOKENS,
-  PLAN_MAX_TOKENS,
   readAiConfig,
 } from "../../../src/ai";
 import type {
@@ -54,15 +51,17 @@ const ALLOWED_IMAGE_TYPES = new Set<AiImageMediaType>([
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function defaultLog(attempt: AiAttemptLog): void {
-  console.info(
-    JSON.stringify({
-      event: "ai",
-      job: attempt.job,
-      provider: attempt.provider,
-      status: attempt.status,
-      ms: attempt.ms,
-    }),
-  );
+  const entry: Record<string, unknown> = {
+    event: "ai",
+    job: attempt.job,
+    provider: attempt.provider,
+    status: attempt.status,
+    ms: attempt.ms,
+  };
+  if (attempt.reason !== undefined) {
+    entry.reason = attempt.reason;
+  }
+  console.info(JSON.stringify(entry));
 }
 
 function fail(reason: AiFailureReason, status: number): Response {
@@ -171,10 +170,11 @@ export function createAiRouteHandler(
   const limiter = options.limiter ?? new AiRateLimiter();
   const now = options.now ?? (() => Date.now());
   const log = options.log ?? defaultLog;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutOverride = options.timeoutMs;
 
   return async (req: Request): Promise<Response> => {
     const config = readAiConfig(readEnv());
+    const timeoutMs = timeoutOverride ?? config.timeoutMs;
     if (!config.enabled) {
       return fail("off", 503);
     }
@@ -250,7 +250,7 @@ export function createAiRouteHandler(
         {
           job: "plan",
           prompt,
-          maxTokens: PLAN_MAX_TOKENS,
+          maxTokens: config.planMaxTokens,
           temperature: AI_TEMPERATURE,
           timeoutMs,
         },
@@ -289,7 +289,7 @@ export function createAiRouteHandler(
           job: "part",
           prompt,
           images,
-          maxTokens: PART_MAX_TOKENS,
+          maxTokens: config.partMaxTokens,
           temperature: AI_TEMPERATURE,
           timeoutMs,
         },

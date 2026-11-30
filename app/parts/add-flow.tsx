@@ -362,7 +362,7 @@ export function AddPartFlow({
           </button>
           {photoReading && (
             <p role="status" data-testid="ai-part-waiting" className="text-[14px] text-[#f6d48a]">
-              Asking the AI. About ten seconds.
+              Asking the AI. This can take up to half a minute.
             </p>
           )}
           {photoError !== null && (

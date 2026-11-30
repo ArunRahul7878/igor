@@ -118,12 +118,17 @@ There is no chat, no streaming, no sign-in, and nothing is stored on the server.
 
 Environment variables (see `.env.example`; keys and model ids are set in the deployment environment and never committed):
 
-- `AI_ENABLED` — set to `1` to turn hosted AI on.
-- `AI_PROVIDER` — `gemini` or `anthropic` (tried first; falls back to the other if configured).
-- `GEMINI_API_KEY`, `AI_GEMINI_MODEL` — Gemini REST API key and model id.
-- `ANTHROPIC_API_KEY`, `AI_ANTHROPIC_MODEL` — Anthropic REST API key and model id.
-- `AI_LIMIT_PER_HOUR` — per-address hourly limit in production (default `10`).
-- `AI_DAILY_CAP` — global daily limit in production (default `300`). Limits and `Origin` checks apply when `VERCEL_ENV=production`; preview and local runs are unlimited.
+| Name | Meaning |
+|---|---|
+| `AI_ENABLED` | Set to `1` to turn hosted AI on. Anything else leaves it off. |
+| `AI_PROVIDER` | `gemini` or `anthropic` (tried first; falls back to the other if configured). |
+| `GEMINI_API_KEY`, `AI_GEMINI_MODEL` | Gemini REST API key and model id. |
+| `ANTHROPIC_API_KEY`, `AI_ANTHROPIC_MODEL` | Anthropic REST API key and model id. |
+| `AI_PLAN_MAX_TOKENS` | Output token cap for a plan (default `6000`). |
+| `AI_PART_MAX_TOKENS` | Output token cap for a part description (default `3000`). |
+| `AI_TIMEOUT_MS` | Per-provider timeout in milliseconds (default `40000`). |
+| `AI_LIMIT_PER_HOUR` | Per-address hourly limit in production (default `10`). |
+| `AI_DAILY_CAP` | Global daily limit in production (default `300`). Limits and `Origin` checks apply when `VERCEL_ENV=production`; preview and local runs are unlimited. |
 
 **How to turn it off:** unset `AI_ENABLED` or set it to anything other than `1`. The `/api/ai` route answers `{ "ok": false, "reason": "off" }`, the hosted AI buttons and photo chooser are hidden, and IGOR runs strictly in the browser.
 

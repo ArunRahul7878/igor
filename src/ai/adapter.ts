@@ -32,8 +32,9 @@ export interface AiCallRequest {
 export interface AiAttemptLog {
   readonly job: AiJob;
   readonly provider: AiProviderName;
-  readonly status: number | "timeout" | "network" | "empty";
+  readonly status: number | "timeout" | "network" | "empty" | "cut";
   readonly ms: number;
+  readonly reason?: string;
 }
 
 export type AiCallResult =
@@ -50,6 +51,8 @@ export type AiCallResult =
     };
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+export const MAX_ERROR_REASON_CHARS = 120;
 
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models";
 const ANTHROPIC_MESSAGES_URL = "https://api.anthropic.com/v1/messages";
@@ -140,6 +143,15 @@ function extractGeminiText(payload: unknown): string {
   return chunks.join("").trim();
 }
 
+function isGeminiCut(payload: unknown): boolean {
+  if (payload === null || typeof payload !== "object") return false;
+  const candidates = (payload as { candidates?: unknown }).candidates;
+  if (!Array.isArray(candidates) || candidates.length === 0) return false;
+  const first = candidates[0];
+  if (first === null || typeof first !== "object") return false;
+  return (first as { finishReason?: unknown }).finishReason === "MAX_TOKENS";
+}
+
 function extractAnthropicText(payload: unknown): string {
   if (payload === null || typeof payload !== "object") return "";
   const content = (payload as { content?: unknown }).content;
@@ -151,6 +163,43 @@ function extractAnthropicText(payload: unknown): string {
     if (rec.type === "text" && typeof rec.text === "string") chunks.push(rec.text);
   }
   return chunks.join("").trim();
+}
+
+function isAnthropicCut(payload: unknown): boolean {
+  if (payload === null || typeof payload !== "object") return false;
+  return (payload as { stop_reason?: unknown }).stop_reason === "max_tokens";
+}
+
+/**
+ * Extracts only the provider's short error status/type string (never error.message,
+ * raw response body, API key, prompt, or user text), capped at 120 characters.
+ */
+function extractProviderErrorReason(
+  provider: AiProviderName,
+  payload: unknown,
+  apiKey: string,
+): string | undefined {
+  if (payload === null || typeof payload !== "object") return undefined;
+  const errorField = (payload as { error?: unknown }).error;
+  if (errorField === null || typeof errorField !== "object") return undefined;
+  const errObj = errorField as { status?: unknown; type?: unknown };
+  const raw =
+    provider === "gemini"
+      ? typeof errObj.status === "string"
+        ? errObj.status
+        : typeof errObj.type === "string"
+          ? errObj.type
+          : undefined
+      : typeof errObj.type === "string"
+        ? errObj.type
+        : typeof errObj.status === "string"
+          ? errObj.status
+          : undefined;
+  if (raw === undefined) return undefined;
+  const clean = raw.replace(/\s+/g, " ").trim().slice(0, MAX_ERROR_REASON_CHARS);
+  if (clean === "") return undefined;
+  if (apiKey.length >= 4 && clean.includes(apiKey)) return undefined;
+  return clean;
 }
 
 function isAbortError(err: unknown, aborted: boolean): boolean {
@@ -191,19 +240,27 @@ async function callSingleProvider(
       signal: controller.signal,
     });
     if (!res.ok) {
+      let reason: string | undefined;
+      try {
+        const errJson: unknown = await res.json();
+        reason = extractProviderErrorReason(provider, errJson, creds.apiKey);
+      } catch {
+        reason = undefined;
+      }
+      const ms = Math.max(0, Math.round(now() - startedAt));
       return {
         ok: false,
-        log: {
-          job: req.job,
-          provider,
-          status: res.status,
-          ms: Math.max(0, Math.round(now() - startedAt)),
-        },
+        log:
+          reason !== undefined
+            ? { job: req.job, provider, status: res.status, ms, reason }
+            : { job: req.job, provider, status: res.status, ms },
       };
     }
     const json: unknown = await res.json();
     const text =
       provider === "gemini" ? extractGeminiText(json) : extractAnthropicText(json);
+    const wasCut =
+      provider === "gemini" ? isGeminiCut(json) : isAnthropicCut(json);
     const ms = Math.max(0, Math.round(now() - startedAt));
     if (text === "") {
       return {
@@ -214,7 +271,7 @@ async function callSingleProvider(
     return {
       ok: true,
       text,
-      log: { job: req.job, provider, status: res.status, ms },
+      log: { job: req.job, provider, status: wasCut ? "cut" : res.status, ms },
     };
   } catch (err) {
     const ms = Math.max(0, Math.round(now() - startedAt));

@@ -15,6 +15,9 @@ export interface AiEnvInput {
   readonly AI_ANTHROPIC_MODEL?: string;
   readonly AI_LIMIT_PER_HOUR?: string;
   readonly AI_DAILY_CAP?: string;
+  readonly AI_PLAN_MAX_TOKENS?: string;
+  readonly AI_PART_MAX_TOKENS?: string;
+  readonly AI_TIMEOUT_MS?: string;
   readonly VERCEL_ENV?: string;
 }
 
@@ -30,16 +33,19 @@ export interface AiConfig {
   readonly anthropic: ProviderCredentials | null;
   readonly limitPerHour: number;
   readonly dailyCap: number;
+  readonly planMaxTokens: number;
+  readonly partMaxTokens: number;
+  readonly timeoutMs: number;
   readonly isProduction: boolean;
 }
 
 export const DEFAULT_LIMIT_PER_HOUR = 10;
 export const DEFAULT_DAILY_CAP = 300;
-export const DEFAULT_TIMEOUT_MS = 25_000;
+export const DEFAULT_TIMEOUT_MS = 40_000;
 export const MAX_AI_BODY_BYTES = 4 * 1024 * 1024;
 export const MAX_AI_OWN_PARTS = 8;
-export const PLAN_MAX_TOKENS = 2000;
-export const PART_MAX_TOKENS = 1500;
+export const PLAN_MAX_TOKENS = 6000;
+export const PART_MAX_TOKENS = 3000;
 export const AI_TEMPERATURE = 0.2;
 
 function trimOrNull(value: string | undefined): string | null {
@@ -84,6 +90,9 @@ export function readAiConfig(env: AiEnvInput): AiConfig {
     anthropic: readCredentials(env.ANTHROPIC_API_KEY, env.AI_ANTHROPIC_MODEL),
     limitPerHour: parsePositiveInt(env.AI_LIMIT_PER_HOUR, DEFAULT_LIMIT_PER_HOUR),
     dailyCap: parsePositiveInt(env.AI_DAILY_CAP, DEFAULT_DAILY_CAP),
+    planMaxTokens: parsePositiveInt(env.AI_PLAN_MAX_TOKENS, PLAN_MAX_TOKENS),
+    partMaxTokens: parsePositiveInt(env.AI_PART_MAX_TOKENS, PART_MAX_TOKENS),
+    timeoutMs: parsePositiveInt(env.AI_TIMEOUT_MS, DEFAULT_TIMEOUT_MS),
     isProduction: trimOrNull(env.VERCEL_ENV) === "production",
   };
 }

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   AI_TEMPERATURE,
   callAiWithFallback,
+  DEFAULT_TIMEOUT_MS,
+  MAX_ERROR_REASON_CHARS,
+  PART_MAX_TOKENS,
   PLAN_MAX_TOKENS,
   providerOrder,
   readAiConfig,
@@ -49,6 +52,34 @@ describe("readAiConfig & providerOrder", () => {
     expect(readAiConfig({ AI_ENABLED: "0" }).enabled).toBe(false);
     expect(readAiConfig({ AI_ENABLED: "true" }).enabled).toBe(false);
     expect(readAiConfig({ AI_ENABLED: "1" }).enabled).toBe(true);
+  });
+
+  it("parses AI_PLAN_MAX_TOKENS, AI_PART_MAX_TOKENS, and AI_TIMEOUT_MS with positive-integer defaults", () => {
+    const defaults = readAiConfig({});
+    expect(defaults.planMaxTokens).toBe(6000);
+    expect(defaults.partMaxTokens).toBe(3000);
+    expect(defaults.timeoutMs).toBe(40_000);
+    expect(PLAN_MAX_TOKENS).toBe(6000);
+    expect(PART_MAX_TOKENS).toBe(3000);
+    expect(DEFAULT_TIMEOUT_MS).toBe(40_000);
+
+    const custom = readAiConfig({
+      AI_PLAN_MAX_TOKENS: "8000",
+      AI_PART_MAX_TOKENS: "4500",
+      AI_TIMEOUT_MS: "55000",
+    });
+    expect(custom.planMaxTokens).toBe(8000);
+    expect(custom.partMaxTokens).toBe(4500);
+    expect(custom.timeoutMs).toBe(55_000);
+
+    const invalid = readAiConfig({
+      AI_PLAN_MAX_TOKENS: "0",
+      AI_PART_MAX_TOKENS: "-100",
+      AI_TIMEOUT_MS: "not-a-number",
+    });
+    expect(invalid.planMaxTokens).toBe(6000);
+    expect(invalid.partMaxTokens).toBe(3000);
+    expect(invalid.timeoutMs).toBe(40_000);
   });
 });
 
@@ -295,5 +326,131 @@ describe("callAiWithFallback", () => {
 
     expect(res).toEqual({ ok: false, reason: "busy", attempts: [] });
     expect(called).toBe(0);
+  });
+
+  it("logs short provider error status/type on non-2xx without leaking message, key, or prompt", async () => {
+    let call = 0;
+    const fakeFetch: FetchLike = async () => {
+      call += 1;
+      if (call === 1) {
+        return jsonResponse(
+          {
+            error: {
+              code: 404,
+              status: "NOT_FOUND",
+              message: "models/bad is not found; secret-user-sentence stub-gemini-key",
+            },
+          },
+          404,
+        );
+      }
+      return jsonResponse(
+        {
+          type: "error",
+          error: {
+            type: "not_found_error",
+            message: "model not found; secret-user-sentence stub-anthropic-key",
+          },
+        },
+        404,
+      );
+    };
+
+    const res = await callAiWithFallback(
+      { job: "plan", prompt: "secret-user-sentence" },
+      fullConfig("gemini"),
+      fakeFetch,
+      () => 100,
+    );
+
+    expect(res.ok).toBe(false);
+    expect(res.attempts).toEqual([
+      { job: "plan", provider: "gemini", status: 404, ms: 0, reason: "NOT_FOUND" },
+      { job: "plan", provider: "anthropic", status: 404, ms: 0, reason: "not_found_error" },
+    ]);
+    const serialized = JSON.stringify(res.attempts);
+    expect(serialized).not.toContain("secret-user-sentence");
+    expect(serialized).not.toContain("stub-gemini-key");
+    expect(serialized).not.toContain("stub-anthropic-key");
+  });
+
+  it("caps long non-2xx reason strings at 120 chars and drops reasons containing the key", async () => {
+    let call = 0;
+    const longStatus = "E".repeat(200);
+    const fakeFetch: FetchLike = async () => {
+      call += 1;
+      if (call === 1) {
+        return jsonResponse({ error: { status: longStatus } }, 400);
+      }
+      return jsonResponse({ error: { type: "leak stub-anthropic-key here" } }, 401);
+    };
+
+    const res = await callAiWithFallback(
+      { job: "plan", prompt: "test" },
+      fullConfig("gemini"),
+      fakeFetch,
+      () => 0,
+    );
+
+    expect(res.ok).toBe(false);
+    expect(res.attempts[0]?.reason).toBe("E".repeat(MAX_ERROR_REASON_CHARS));
+    expect(res.attempts[0]?.reason?.length).toBe(120);
+    expect(res.attempts[1]?.reason).toBeUndefined();
+  });
+
+  it("logs status cut on Gemini MAX_TOKENS while still returning the partial text", async () => {
+    let calls = 0;
+    const fakeFetch: FetchLike = async () => {
+      calls += 1;
+      return jsonResponse({
+        candidates: [
+          {
+            finishReason: "MAX_TOKENS",
+            content: { role: "model", parts: [{ text: "{\"igor_plan\": \"1.0\"," }] },
+          },
+        ],
+      });
+    };
+
+    const res = await callAiWithFallback(
+      { job: "plan", prompt: "test" },
+      fullConfig("gemini"),
+      fakeFetch,
+      () => 200,
+    );
+
+    expect(calls).toBe(1);
+    expect(res).toEqual({
+      ok: true,
+      provider: "gemini",
+      text: "{\"igor_plan\": \"1.0\",",
+      attempts: [{ job: "plan", provider: "gemini", status: "cut", ms: 0 }],
+    });
+  });
+
+  it("logs status cut on Anthropic max_tokens while still returning the partial text", async () => {
+    let calls = 0;
+    const fakeFetch: FetchLike = async () => {
+      calls += 1;
+      return jsonResponse({
+        stop_reason: "max_tokens",
+        content: [{ type: "text", text: "{\"igor_part\": \"1.0\"," }],
+      });
+    };
+
+    const res = await callAiWithFallback(
+      { job: "part", prompt: "test" },
+      fullConfig("anthropic"),
+      fakeFetch,
+      () => 200,
+    );
+
+    expect(calls).toBe(1);
+    expect(res).toEqual({
+      ok: true,
+      provider: "anthropic",
+      text: "{\"igor_part\": \"1.0\",",
+      attempts: [{ job: "part", provider: "anthropic", status: "cut", ms: 0 }],
+    });
   });
 });

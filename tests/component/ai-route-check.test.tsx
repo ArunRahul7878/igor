@@ -66,7 +66,9 @@ describe("/check hosted AI flow (phase 2)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Make my plan" }));
 
-    expect(screen.getByTestId("ai-waiting").textContent).toBe("Asking the AI. About ten seconds.");
+    expect(screen.getByTestId("ai-waiting").textContent).toBe(
+      "Asking the AI. This can take up to half a minute.",
+    );
     expect((screen.getByRole("button", { name: "Make my plan" }) as HTMLButtonElement).disabled).toBe(
       true,
     );

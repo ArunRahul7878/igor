@@ -16,7 +16,7 @@ export {
   readAiConfig,
 } from "./env";
 export type { AiConfig, AiEnvInput, AiProviderName, ProviderCredentials } from "./env";
-export { callAiWithFallback } from "./adapter";
+export { callAiWithFallback, MAX_ERROR_REASON_CHARS } from "./adapter";
 export type {
   AiAttemptLog,
   AiCallRequest,

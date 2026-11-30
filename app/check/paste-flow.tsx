@@ -339,7 +339,7 @@ export default function PasteFlow({
             )}
             {aiAsking && (
               <p role="status" data-testid="ai-waiting" className="text-[14px] text-[#f6d48a]">
-                Asking the AI. About ten seconds.
+                Asking the AI. This can take up to half a minute.
               </p>
             )}
             {aiFallback !== null && (
