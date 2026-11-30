@@ -39,6 +39,8 @@ describe("standalone SVG sheet export", () => {
     }
     expect(svgs[0]).toContain("column 10 · SCL");
     expect(svgs[0]).toContain("column 12 · SDA");
+    expect(svgs[0]).toContain("holes a to e are joined");
+    expect(svgs[0]).not.toContain("rows a to e, all joined");
     expect(svgs[0]).toContain("VIN (5 V): nothing here");
     expect(svgs[0]).toContain("PARTS NEEDED");
     expect(svgs[0]).toContain("1 × ESP32 DevKit V1");

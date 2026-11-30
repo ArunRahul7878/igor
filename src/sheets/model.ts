@@ -1460,6 +1460,87 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     if (rec.bottom > 0 && rec.top === 0) bottomRowModuleRefs.add(ref);
   }
 
+  // Classify symbol parts (resistors, LEDs, capacitors, buttons) by connected component:
+  // symbols whose signal/power connections link only to top-row board pins or top modules
+  // (e.g. ultrasonic-distance's echo divider on D19/HC-SR04 and LED on D23) sit above the board
+  // so their wires stay short and never loop round the ESP32.
+  const symRefSet = new Set<string>();
+  const topModRefSet = new Set<string>();
+  for (const rp of resolved.parts) {
+    const orderedPins = orderedPinsOf(rp);
+    const symKind = symbolKindOf(rp.card, orderedPins.length);
+    if (symKind !== undefined) symRefSet.add(rp.ref);
+    else if (!bottomRowModuleRefs.has(rp.ref)) topModRefSet.add(rp.ref);
+  }
+  const topSymbolRefs = new Set<string>();
+  if (symRefSet.size > 0) {
+    const symAdj = new Map<string, Set<string>>();
+    for (const r of symRefSet) symAdj.set(r, new Set());
+    for (const net of activeNets) {
+      if (net.klass !== "signal") continue;
+      const symsOnNet = [
+        ...new Set(
+          net.members
+            .filter((m) => m.startsWith("part:"))
+            .map((m) => m.slice(5, m.indexOf(".", 5)))
+            .filter((r) => symRefSet.has(r)),
+        ),
+      ];
+      for (let i = 0; i < symsOnNet.length; i++) {
+        for (let j = i + 1; j < symsOnNet.length; j++) {
+          symAdj.get(symsOnNet[i])!.add(symsOnNet[j]);
+          symAdj.get(symsOnNet[j])!.add(symsOnNet[i]);
+        }
+      }
+    }
+    const visitedSym = new Set<string>();
+    for (const r of symRefSet) {
+      if (visitedSym.has(r)) continue;
+      const comp: string[] = [];
+      const queue = [r];
+      visitedSym.add(r);
+      while (queue.length > 0) {
+        const cur = queue.shift()!;
+        comp.push(cur);
+        for (const nxt of symAdj.get(cur) ?? []) {
+          if (!visitedSym.has(nxt)) {
+            visitedSym.add(nxt);
+            queue.push(nxt);
+          }
+        }
+      }
+      const compSet = new Set(comp);
+      let hasTopLink = false;
+      let hasBotLink = false;
+      for (const net of activeNets) {
+        const touchesComp = net.members.some(
+          (m) => m.startsWith("part:") && compSet.has(m.slice(5, m.indexOf(".", 5))),
+        );
+        if (!touchesComp) continue;
+        if (net.klass === "supply-5v") {
+          // VIN sits on the board's bottom row, so 5 V bulk passives (e.g. servo-pot C1) belong below the board.
+          hasBotLink = true;
+          continue;
+        }
+        if (net.klass !== "signal") continue;
+        for (const m of net.members) {
+          if (m.startsWith("board:")) {
+            const lbl = m.slice(6);
+            if (topLabelSet.has(lbl)) hasTopLink = true;
+            else if (botLabelSet.has(lbl)) hasBotLink = true;
+          } else if (m.startsWith("part:")) {
+            const other = m.slice(5, m.indexOf(".", 5));
+            if (topModRefSet.has(other)) hasTopLink = true;
+            else if (bottomRowModuleRefs.has(other)) hasBotLink = true;
+          }
+        }
+      }
+      if (hasTopLink && !hasBotLink) {
+        for (const cr of comp) topSymbolRefs.add(cr);
+      }
+    }
+  }
+
   // Build SheetParts (ordered by step, then module stage order)
   const usedPartPins = new Set<string>();
   for (const net of netlist.nets) {
@@ -1480,7 +1561,13 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     const orderedPins = orderedPinsOf(rp);
     const symKind = symbolKindOf(card, orderedPins.length);
     const placement: SheetPlacement =
-      symKind !== undefined || bottomRowModuleRefs.has(rp.ref) ? "bottom" : "top";
+      symKind !== undefined
+        ? topSymbolRefs.has(rp.ref)
+          ? "top"
+          : "bottom"
+        : bottomRowModuleRefs.has(rp.ref)
+          ? "bottom"
+          : "top";
     const sp: SheetPart = {
       ref: rp.ref,
       partId: rp.entry.part,
@@ -1550,7 +1637,9 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
 
   const hasTopParts = parts.some((p) => p.placement === "top");
   const topGndPins = pGnd.filter((x) => partsByRef.get(x.ref)?.placement === "top");
-  const botSymbolGndPins = pGnd.filter((x) => partsByRef.get(x.ref)?.kind === "symbol");
+  const botSymbolGndPins = pGnd.filter(
+    (x) => partsByRef.get(x.ref)?.kind === "symbol" && partsByRef.get(x.ref)?.placement === "bottom",
+  );
   // When top parts exist and there is a single bottom symbol on GND (with >= 2 other GND pins
   // remaining for the rail), wire that symbol directly to Board GND (by VIN) as in reference/page1..5.
   const directBotGndPin =

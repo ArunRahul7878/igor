@@ -115,11 +115,29 @@ function assertHardRules(pack: SheetPack, layout: SheetLayout, label: string): v
       case "column": {
         const col = layout.columns.find((c) => c.id === end.columnId);
         expect(col, `${label}: wire ${wireNum} ${which} column ${end.columnId} missing`).toBeDefined();
-        const hIdx = col!.holeXs.findIndex((hx) => Math.abs(hx - pt.x) < 0.05 && Math.abs(col!.yCenter - pt.y) < 0.05);
+        expect(col!.box.h, `${label}: column ${col!.id} is vertical`).toBeGreaterThan(col!.box.w);
+        expect(col!.holeYs).toHaveLength(5);
+        for (let hi = 0; hi + 1 < col!.holeYs.length; hi++) {
+          expect(col!.holeYs[hi + 1], `${label}: column ${col!.id} holes a..e top to bottom`).toBeGreaterThan(
+            col!.holeYs[hi],
+          );
+        }
+        const hIdx = col!.holeYs.findIndex((hy) => Math.abs(col!.xCenter - pt.x) < 0.05 && Math.abs(hy - pt.y) < 0.05);
         expect(hIdx, `${label}: wire ${wireNum} ${which} not on a hole of ${end.columnId}`).toBeGreaterThanOrEqual(0);
         if (end.role === "board") {
           expect(hIdx, `${label}: wire ${wireNum} board wire not in middle hole`).toBe(2);
         }
+        // Wire must enter the vertical column hole horizontally from the left or the right.
+        const lw = layout.wires.find((w) => w.number === wireNum)!;
+        const adj = which === "from" ? lw.path[1] : lw.path[lw.path.length - 2];
+        expect(
+          Math.abs(adj.y - pt.y),
+          `${label}: wire ${wireNum} enters vertical column ${col!.id} horizontally`,
+        ).toBeLessThan(0.05);
+        expect(
+          Math.abs(adj.x - pt.x),
+          `${label}: wire ${wireNum} approaches vertical column ${col!.id} from left or right`,
+        ).toBeGreaterThanOrEqual(col!.box.w / 2);
         const holeKey = `${col!.id}:${hIdx}`;
         expect(usedColHoles.has(holeKey), `${label}: column hole ${holeKey} used twice`).toBe(false);
         usedColHoles.add(holeKey);
@@ -292,6 +310,40 @@ describe("sheet layout hard rules", () => {
       }
       expect(refLayout.railStrips[0].box.y + refLayout.railStrips[0].box.h).toBeLessThan(refLayout.board.box.y);
     }
+  });
+
+  it("ultrasonic-distance keeps top-connected divider resistors and LED above the board with no full-width double loops", () => {
+    const plan = EXAMPLES.find((e) => e.id === "ultrasonic-distance")!.plan as IGORPlan;
+    const res = sheetPack("ultrasonic-distance", plan, context);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const layout = layoutSheet(res.pack);
+    const boardTop = layout.board.box.y;
+    const boardW = layout.board.box.w;
+
+    // Every part and symbol on ultrasonic-distance connects to top-row pins / HC-SR04 / GND rail,
+    // so all of them sit above the board (none loop around from below).
+    expect(layout.symbols.length).toBeGreaterThanOrEqual(4);
+    for (const sym of layout.symbols) {
+      expect(sym.placement, `ultrasonic-distance ${sym.ref} placement`).toBe("top");
+      expect(sym.box.y + sym.box.h, `ultrasonic-distance ${sym.ref} above board`).toBeLessThan(boardTop);
+    }
+
+    // No wire runs the full width of the board twice (total horizontal span <= 1.25 * board width),
+    // and only the single VIN -> HC-SR04 Vcc wire touches below the board top.
+    let belowBoardWires = 0;
+    for (const w of layout.wires) {
+      let horizDist = 0;
+      for (let i = 0; i + 1 < w.path.length; i++) {
+        horizDist += Math.abs(w.path[i + 1].x - w.path[i].x);
+      }
+      expect(
+        horizDist,
+        `ultrasonic-distance wire ${w.number} (${w.net}) horizontal run too long (${horizDist}px)`,
+      ).toBeLessThan(boardW * 1.25);
+      if (w.path.some((p) => p.y > boardTop + 1)) belowBoardWires++;
+    }
+    expect(belowBoardWires).toBe(1);
   });
 
   it("fast-check property: randomized combinations of parts and safe board pins satisfy all four hard rules", () => {

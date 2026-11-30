@@ -65,7 +65,7 @@ function renderBreadboard(strips: readonly LayoutRailStrip[], columns: readonly 
       : columns[0] !== undefined
         ? Math.max(32, Math.min(122, columns[0].box.x - 160))
         : 122;
-  const captionY = firstStrip !== undefined ? firstStrip.box.y + 20 : columns[0] !== undefined ? columns[0].yCenter - 10 : 232;
+  const captionY = firstStrip !== undefined ? firstStrip.box.y + 20 : columns[0] !== undefined ? columns[0].box.y + 18 : 232;
   const captionLines = breadboardCaptionLines(strips.length, columns.length);
 
   return (
@@ -171,7 +171,7 @@ function renderBreadboard(strips: readonly LayoutRailStrip[], columns: readonly 
         const labelX = col.labelSide === "left" ? col.box.x - 10 : col.box.x + col.box.w + 10;
         const anchor = col.labelSide === "left" ? "end" : "start";
         return (
-          <g key={col.id}>
+          <g key={col.id} data-column={col.id}>
             <rect
               x={col.box.x}
               y={col.box.y}
@@ -182,11 +182,11 @@ function renderBreadboard(strips: readonly LayoutRailStrip[], columns: readonly 
               stroke={stroke}
               strokeWidth={1.3}
             />
-            {col.holeXs.map((hx, i) => (
+            {col.holeYs.map((hy, i) => (
               <rect
                 key={`${col.id}-h-${i}`}
-                x={hx - 1.6}
-                y={col.yCenter - 1.6}
+                x={col.xCenter - 1.6}
+                y={hy - 1.6}
                 width={3.2}
                 height={3.2}
                 rx={0.6}
@@ -194,8 +194,30 @@ function renderBreadboard(strips: readonly LayoutRailStrip[], columns: readonly 
               />
             ))}
             <text
+              x={col.xCenter}
+              y={col.box.y - 3}
+              fontFamily={SHEET_FONT_MONO}
+              fontSize={6.5}
+              fontWeight={600}
+              fill={SHEET_MUTED}
+              textAnchor="middle"
+            >
+              a
+            </text>
+            <text
+              x={col.xCenter}
+              y={col.box.y + col.box.h + 7.5}
+              fontFamily={SHEET_FONT_MONO}
+              fontSize={6.5}
+              fontWeight={600}
+              fill={SHEET_MUTED}
+              textAnchor="middle"
+            >
+              e
+            </text>
+            <text
               x={labelX}
-              y={col.yCenter - 1}
+              y={col.labelY}
               fontFamily={SHEET_FONT_SANS}
               fontSize={8.4}
               fontWeight={700}
@@ -206,14 +228,14 @@ function renderBreadboard(strips: readonly LayoutRailStrip[], columns: readonly 
             </text>
             <text
               x={labelX}
-              y={col.yCenter + 9}
+              y={col.labelY + 10}
               fontFamily={SHEET_FONT_SANS}
               fontSize={7.4}
               fontWeight={400}
               fill={SHEET_MUTED}
               textAnchor={anchor}
             >
-              rows a to e, all joined
+              holes a to e are joined
             </text>
           </g>
         );
@@ -524,12 +546,13 @@ function renderSymbol(sym: LayoutSymbol, dimmed: boolean) {
         const pal = ledPalette(sym.variant);
         const aPin = sym.pins.find((p) => p.id === "A" || p.label.includes("+")) ?? p0;
         const kPin = sym.pins.find((p) => p !== aPin) ?? p1;
+        const topPlaced = sym.placement === "top";
         return (
           <>
             <circle cx={cx} cy={y} r={9} fill={pal.fill} stroke={pal.stroke} strokeWidth={1} />
             <text
               x={cx}
-              y={y - 15}
+              y={topPlaced ? y + 20 : y - 15}
               fontFamily={SHEET_FONT_SANS}
               fontSize={8.2}
               fontWeight={700}
@@ -540,7 +563,7 @@ function renderSymbol(sym: LayoutSymbol, dimmed: boolean) {
             </text>
             <text
               x={aPin.x + 1}
-              y={y + 20}
+              y={topPlaced ? y - 14 : y + 20}
               fontFamily={SHEET_FONT_SANS}
               fontSize={7.4}
               fontWeight={700}
@@ -551,7 +574,7 @@ function renderSymbol(sym: LayoutSymbol, dimmed: boolean) {
             </text>
             <text
               x={kPin.x + 2}
-              y={y + 20}
+              y={topPlaced ? y - 14 : y + 20}
               fontFamily={SHEET_FONT_SANS}
               fontSize={7.4}
               fontWeight={700}
@@ -569,6 +592,7 @@ function renderSymbol(sym: LayoutSymbol, dimmed: boolean) {
         const posPin = sym.pins.find((p) => p !== negPin) ?? p0;
         const bodyX = cx - 12;
         const negOnRight = negPin.x >= posPin.x;
+        const topPlaced = sym.placement === "top";
         return (
           <>
             <rect
@@ -591,7 +615,7 @@ function renderSymbol(sym: LayoutSymbol, dimmed: boolean) {
             />
             <text
               x={posPin.x}
-              y={y + 20}
+              y={topPlaced ? y - 14 : y + 20}
               fontFamily={SHEET_FONT_SANS}
               fontSize={7.6}
               fontWeight={700}
@@ -602,7 +626,7 @@ function renderSymbol(sym: LayoutSymbol, dimmed: boolean) {
             </text>
             <text
               x={negPin.x}
-              y={y + 20}
+              y={topPlaced ? y - 14 : y + 20}
               fontFamily={SHEET_FONT_SANS}
               fontSize={7.6}
               fontWeight={700}
@@ -613,7 +637,7 @@ function renderSymbol(sym: LayoutSymbol, dimmed: boolean) {
             </text>
             <text
               x={cx}
-              y={y - 14}
+              y={topPlaced ? y + 20 : y - 14}
               fontFamily={SHEET_FONT_SANS}
               fontSize={8.2}
               fontWeight={700}

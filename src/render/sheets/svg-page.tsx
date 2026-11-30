@@ -371,7 +371,7 @@ function OverviewSvgPage({
     "Numbers = build order and wire list row (last page).",
     ...(usesBreadboard
       ? [
-          "Rails and columns are breadboard pieces; holes in each are joined.",
+          "Rails and columns are breadboard pieces: horizontal rails and vertical columns (holes a to e) are each joined.",
         ]
       : []),
     "Yellow on step pages = the ends you wire in that step.",

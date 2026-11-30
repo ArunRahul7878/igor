@@ -343,6 +343,22 @@ export default function Workbench({ spec, screen, storageKey, params, runner = r
     return true;
   };
 
+  const placeAll = () => {
+    if (powered) {
+      setNote("Unplug USB before you change anything on the breadboards.");
+      return;
+    }
+    dispatch({ type: "place-all" });
+    setSelected(null);
+    setPendingEnd(null);
+    setReaction(null);
+    setFixFor(null);
+    setFocus(null);
+    setNote(null);
+    setFlash([]);
+    setWhole(true);
+  };
+
   const select = (id: string | null) => {
     clearTransient();
     setReaction(null);
@@ -651,7 +667,7 @@ export default function Workbench({ spec, screen, storageKey, params, runner = r
             spec={spec}
           />
         ) : panel}</div>
-        {!powered && !sheet && <Tray spec={spec} items={left} selected={selected} real={real} focusId={focus?.kind === "item" ? focus.id : null} onPick={(id) => {
+        {!powered && !sheet && <Tray spec={spec} items={left} selected={selected} real={real} focusId={focus?.kind === "item" ? focus.id : null} onPlaceAll={!real ? placeAll : undefined} onPick={(id) => {
           if (real) { clearTransient(); setReaction(null); setFocus({ kind: "item", id }); setSelected(null); }
           else select(id);
         }} />}
@@ -848,30 +864,142 @@ function Segmented({ value, options, onChange }: { value: string; options: { v: 
   );
 }
 
-function Tray({ spec, items, selected, real, focusId, onPick }: { spec: BenchSpec; items: Item[]; selected: string | null; real: boolean; focusId: string | null; onPick: (id: string) => void }) {
+function Tray({ spec, items, selected, real, focusId, onPick, onPlaceAll }: { spec: BenchSpec; items: Item[]; selected: string | null; real: boolean; focusId: string | null; onPick: (id: string) => void; onPlaceAll?: () => void }) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const [scrollState, setScrollState] = useState({ left: false, right: false, measured: false });
+
+  const syncScroll = useCallback(() => {
+    const el = listRef.current;
+    if (el === null) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setScrollState({
+      left: el.scrollLeft > 2,
+      right: maxScroll > 2 && el.scrollLeft < maxScroll - 2,
+      measured: el.clientWidth > 0,
+    });
+  }, []);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (el === null) return;
+    syncScroll();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncScroll);
+    ro?.observe(el);
+    window.addEventListener("resize", syncScroll);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", syncScroll);
+    };
+  }, [syncScroll, items.length]);
+
+  const scrollByStep = (dir: -1 | 1) => {
+    const el = listRef.current;
+    if (el === null) return;
+    const step = Math.max(180, Math.round(el.clientWidth * 0.7));
+    if (typeof el.scrollBy === "function") {
+      el.scrollBy({ left: dir * step, behavior: "smooth" });
+    } else {
+      el.scrollLeft += dir * step;
+    }
+    syncScroll();
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLUListElement>) => {
+    const el = listRef.current;
+    if (el === null || el.scrollWidth <= el.clientWidth) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      el.scrollLeft += e.deltaY;
+      syncScroll();
+    }
+  };
+
   if (items.length === 0) return null;
+
+  const showRightFade = scrollState.measured ? scrollState.right : items.length > 3;
+  const showLeftFade = scrollState.left;
+
   return (
     <div className="shrink-0 px-3 pt-2" aria-label={`${real ? "Still to build" : "Parts and wires to place"}: ${items.length}`}>
-      <ul className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
-        {items.map((i) => {
-          const on = selected === i.id || focusId === i.id;
-          return (
-            <li key={i.id} className="shrink-0">
-              <button
-                type="button"
-                onClick={() => onPick(i.id)}
-                data-item={i.id}
-                aria-pressed={on}
-                aria-label={`${i.kind === "part" ? "Part" : "Wire"}: ${itemWords(spec, i).replace(/^the /, "")}`}
-                className={`flex min-h-12 items-center gap-2 rounded-lg border-2 px-2.5 text-left ${on ? "border-[#f2b33d] bg-[#2b2412]" : "border-[#2a322e] bg-[#1b211e]"}`}
-              >
-                <Swatch item={i} />
-                <span className="text-[14px] font-semibold leading-tight text-[#ebe7db]">{chipText(spec, i)}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="text-[12px] font-bold uppercase tracking-wide text-[#9ba39c]">
+            {items.length} left
+          </span>
+          {onPlaceAll !== undefined && (
+            <button
+              type="button"
+              onClick={onPlaceAll}
+              className="min-h-9 cursor-pointer rounded-lg border border-[#f2b33d]/70 bg-[#252014] px-2.5 text-[13px] font-bold text-[#f6d48a] hover:bg-[#332b19]"
+            >
+              Place everything for me
+            </button>
+          )}
+        </div>
+        {items.length > 1 && (
+          <div className="flex shrink-0 items-center gap-1" role="group" aria-label="Scroll parts tray">
+            <button
+              type="button"
+              aria-label="Scroll tray left"
+              disabled={!scrollState.left}
+              onClick={() => scrollByStep(-1)}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[#3a443f] bg-[#1b211e] text-[15px] font-bold text-[#ebe7db] hover:border-[#5c6b63] disabled:cursor-default disabled:opacity-35"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              aria-label="Scroll tray right"
+              disabled={scrollState.measured && !scrollState.right}
+              onClick={() => scrollByStep(1)}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-[#3a443f] bg-[#1b211e] text-[15px] font-bold text-[#ebe7db] hover:border-[#5c6b63] disabled:cursor-default disabled:opacity-35"
+            >
+              ›
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="relative">
+        <ul
+          ref={listRef}
+          onScroll={syncScroll}
+          onWheel={handleWheel}
+          data-testid="bench-tray-list"
+          className="bench-tray-scroll flex gap-2 overflow-x-auto pb-2"
+        >
+          {items.map((i) => {
+            const on = selected === i.id || focusId === i.id;
+            return (
+              <li key={i.id} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onPick(i.id)}
+                  data-item={i.id}
+                  aria-pressed={on}
+                  aria-label={`${i.kind === "part" ? "Part" : "Wire"}: ${itemWords(spec, i).replace(/^the /, "")}`}
+                  className={`flex min-h-12 items-center gap-2 rounded-lg border-2 px-2.5 text-left ${on ? "border-[#f2b33d] bg-[#2b2412]" : "border-[#2a322e] bg-[#1b211e]"}`}
+                >
+                  <Swatch item={i} />
+                  <span className="text-[14px] font-semibold leading-tight text-[#ebe7db]">{chipText(spec, i)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {showLeftFade && (
+          <div
+            aria-hidden
+            data-testid="tray-fade-left"
+            className="pointer-events-none absolute inset-y-0 left-0 w-7 bg-gradient-to-r from-[#151a18] to-transparent"
+          />
+        )}
+        {showRightFade && (
+          <div
+            aria-hidden
+            data-testid="tray-fade-right"
+            className="pointer-events-none absolute inset-y-0 right-0 w-9 bg-gradient-to-l from-[#151a18] to-transparent"
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -18,3 +18,26 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
   color-scheme: dark;
 }
+
+.bench-tray-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #4f5b54 #151a18;
+}
+
+.bench-tray-scroll::-webkit-scrollbar {
+  height: 7px;
+}
+
+.bench-tray-scroll::-webkit-scrollbar-track {
+  background: #151a18;
+  border-radius: 9999px;
+}
+
+.bench-tray-scroll::-webkit-scrollbar-thumb {
+  background: #4f5b54;
+  border-radius: 9999px;
+}
+
+.bench-tray-scroll::-webkit-scrollbar-thumb:hover {
+  background: #728278;
+}

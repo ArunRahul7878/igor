@@ -82,6 +82,8 @@ export interface LayoutSymbol {
   value?: string;
   valueLabel?: string;
   step: number;
+  /** "top" when placed above the board (wires leave downward); "bottom" when below the board. */
+  placement: "top" | "bottom";
   /** Obstacle box of the drawn body strictly between the two terminal pads. */
   bodyBox: Rect;
   /** Visual bounding box spanning pad-to-pad. */
@@ -136,8 +138,12 @@ export interface LayoutColumn {
   displayTitle: string;
   colour: string;
   box: Rect;
-  yCenter: number;
-  holeXs: number[];
+  /** Center X of the vertical five-hole column. */
+  xCenter: number;
+  /** Y coordinates of the five holes a..e stacked top (index 0 = a) to bottom (index 4 = e). */
+  holeYs: number[];
+  /** Baseline Y of the column's primary label beside the piece. */
+  labelY: number;
   labelSide: "left" | "right";
 }
 
@@ -340,11 +346,12 @@ function pointAtDistance(path: readonly Point[], dist: number): Point {
 interface Zones {
   modTop: number;
   modBot: number;
+  topSymbolY: number;
   railPlacement: "top" | "bottom";
   railPairs: { pairIndex: number; boxTop: number; boxH: number; plusY: number; minusY: number }[];
   upperLaneTop: number;
   upperLaneBot: number;
-  cutY: number;
+  colTop: number;
   lowerEscapeTop: number;
   lowerEscapeBot: number;
   boardTop: number;
@@ -356,25 +363,31 @@ interface Zones {
   symbolY: number;
 }
 
+const COL_BOX_W = 22;
+const COL_HOLE_PITCH = 11;
+const COL_PAD_Y = 7;
+const COL_BOX_H = 4 * COL_HOLE_PITCH + 2 * COL_PAD_Y; // 58 px
+
 function computeZones(pack: SheetPack): Zones {
   const pairIndices = [...new Set(pack.rails.map((r) => r.pairIndex))].sort((a, b) => a - b);
-  const hasTopModules = pack.parts.some((p) => p.kind === "module" && p.placement === "top");
+  const hasTopParts = pack.parts.some((p) => p.placement === "top");
   const hasBotModules = pack.parts.some((p) => p.kind === "module" && p.placement === "bottom");
-  const hasSymbols = pack.parts.some((p) => p.kind === "symbol");
+  const hasBotSymbols = pack.parts.some((p) => p.kind === "symbol" && p.placement === "bottom");
   const hasColumns = pack.columns.length > 0;
   const twoPairs = pairIndices.length >= 2;
 
   // All parts sit below the board and no columns exist (e.g. plant-alarm, blink-button):
   // raise the board and put the breadboard rail cleanly below it so wires drop straight vertically.
-  if (!hasTopModules && !hasColumns && !twoPairs && pairIndices.length === 1) {
+  if (!hasTopParts && !hasColumns && !twoPairs && pairIndices.length === 1) {
     return {
       modTop: 96,
       modBot: 166,
+      topSymbolY: 130,
       railPlacement: "bottom",
       railPairs: [{ pairIndex: 0, boxTop: 342, boxH: 52, plusY: 358, minusY: 378 }],
       upperLaneTop: 104,
       upperLaneBot: 136,
-      cutY: 308,
+      colTop: 290,
       lowerEscapeTop: 294,
       lowerEscapeBot: 332,
       boardTop: 148,
@@ -387,8 +400,33 @@ function computeZones(pack: SheetPack): Zones {
     };
   }
 
-  // Mixed layout: modules both above AND below the board (e.g. servo-pot with servo on top and knob on bottom).
+  // Mixed layout: parts both above AND modules below the board (e.g. servo-pot with servo on top and knob on bottom).
   if (!twoPairs && hasBotModules) {
+    if (hasColumns) {
+      const railPairs =
+        pairIndices.length === 1
+          ? [{ pairIndex: 0, boxTop: 166, boxH: 44, plusY: 180, minusY: 196 }]
+          : [];
+      return {
+        modTop: 84,
+        modBot: 144,
+        topSymbolY: 114,
+        railPlacement: "top",
+        railPairs,
+        upperLaneTop: pairIndices.length === 1 ? 218 : 166,
+        upperLaneBot: 236,
+        colTop: 246,
+        lowerEscapeTop: 316,
+        lowerEscapeBot: 326,
+        boardTop: 334,
+        boardBot: 446,
+        lowerLaneTop: 464,
+        lowerLaneBot: 506,
+        botModTop: 516,
+        botModBot: 584,
+        symbolY: 550,
+      };
+    }
     const railPairs =
       pairIndices.length === 1
         ? [{ pairIndex: 0, boxTop: 198, boxH: 50, plusY: 213, minusY: 233 }]
@@ -396,11 +434,12 @@ function computeZones(pack: SheetPack): Zones {
     return {
       modTop: 92,
       modBot: 160,
+      topSymbolY: 126,
       railPlacement: "top",
       railPairs,
       upperLaneTop: pairIndices.length === 1 ? 256 : 190,
-      upperLaneBot: hasColumns ? 282 : 318,
-      cutY: 294,
+      upperLaneBot: 318,
+      colTop: 270,
       lowerEscapeTop: 306,
       lowerEscapeBot: 320,
       boardTop: 328,
@@ -414,48 +453,66 @@ function computeZones(pack: SheetPack): Zones {
   }
 
   if (!twoPairs) {
-    // Standard layout matching reference/sample_layout.py (preserves reference/page1.png exactly).
-    const modTop = 96;
-    const modBot = 166;
-    const railPairs =
-      pairIndices.length === 1
-        ? [{ pairIndex: 0, boxTop: 212, boxH: 52, plusY: 228, minusY: 248 }]
-        : [];
-    const upperLaneTop = pairIndices.length === 1 ? 268 : 196;
-    const cutY = 308;
-    const upperLaneBot = hasColumns ? 298 : 344;
-    const lowerEscapeTop = 324;
-    const lowerEscapeBot = 352;
-    const boardTop = 362;
-    const boardBot = 488;
-    // When several wires cross into the lower channel (e.g. ultrasonic-distance with voltage divider + LED),
-    // open up the lower lane band so parallel horizontal runs (especially GND) stay cleanly separated.
-    const botPartSet = new Set(
-      pack.parts.filter((p) => p.kind === "symbol" || p.placement === "bottom").map((p) => p.ref),
-    );
+    const botPartSet = new Set(pack.parts.filter((p) => p.placement === "bottom").map((p) => p.ref));
     const crossCount = pack.wires.filter((w) => {
       const a = isBelowBoardEndpoint(w.fromEnd, botPartSet, false);
       const b = isBelowBoardEndpoint(w.toEnd, botPartSet, false);
       return a !== b;
     }).length;
     const hasUnusedVin = pack.boardPins.some((bp) => bp.unusedVin);
-    const denseLower = hasSymbols && crossCount >= 3;
-    // Stay below "VIN (5 V): nothing here" callout (y ~ 502) whenever VIN is unused.
+    const denseLower = hasBotSymbols && crossCount >= 3;
+
+    if (hasColumns) {
+      // Vertical 5-hole columns (h = 58) sit cleanly between the horizontal rail strip and the ESP32 board.
+      const railPairs =
+        pairIndices.length === 1
+          ? [{ pairIndex: 0, boxTop: 190, boxH: 48, plusY: 204, minusY: 224 }]
+          : [];
+      const lowerLaneTop = denseLower && !hasUnusedVin ? 500 : 512;
+      const symbolY = denseLower ? 572 : 556;
+      const lowerLaneBot = hasBotSymbols ? (denseLower ? 550 : 540) : 582;
+      return {
+        modTop: 88,
+        modBot: 156,
+        topSymbolY: 122,
+        railPlacement: "top",
+        railPairs,
+        upperLaneTop: pairIndices.length === 1 ? 248 : 192,
+        upperLaneBot: 268,
+        colTop: 280,
+        lowerEscapeTop: 351,
+        lowerEscapeBot: 362,
+        boardTop: 370,
+        boardBot: 492,
+        lowerLaneTop,
+        lowerLaneBot,
+        botModTop: 522,
+        botModBot: 588,
+        symbolY,
+      };
+    }
+
+    // Standard top layout without columns (e.g. loadcell-scale)
+    const railPairs =
+      pairIndices.length === 1
+        ? [{ pairIndex: 0, boxTop: 212, boxH: 52, plusY: 228, minusY: 248 }]
+        : [];
     const lowerLaneTop = denseLower && !hasUnusedVin ? 498 : 510;
     const symbolY = denseLower ? 572 : 553;
-    const lowerLaneBot = hasSymbols ? (denseLower ? 550 : 538) : 582;
+    const lowerLaneBot = hasBotSymbols ? (denseLower ? 550 : 538) : 582;
     return {
-      modTop,
-      modBot,
+      modTop: 96,
+      modBot: 166,
+      topSymbolY: 130,
       railPlacement: "top",
       railPairs,
-      upperLaneTop,
-      upperLaneBot,
-      cutY,
-      lowerEscapeTop,
-      lowerEscapeBot,
-      boardTop,
-      boardBot,
+      upperLaneTop: pairIndices.length === 1 ? 268 : 196,
+      upperLaneBot: 344,
+      colTop: 280,
+      lowerEscapeTop: 324,
+      lowerEscapeBot: 352,
+      boardTop: 362,
+      boardBot: 488,
       lowerLaneTop,
       lowerLaneBot,
       botModTop: 522,
@@ -464,40 +521,29 @@ function computeZones(pack: SheetPack): Zones {
     };
   }
 
-  // Two rail pairs (both 3V3 and VIN rails used): compact slightly so everything fits cleanly in y=88..592.
-  const modTop = 88;
-  const modBot = 148;
+  // Two rail pairs (both 3V3 and VIN rails used): compact slightly so everything fits cleanly in y=84..592.
   const railPairs = [
-    { pairIndex: 0, boxTop: 180, boxH: 40, plusY: 192, minusY: 208 },
-    { pairIndex: 1, boxTop: 224, boxH: 26, plusY: 237, minusY: 245 },
+    { pairIndex: 0, boxTop: 160, boxH: 38, plusY: 171, minusY: 187 },
+    { pairIndex: 1, boxTop: 202, boxH: 24, plusY: 214, minusY: 220 },
   ];
-  const upperLaneTop = 256;
-  const cutY = 304;
-  const upperLaneBot = hasColumns ? 290 : 352;
-  const lowerEscapeTop = 338;
-  const lowerEscapeBot = 358;
-  const boardTop = 368;
-  const boardBot = 482;
-  const lowerLaneTop = 506;
-  const lowerLaneBot = hasSymbols || hasBotModules ? 536 : 580;
-  const symbolY = 553;
   return {
-    modTop,
-    modBot,
+    modTop: 84,
+    modBot: 142,
+    topSymbolY: 113,
     railPlacement: "top",
     railPairs,
-    upperLaneTop,
-    upperLaneBot,
-    cutY,
-    lowerEscapeTop,
-    lowerEscapeBot,
-    boardTop,
-    boardBot,
-    lowerLaneTop,
-    lowerLaneBot,
+    upperLaneTop: 234,
+    upperLaneBot: hasColumns ? 250 : 340,
+    colTop: 262,
+    lowerEscapeTop: 332,
+    lowerEscapeBot: 344,
+    boardTop: 352,
+    boardBot: 466,
+    lowerLaneTop: 486,
+    lowerLaneBot: hasBotSymbols || hasBotModules ? 536 : 580,
     botModTop: 524,
     botModBot: 588,
-    symbolY,
+    symbolY: 556,
   };
 }
 
@@ -561,60 +607,54 @@ function buildColumnsLayout(
     return found?.x ?? board.box.x + board.box.w / 2;
   };
 
-  // Compute centers first so we can adapt hole spacing and stagger y if two columns sit on adjacent board pins.
-  const centers = pack.columns.map((c, idx) => {
-    if (c.boardPin !== null) return boardPinX(c.boardPin);
-    return board.box.x + 80 + idx * 120;
-  });
-  let minGap = Infinity;
-  for (let i = 0; i < centers.length; i++) {
-    for (let j = i + 1; j < centers.length; j++) {
-      minGap = Math.min(minGap, Math.abs(centers[i] - centers[j]));
-    }
-  }
-  // Standard 18 px hole pitch (half-width 46) fits whenever column centers are >= 96 px apart (e.g. D22/D21).
-  let holePitch = 18;
-  let padX = 10;
-  let stagger = false;
-  if (minGap < 96) {
-    if (minGap >= 64) {
-      holePitch = 12;
-      padX = 6; // half-width 30, 64 - 60 = 4 px gap on same row
-    } else {
-      // Adjacent pins (32 px apart): half-width 25 < 32 so board wires clear neighbouring columns, plus vertical stagger!
-      holePitch = 10;
-      padX = 5;
-      stagger = true;
-    }
-  }
+  // Initial X centers directly above each column's board pin.
+  const centers = pack.columns.map((c, idx) =>
+    c.boardPin !== null ? boardPinX(c.boardPin) : board.box.x + 80 + idx * 120,
+  );
 
-  const placed: LayoutColumn[] = [];
-  for (let idx = 0; idx < pack.columns.length; idx++) {
-    const c = pack.columns[idx];
-    const cx = centers[idx];
-    const holeXs = [0, 1, 2, 3, 4].map((i) => cx + holePitch * (i - 2));
-    const x0 = holeXs[0] - padX;
-    const x1 = holeXs[4] + padX;
-    let yCenter = zones.cutY;
-    if (stagger) {
-      const collidesSameRow = placed.some(
-        (prev) =>
-          Math.abs(prev.yCenter - yCenter) < 20 &&
-          Math.min(x1, prev.box.x + prev.box.w) - Math.max(x0, prev.box.x) > -4,
-      );
-      if (collidesSameRow) {
-        yCenter = zones.cutY + 21;
+  // Enforce at least 58 px center-to-center spacing between adjacent vertical columns
+  // so there is always a clean alley (>= 36 px) for horizontal side-entry wires.
+  const MIN_COL_GAP = 58;
+  const order = centers.map((_, i) => i).sort((a, b) => centers[a] - centers[b]);
+  for (let pass = 0; pass < 4; pass++) {
+    for (let k = 0; k + 1 < order.length; k++) {
+      const i = order[k];
+      const j = order[k + 1];
+      const gap = centers[j] - centers[i];
+      if (gap < MIN_COL_GAP) {
+        const push = (MIN_COL_GAP - gap) / 2;
+        centers[i] = Math.round(centers[i] - push);
+        centers[j] = Math.round(centers[j] + push);
       }
     }
-    const labelSide: "left" | "right" =
-      pack.columns.length === 1
-        ? cx > board.box.x + board.box.w / 2
-          ? "right"
-          : "left"
-        : idx === 0
-          ? "left"
-          : "right";
-    placed.push({
+  }
+  for (let i = 0; i < centers.length; i++) {
+    centers[i] = Math.max(board.box.x + 20, Math.min(board.box.x + board.box.w - 20, centers[i]));
+  }
+
+  const holeYs = [0, 1, 2, 3, 4].map((i) => zones.colTop + COL_PAD_Y + i * COL_HOLE_PITCH);
+  const topUsedBoardXs = board.pins.filter((p) => p.side === "top" && p.used).map((p) => p.x);
+
+  return pack.columns.map((c, idx) => {
+    const cx = centers[idx];
+    const x0 = cx - COL_BOX_W / 2;
+    let labelSide: "left" | "right";
+    if (pack.columns.length === 1) {
+      // Pick the quieter side (fewer nearby used top-row board pins) so the label stays clear of vertical wires.
+      const leftBusy = topUsedBoardXs.filter((bx) => bx < cx - 10 && bx >= cx - 125).length;
+      const rightBusy = topUsedBoardXs.filter((bx) => bx > cx + 10 && bx <= cx + 125).length;
+      if (leftBusy !== rightBusy) labelSide = leftBusy < rightBusy ? "left" : "right";
+      else labelSide = cx > board.box.x + board.box.w / 2 ? "right" : "left";
+    } else if (idx === 0) {
+      labelSide = "left";
+    } else if (idx === pack.columns.length - 1) {
+      labelSide = "right";
+    } else {
+      const gapL = cx - centers[idx - 1];
+      const gapR = centers[idx + 1] - cx;
+      labelSide = gapL >= gapR ? "left" : "right";
+    }
+    return {
       id: c.id,
       columnNumber: c.columnNumber,
       net: c.net,
@@ -622,13 +662,13 @@ function buildColumnsLayout(
       label: c.label,
       displayTitle: c.displayTitle,
       colour: c.colour,
-      box: { x: x0, y: yCenter - 8, w: x1 - x0, h: 16 },
-      yCenter,
-      holeXs,
+      box: { x: x0, y: zones.colTop, w: COL_BOX_W, h: COL_BOX_H },
+      xCenter: cx,
+      holeYs,
+      labelY: zones.colTop + 26,
       labelSide,
-    });
-  }
-  return placed;
+    };
+  });
 }
 
 function modulePinPitch(part: SheetPart): number {
@@ -638,136 +678,36 @@ function modulePinPitch(part: SheetPart): number {
   return Math.max(MOD_PIN_PITCH, Math.min(40, Math.ceil(maxLen * 5.2 + 10)));
 }
 
-function buildTopModulesLayout(
-  pack: SheetPack,
-  board: LayoutBoard,
-  zones: Zones,
-): LayoutModule[] {
-  const modParts = pack.parts.filter((p) => p.kind === "module" && p.placement === "top");
-  if (modParts.length === 0) return [];
+const IN_CHAIN_GAP = 44;
+const BETWEEN_CHAIN_GAP = 56;
 
-  const pitches = modParts.map(modulePinPitch);
-  const padXs = pitches.map((pitch) => Math.max(MOD_PAD_X, Math.ceil(pitch / 2) + 8));
-  const widths = modParts.map(
-    (p, idx) => pitches[idx] * Math.max(0, p.pins.length - 1) + 2 * padXs[idx],
-  );
-  const totalWidth = widths.reduce((s, w) => s + w, 0);
+interface ChainMember {
+  part: SheetPart;
+  leftPinId: string;
+  rightPinId: string;
+}
 
-  // Target span directly above the breadboard rails (x = 274..896) when modules fit comfortably.
-  const preferredLeft = 274;
-  const preferredRight = 896;
-  const preferredSpan = preferredRight - preferredLeft;
-
-  let startXs: number[];
-  if (modParts.length === 1) {
-    // Center single module nicely over the board's left-center.
-    const x = Math.round(preferredLeft + (preferredSpan - widths[0]) / 2);
-    startXs = [x];
-  } else if (modParts.length === 2 && totalWidth + 140 <= preferredSpan) {
-    // Reference-style two-module balance (matches OLED @ 274 and MPU-6050 @ 574 on ref plan).
-    const x0 = preferredLeft;
-    const gap = Math.min(180, Math.max(60, preferredSpan - totalWidth - 96));
-    const x1 = x0 + widths[0] + gap;
-    startXs = [x0, x1];
-  } else {
-    // Evenly distribute across preferred span, widening to 80..1040 only if very wide.
-    const minGap = 40;
-    const leftBound = totalWidth + minGap * (modParts.length - 1) <= preferredSpan ? preferredLeft : 80;
-    const rightBound = totalWidth + minGap * (modParts.length - 1) <= preferredSpan ? preferredRight : 1040;
-    const avail = rightBound - leftBound;
-    const gap = Math.max(24, Math.min(90, Math.floor((avail - totalWidth) / Math.max(1, modParts.length - 1))));
-    const usedTotal = totalWidth + gap * (modParts.length - 1);
-    let cur = Math.round(leftBound + Math.max(0, (avail - usedTotal) / 2));
-    startXs = widths.map((w) => {
-      const x = cur;
-      cur += w + gap;
-      return x;
-    });
-  }
-
-  // Nudge any module slightly if any of its used pins lands directly over an unrelated used top-row
-  // board pin (prevents vertical segment collisions between board-up and module-down wires).
-  const topBoardPinByX = new Map<number, string>();
-  for (const bp of board.pins) {
-    if (bp.side === "top" && bp.used) topBoardPinByX.set(bp.x, bp.label);
-  }
-  const directPairs = new Set<string>();
-  for (const w of pack.wires) {
-    if (w.fromEnd.kind === "board" && w.fromEnd.side === "top" && w.toEnd.kind === "part") {
-      directPairs.add(`${w.toEnd.ref}.${w.toEnd.pinId}:${w.fromEnd.label}`);
-    } else if (w.toEnd.kind === "board" && w.toEnd.side === "top" && w.fromEnd.kind === "part") {
-      directPairs.add(`${w.fromEnd.ref}.${w.fromEnd.pinId}:${w.toEnd.label}`);
-    }
-  }
-  const hasTopBoardOverlap = (boxX: number, idx: number): boolean => {
-    const part = modParts[idx];
-    for (let i = 0; i < part.pins.length; i++) {
-      const pin = part.pins[i];
-      if (!pin.used) continue;
-      const px = boxX + padXs[idx] + i * pitches[idx];
-      for (const [bx, bLabel] of topBoardPinByX) {
-        if (Math.abs(px - bx) < 6 && !directPairs.has(`${part.ref}.${pin.id}:${bLabel}`)) {
-          return true;
-        }
-      }
-    }
-    return false;
-  };
-  startXs = startXs.map((x, idx) => {
-    if (!hasTopBoardOverlap(x, idx)) return x;
-    const prevRight = idx > 0 ? startXs[idx - 1] + widths[idx - 1] + 20 : 48;
-    const nextLeft = idx + 1 < startXs.length ? startXs[idx + 1] - 20 : 1075;
-    for (const delta of [-8, 8, -10, 10, -12, 12, -16, 16, -20, 20, -24, 24]) {
-      const cand = x + delta;
-      if (cand >= prevRight && cand + widths[idx] <= nextLeft && !hasTopBoardOverlap(cand, idx)) {
-        return cand;
-      }
-    }
-    return x;
-  });
-
-  return modParts.map((part, idx) => {
-    const boxX = startXs[idx];
-    const w = widths[idx];
-    const box: Rect = { x: boxX, y: zones.modTop, w, h: zones.modBot - zones.modTop };
-    const pins: LayoutModulePin[] = part.pins.map((p, pi) => ({
-      id: p.id,
-      label: p.label,
-      used: p.used,
-      x: boxX + padXs[idx] + pi * pitches[idx],
-      y: zones.modBot,
-    }));
-    return {
-      ref: part.ref,
-      name: part.name,
-      subtitle: part.subtitle,
-      step: part.step,
-      screen: part.screen,
-      bodyColor: part.bodyColor,
-      pinSide: "bottom" as const,
-      box,
-      pins,
-    };
-  });
+interface SymbolChain {
+  members: ChainMember[];
+  anchorX: number;
+  step: number;
+  width: number;
 }
 
 /**
- * Places both bottom-row modules (pins facing up) and discrete symbol chains (resistors, LEDs,
- * buttons, capacitors) cleanly in a single non-overlapping horizontal row under the board.
+ * Groups discrete symbols (resistors, LEDs, buttons, capacitors) belonging to one row (`top` or `bottom`)
+ * into ordered chains, orienting single-symbol legs toward their connected board/column/module X.
  */
-function buildBottomRowLayout(
+function buildSymbolChains(
+  symParts: readonly SheetPart[],
   pack: SheetPack,
   board: LayoutBoard,
-  zones: Zones,
-): { bottomModules: LayoutModule[]; symbols: LayoutSymbol[] } {
-  const botModParts = pack.parts.filter((p) => p.kind === "module" && p.placement === "bottom");
-  const symParts = pack.parts.filter((p) => p.kind === "symbol");
-  if (botModParts.length === 0 && symParts.length === 0) {
-    return { bottomModules: [], symbols: [] };
-  }
+  columns: readonly LayoutColumn[],
+): SymbolChain[] {
+  if (symParts.length === 0) return [];
   const symByRef = new Map(symParts.map((p) => [p.ref, p] as const));
+  const colById = new Map(columns.map((c) => [c.id, c] as const));
 
-  // Adjacency via direct symbol-to-symbol wires
   interface SymEdge {
     fromRef: string;
     fromPin: string;
@@ -791,37 +731,71 @@ function buildBottomRowLayout(
     }
   }
 
-  // Build ordered chains of symbols
-  const visited = new Set<string>();
-  interface ChainMember {
-    part: SheetPart;
-    leftPinId: string;
-    rightPinId: string;
-  }
-  interface Chain {
-    members: ChainMember[];
-    anchorX: number;
-    step: number;
-  }
-  const chains: Chain[] = [];
+  const endpointTargetX = (end: SheetEndpoint): number | null => {
+    if (end.kind === "board") {
+      return board.pins.find((p) => p.side === end.side && p.label === end.label)?.x ?? null;
+    }
+    if (end.kind === "column") {
+      return colById.get(end.columnId)?.xCenter ?? null;
+    }
+    return null;
+  };
 
-  const boardXForRef = (ref: string): number | null => {
+  // Board/column X anchor for any part ref (including modules connected via wires).
+  const directXForRef = (ref: string): number | null => {
+    const xs: number[] = [];
     for (const w of pack.wires) {
-      if (w.fromEnd.kind === "board" && w.toEnd.kind === "part" && w.toEnd.ref === ref) {
-        const fe = w.fromEnd;
-        return board.pins.find((p) => p.side === fe.side && p.label === fe.label)?.x ?? null;
+      if (w.fromEnd.kind === "part" && w.fromEnd.ref === ref) {
+        const tx = endpointTargetX(w.toEnd);
+        if (tx !== null) xs.push(tx);
+      } else if (w.toEnd.kind === "part" && w.toEnd.ref === ref) {
+        const tx = endpointTargetX(w.fromEnd);
+        if (tx !== null) xs.push(tx);
       }
-      if (w.toEnd.kind === "board" && w.fromEnd.kind === "part" && w.fromEnd.ref === ref) {
-        const te = w.toEnd;
-        return board.pins.find((p) => p.side === te.side && p.label === te.label)?.x ?? null;
+    }
+    if (xs.length === 0) return null;
+    return xs.reduce((s, x) => s + x, 0) / xs.length;
+  };
+
+  const targetXForPin = (ref: string, pinId: string): number | null => {
+    for (const w of pack.wires) {
+      let other: SheetEndpoint | null = null;
+      if (w.fromEnd.kind === "part" && w.fromEnd.ref === ref && w.fromEnd.pinId === pinId) other = w.toEnd;
+      else if (w.toEnd.kind === "part" && w.toEnd.ref === ref && w.toEnd.pinId === pinId) other = w.fromEnd;
+      if (other === null) continue;
+      const tx = endpointTargetX(other);
+      if (tx !== null) return tx;
+      if (other.kind === "part") {
+        const mx = directXForRef(other.ref);
+        if (mx !== null) return mx;
       }
     }
     return null;
   };
 
+  const anchorXForRef = (ref: string): number | null => {
+    const xs: number[] = [];
+    for (const w of pack.wires) {
+      let other: SheetEndpoint | null = null;
+      if (w.fromEnd.kind === "part" && w.fromEnd.ref === ref) other = w.toEnd;
+      else if (w.toEnd.kind === "part" && w.toEnd.ref === ref) other = w.fromEnd;
+      if (other === null) continue;
+      const tx = endpointTargetX(other);
+      if (tx !== null) xs.push(tx);
+      else if (other.kind === "part" && !symByRef.has(other.ref)) {
+        const mx = directXForRef(other.ref);
+        if (mx !== null) xs.push(mx);
+      }
+    }
+    if (xs.length === 0) return null;
+    return xs.reduce((s, x) => s + x, 0) / xs.length;
+  };
+
+  const visited = new Set<string>();
+  const chains: SymbolChain[] = [];
+
   for (const sp of symParts) {
     if (visited.has(sp.ref)) continue;
-    // Collect connected component
     const comp: string[] = [];
     const queue = [sp.ref];
     visited.add(sp.ref);
@@ -837,13 +811,19 @@ function buildBottomRowLayout(
       }
     }
 
-    // Order chain: start from a non-GND endpoint (e.g. resistor before LED)
     let ordered: ChainMember[];
     if (comp.length === 1) {
       const p = symByRef.get(comp[0])!;
-      ordered = [{ part: p, leftPinId: p.pins[0].id, rightPinId: p.pins[1].id }];
+      let leftPinId = p.pins[0].id;
+      let rightPinId = p.pins[1].id;
+      const x0 = targetXForPin(p.ref, leftPinId);
+      const x1 = targetXForPin(p.ref, rightPinId);
+      if (x0 !== null && x1 !== null && x0 > x1) {
+        leftPinId = p.pins[1].id;
+        rightPinId = p.pins[0].id;
+      }
+      ordered = [{ part: p, leftPinId, rightPinId }];
     } else {
-      // Find degree-1 start node preferring resistor / non-LED
       const deg = (r: string) => symEdges.filter((e) => e.fromRef === r || e.toRef === r).length;
       const ends = comp.filter((r) => deg(r) <= 1);
       const start =
@@ -902,60 +882,348 @@ function buildBottomRowLayout(
       });
     }
 
-    const xs = ordered.map((m) => boardXForRef(m.part.ref)).filter((x): x is number => x !== null);
+    const xs = ordered.map((m) => anchorXForRef(m.part.ref)).filter((x): x is number => x !== null);
     const anchorX =
       xs.length > 0 ? xs.reduce((s, x) => s + x, 0) / xs.length : board.box.x + board.box.w / 2;
+    const symsW = ordered.reduce(
+      (s, m) => s + SYMBOL_SPAN[m.part.symbolKind ?? "resistor"],
+      0,
+    );
+    const width = symsW + IN_CHAIN_GAP * Math.max(0, ordered.length - 1);
     chains.push({
       members: ordered,
       anchorX,
       step: Math.min(...ordered.map((m) => m.part.step)),
+      width,
     });
   }
+  return chains;
+}
 
-  // Gap of 44 px inside a chain gives clear room for the wire number badge right on the direct wire.
-  const IN_CHAIN_GAP = 44;
-  const BETWEEN_CHAIN_GAP = 56;
+function materializeSymbolChain(
+  chain: SymbolChain,
+  startX: number,
+  y: number,
+  placement: "top" | "bottom",
+): LayoutSymbol[] {
+  const out: LayoutSymbol[] = [];
+  let curX = startX;
+  for (const member of chain.members) {
+    const kind = member.part.symbolKind ?? "resistor";
+    const span = SYMBOL_SPAN[kind];
+    const inset = SYMBOL_BODY_INSET[kind];
+    const halfH = SYMBOL_BODY_HALF_H[kind];
+    const pLeft = member.part.pins.find((p) => p.id === member.leftPinId) ?? member.part.pins[0];
+    const pRight = member.part.pins.find((p) => p.id === member.rightPinId) ?? member.part.pins[1];
+    const x0 = curX;
+    const x1 = curX + span;
+    out.push({
+      ref: member.part.ref,
+      name: member.part.name,
+      symbolKind: kind,
+      ...(member.part.variant !== undefined ? { variant: member.part.variant } : {}),
+      ...(member.part.value !== undefined ? { value: member.part.value } : {}),
+      ...(member.part.valueLabel !== undefined ? { valueLabel: member.part.valueLabel } : {}),
+      step: member.part.step,
+      placement,
+      bodyBox: { x: x0 + inset, y: y - halfH, w: span - 2 * inset, h: 2 * halfH },
+      box: { x: x0, y: y - halfH, w: span, h: 2 * halfH },
+      pins: [
+        { id: pLeft.id, label: pLeft.label, x: x0, y },
+        { id: pRight.id, label: pRight.label, x: x1, y },
+      ],
+    });
+    curX += span + IN_CHAIN_GAP;
+  }
+  return out;
+}
+
+function buildTopRowLayout(
+  pack: SheetPack,
+  board: LayoutBoard,
+  columns: readonly LayoutColumn[],
+  zones: Zones,
+): { topModules: LayoutModule[]; topSymbols: LayoutSymbol[] } {
+  const modParts = pack.parts.filter((p) => p.kind === "module" && p.placement === "top");
+  const topSymParts = pack.parts.filter((p) => p.kind === "symbol" && p.placement === "top");
+  if (modParts.length === 0 && topSymParts.length === 0) {
+    return { topModules: [], topSymbols: [] };
+  }
+
+  const topBoardPinByX = new Map<number, string>();
+  for (const bp of board.pins) {
+    if (bp.side === "top" && bp.used) topBoardPinByX.set(bp.x, bp.label);
+  }
+  const directPairs = new Set<string>();
+  for (const w of pack.wires) {
+    if (w.fromEnd.kind === "board" && w.fromEnd.side === "top" && w.toEnd.kind === "part") {
+      directPairs.add(`${w.toEnd.ref}.${w.toEnd.pinId}:${w.fromEnd.label}`);
+    } else if (w.toEnd.kind === "board" && w.toEnd.side === "top" && w.fromEnd.kind === "part") {
+      directPairs.add(`${w.fromEnd.ref}.${w.fromEnd.pinId}:${w.toEnd.label}`);
+    }
+  }
+
+  // Fast path: top modules only (preserves reference/page1.png OLED @ 274 and MPU-6050 @ 574).
+  if (topSymParts.length === 0) {
+    const pitches = modParts.map(modulePinPitch);
+    const padXs = pitches.map((pitch) => Math.max(MOD_PAD_X, Math.ceil(pitch / 2) + 8));
+    const widths = modParts.map(
+      (p, idx) => pitches[idx] * Math.max(0, p.pins.length - 1) + 2 * padXs[idx],
+    );
+    const totalWidth = widths.reduce((s, w) => s + w, 0);
+    const preferredLeft = 274;
+    const preferredRight = 896;
+    const preferredSpan = preferredRight - preferredLeft;
+
+    let startXs: number[];
+    if (modParts.length === 1) {
+      startXs = [Math.round(preferredLeft + (preferredSpan - widths[0]) / 2)];
+    } else if (modParts.length === 2 && totalWidth + 140 <= preferredSpan) {
+      const x0 = preferredLeft;
+      const gap = Math.min(180, Math.max(60, preferredSpan - totalWidth - 96));
+      startXs = [x0, x0 + widths[0] + gap];
+    } else {
+      const minGap = 40;
+      const leftBound = totalWidth + minGap * (modParts.length - 1) <= preferredSpan ? preferredLeft : 80;
+      const rightBound = totalWidth + minGap * (modParts.length - 1) <= preferredSpan ? preferredRight : 1040;
+      const avail = rightBound - leftBound;
+      const gap = Math.max(24, Math.min(90, Math.floor((avail - totalWidth) / Math.max(1, modParts.length - 1))));
+      const usedTotal = totalWidth + gap * (modParts.length - 1);
+      let cur = Math.round(leftBound + Math.max(0, (avail - usedTotal) / 2));
+      startXs = widths.map((w) => {
+        const x = cur;
+        cur += w + gap;
+        return x;
+      });
+    }
+
+    const hasTopBoardOverlap = (boxX: number, idx: number): boolean => {
+      const part = modParts[idx];
+      for (let i = 0; i < part.pins.length; i++) {
+        const pin = part.pins[i];
+        if (!pin.used) continue;
+        const px = boxX + padXs[idx] + i * pitches[idx];
+        for (const [bx, bLabel] of topBoardPinByX) {
+          if (Math.abs(px - bx) < 6 && !directPairs.has(`${part.ref}.${pin.id}:${bLabel}`)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+    startXs = startXs.map((x, idx) => {
+      if (!hasTopBoardOverlap(x, idx)) return x;
+      const prevRight = idx > 0 ? startXs[idx - 1] + widths[idx - 1] + 20 : 48;
+      const nextLeft = idx + 1 < startXs.length ? startXs[idx + 1] - 20 : 1075;
+      for (const delta of [-8, 8, -10, 10, -12, 12, -16, 16, -20, 20, -24, 24]) {
+        const cand = x + delta;
+        if (cand >= prevRight && cand + widths[idx] <= nextLeft && !hasTopBoardOverlap(cand, idx)) {
+          return cand;
+        }
+      }
+      return x;
+    });
+
+    const topModules = modParts.map((part, idx) => {
+      const boxX = startXs[idx];
+      const w = widths[idx];
+      const box: Rect = { x: boxX, y: zones.modTop, w, h: zones.modBot - zones.modTop };
+      const pins: LayoutModulePin[] = part.pins.map((p, pi) => ({
+        id: p.id,
+        label: p.label,
+        used: p.used,
+        x: boxX + padXs[idx] + pi * pitches[idx],
+        y: zones.modBot,
+      }));
+      return {
+        ref: part.ref,
+        name: part.name,
+        subtitle: part.subtitle,
+        step: part.step,
+        screen: part.screen,
+        bodyColor: part.bodyColor,
+        pinSide: "bottom" as const,
+        box,
+        pins,
+      };
+    });
+    return { topModules, topSymbols: [] };
+  }
+
+  // Unified top row containing top modules AND top-connected symbol chains (e.g. ultrasonic-distance).
+  const chains = buildSymbolChains(topSymParts, pack, board, columns);
+  const colById = new Map(columns.map((c) => [c.id, c] as const));
+  const modAnchorX = (ref: string): number => {
+    const xs: number[] = [];
+    for (const w of pack.wires) {
+      const other =
+        w.fromEnd.kind === "part" && w.fromEnd.ref === ref
+          ? w.toEnd
+          : w.toEnd.kind === "part" && w.toEnd.ref === ref
+            ? w.fromEnd
+            : null;
+      if (other === null) continue;
+      if (other.kind === "board") {
+        const bx = board.pins.find((p) => p.side === other.side && p.label === other.label)?.x;
+        if (bx !== undefined) xs.push(bx);
+      } else if (other.kind === "column") {
+        const cx = colById.get(other.columnId)?.xCenter;
+        if (cx !== undefined) xs.push(cx);
+      }
+    }
+    return xs.length > 0 ? xs.reduce((s, x) => s + x, 0) / xs.length : board.box.x + board.box.w / 2;
+  };
+
+  type TopItem =
+    | { kind: "module"; part: SheetPart; pitch: number; padX: number; width: number; anchorX: number; step: number }
+    | { kind: "chain"; chain: SymbolChain; width: number; anchorX: number; step: number };
+
+  const items: TopItem[] = [
+    ...chains.map((c) => ({ kind: "chain" as const, chain: c, width: c.width, anchorX: c.anchorX, step: c.step })),
+    ...modParts.map((m) => {
+      const pitch = modulePinPitch(m);
+      const padX = Math.max(MOD_PAD_X, Math.ceil(pitch / 2) + 8);
+      const width = pitch * Math.max(0, m.pins.length - 1) + 2 * padX;
+      return { kind: "module" as const, part: m, pitch, padX, width, anchorX: modAnchorX(m.ref), step: m.step };
+    }),
+  ];
+  items.sort((a, b) => a.anchorX - b.anchorX || a.step - b.step);
+
+  const sumW = items.reduce((s, it) => s + it.width, 0);
+  const minGap = 38;
+  const prefLeft = 240;
+  const prefRight = 900;
+  const leftMin = sumW + minGap * Math.max(0, items.length - 1) <= prefRight - prefLeft ? prefLeft : 80;
+  const rightMax = sumW + minGap * Math.max(0, items.length - 1) <= prefRight - prefLeft ? prefRight : 1030;
+
+  let itemXs: number[] = [];
+  if (items.length === 1) {
+    const w = items[0].width;
+    const desired = Math.round(items[0].anchorX - w / 2);
+    itemXs.push(Math.max(leftMin, Math.min(rightMax - w, desired)));
+  } else {
+    const avail = rightMax - leftMin;
+    const gap = Math.max(
+      minGap,
+      Math.min(72, Math.floor((avail - sumW) / Math.max(1, items.length - 1))),
+    );
+    const usedW = sumW + gap * (items.length - 1);
+    let cur = Math.round(leftMin + Math.max(0, (avail - usedW) / 2));
+    for (const it of items) {
+      itemXs.push(cur);
+      cur += it.width + gap;
+    }
+  }
+
+  // Nudge any top module slightly if a used pin lands directly over an unrelated used top-row board pin.
+  const hasOverlap = (boxX: number, it: Extract<TopItem, { kind: "module" }>): boolean => {
+    for (let i = 0; i < it.part.pins.length; i++) {
+      const pin = it.part.pins[i];
+      if (!pin.used) continue;
+      const px = boxX + it.padX + i * it.pitch;
+      for (const [bx, bLabel] of topBoardPinByX) {
+        if (Math.abs(px - bx) < 6 && !directPairs.has(`${it.part.ref}.${pin.id}:${bLabel}`)) return true;
+      }
+    }
+    return false;
+  };
+  itemXs = itemXs.map((x, idx) => {
+    const it = items[idx];
+    if (it.kind !== "module" || !hasOverlap(x, it)) return x;
+    const prevRight = idx > 0 ? itemXs[idx - 1] + items[idx - 1].width + 20 : 48;
+    const nextLeft = idx + 1 < items.length ? itemXs[idx + 1] - 20 : 1075;
+    for (const delta of [-8, 8, -12, 12, -16, 16, -20, 20]) {
+      const cand = x + delta;
+      if (cand >= prevRight && cand + it.width <= nextLeft && !hasOverlap(cand, it)) return cand;
+    }
+    return x;
+  });
+
+  const topModules: LayoutModule[] = [];
+  const topSymbols: LayoutSymbol[] = [];
+  items.forEach((item, idx) => {
+    const startX = itemXs[idx];
+    if (item.kind === "module") {
+      const box: Rect = { x: startX, y: zones.modTop, w: item.width, h: zones.modBot - zones.modTop };
+      const pins: LayoutModulePin[] = item.part.pins.map((p, pi) => ({
+        id: p.id,
+        label: p.label,
+        used: p.used,
+        x: startX + item.padX + pi * item.pitch,
+        y: zones.modBot,
+      }));
+      topModules.push({
+        ref: item.part.ref,
+        name: item.part.name,
+        subtitle: item.part.subtitle,
+        step: item.part.step,
+        screen: item.part.screen,
+        bodyColor: item.part.bodyColor,
+        pinSide: "bottom",
+        box,
+        pins,
+      });
+    } else {
+      topSymbols.push(...materializeSymbolChain(item.chain, startX, zones.topSymbolY, "top"));
+    }
+  });
+  return { topModules, topSymbols };
+}
+
+/**
+ * Places both bottom-row modules (pins facing up) and bottom discrete symbol chains (resistors, LEDs,
+ * buttons, capacitors) cleanly in a single non-overlapping horizontal row under the board.
+ */
+function buildBottomRowLayout(
+  pack: SheetPack,
+  board: LayoutBoard,
+  columns: readonly LayoutColumn[],
+  zones: Zones,
+): { bottomModules: LayoutModule[]; bottomSymbols: LayoutSymbol[] } {
+  const botModParts = pack.parts.filter((p) => p.kind === "module" && p.placement === "bottom");
+  const symParts = pack.parts.filter((p) => p.kind === "symbol" && p.placement === "bottom");
+  if (botModParts.length === 0 && symParts.length === 0) {
+    return { bottomModules: [], bottomSymbols: [] };
+  }
+
+  const boardXForRef = (ref: string): number | null => {
+    for (const w of pack.wires) {
+      if (w.fromEnd.kind === "board" && w.toEnd.kind === "part" && w.toEnd.ref === ref) {
+        const fe = w.fromEnd;
+        return board.pins.find((p) => p.side === fe.side && p.label === fe.label)?.x ?? null;
+      }
+      if (w.toEnd.kind === "board" && w.fromEnd.kind === "part" && w.fromEnd.ref === ref) {
+        const te = w.toEnd;
+        return board.pins.find((p) => p.side === te.side && p.label === te.label)?.x ?? null;
+      }
+    }
+    return null;
+  };
+
+  const chains = buildSymbolChains(symParts, pack, board, columns);
 
   type BottomItem =
-    | {
-        kind: "chain";
-        chain: Chain;
-        width: number;
-        anchorX: number;
-        step: number;
-      }
-    | {
-        kind: "module";
-        part: SheetPart;
-        pitch: number;
-        padX: number;
-        width: number;
-        anchorX: number;
-        step: number;
-      };
+    | { kind: "chain"; chain: SymbolChain; width: number; anchorX: number; step: number }
+    | { kind: "module"; part: SheetPart; pitch: number; padX: number; width: number; anchorX: number; step: number };
 
-  const items: BottomItem[] = chains.map((c) => {
-    const symsW = c.members.reduce(
-      (s, m) => s + SYMBOL_SPAN[m.part.symbolKind ?? "resistor"],
-      0,
-    );
-    const width = symsW + IN_CHAIN_GAP * Math.max(0, c.members.length - 1);
-    return { kind: "chain", chain: c, width, anchorX: c.anchorX, step: c.step };
-  });
+  const items: BottomItem[] = chains.map((c) => ({
+    kind: "chain",
+    chain: c,
+    width: c.width,
+    anchorX: c.anchorX,
+    step: c.step,
+  }));
 
   for (const mod of botModParts) {
     const pitch = modulePinPitch(mod);
     const padX = Math.max(MOD_PAD_X, Math.ceil(pitch / 2) + 8);
     const width = pitch * Math.max(0, mod.pins.length - 1) + 2 * padX;
-    const bx = boardXForRef(mod.ref);
-    const anchorX = bx ?? board.box.x + board.box.w / 2;
+    const anchorX = boardXForRef(mod.ref) ?? board.box.x + board.box.w / 2;
     items.push({ kind: "module", part: mod, pitch, padX, width, anchorX, step: mod.step });
   }
 
   items.sort((a, b) => a.anchorX - b.anchorX || a.step - b.step);
 
-  // When only symbols exist below the board, keep exact reference span [BOARD_X0 + 20, BOARD_X1 - 24].
-  // When bottom modules exist too, align cleanly across the breadboard rail width [274, 896] (widening if needed).
   const hasBotMods = botModParts.length > 0;
   const sumW = items.reduce((s, it) => s + it.width, 0);
   const minGap = hasBotMods ? 40 : 28;
@@ -984,8 +1252,6 @@ function buildBottomRowLayout(
     }
   }
 
-  // Nudge any bottom module slightly if one of its used pins lands directly under an unrelated used
-  // bottom-row board pin (prevents vertical segment collisions in the lower routing channel).
   if (hasBotMods) {
     const botBoardPinByX = new Map<number, string>();
     for (const bp of board.pins) {
@@ -1028,7 +1294,7 @@ function buildBottomRowLayout(
   }
 
   const bottomModules: LayoutModule[] = [];
-  const symbols: LayoutSymbol[] = [];
+  const bottomSymbols: LayoutSymbol[] = [];
   items.forEach((item, idx) => {
     const startX = itemXs[idx];
     if (item.kind === "module") {
@@ -1056,52 +1322,29 @@ function buildBottomRowLayout(
         box,
         pins,
       });
-      return;
-    }
-
-    let curX = startX;
-    for (const member of item.chain.members) {
-      const kind = member.part.symbolKind ?? "resistor";
-      const span = SYMBOL_SPAN[kind];
-      const inset = SYMBOL_BODY_INSET[kind];
-      const halfH = SYMBOL_BODY_HALF_H[kind];
-      const pLeft = member.part.pins.find((p) => p.id === member.leftPinId) ?? member.part.pins[0];
-      const pRight = member.part.pins.find((p) => p.id === member.rightPinId) ?? member.part.pins[1];
-      const x0 = curX;
-      const x1 = curX + span;
-      const y = zones.symbolY;
-      symbols.push({
-        ref: member.part.ref,
-        name: member.part.name,
-        symbolKind: kind,
-        ...(member.part.variant !== undefined ? { variant: member.part.variant } : {}),
-        ...(member.part.value !== undefined ? { value: member.part.value } : {}),
-        ...(member.part.valueLabel !== undefined ? { valueLabel: member.part.valueLabel } : {}),
-        step: member.part.step,
-        bodyBox: { x: x0 + inset, y: y - halfH, w: span - 2 * inset, h: 2 * halfH },
-        box: { x: x0, y: y - halfH, w: span, h: 2 * halfH },
-        pins: [
-          { id: pLeft.id, label: pLeft.label, x: x0, y },
-          { id: pRight.id, label: pRight.label, x: x1, y },
-        ],
-      });
-      curX += span + IN_CHAIN_GAP;
+    } else {
+      bottomSymbols.push(...materializeSymbolChain(item.chain, startX, zones.symbolY, "bottom"));
     }
   });
-  return { bottomModules, symbols };
+  return { bottomModules, bottomSymbols };
 }
 
 function buildRailStrips(
   pack: SheetPack,
   modules: readonly LayoutModule[],
+  symbols: readonly LayoutSymbol[],
   board: LayoutBoard,
   zones: Zones,
 ): LayoutRailStrip[] {
   if (zones.railPairs.length === 0) return [];
+  const railSideSymbols = symbols.filter((s) =>
+    zones.railPlacement === "bottom" ? s.placement === "bottom" : s.placement === "top",
+  );
   const allXs = [
     DEFAULT_RAIL_X0,
     DEFAULT_RAIL_X1,
     ...modules.flatMap((m) => [m.box.x - 10, m.box.x + m.box.w + 10]),
+    ...railSideSymbols.flatMap((s) => [s.box.x - 16, s.box.x + s.box.w + 16]),
     board.box.x,
     board.box.x + board.box.w - 18,
   ];
@@ -1266,8 +1509,9 @@ class LanePool {
 }
 
 /**
- * Assigns each column part wire to an optimal hole in {0, 1, 3, 4} (hole 2 is reserved
- * for the board wire when present) ordered left-to-right by the part's x-coordinate.
+ * Assigns each vertical column's wires to holes 0..4 (a..e top to bottom).
+ * Hole 2 (c, middle) is reserved for the board wire when present; part wires
+ * from above fill top holes (a, b) first so their side entries stay high and tidy.
  */
 function assignColumnHoles(
   pack: SheetPack,
@@ -1288,27 +1532,17 @@ function assignColumnHoles(
     );
     if (boardWire !== undefined) holeForWire.set(boardWire.number, 2);
     const partWires = colWires.filter((w) => w !== boardWire);
-    const cx = col.holeXs[2];
-    const withX = partWires.map((w) => {
+    const cx = col.xCenter;
+    const withDist = partWires.map((w) => {
       const other = w.fromEnd.kind === "column" ? w.toEnd : w.fromEnd;
       const x = other.kind === "part" ? partPinX(other.ref, other.pinId) : cx;
-      return { w, x };
+      return { w, x, dist: Math.abs(x - cx) };
     });
-    withX.sort((a, b) => a.x - b.x || a.w.number - b.w.number);
+    // Farther parts take higher holes (a, b) so nested same-side L-turns never cross each other.
+    withDist.sort((a, b) => b.dist - a.dist || a.x - b.x || a.w.number - b.w.number);
 
-    let slots: number[];
-    if (boardWire === undefined) {
-      slots = [0, 1, 2, 3, 4].slice(0, withX.length);
-    } else if (withX.length === 1) {
-      slots = [withX[0].x <= cx ? 0 : 4];
-    } else if (withX.length === 2) {
-      slots = [0, 4];
-    } else if (withX.length === 3) {
-      slots = withX[1].x <= cx ? [0, 1, 4] : [0, 3, 4];
-    } else {
-      slots = [0, 1, 3, 4];
-    }
-    withX.forEach((item, idx) => holeForWire.set(item.w.number, slots[idx] ?? idx));
+    const slots = boardWire === undefined ? [0, 1, 2, 3, 4] : [0, 1, 3, 4];
+    withDist.forEach((item, idx) => holeForWire.set(item.w.number, slots[idx] ?? idx));
   }
   return holeForWire;
 }
@@ -1491,16 +1725,17 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
   const zones = computeZones(pack);
   const board = buildBoardLayout(pack, zones);
   const columns = buildColumnsLayout(pack, board, zones);
-  const topModules = buildTopModulesLayout(pack, board, zones);
-  const { bottomModules, symbols } = buildBottomRowLayout(pack, board, zones);
+  const { topModules, topSymbols } = buildTopRowLayout(pack, board, columns, zones);
+  const { bottomModules, bottomSymbols } = buildBottomRowLayout(pack, board, columns, zones);
   const modules: LayoutModule[] = [...topModules, ...bottomModules];
-  const railStrips = buildRailStrips(pack, modules, board, zones);
+  const symbols: LayoutSymbol[] = [...topSymbols, ...bottomSymbols];
+  const railStrips = buildRailStrips(pack, modules, symbols, board, zones);
 
   const modByRef = new Map(modules.map((m) => [m.ref, m] as const));
   const symByRef = new Map(symbols.map((s) => [s.ref, s] as const));
   const botPartRefs = new Set<string>([
     ...bottomModules.map((m) => m.ref),
-    ...symbols.map((s) => s.ref),
+    ...bottomSymbols.map((s) => s.ref),
   ]);
   const railIsBelow = zones.railPlacement === "bottom";
   const colById = new Map(columns.map((c) => [c.id, c] as const));
@@ -1542,7 +1777,7 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
         const col = colById.get(end.columnId);
         if (col === undefined) return null;
         const hIdx = holeForWire.get(wireNum) ?? 2;
-        return { x: col.holeXs[hIdx], y: col.yCenter };
+        return { x: col.xCenter, y: col.holeYs[hIdx] };
       }
       case "rail":
         return null;
@@ -1573,7 +1808,17 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
   for (const w of pack.wires) {
     const fromBelow = isBelowBoardEndpoint(w.fromEnd, botPartRefs, railIsBelow);
     const toBelow = isBelowBoardEndpoint(w.toEnd, botPartRefs, railIsBelow);
-    if (fromBelow !== toBelow) {
+    if (w.fromEnd.kind === "column" || w.toEnd.kind === "column") {
+      const other = w.fromEnd.kind === "column" ? w.toEnd : w.fromEnd;
+      if (other.kind === "board" && other.side === "top") {
+        lowerEscapeCount++;
+      } else if (isBelowBoardEndpoint(other, botPartRefs, railIsBelow)) {
+        lowerLaneCount++;
+        lowerEscapeCount++;
+      } else {
+        upperLaneCount++;
+      }
+    } else if (fromBelow !== toBelow) {
       // Cross-board wire: uses lowerLanes unless it's a top-board -> bottom-rail feeder (which uses lowerEscapeLanes).
       const isTopToBotRail = railIsBelow && (w.fromEnd.kind === "rail" || w.toEnd.kind === "rail");
       if (!isTopToBotRail) lowerLaneCount++;
@@ -1585,17 +1830,19 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
       if (w.fromEnd.kind === "rail" || w.toEnd.kind === "rail") continue;
       const a = fixedPointOf(w.number, w.fromEnd);
       const b = fixedPointOf(w.number, w.toEnd);
-      if (a !== null && b !== null && Math.abs(a.x - b.x) > EPS) upperLaneCount++;
+      if (a !== null && b !== null && Math.abs(a.x - b.x) > EPS && Math.abs(a.y - b.y) > EPS) {
+        const aboveRail =
+          zones.railPairs.length > 0 &&
+          a.y < zones.railPairs[0].boxTop &&
+          b.y < zones.railPairs[0].boxTop;
+        if (!aboveRail) upperLaneCount++;
+      }
       // Board-top pin underneath an unrelated column also needs an escape lane
       for (const end of [w.fromEnd, w.toEnd]) {
         if (end.kind === "board" && end.side === "top") {
           const pt = boardPinPoint("top", end.label);
           const blocked = columns.some(
-            (c) =>
-              !(w.fromEnd.kind === "column" && w.fromEnd.columnId === c.id) &&
-              !(w.toEnd.kind === "column" && w.toEnd.columnId === c.id) &&
-              pt.x >= c.box.x - 1 &&
-              pt.x <= c.box.x + c.box.w + 1,
+            (c) => pt.x >= c.box.x - 1 && pt.x <= c.box.x + c.box.w + 1,
           );
           if (blocked) {
             lowerEscapeCount++;
@@ -1609,7 +1856,6 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
       const a = fixedPointOf(w.number, w.fromEnd);
       const b = fixedPointOf(w.number, w.toEnd);
       if (a !== null && b !== null && (Math.abs(a.y - b.y) < EPS || Math.abs(a.x - b.x) < EPS)) continue;
-      // In top-rail layouts, simple symbol-to-board L-shapes don't consume lowerLanes.
       const involvesBotMod =
         (w.fromEnd.kind === "part" && !symByRef.has(w.fromEnd.ref)) ||
         (w.toEnd.kind === "part" && !symByRef.has(w.toEnd.ref));
@@ -1618,13 +1864,13 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
     }
   }
 
-  const maxColBottom = columns.length > 0 ? Math.max(...columns.map((c) => c.box.y + c.box.h)) : zones.cutY + 9;
+  const maxColBottom = columns.length > 0 ? Math.max(...columns.map((c) => c.box.y + c.box.h)) : zones.colTop + COL_BOX_H;
   const effectiveLowerEscapeTop = railIsBelow
     ? zones.lowerEscapeTop
-    : Math.max(zones.lowerEscapeTop, maxColBottom + 4);
+    : Math.max(zones.lowerEscapeTop, columns.length > 0 ? maxColBottom + 11 : zones.lowerEscapeTop);
   const effectiveLowerEscapeBot = railIsBelow
     ? zones.lowerEscapeBot
-    : Math.max(effectiveLowerEscapeTop + 6, zones.boardTop - 5);
+    : Math.max(effectiveLowerEscapeTop + 4, zones.boardTop - 6);
 
   const upperLanes = new LanePool(zones.upperLaneTop, zones.upperLaneBot, Math.max(2, upperLaneCount));
   const lowerEscapeLanes = new LanePool(effectiveLowerEscapeTop, effectiveLowerEscapeBot, Math.max(2, lowerEscapeCount));
@@ -1644,14 +1890,22 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
     ...bottomModules.map((m) => m.box.x + m.box.w + 18),
     1002,
   );
+  const occ: OccupiedSegments = { horiz: [], vert: [] };
+
   let leftSideIdx = 0;
   let rightSideIdx = 0;
   const nextSideX = (side: "left" | "right"): number => {
-    if (side === "left") return leftBarrier - 14 * leftSideIdx++;
-    return rightBarrier + 14 * rightSideIdx++;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const x = side === "left" ? leftBarrier - 14 * leftSideIdx++ : rightBarrier + 14 * rightSideIdx++;
+      if (!occ.vert.some((v) => Math.abs(v.x - x) < 4)) return x;
+    }
+    return side === "left" ? leftBarrier - 14 * leftSideIdx++ : rightBarrier + 14 * rightSideIdx++;
   };
 
-  const occ: OccupiedSegments = { horiz: [], vert: [] };
+  const usedPartPinXs = [
+    ...modules.flatMap((m) => m.pins.filter((p) => p.used).map((p) => p.x)),
+    ...symbols.flatMap((s) => s.pins.map((p) => p.x)),
+  ];
 
   // Helper: pick a clean rail landing x on `railId` near `preferredX` that has no conflict on `[yFrom, rail.y]`
   const pickRailLandingX = (
@@ -1667,10 +1921,11 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
     const maxX = strip.box.x + strip.box.w - 16;
     const clamped = Math.max(minX, Math.min(maxX, preferredX));
 
-    const takenHere = rail.landingXs;
+    const takenStrip = strip.rails.flatMap((r) => r.landingXs);
     const isGood = (x: number): boolean => {
       if (x < minX || x > maxX) return false;
-      if (takenHere.some((tx) => Math.abs(tx - x) < 10)) return false;
+      if (takenStrip.some((tx) => Math.abs(tx - x) < 12)) return false;
+      if (Math.abs(x - preferredX) > 1 && usedPartPinXs.some((px) => Math.abs(px - x) < 6)) return false;
       const seg = [{ x, y: yApproach }, { x, y: rail.y }];
       return !hasPathConflict(occ, seg, obs, 3.0);
     };
@@ -1782,8 +2037,9 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
           commitRailLanding(railEnd.railId, rx);
           railToOther = [otherPt, { x: otherPt.x, y: escY }, { x: rx, y: escY }, { x: rx, y: railInfo.rail.y }];
         } else {
-          // Jog just above the top rail strip to a free rail hole
-          const jogY = railInfo.strip.box.y - 6 - (occ.horiz.length % 3) * 5;
+          // Jog just above the top rail strip (staying clear of modBot) to a free rail hole
+          const minJogY = Math.min(railInfo.strip.box.y - 4, zones.modBot + 6);
+          const jogY = Math.max(minJogY, railInfo.strip.box.y - 6 - (occ.horiz.length % 3) * 4);
           const rx = pickRailLandingX(railEnd.railId, otherPt.x, jogY, obs);
           commitRailLanding(railEnd.railId, rx);
           railToOther = [otherPt, { x: otherPt.x, y: jogY }, { x: rx, y: jogY }, { x: rx, y: railInfo.rail.y }];
@@ -1826,56 +2082,203 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
       path = w.fromEnd.kind === "rail" ? [...railToOther].reverse() : railToOther;
     }
 
-    // Case 2: Both ends above the board (module, column, top board pin)
+    // Case 1b: One end is a vertical five-hole column — ALWAYS enter the hole horizontally from left or right.
+    else if (w.fromEnd.kind === "column" || w.toEnd.kind === "column") {
+      const colIsFrom = w.fromEnd.kind === "column";
+      const colEnd = (colIsFrom ? w.fromEnd : w.toEnd) as Extract<SheetEndpoint, { kind: "column" }>;
+      const otherEnd = colIsFrom ? w.toEnd : w.fromEnd;
+      const col = colById.get(colEnd.columnId)!;
+      const holePt = fixedPointOf(w.number, colEnd)!;
+      const otherPt = fixedPointOf(w.number, otherEnd)!;
+      const otherBelow = isBelowBoardEndpoint(otherEnd, botPartRefs, railIsBelow);
+
+      // Obstacles strictly excluding `col` itself; entryX stays strictly outside `col.box` so wires never
+      // run vertically through the other holes of the column.
+      const entryXsForSide = (side: "left" | "right"): number[] => {
+        const offsets = [8, 14, 20, 26, 32, 38, 44, 50, 56, 62];
+        const raw = offsets.map((off) =>
+          side === "left" ? col.box.x - off : col.box.x + col.box.w + off,
+        );
+        return raw.filter((ex) => {
+          if (ex < 36 || ex > SHEET_WIDTH - 36) return false;
+          for (const oc of columns) {
+            if (oc.id === col.id) continue;
+            if (ex >= oc.box.x - 3 && ex <= oc.box.x + oc.box.w + 3) return false;
+          }
+          return true;
+        });
+      };
+
+      const preferSide: "left" | "right" =
+        otherEnd.kind === "board"
+          ? col.labelSide === "left"
+            ? "right"
+            : "left"
+          : otherPt.x <= col.xCenter
+            ? "left"
+            : "right";
+      const altSide: "left" | "right" = preferSide === "left" ? "right" : "left";
+      const candidateEntryXs = [...entryXsForSide(preferSide), ...entryXsForSide(altSide)];
+
+      const pickAboveRailGapY = (): number => {
+        const gapTop = zones.modBot + 6;
+        const gapBot = Math.min(zones.upperLaneTop - 6, (zones.railPairs[0]?.boxTop ?? zones.upperLaneTop) - 6);
+        for (let y = gapTop; y <= gapBot; y += 5) {
+          if (!occ.horiz.some((h) => Math.abs(h.y - y) < 3)) return y;
+        }
+        return Math.round((gapTop + Math.max(gapTop, gapBot)) / 2);
+      };
+
+      // Helper: try candidate entryXs at strict 2.0 px clearance first, then 0.5 px clearance (never sharing a segment!).
+      const pickBestColPath = (buildCand: (ex: number) => Point[], xs: readonly number[]): Point[] => {
+        for (const tol of [2.0, 0.5, 0.1]) {
+          for (const ex of xs) {
+            const cand = buildCand(ex);
+            if (!hasPathConflict(occ, cand, obs, tol)) return cand;
+          }
+        }
+        // Last resort: pick any ex whose vertical approach segment has zero overlap with occupied vertical segments.
+        for (const ex of xs) {
+          const cand = buildCand(ex);
+          const vSeg = cand.slice(-3, -1);
+          if (vSeg.length === 2 && !hasPathConflict(occ, vSeg, obs, 0.2)) return cand;
+        }
+        return buildCand(xs[0] ?? col.box.x - 10);
+      };
+
+      let otherToCol: Point[] | null = null;
+
+      if (otherEnd.kind === "board" && otherEnd.side === "top") {
+        // Top-row board pin below the column -> lowerEscapeLanes -> side entryX -> hole c horizontally.
+        const escY = lowerEscapeLanes.next();
+        otherToCol = pickBestColPath(
+          (ex) =>
+            Math.abs(otherPt.x - ex) < EPS
+              ? [otherPt, { x: ex, y: holePt.y }, holePt]
+              : [otherPt, { x: otherPt.x, y: escY }, { x: ex, y: escY }, { x: ex, y: holePt.y }, holePt],
+          candidateEntryXs,
+        );
+      } else if (!otherBelow) {
+        // Top module or top symbol above the column -> enter hole horizontally from left or right.
+        const outsideOwnCol =
+          otherPt.x < col.box.x - 8 || otherPt.x > col.box.x + col.box.w + 8;
+        if (outsideOwnCol && Math.abs(otherPt.x - col.xCenter) <= 170) {
+          const directL = [otherPt, { x: otherPt.x, y: holePt.y }, holePt];
+          if (!hasPathConflict(occ, directL, obs, 2.0)) {
+            otherToCol = directL;
+          }
+        }
+        if (otherToCol === null) {
+          const upY = upperLanes.next();
+          const dropBlocked = hasPathConflict(occ, [otherPt, { x: otherPt.x, y: upY }], obs, 2.0);
+          const prefix: Point[] = dropBlocked
+            ? (() => {
+                const escTopY = pickAboveRailGapY();
+                const cx = findClearBypassX(otherPt.x, upY, escTopY, obs);
+                return [otherPt, { x: otherPt.x, y: escTopY }, { x: cx, y: escTopY }, { x: cx, y: upY }];
+              })()
+            : [otherPt, { x: otherPt.x, y: upY }];
+          otherToCol = pickBestColPath(
+            (ex) => [...prefix, { x: ex, y: upY }, { x: ex, y: holePt.y }, holePt],
+            candidateEntryXs,
+          );
+        }
+      } else {
+        // Below-board endpoint -> around nearer end of the board -> lowerEscapeLanes -> side entryX -> hole horizontally.
+        const side: "left" | "right" = (otherPt.x + col.xCenter) / 2 < boardCenterX ? "left" : "right";
+        const sideX = nextSideX(side);
+        const lowY = lowerLanes.next();
+        const escY = lowerEscapeLanes.next();
+        const sideEntries = [...entryXsForSide(side), ...entryXsForSide(side === "left" ? "right" : "left")];
+        otherToCol = pickBestColPath(
+          (ex) => [
+            otherPt,
+            { x: otherPt.x, y: lowY },
+            { x: sideX, y: lowY },
+            { x: sideX, y: escY },
+            { x: ex, y: escY },
+            { x: ex, y: holePt.y },
+            holePt,
+          ],
+          sideEntries,
+        );
+      }
+      path = colIsFrom ? [...otherToCol].reverse() : otherToCol;
+    }
+
+    // Case 2: Both ends above the board (module, top symbol, top board pin)
     else if (!fromBelow && !toBelow) {
       const a = fixedPointOf(w.number, w.fromEnd)!;
       const b = fixedPointOf(w.number, w.toEnd)!;
 
-      // Try straight vertical when both ends share x
-      if (Math.abs(a.x - b.x) < EPS && !hasPathConflict(occ, [a, b], obs, 2.0)) {
+      // Try straight vertical or direct horizontal (e.g. top resistor -> top LED) first
+      if (
+        (Math.abs(a.x - b.x) < EPS || Math.abs(a.y - b.y) < EPS) &&
+        !hasPathConflict(occ, [a, b], obs, 2.0)
+      ) {
         path = [a, b];
       } else {
-        const upY = upperLanes.next();
-        const simple = [a, { x: a.x, y: upY }, { x: b.x, y: upY }, b];
-        if (!hasPathConflict(occ, simple, obs, 2.0)) {
-          path = simple;
-        } else {
-          // One end needs a bypass (a top-row board pin under an unrelated column uses lowerEscapeLanes;
-          // a top-module pin above upY jogs in the gap below top modules so it never crosses columns).
-          const pickEscapeY = (pt: Point): number => {
-            if (pt.y >= upY) return lowerEscapeLanes.next();
-            const gapTop = zones.modBot + 6;
-            const gapBot = Math.min(upY - 6, (zones.railPairs[0]?.boxTop ?? upY) - 6);
-            for (let y = gapTop; y <= gapBot; y += 5) {
-              if (!occ.horiz.some((h) => Math.abs(h.y - y) < 3)) return y;
+        // When a top symbol connects directly to an adjacent top part (e.g. HC-SR04.Echo -> R1.1),
+        // hop cleanly in the gap above the top rail strip so the wire never crosses the rail.
+        const railTop = zones.railPairs[0]?.boxTop ?? zones.upperLaneTop;
+        const involvesTopSymbol =
+          (w.fromEnd.kind === "part" && symByRef.has(w.fromEnd.ref)) ||
+          (w.toEnd.kind === "part" && symByRef.has(w.toEnd.ref));
+        let aboveRailPath: Point[] | null = null;
+        if (involvesTopSymbol && a.y < railTop - 4 && b.y < railTop - 4 && zones.modBot + 6 < railTop - 4) {
+          for (let y = zones.modBot + 8; y <= railTop - 6; y += 8) {
+            const cand = [a, { x: a.x, y }, { x: b.x, y }, b];
+            if (!hasPathConflict(occ, cand, obs, 2.0)) {
+              aboveRailPath = cand;
+              break;
             }
-            return Math.round((gapTop + Math.max(gapTop, gapBot)) / 2);
-          };
-          const aBlocked = hasPathConflict(occ, [a, { x: a.x, y: upY }], obs, 2.0);
-          const bBlocked = hasPathConflict(occ, [{ x: b.x, y: upY }, b], obs, 2.0);
-          if (aBlocked && !bBlocked) {
-            const escY = pickEscapeY(a);
-            const clearX = findClearBypassX(a.x, upY, escY, obs);
-            path = [a, { x: a.x, y: escY }, { x: clearX, y: escY }, { x: clearX, y: upY }, { x: b.x, y: upY }, b];
-          } else if (bBlocked && !aBlocked) {
-            const escY = pickEscapeY(b);
-            const clearX = findClearBypassX(b.x, upY, escY, obs);
-            path = [a, { x: a.x, y: upY }, { x: clearX, y: upY }, { x: clearX, y: escY }, { x: b.x, y: escY }, b];
+          }
+        }
+        if (aboveRailPath !== null) {
+          path = aboveRailPath;
+        } else {
+          const upY = upperLanes.next();
+          const simple = [a, { x: a.x, y: upY }, { x: b.x, y: upY }, b];
+          if (!hasPathConflict(occ, simple, obs, 2.0)) {
+            path = simple;
           } else {
-            const escA = pickEscapeY(a);
-            const escB = pickEscapeY(b);
-            const cA = findClearBypassX(a.x, upY, escA, obs);
-            const cB = findClearBypassX(b.x, upY, escB, obs);
-            path = [
-              a,
-              { x: a.x, y: escA },
-              { x: cA, y: escA },
-              { x: cA, y: upY },
-              { x: cB, y: upY },
-              { x: cB, y: escB },
-              { x: b.x, y: escB },
-              b,
-            ];
+            // One end needs a bypass (a top-row board pin under an unrelated column uses lowerEscapeLanes;
+            // a top-module/symbol pin above upY jogs in the gap below top modules so it never crosses columns).
+            const pickEscapeY = (pt: Point): number => {
+              if (pt.y >= upY) return lowerEscapeLanes.next();
+              const gapTop = zones.modBot + 6;
+              const gapBot = Math.min(upY - 6, (zones.railPairs[0]?.boxTop ?? upY) - 6);
+              for (let y = gapTop; y <= gapBot; y += 5) {
+                if (!occ.horiz.some((h) => Math.abs(h.y - y) < 3)) return y;
+              }
+              return Math.round((gapTop + Math.max(gapTop, gapBot)) / 2);
+            };
+            const aBlocked = hasPathConflict(occ, [a, { x: a.x, y: upY }], obs, 2.0);
+            const bBlocked = hasPathConflict(occ, [{ x: b.x, y: upY }, b], obs, 2.0);
+            if (aBlocked && !bBlocked) {
+              const escY = pickEscapeY(a);
+              const clearX = findClearBypassX(a.x, upY, escY, obs);
+              path = [a, { x: a.x, y: escY }, { x: clearX, y: escY }, { x: clearX, y: upY }, { x: b.x, y: upY }, b];
+            } else if (bBlocked && !aBlocked) {
+              const escY = pickEscapeY(b);
+              const clearX = findClearBypassX(b.x, upY, escY, obs);
+              path = [a, { x: a.x, y: upY }, { x: clearX, y: upY }, { x: clearX, y: escY }, { x: b.x, y: escY }, b];
+            } else {
+              const escA = pickEscapeY(a);
+              const escB = pickEscapeY(b);
+              const cA = findClearBypassX(a.x, upY, escA, obs);
+              const cB = findClearBypassX(b.x, upY, escB, obs);
+              path = [
+                a,
+                { x: a.x, y: escA },
+                { x: cA, y: escA },
+                { x: cA, y: upY },
+                { x: cB, y: upY },
+                { x: cB, y: escB },
+                { x: b.x, y: escB },
+                b,
+              ];
+            }
           }
         }
       }
@@ -1949,9 +2352,7 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
 
       let topToBot: Point[];
       const enterFromBelowColumns =
-        !railIsBelow &&
-        ((topEnd.kind === "board" && topEnd.side === "top") ||
-          topEnd.kind === "column");
+        !railIsBelow && topEnd.kind === "board" && topEnd.side === "top";
       if (enterFromBelowColumns) {
         // Stay below all columns in lowerEscapeLanes (enters top-row board pins OR columns from below)!
         const escY = lowerEscapeLanes.next();
@@ -1982,6 +2383,34 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
     routedPaths.set(w.number, clean);
   }
 
+  // Position each vertical column's two-line label vertically clear of wires entering on its labelSide.
+  for (const col of columns) {
+    const enteredYs: number[] = [];
+    for (const w of pack.wires) {
+      const p = routedPaths.get(w.number);
+      if (p === undefined || p.length < 2) continue;
+      if (w.fromEnd.kind === "column" && w.fromEnd.columnId === col.id) {
+        const approach = p[1];
+        const side = approach.x < col.xCenter ? "left" : "right";
+        if (side === col.labelSide) enteredYs.push(p[0].y);
+      } else if (w.toEnd.kind === "column" && w.toEnd.columnId === col.id) {
+        const approach = p[p.length - 2];
+        const side = approach.x < col.xCenter ? "left" : "right";
+        if (side === col.labelSide) enteredYs.push(p[p.length - 1].y);
+      }
+    }
+    const midY = col.holeYs[2];
+    if (enteredYs.length === 0) {
+      col.labelY = col.box.y + 26;
+    } else if (enteredYs.every((y) => y <= midY)) {
+      col.labelY = col.box.y + col.box.h - 15;
+    } else if (enteredYs.every((y) => y >= midY)) {
+      col.labelY = col.box.y + 12;
+    } else {
+      col.labelY = col.box.y + col.box.h - 15;
+    }
+  }
+
   // Place number badges in wire-number order (so every badge sits on its wire clear of every other wire)
   const allPaths = pack.wires.map((w) => ({
     wireNum: w.number,
@@ -1992,11 +2421,21 @@ export function layoutSheet(pack: SheetPack): SheetLayout {
     const y = s.pins[0].y;
     const out: Rect[] = [];
     if (s.symbolKind === "led" || s.symbolKind === "capacitor" || s.symbolKind === "buzzer") {
-      out.push({ x: cx - 18, y: y - 24, w: 36, h: 14 });
+      if (s.placement === "top") {
+        out.push({ x: s.box.x - 4, y: y - 22, w: s.box.w + 8, h: 12 });
+        out.push({ x: cx - 18, y: y + 12, w: 36, h: 12 });
+      } else {
+        out.push({ x: cx - 18, y: y - 24, w: 36, h: 14 });
+      }
     }
     return out;
   });
-  const allObstacles: Rect[] = [...baseObstacles, ...columns.map((c) => c.box), ...symbolLabelBoxes];
+  const colLabelBoxes: Rect[] = columns.map((c) => {
+    const lw = 96;
+    const lx = c.labelSide === "left" ? c.box.x - 10 - lw : c.box.x + c.box.w + 10;
+    return { x: lx, y: c.labelY - 9, w: lw, h: 22 };
+  });
+  const allObstacles: Rect[] = [...baseObstacles, ...columns.map((c) => c.box), ...symbolLabelBoxes, ...colLabelBoxes];
   const railBoxes: Rect[] = railStrips.map((s) => s.box);
   const placedBadges: Point[] = [];
 

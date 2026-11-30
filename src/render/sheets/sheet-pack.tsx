@@ -268,7 +268,8 @@ function OverviewSheet({
             </li>
             {usesBreadboard && (
               <li>
-                <strong>Rails and columns</strong> are breadboard pieces; holes in each are joined.
+                <strong>Rails and columns</strong> are breadboard pieces: horizontal rails and
+                vertical columns (holes a to e) are each joined.
               </li>
             )}
             <li>

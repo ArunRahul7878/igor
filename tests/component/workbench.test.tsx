@@ -176,4 +176,70 @@ describe("Workbench, Blink + button, 390 px", () => {
     expect(screen.getByTestId("meter-reading").textContent).toBe("220 Ω");
     expect(screen.getByText(/Meter \(simulated\)/)).toBeTruthy();
   });
+
+  it("places every remaining part and wire in one tap with 'Place everything for me', enables Ready to power, and reverts on one Undo", async () => {
+    await start();
+
+    // Place one part manually first, then let "Place everything for me" place the rest.
+    const r1 = partOf("R1");
+    pick(r1.id);
+    tapHole(r1.legs[0].hole);
+    tapButton("OK");
+    expect(document.querySelectorAll("[data-item]").length).toBe(SPEC.items.length - 1);
+
+    tapButton("Place everything for me");
+
+    // Everything is placed cleanly and Ready to power? passes immediately.
+    expect(document.querySelectorAll("[data-item]").length).toBe(0);
+    expect(screen.getByText("Everything is in, and it matches the plan")).toBeTruthy();
+    tapButton("Ready to power?");
+    expect(screen.getByTestId("power-summary").textContent).toMatch(/Built as planned/);
+    expect((screen.getByRole("button", { name: "Plug in USB" }) as HTMLButtonElement).disabled).toBe(false);
+
+    // Close power sheet and tap Undo once: takes the whole batch back, keeping R1 placed.
+    tapButton("Close");
+    tapButton("Undo");
+    expect(document.querySelectorAll("[data-item]").length).toBe(SPEC.items.length - 1);
+    expect(screen.getByRole("button", { name: "Place everything for me" })).toBeTruthy();
+  });
+
+  it("scrolls the parts tray sideways with visible scrollbar, arrow buttons, and edge fades", async () => {
+    await start();
+
+    const list = screen.getByTestId("bench-tray-list") as HTMLUListElement;
+    // Scrollbar is never hidden via scrollbarWidth: none.
+    expect(list.style.scrollbarWidth).not.toBe("none");
+    expect(list.className).toContain("bench-tray-scroll");
+
+    // Simulate desktop overflow so scroll arrows and edge fades activate.
+    Object.defineProperty(list, "scrollWidth", { value: 960, configurable: true });
+    Object.defineProperty(list, "clientWidth", { value: 300, configurable: true });
+    let pos = 0;
+    Object.defineProperty(list, "scrollLeft", {
+      get: () => pos,
+      set: (v: number) => {
+        pos = Math.max(0, Math.min(660, v));
+      },
+      configurable: true,
+    });
+    list.scrollBy = ((opts: ScrollToOptions) => {
+      pos = Math.max(0, Math.min(660, pos + (opts.left ?? 0)));
+    }) as typeof list.scrollBy;
+
+    fireEvent.scroll(list);
+    expect(screen.getByTestId("tray-fade-right")).toBeTruthy();
+
+    const rightBtn = screen.getByRole("button", { name: "Scroll tray right" }) as HTMLButtonElement;
+    const leftBtn = screen.getByRole("button", { name: "Scroll tray left" }) as HTMLButtonElement;
+    expect(leftBtn.disabled).toBe(true);
+    expect(rightBtn.disabled).toBe(false);
+
+    fireEvent.click(rightBtn);
+    expect(pos).toBeGreaterThan(0);
+    expect(screen.getByTestId("tray-fade-left")).toBeTruthy();
+    expect(leftBtn.disabled).toBe(false);
+
+    fireEvent.click(leftBtn);
+    expect(pos).toBe(0);
+  });
 });

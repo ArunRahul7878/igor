@@ -35,6 +35,7 @@ export interface BenchState extends Snapshot {
 
 export type Action =
   | { readonly type: "place"; readonly id: string; readonly at: Placed }
+  | { readonly type: "place-all" }
   | { readonly type: "remove"; readonly id: string }
   | { readonly type: "undo" }
   | { readonly type: "reset" }
@@ -149,6 +150,40 @@ export function reduce(spec: BenchSpec, state: BenchState, action: Action): Benc
     case "place": {
       if (placementProblem(spec, state, action.id, action.at) !== null) return state;
       return { ...state, past: push(state), placed: { ...state.placed, [action.id]: action.at } };
+    }
+    case "place-all": {
+      if (state.mode === "real") {
+        const allIds = spec.items.map((i) => i.id);
+        if (allIds.every((id) => state.done.includes(id))) return state;
+        return { ...state, past: push(state), done: allIds };
+      }
+      const missing = spec.items.filter((i) => state.placed[i.id] === undefined);
+      if (missing.length === 0) return state;
+      const planned = plannedAll(spec);
+      const nextPlaced: Record<string, Placed> = { ...state.placed };
+      const neededHoles = new Set(missing.flatMap((i) => holesOf(planned[i.id])));
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const [id, at] of Object.entries(nextPlaced)) {
+          if (holesOf(at).some((h) => neededHoles.has(h))) {
+            const target = planned[id];
+            if (target !== undefined) {
+              nextPlaced[id] = target;
+              for (const h of holesOf(target)) {
+                if (!neededHoles.has(h)) {
+                  neededHoles.add(h);
+                  changed = true;
+                }
+              }
+            }
+          }
+        }
+      }
+      for (const item of missing) {
+        nextPlaced[item.id] = planned[item.id];
+      }
+      return { ...state, past: push(state), placed: nextPlaced };
     }
     case "remove": {
       if (state.placed[action.id] === undefined) return state;

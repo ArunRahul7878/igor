@@ -147,3 +147,24 @@
   - `src/render/sheets/svg-page.test.ts` & `tests/component/sheets-page.test.tsx`: `PARTS NEEDED` assertions, toolbar `'Copy for AI'` 2-second `'Copied!'` state + mobile textarea fallback, and `'Download PDF'` button click.
 - **Re-exported SVGs & audits:** Re-exported all 38 standalone SVGs in `docs/briefs/sheets/shots/`; automated overlap/bounds/clipping/badge/parallel-wire audits report 0 issues across all 9 plans.
 - **Gate:** `validate:data` (26 files, 0 errors), `typecheck` (0 errors), `lint` (0 errors, 0 warnings in touched files), `test:fast -- --maxWorkers=4` (181/181 files, 1,654/1,654 tests), and `build` (39/39 static pages) all green.
+
+## Round 2 fixes (6–9) — Done
+
+- **Scope check:** Touched only `src/sheets/`, `src/render/sheets/`, `src/render/workbench/`, `app/bench/`, `app/globals.css`, `tests/component/workbench.test.tsx`, `docs/briefs/sheets/shots/`, and `docs/briefs/sheets/STATUS.md`. Zero edits to `.kiro`, `src/rules`, `src/planner`, `src/lab`, `data`, or `firmware`. **Zero new dependencies.**
+- **Four fixes implemented:**
+  - **(6) Vertical breadboard columns (`src/sheets/layout.ts`, `src/render/sheets/diagram.tsx`, `src/render/sheets/sheet-pack.tsx`, `src/render/sheets/svg-page.tsx`):**
+    - Every five-hole breadboard column piece now renders vertically (`22 × 58 px`, holes `a` to `e` stacked top to bottom with `a`/`e` markers) at right angles to the horizontal power rails.
+    - All wires ending on a column enter their hole horizontally from the left or the right (board wire into middle hole `c`, part wires into `a`, `b`, `d`, `e`), never passing vertically through other holes of the column.
+    - Labeled beside the piece with `column 10 · SCL` and `holes a to e are joined` under it, vertically positioned clear of side-entering wires. Updated `HOW TO READ IT` to describe horizontal rails and vertical columns (`holes a to e`).
+    - All four hard layout rules (plus vertical-column horizontal-entry assertions and 35-run `fast-check` property test) remain green in `src/sheets/layout.test.ts`.
+  - **(7) `ultrasonic-distance` layout (`src/sheets/model.ts`, `src/sheets/layout.ts`, `src/render/sheets/diagram.tsx`):**
+    - Discrete symbol connected components whose signal/power links connect exclusively to top-row board pins or top modules (`ultrasonic-distance` & `ultrasonic-no-divider` echo voltage divider `2.2 kΩ` / `3.3 kΩ` on `D19` / `HC-SR04`, and `220 Ω` + `LED` on `D23`) now sit above the board with flipped top-clear labels so downward wires never cross text.
+    - Eliminates every full-width double loop on `ultrasonic-distance`: `HC-SR04 Echo → 2.2 kΩ` hops directly above the rail, all three `GND` returns drop straight vertically into `− rail`, divider taps enter vertical `column 10 · D19` with single 90° L-turns, and only the short `Board VIN → HC-SR04 Vcc` wire wraps around the right end. Bottom-connected symbols (`ref`, `plant-alarm`, `blink-button`, `servo-pot`) remain below the board.
+  - **(8) Bench: `Place everything for me` (`src/render/workbench/state.ts`, `app/bench/workbench.tsx`):**
+    - Added `{ type: "place-all" }` to the bench reducer, placing every remaining part and wire at its planned holes in one batch (resolving any hole collision with an earlier misplaced item cleanly and remaining idempotent when complete), backed by a single undo snapshot so one `Undo` reverts the entire batch.
+    - Added a clear **`Place everything for me`** button on `/bench/<id>` and `/bench/plan` so users can populate the remaining build in one tap and go straight to **`Ready to power?`**.
+    - Added reducer tests (`src/render/workbench/state.test.ts`) and component tests (`tests/component/workbench.test.tsx`).
+  - **(9) Bench tray sideways scroll (`app/bench/workbench.tsx`, `app/globals.css`):**
+    - Removed `scrollbarWidth: "none"` and added `.bench-tray-scroll` visible thin horizontal scrollbar styling, left/right arrow buttons (`‹` / `›`), desktop mouse-wheel horizontal scrolling, and edge fade gradients at cut edges so every part and wire chip is reachable on desktop and phone.
+- **Re-exported SVGs & audits:** Re-exported all 38 standalone SVGs in `docs/briefs/sheets/shots/`; automated overlap/bounds/clipping audit reports 0 issues across all 9 plans.
+- **Gate:** `validate:data` (26 files, 0 errors), `typecheck` (0 errors), `lint` (0 errors, 0 new warnings), `test:fast -- --maxWorkers=4` (182/182 files, 1,661/1,661 tests), and `build` (39/39 static pages) all green.
