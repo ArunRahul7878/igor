@@ -57,15 +57,15 @@ Conventions that apply to every task:
     - O4 mutates a valid sketch by duplicating a label (case and white space varied) or blanking one. O11 covers `null`, a dropped bound, non-finite, zero, negative, equal and reversed bounds, and asserts neither supply code appears when `0 < min_v < max_v`.
     - Run the gate with `npm run test:property`, commit `feat(ownparts): check part sketches [spec own-parts task 2]`, push.
 
-- [ ] 3. Card mapper
-  - [ ] 3.1 Implement the Card_Mapper
+- [x] 3. Card mapper
+  - [x] 3.1 Implement the Card_Mapper
     - Files: `src/ownparts/sketch/card-mapper.ts`, `src/ownparts/sketch/card-mapper.test.ts`.
     - Export: `mapSketchToCard({ sketch, draftedOn, takenIds }): IGORPartCard` and the constant `ABS_MAX_MARGIN_V = 0.3`. `takenIds` is the set of built-in ids, passed in so the function stays pure; on a clash the id gets `-own`, then `-own-2`, `-own-3`, and so on.
     - Implement every row of the design's mapping table: role table, interface selection (I2C, digital with `active_level` opposite to `idle`, analog), pin ids from `pin-id.ts`, `tolerant_5v` and `output_high_max_v` always `null`, `typ_v` midpoint, `abs_max_v = max_v + ABS_MAX_MARGIN_V` read from nothing else, `runtime.driver: "none"`, `checks.self_test: null`, `identity.markings` with `where: "silkscreen"`, I2C address upper-cased, recognised body-colour word carried into `identity.summary`, the fixed trust block with the two open safety hand checks.
     - Tests: FC-51 gives pins `VCC`, `GND`, `OUT` in order, a digital interface, `active_level: "low"`, `trust.level: "imported"`; one example per interface kind; id collision gives `-own`; a card validates against `part-card.schema.json`; `notes` containing "verified", "tested" and "abs max 30 V" change nothing in `trust`, `abs_max_v` or `self_test`.
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, 5.9, 5.10, 5.11, 5.12, 5.13, 5.14, 5.15, 5.16, 5.17, 5.18, 5.20, 5.21, 5.22, 5.23, 5.24_
 
-  - [ ] 3.2 Write property tests for the mapper
+  - [x] 3.2 Write property tests for the mapper
     - Files: `tests/property/own-parts-o1-valid-card.property.test.ts`, `tests/property/own-parts-o2-no-trust.property.test.ts`, `tests/property/own-parts-o9-deterministic.property.test.ts`, `tests/property/own-parts-o10-abs-max.property.test.ts`.
     - **Property 1: Every checked sketch becomes a valid card**
     - **Property 2: No path raises trust**

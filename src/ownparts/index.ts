@@ -14,3 +14,10 @@ export type { SketchReadResult } from "./sketch/sketch-reader";
 export { assignPinIds, pinIdOf } from "./sketch/pin-id";
 export { checkSketch, HAZARD_PATTERNS } from "./sketch/sketch-checker";
 export type { SketchCheckResult, SketchIssue } from "./sketch/sketch-checker";
+export {
+  ABS_MAX_MARGIN_V,
+  bodyColourOfCard,
+  DEFAULT_OWN_PART_COLOUR,
+  mapSketchToCard,
+} from "./sketch/card-mapper";
+export type { MapCardInput } from "./sketch/card-mapper";
