@@ -1,5 +1,6 @@
 /**
  * Server handler for POST /api/ai (brief: docs/briefs/ai-route/BRIEF.md).
+ * Supports two jobs only: "plan" (one sentence -> IGOR plan) and "part" (1-3 photos -> Part Sketch).
  * Builds prompts strictly on the server (never accepts a client prompt), enforces
  * AI_ENABLED, body size cap, production Origin check, production rate limits,
  * and provider fallback. Logs only job, provider, status and ms.
@@ -11,12 +12,19 @@ import {
   DEFAULT_TIMEOUT_MS,
   MAX_AI_BODY_BYTES,
   MAX_AI_OWN_PARTS,
+  PART_MAX_TOKENS,
   PLAN_MAX_TOKENS,
   readAiConfig,
 } from "../../../src/ai";
-import type { AiAttemptLog, AiEnvInput, FetchLike } from "../../../src/ai";
+import type {
+  AiAttemptLog,
+  AiEnvInput,
+  AiImageInput,
+  AiImageMediaType,
+  FetchLike,
+} from "../../../src/ai";
 import { igorPrompt, MAX_PROJECT_CHARS, sanitizeProjectText } from "../../../src/connect/igor-prompt";
-import { mergeLibrary } from "../../../src/ownparts";
+import { buildPartPrompt, mergeLibrary } from "../../../src/ownparts";
 import type { IGORPartCard } from "../../../src/parts";
 import { fillPromptUrl } from "../../../src/render/igor-prompt";
 import { baseContext } from "../../check/library";
@@ -36,6 +44,14 @@ export interface AiHandlerOptions {
   readonly log?: (attempt: AiAttemptLog) => void;
   readonly timeoutMs?: number;
 }
+
+export const MAX_AI_PART_IMAGES = 3;
+const ALLOWED_IMAGE_TYPES = new Set<AiImageMediaType>([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
 function defaultLog(attempt: AiAttemptLog): void {
   console.info(
@@ -125,6 +141,28 @@ function filterCandidateOwnParts(raw: readonly unknown[]): IGORPartCard[] {
   return candidates;
 }
 
+function parsePartImages(raw: unknown): AiImageInput[] | null {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_AI_PART_IMAGES) {
+    return null;
+  }
+  const out: AiImageInput[] = [];
+  for (const item of raw) {
+    if (item === null || typeof item !== "object" || Array.isArray(item)) return null;
+    const rec = item as { mediaType?: unknown; base64?: unknown };
+    if (
+      typeof rec.mediaType !== "string" ||
+      !ALLOWED_IMAGE_TYPES.has(rec.mediaType as AiImageMediaType)
+    ) {
+      return null;
+    }
+    if (typeof rec.base64 !== "string") return null;
+    const compact = rec.base64.replace(/\s+/g, "");
+    if (compact.length === 0 || !BASE64_PATTERN.test(compact)) return null;
+    out.push({ mediaType: rec.mediaType as AiImageMediaType, base64: compact });
+  }
+  return out;
+}
+
 export function createAiRouteHandler(
   options: AiHandlerOptions = {},
 ): (req: Request) => Promise<Response> {
@@ -176,62 +214,96 @@ export function createAiRouteHandler(
     }
 
     const body = parsed as Record<string, unknown>;
-    if (body.job !== "plan") {
-      return fail("bad_input", 400);
-    }
 
-    if (typeof body.project !== "string" || body.project.length > MAX_PROJECT_CHARS) {
-      return fail("bad_input", 400);
-    }
-    const cleanProject = sanitizeProjectText(body.project);
-    if (cleanProject === "") {
-      return fail("bad_input", 400);
-    }
-
-    let rawOwnParts: unknown[] = [];
-    if (body.ownParts !== undefined) {
-      if (!Array.isArray(body.ownParts) || body.ownParts.length > MAX_AI_OWN_PARTS) {
+    if (body.job === "plan") {
+      if (typeof body.project !== "string" || body.project.length > MAX_PROJECT_CHARS) {
         return fail("bad_input", 400);
       }
-      rawOwnParts = body.ownParts;
+      const cleanProject = sanitizeProjectText(body.project);
+      if (cleanProject === "") {
+        return fail("bad_input", 400);
+      }
+
+      let rawOwnParts: unknown[] = [];
+      if (body.ownParts !== undefined) {
+        if (!Array.isArray(body.ownParts) || body.ownParts.length > MAX_AI_OWN_PARTS) {
+          return fail("bad_input", 400);
+        }
+        rawOwnParts = body.ownParts;
+      }
+
+      const merged = mergeLibrary(
+        baseContext.library,
+        filterCandidateOwnParts(rawOwnParts),
+        baseContext.validator,
+      );
+      const profile = merged.boardProfiles.get(DEFAULT_BOARD_ID)?.board;
+      if (profile === undefined) {
+        return fail("busy", 503);
+      }
+
+      const rawPrompt = igorPrompt(merged, profile, cleanProject);
+      const origin = expectedOrigin(req);
+      const prompt = origin !== null ? fillPromptUrl(rawPrompt, origin) : rawPrompt;
+
+      const result = await callAiWithFallback(
+        {
+          job: "plan",
+          prompt,
+          maxTokens: PLAN_MAX_TOKENS,
+          temperature: AI_TEMPERATURE,
+          timeoutMs,
+        },
+        config,
+        fetchImpl,
+        now,
+      );
+
+      for (const attempt of result.attempts) log(attempt);
+      if (!result.ok) return fail("busy", 503);
+      const okBody: AiRouteResponse = { ok: true, text: result.text };
+      return Response.json(okBody, { status: 200 });
     }
 
-    const merged = mergeLibrary(
-      baseContext.library,
-      filterCandidateOwnParts(rawOwnParts),
-      baseContext.validator,
-    );
-    const profile = merged.boardProfiles.get(DEFAULT_BOARD_ID)?.board;
-    if (profile === undefined) {
-      return fail("busy", 503);
+    if (body.job === "part") {
+      const images = parsePartImages(body.images);
+      if (images === null) {
+        return fail("bad_input", 400);
+      }
+
+      let cleanNote = "";
+      if (body.note !== undefined) {
+        if (typeof body.note !== "string" || body.note.length > MAX_PROJECT_CHARS) {
+          return fail("bad_input", 400);
+        }
+        cleanNote = sanitizeProjectText(body.note);
+      }
+
+      const prompt =
+        cleanNote === ""
+          ? buildPartPrompt()
+          : buildPartPrompt({ description: cleanNote });
+
+      const result = await callAiWithFallback(
+        {
+          job: "part",
+          prompt,
+          images,
+          maxTokens: PART_MAX_TOKENS,
+          temperature: AI_TEMPERATURE,
+          timeoutMs,
+        },
+        config,
+        fetchImpl,
+        now,
+      );
+
+      for (const attempt of result.attempts) log(attempt);
+      if (!result.ok) return fail("busy", 503);
+      const okBody: AiRouteResponse = { ok: true, text: result.text };
+      return Response.json(okBody, { status: 200 });
     }
 
-    const rawPrompt = igorPrompt(merged, profile, cleanProject);
-    const origin = expectedOrigin(req);
-    const prompt = origin !== null ? fillPromptUrl(rawPrompt, origin) : rawPrompt;
-
-    const result = await callAiWithFallback(
-      {
-        job: "plan",
-        prompt,
-        maxTokens: PLAN_MAX_TOKENS,
-        temperature: AI_TEMPERATURE,
-        timeoutMs,
-      },
-      config,
-      fetchImpl,
-      now,
-    );
-
-    for (const attempt of result.attempts) {
-      log(attempt);
-    }
-
-    if (!result.ok) {
-      return fail("busy", 503);
-    }
-
-    const okBody: AiRouteResponse = { ok: true, text: result.text };
-    return Response.json(okBody, { status: 200 });
+    return fail("bad_input", 400);
   };
 }

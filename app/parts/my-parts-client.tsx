@@ -17,7 +17,7 @@ import {
 import { AddPartFlow } from "./add-flow";
 import { PartBlock } from "./part-block";
 
-export default function MyPartsClient() {
+export default function MyPartsClient({ aiEnabled = false }: { aiEnabled?: boolean }) {
   const [storedCards, setStoredCards] = useState<IGORPartCard[]>([]);
   const [decodeNote, setDecodeNote] = useState<string | null>(null);
   const [sessionCards, setSessionCards] = useState<IGORPartCard[]>([]);
@@ -126,6 +126,7 @@ export default function MyPartsClient() {
       </section>
 
       <AddPartFlow
+        aiEnabled={aiEnabled}
         onSaved={(card, storageNote) => {
           if (storageNote !== null) {
             setSessionNote(storageNote);

@@ -341,3 +341,11 @@ Rules decide, the AI only reads. A Part_Sketch is data from an AI and from a pho
 5. WHEN an Own_Card still has no behaviour on `/make` (for example I2C or multi-signal modules), THE `/make` shelf SHALL tag it `"needs a plan from your AI"` and tapping it SHALL show a neutral notice (`"IGOR can wire and check <name>, but does not know what it measures. Ask your AI for a plan that uses it."`) with a link to `/check`, never showing the card's summary or note as the refusal reason.
 6. WHEN a plan on `/bench` reads an Own_Card's boolean `active` or millivolt `level_mv` reading, THE `/bench` powered panel SHALL provide a working control for that sensor.
 7. THE merged `IGOR_Prompt` SHALL list the derived `Readings` or `Actions` on each Own_Card line.
+
+## Amendment 2 (1 Dec 2026): written by Claude as director, not by Kiro
+
+### Narrow exception to Requirement 14.1 and 14.2 for the hosted AI path
+
+When the server enables the optional hosted AI route (`AI_ENABLED=1`), the add-a-part flow (`/parts` and inline from a blocker on `/check`) offers a "Take or choose photos" control (one to three images). The browser shrinks each photo to at most 1,600 px on the long side and about 1 MB as JPEG, then POSTs `{ "job": "part", "images": [...], "note": string }` to `/api/ai`. The server sends the existing part prompt and images to the configured provider; the answer goes through the same `Sketch_Reader`, `Sketch_Checker`, `Part_Block` preview, and `Save` path, and any decline or text from the AI is rendered strictly as text. Photos are never stored on the server or in the browser.
+
+With `AI_ENABLED` unset or set to anything other than `1`, Requirements 14.1 and 14.2 (no network request, no file upload control, no photo image element) remain strictly in force and their tests stay unchanged.

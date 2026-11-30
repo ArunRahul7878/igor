@@ -257,3 +257,76 @@ describe("POST /api/ai handler (phase 2)", () => {
     expect(await res.json()).toEqual({ ok: false, reason: "busy" });
   });
 });
+
+describe("POST /api/ai handler (phase 3: part from photos)", () => {
+  it("accepts 1 to 3 photos, builds the part prompt on the server, forwards images, and logs minimally", async () => {
+    let sentParts: unknown[] = [];
+    const logs: AiAttemptLog[] = [];
+    const handler = createAiRouteHandler({
+      env: () => makeEnv(),
+      fetchImpl: async (_url, init) => {
+        const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+          contents?: Array<{ parts?: unknown[] }>;
+        };
+        sentParts = parsed.contents?.[0]?.parts ?? [];
+        return new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: "{\"igor_part\":\"1.0\"}" }] } }],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      },
+      log: (entry) => logs.push(entry),
+    });
+
+    const res = await handler(
+      postJson({
+        job: "part",
+        prompt: "CLIENT PROMPT MUST BE IGNORED",
+        note: "FC-51 front and back",
+        images: [
+          { mediaType: "image/jpeg", base64: "AAAA" },
+          { mediaType: "image/png", base64: "BBBB" },
+        ],
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, text: "{\"igor_part\":\"1.0\"}" });
+    expect(sentParts).toHaveLength(3);
+    expect(sentParts[0]).toEqual({ inline_data: { mime_type: "image/jpeg", data: "AAAA" } });
+    expect(sentParts[1]).toEqual({ inline_data: { mime_type: "image/png", data: "BBBB" } });
+    const promptPart = sentParts[2] as { text: string };
+    expect(promptPart.text).toContain("# Describe a part for IGOR");
+    expect(promptPart.text).toContain("FC-51 front and back");
+    expect(promptPart.text).not.toContain("CLIENT PROMPT MUST BE IGNORED");
+
+    expect(logs).toHaveLength(1);
+    expect(Object.keys(logs[0]).sort()).toEqual(["job", "ms", "provider", "status"]);
+    expect(logs[0].job).toBe("part");
+  });
+
+  it("rejects invalid photo payloads (0 photos, >3 photos, bad mediaType, bad base64, long note)", async () => {
+    const handler = createAiRouteHandler({
+      env: () => makeEnv(),
+      fetchImpl: geminiOkFetch("ok"),
+    });
+
+    const img = { mediaType: "image/jpeg", base64: "AAAA" };
+    const cases: Request[] = [
+      postJson({ job: "part", images: [] }),
+      postJson({ job: "part", images: [img, img, img, img] }),
+      postJson({ job: "part", images: [{ mediaType: "text/plain", base64: "AAAA" }] }),
+      postJson({ job: "part", images: [{ mediaType: "image/jpeg", base64: "" }] }),
+      postJson({ job: "part", images: [{ mediaType: "image/jpeg", base64: "not valid base64!!!" }] }),
+      postJson({ job: "part", images: [img], note: "x".repeat(501) }),
+      postJson({ job: "part", images: [img], note: 123 }),
+    ];
+
+    for (const req of cases) {
+      const res = await handler(req);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ ok: false, reason: "bad_input" });
+    }
+  });
+});

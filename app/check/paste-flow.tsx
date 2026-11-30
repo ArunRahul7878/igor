@@ -291,7 +291,7 @@ export default function PasteFlow({
     return (
       <main className="mx-auto flex w-full max-w-xl flex-col gap-3 px-4 pt-3 pb-8 lg:max-w-6xl lg:px-8 lg:pt-6">
         <Top right={<button type="button" onClick={() => setSubmitted(null)} className="min-h-10 text-[15px] text-[#9ba39c] underline underline-offset-4">Paste another plan</button>} />
-        <Result key={submitted} text={submitted} />
+        <Result key={submitted} text={submitted} aiEnabled={aiEnabled} />
       </main>
     );
   }
@@ -448,7 +448,7 @@ interface ReplacementInfo {
   cardName: string;
 }
 
-function Result({ text }: { text: string }) {
+function Result({ text, aiEnabled = false }: { text: string; aiEnabled?: boolean }) {
   const libContext = useLibraryContext();
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<string | null>(null);
@@ -617,6 +617,7 @@ function Result({ text }: { text: string }) {
                 ) : (
                   <AddFlowErrorBoundary onReset={() => setAddingRef(null)}>
                     <AddPartFlow
+                      aiEnabled={aiEnabled}
                       unknown={unknownEntryInputFor(out.plan, item.ref)}
                       onCancel={() => setAddingRef(null)}
                       onSaved={(card, storageNote) => {

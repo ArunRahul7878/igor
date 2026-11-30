@@ -107,6 +107,26 @@ npm run build
 
 Also: `npm run test:property` (property suite only), `npm run firmware:test` (firmware core against a fake board, needs g++), `npm run firmware:build` (ESP32 image, needs PlatformIO).
 
+## Hosted AI
+
+IGOR works completely offline in the browser by default: nothing leaves your browser, and you copy a prompt into your own AI chat. Optionally, a deployment can enable a server-side route (`POST /api/ai`) for two jobs only:
+
+1. **Plan from one sentence** on `/check` ("Make my plan"): sends your project sentence (and up to 8 saved own parts, re-checked on the server) with the IGOR prompt built on the server, then runs the answer through IGOR's normal plan reader and electrical rules.
+2. **Part description from photos** on `/parts` and from unknown-part blockers on `/check` ("Take or choose photos"): shrinks 1 to 3 photos in the browser to at most 1,600 px on the long side and about 1 MB as JPEG, sends them with IGOR's part prompt, and feeds the answer through the normal sketch reader, checker, preview, and Save flow.
+
+There is no chat, no streaming, no sign-in, and nothing is stored on the server. The route never accepts a prompt from the client, and the copy-prompt path always stays available as the fallback.
+
+Environment variables (see `.env.example`; keys and model ids are set in the deployment environment and never committed):
+
+- `AI_ENABLED` — set to `1` to turn hosted AI on.
+- `AI_PROVIDER` — `gemini` or `anthropic` (tried first; falls back to the other if configured).
+- `GEMINI_API_KEY`, `AI_GEMINI_MODEL` — Gemini REST API key and model id.
+- `ANTHROPIC_API_KEY`, `AI_ANTHROPIC_MODEL` — Anthropic REST API key and model id.
+- `AI_LIMIT_PER_HOUR` — per-address hourly limit in production (default `10`).
+- `AI_DAILY_CAP` — global daily limit in production (default `300`). Limits and `Origin` checks apply when `VERCEL_ENV=production`; preview and local runs are unlimited.
+
+**How to turn it off:** unset `AI_ENABLED` or set it to anything other than `1`. The `/api/ai` route answers `{ "ok": false, "reason": "off" }`, the hosted AI buttons and photo chooser are hidden, and IGOR runs strictly in the browser.
+
 ## Repo map
 
 | Path | What |
