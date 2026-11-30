@@ -8,6 +8,7 @@ import type { SheetPack, SheetStep, SheetWire } from "../../sheets/model";
 import { CopyAiButton } from "./copy-ai-button";
 import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
 import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
+import { formatSheetHeaderLeft } from "./svg-page";
 import "./sheets.css";
 
 function SheetHeader({
@@ -53,6 +54,7 @@ function SheetHeader({
         }}
       >
         <div
+          data-sheet-header-left
           style={{
             fontSize: 8.6,
             fontWeight: 700,
@@ -61,12 +63,11 @@ function SheetHeader({
             textTransform: "uppercase",
             whiteSpace: "nowrap",
             overflow: "hidden",
-            textOverflow: "ellipsis",
             justifySelf: "start",
             maxWidth: "100%",
           }}
         >
-          {`IGOR · ${packTitle.toUpperCase()} · WIRING SHEETS`}
+          {formatSheetHeaderLeft(packTitle, title, step, totalSteps)}
         </div>
 
         <div

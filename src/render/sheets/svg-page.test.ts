@@ -9,7 +9,8 @@ import { checkPlan } from "../../rules";
 import { layoutSheet } from "../../sheets/layout";
 import { sheetPack } from "../../sheets/model";
 import { variantQuestions, withVariant } from "../variant-choice";
-import { estimateMonoWidth, sheetPageSvgElements } from "./svg-page";
+import { SheetPackView } from "./sheet-pack";
+import { estimateMonoWidth, formatSheetHeaderLeft, sheetPageSvgElements } from "./svg-page";
 
 const REF_PLAN = JSON.parse(
   readFileSync(resolve(__dirname, "../../../docs/briefs/sheets/reference/mpu-oled-led.igor.json"), "utf8"),
@@ -89,5 +90,43 @@ describe("standalone SVG sheet export", () => {
         expect(textOnly, `${ex.id} ellipsis truncation`).not.toContain("…");
       }
     }
+  });
+
+  it("drops '· WIRING SHEETS' before truncating at a word boundary, identically on screen and in SVG/PDF (FIX-ROUND-1 item 3)", () => {
+    const title = "Ultrasonic distance alert (no divider)";
+
+    // On overview, dropping "· WIRING SHEETS" lets the full title fit without ellipsis.
+    const overviewLeft = formatSheetHeaderLeft(title, "Everything on one page");
+    expect(overviewLeft).toBe("IGOR · ULTRASONIC DISTANCE ALERT (NO DIVIDER)");
+    expect(overviewLeft).not.toContain("WIRING SHE");
+
+    // When a very long step title narrows the space further, it cuts cleanly at a word boundary.
+    const tightLeft = formatSheetHeaderLeft(
+      title,
+      "Add the ultrasonic sensor and voltage divider resistors",
+      2,
+      4,
+    );
+    expect(tightLeft).not.toContain("WIRING SHE");
+    expect(tightLeft.endsWith("…")).toBe(true);
+    // Every word before "…" is a complete word from the title (no mid-word slice).
+    const keptWords = tightLeft.replace(/^IGOR · /, "").replace(/…$/, "").split(" ");
+    const sourceWords = title.toUpperCase().split(/\s+/);
+    for (let i = 0; i < keptWords.length; i++) {
+      expect(keptWords[i]).toBe(sourceWords[i]);
+    }
+
+    // Screen HTML (SheetPackView) and standalone SVG/PDF render the exact same header string.
+    const ex = EXAMPLES.find((e) => e.id === "ultrasonic-no-divider")!;
+    const res = sheetPack(ex.id, ex.plan as IGORPlan, context);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const layout = layoutSheet(res.pack);
+    const svgHtml = sheetPageSvgElements(res.pack, layout).map((el) => renderToStaticMarkup(el));
+    const screenHtml = renderToStaticMarkup(SheetPackView({ pack: res.pack, layout }));
+    expect(svgHtml[0]).toContain("IGOR · ULTRASONIC DISTANCE ALERT (NO DIVIDER)");
+    expect(screenHtml).toContain("IGOR · ULTRASONIC DISTANCE ALERT (NO DIVIDER)");
+    expect(svgHtml.join("\n")).not.toContain("WIRING SHE");
+    expect(screenHtml).not.toContain("WIRING SHE");
   });
 });

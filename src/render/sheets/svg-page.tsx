@@ -53,6 +53,68 @@ function clipSans(text: string, maxWidth: number, fontSize: number, bold = false
   return `${text.slice(0, cut).trimEnd()}…`;
 }
 
+const HEADER_LEFT_FONT_SIZE = 8.6;
+const HEADER_LEFT_LETTER_SPACING = 1.3;
+
+function estimateHeaderLeftWidth(text: string): number {
+  return (
+    estimateSansWidth(text, HEADER_LEFT_FONT_SIZE, true) * 1.12 +
+    Math.max(0, text.length - 1) * (HEADER_LEFT_LETTER_SPACING + 0.05)
+  );
+}
+
+/**
+ * Formats the top-left header text for both on-screen sheets and standalone
+ * SVG/PDF pages so both render the exact same string and never clip mid-word:
+ * 1. Keep `IGOR · <TITLE> · WIRING SHEETS` if it fits beside the centre title.
+ * 2. Otherwise drop ` · WIRING SHEETS` first.
+ * 3. If the title alone is still too long, cut at a word boundary and add `…`.
+ */
+export function formatSheetHeaderLeft(
+  packTitle: string,
+  centerTitle: string,
+  step?: number,
+  totalSteps?: number,
+): string {
+  const pillW = step !== undefined && totalSteps !== undefined ? 64 : 0;
+  const titleW = estimateSansWidth(centerTitle, 17, true);
+  const centerTotalW = pillW > 0 ? pillW + 8 + titleW : titleW;
+  const centerLeft = r1(SHEET_WIDTH / 2 - centerTotalW / 2);
+  const maxLeftW = Math.max(140, centerLeft - 56);
+
+  const upper = packTitle.trim().toUpperCase();
+  const full = `IGOR · ${upper} · WIRING SHEETS`;
+  if (estimateHeaderLeftWidth(full) <= maxLeftW) return full;
+
+  const noSuffix = `IGOR · ${upper}`;
+  if (estimateHeaderLeftWidth(noSuffix) <= maxLeftW) return noSuffix;
+
+  const words = upper.split(/\s+/).filter(Boolean);
+  let chosen = "";
+  for (const word of words) {
+    const candidate = chosen === "" ? word : `${chosen} ${word}`;
+    const cleaned = candidate.replace(/[\s([\-–·,:;]+$/, "");
+    if (cleaned === "") continue;
+    if (estimateHeaderLeftWidth(`IGOR · ${cleaned}…`) <= maxLeftW) {
+      chosen = candidate;
+    } else {
+      break;
+    }
+  }
+  if (chosen !== "") {
+    const cleaned = chosen.replace(/[\s([\-–·,:;]+$/, "");
+    return `IGOR · ${cleaned}…`;
+  }
+
+  // Fallback only if the single first word alone exceeds maxLeftW.
+  const prefix = "IGOR · ";
+  let cut = upper.length;
+  while (cut > 1 && estimateHeaderLeftWidth(`${prefix}${upper.slice(0, cut).trimEnd()}…`) > maxLeftW) {
+    cut--;
+  }
+  return `${prefix}${upper.slice(0, cut).trimEnd()}…`;
+}
+
 /** Word-wraps a single string into lines fitting within `maxWidth` px. */
 export function wrapSansLines(text: string, maxWidth: number, fontSize: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
@@ -141,14 +203,12 @@ function SvgHeader({
   step?: number;
   totalSteps?: number;
 }) {
-  const leftRaw = `IGOR · ${packTitle.toUpperCase()} · WIRING SHEETS`;
+  const leftText = formatSheetHeaderLeft(packTitle, title, step, totalSteps);
   const rightText = `IGOR · checked plan · page ${page}/${totalPages}`;
   const pillW = step !== undefined && totalSteps !== undefined ? 60 : 0;
   const titleW = estimateSansWidth(title, 17, true);
   const centerTotalW = pillW > 0 ? pillW + 8 + titleW : titleW;
   const centerLeft = r1(SHEET_WIDTH / 2 - centerTotalW / 2);
-  const maxLeftW = Math.max(140, centerLeft - 48);
-  const leftText = clipSans(leftRaw, maxLeftW, 8.6, true);
   const clippedSub = clipSans(sub, SHEET_WIDTH - 64, 10, false);
 
   return (
