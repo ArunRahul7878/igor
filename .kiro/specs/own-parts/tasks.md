@@ -40,8 +40,8 @@ Conventions that apply to every task:
     - `arbPartSketch` produces only sketches with a sensible supply range, with knobs for I2C, digital and analog-only shapes and for hazard or claim words in `notes`.
     - Run the gate with `npm run test:property`, commit `feat(ownparts): add sketch schema, reader and printer [spec own-parts task 1]`, push.
 
-- [ ] 2. Sketch checker
-  - [ ] 2.1 Implement the Sketch_Checker
+- [x] 2. Sketch checker
+  - [x] 2.1 Implement the Sketch_Checker
     - Files: `src/ownparts/sketch/sketch-checker.ts`, `src/ownparts/sketch/pin-id.ts` (the one pure `pinIdOf`/pin-id assignment rule, shared with the mapper), `src/ownparts/sketch/sketch-checker.test.ts`.
     - Export: `checkSketch(sketch: unknown, validator): SketchCheckResult` returning `{ ok: true; sketch; notes } | { ok: false; issues } | { ok: false; refused: true; headline }`. Never throws. Same input gives the same result, including issue order.
     - Order as in the design: schema, empty and duplicate labels, pin-id clash, power and ground pins, I2C address, supply missing, supply invalid, safety refusals (over 12 V on stated `max_v`; mains, lithium cell and charger words; motor word with `current_ma` above 1000), body-colour note. Put the hazard word list in one exported constant with a comment citing `electrical-safety.md`.
@@ -49,7 +49,7 @@ Conventions that apply to every task:
     - Tests: one failing example per code, with the sentence asserted; the over-12 V refusal has no workaround text; each hazard word; a motor word alone is not refused; a low-current motor is not refused; a bad `body_colour` gives a note and no refusal; FC-51 passes.
     - _Requirements: 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 4.8, 4.9, 4.10, 4.11, 4.12, 4.13, 4.15, 5.19_
 
-  - [ ] 2.2 Write property tests for the checker
+  - [x] 2.2 Write property tests for the checker
     - Files: `tests/property/own-parts-o4-duplicate-empty-labels.property.test.ts`, `tests/property/own-parts-o11-supply-range.property.test.ts`; add `arbDuplicateLabelSketch`, `arbEmptyLabelSketch`, `arbInvalidSupplySketch` to the arbitraries file.
     - **Property 4: Duplicate or empty pin labels are always refused**
     - **Property 11: A missing or invalid supply range is always refused, a valid one never is**

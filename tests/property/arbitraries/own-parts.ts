@@ -301,3 +301,146 @@ export function arbNonSketchJson(): fc.Arbitrary<string> {
       return JSON.stringify({ measurement: { label, value: count } });
     });
 }
+
+/**
+ * Mutates a valid Part_Sketch so two distinct pins share the same label after
+ * trimming whitespace and folding case (Property 4 / O4).
+ */
+export function arbDuplicateLabelSketch(): fc.Arbitrary<{ sketch: PartSketch; duplicatedLabel: string }> {
+  return arbPartSketch().chain((base) =>
+    fc
+      .record({
+        srcIdx: fc.integer({ min: 0, max: base.pins.length - 1 }),
+        dstOffset: fc.integer({ min: 1, max: base.pins.length - 1 }),
+        leading: fc.constantFrom("", " ", "  ", "\t"),
+        trailing: fc.constantFrom("", " ", "  ", "\t"),
+        casing: fc.constantFrom<"lower" | "upper" | "mixed">("lower", "upper", "mixed"),
+      })
+      .map(({ srcIdx, dstOffset, leading, trailing, casing }) => {
+        const dstIdx = (srcIdx + dstOffset) % base.pins.length;
+        const orig = base.pins[srcIdx].label;
+        const cased =
+          casing === "lower"
+            ? orig.toLowerCase()
+            : casing === "upper"
+              ? orig.toUpperCase()
+              : orig
+                  .split("")
+                  .map((ch, idx) => (idx % 2 === 0 ? ch.toLowerCase() : ch.toUpperCase()))
+                  .join("");
+        const mutatedPins = base.pins.map((pin, idx) =>
+          idx === dstIdx ? { ...pin, label: `${leading}${cased}${trailing}` } : { ...pin },
+        ) as PartSketch["pins"];
+        return {
+          sketch: { ...base, pins: mutatedPins },
+          duplicatedLabel: orig.trim(),
+        };
+      }),
+  );
+}
+
+/**
+ * Mutates a valid Part_Sketch so one pin has an empty or whitespace-only label
+ * (Property 4 / O4).
+ */
+export function arbEmptyLabelSketch(): fc.Arbitrary<{ sketch: PartSketch; emptyPosition: number }> {
+  return arbPartSketch().chain((base) =>
+    fc
+      .record({
+        idx: fc.integer({ min: 0, max: base.pins.length - 1 }),
+        blank: fc.constantFrom("", " ", "   ", "\t", " \n "),
+      })
+      .map(({ idx, blank }) => {
+        const mutatedPins = base.pins.map((pin, i) =>
+          i === idx ? { ...pin, label: blank } : { ...pin },
+        ) as PartSketch["pins"];
+        return {
+          sketch: { ...base, pins: mutatedPins },
+          emptyPosition: idx + 1,
+        };
+      }),
+  );
+}
+
+export type InvalidSupplyKind = "missing" | "invalid";
+
+/**
+ * Mutates a valid Part_Sketch to carry a missing or invalid supply range
+ * (Property 11 / O11): omitted key, `null`, dropped bound, null bound,
+ * non-finite (`NaN`/`Infinity`/`-Infinity`), zero, negative, equal, or reversed.
+ */
+export function arbInvalidSupplySketch(): fc.Arbitrary<{
+  sketch: Record<string, unknown>;
+  expectedCode: "OWN_PART_SUPPLY_RANGE_MISSING" | "OWN_PART_SUPPLY_RANGE_INVALID";
+}> {
+  const arbMutation = fc.oneof(
+    fc.constant({ kind: "omit-supply" as const }),
+    fc.constant({ kind: "null-supply" as const }),
+    fc.constant({ kind: "drop-min" as const }),
+    fc.constant({ kind: "drop-max" as const }),
+    fc.constant({ kind: "null-min" as const }),
+    fc.constant({ kind: "null-max" as const }),
+    fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY).map((bad) => ({
+      kind: "non-finite-min" as const,
+      bad,
+    })),
+    fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY).map((bad) => ({
+      kind: "non-finite-max" as const,
+      bad,
+    })),
+    fc.integer({ min: -120, max: 0 }).map((n) => ({
+      kind: "non-positive-min" as const,
+      minV: round1(n / 10),
+    })),
+    fc.integer({ min: 10, max: 100 }).map((n) => ({
+      kind: "equal" as const,
+      v: round1(n / 10),
+    })),
+    fc.integer({ min: 20, max: 110 }).chain((hi) =>
+      fc.integer({ min: 1, max: hi - 1 }).map((lo) => ({
+        kind: "reversed" as const,
+        minV: round1(hi / 10),
+        maxV: round1(lo / 10),
+      })),
+    ),
+  );
+
+  return fc.tuple(arbPartSketch(), arbMutation).map(([base, mut]) => {
+    const copy: Record<string, unknown> = { ...base };
+    switch (mut.kind) {
+      case "omit-supply":
+        delete copy.supply;
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_MISSING" };
+      case "null-supply":
+        copy.supply = null;
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_MISSING" };
+      case "drop-min":
+        copy.supply = { max_v: 5 };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_MISSING" };
+      case "drop-max":
+        copy.supply = { min_v: 3.3 };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_MISSING" };
+      case "null-min":
+        copy.supply = { min_v: null, max_v: 5 };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_MISSING" };
+      case "null-max":
+        copy.supply = { min_v: 3.3, max_v: null };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_MISSING" };
+      case "non-finite-min":
+        copy.supply = { min_v: mut.bad, max_v: 5 };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_INVALID" };
+      case "non-finite-max":
+        copy.supply = { min_v: 3.3, max_v: mut.bad };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_INVALID" };
+      case "non-positive-min":
+        copy.supply = { min_v: mut.minV, max_v: 5 };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_INVALID" };
+      case "equal":
+        copy.supply = { min_v: mut.v, max_v: mut.v };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_INVALID" };
+      case "reversed":
+        copy.supply = { min_v: mut.minV, max_v: mut.maxV };
+        return { sketch: copy, expectedCode: "OWN_PART_SUPPLY_RANGE_INVALID" };
+    }
+  });
+}
