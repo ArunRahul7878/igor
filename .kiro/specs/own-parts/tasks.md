@@ -202,8 +202,8 @@ Conventions that apply to every task:
   - [x] 10.4 Gate and commit
     - Run the gate, commit `docs(ownparts): part prompt doc, regeneration hook and log [spec own-parts task 10]`, push.
 
-- [ ] 11. Final checkpoint
-  - [ ] 11.1 Checkpoint: run the full gate
+- [x] 11. Final checkpoint
+  - [x] 11.1 Checkpoint: run the full gate
     - Run `npm ci`, `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:property`, `npm run build`, `npm run test:e2e`. Confirm O1 to O11 each ran at least 500 cases locally (`fcParams()`), that P11 and P12 still pass, that `git diff` against the start of the spec shows no change under `src/rules` or `src/planner`, that `package.json` gained only the `generate:part-prompt` script, and that the judge-path spec still passes with AI routes blocked. Fix any failure in the module that caused it, and for a property counterexample open a bugfix spec instead of patching around it. Ensure all tests pass, ask the user if questions arise.
     - _Requirements: 8.9, 12.5, 14.1, 14.3_
 
