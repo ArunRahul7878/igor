@@ -64,7 +64,17 @@ describe("mapSketchToCard", () => {
     expect(card.physical).toEqual({
       mount: "breadboard",
       connector: "male-header",
+      pitch_mm: 2.54,
       body_mm: { l: 32, w: 14 },
+      footprint: {
+        origin: "ai-draft",
+        anchor_pin: "VCC",
+        pins: [
+          { pin_id: "VCC", d_column: 0, d_half: "same" },
+          { pin_id: "GND", d_column: 1, d_half: "same" },
+          { pin_id: "OUT", d_column: 2, d_half: "same" },
+        ],
+      },
     });
     expect(card.identity.markings).toEqual([
       { text: "FC-51", where: "silkscreen" },

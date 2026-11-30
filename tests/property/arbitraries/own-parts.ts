@@ -7,6 +7,8 @@ import type { PartSketch, PartSketchPin, PartSketchRole } from "../../../src/own
 export interface ArbPartSketchOptions {
   /** Restrict interface shape. Default: any of "digital" | "i2c" | "analog". */
   shape?: "digital" | "i2c" | "analog";
+  /** Require at least one `digital_out` pin (only used with shape: "digital"). */
+  requireDigitalOut?: boolean;
   /** Restrict output_level values. */
   outputLevels?: ReadonlyArray<"follows_supply" | "3v3" | "5v" | null>;
   /** Inject trust/tolerance/abs-max claim words into name, printed and notes. */
@@ -144,7 +146,10 @@ function assignUniqueLabels(
   });
 }
 
-function arbPinsForShape(shape: "digital" | "i2c" | "analog"): fc.Arbitrary<PartSketch["pins"]> {
+function arbPinsForShape(
+  shape: "digital" | "i2c" | "analog",
+  requireDigitalOut = false,
+): fc.Arbitrary<PartSketch["pins"]> {
   const extraRolePool: readonly PartSketchRole[] =
     shape === "i2c"
       ? ["digital_out", "digital_in", "analog_out", "power", "ground"]
@@ -156,9 +161,11 @@ function arbPinsForShape(shape: "digital" | "i2c" | "analog"): fc.Arbitrary<Part
     shape === "i2c"
       ? fc.constant<PartSketchRole[]>(["power", "ground", "i2c_sda", "i2c_scl"])
       : shape === "digital"
-        ? fc
-            .constantFrom<PartSketchRole>("digital_out", "digital_in")
-            .map((sig): PartSketchRole[] => ["power", "ground", sig])
+        ? requireDigitalOut
+          ? fc.constant<PartSketchRole[]>(["power", "ground", "digital_out"])
+          : fc
+              .constantFrom<PartSketchRole>("digital_out", "digital_in")
+              .map((sig): PartSketchRole[] => ["power", "ground", sig])
         : fc.constant<PartSketchRole[]>(["power", "ground", "analog_out"]);
 
   return requiredRolesArb.chain((baseRoles) => {
@@ -216,7 +223,7 @@ export function arbPartSketch(options: ArbPartSketchOptions = {}): fc.Arbitrary<
         printed: fc.array(fc.constantFrom(...SAFE_PRINTINGS), { minLength: 0, maxLength: 3 }),
         body_colour: arbBodyColour,
         size_mm: arbSizeMm,
-        pins: arbPinsForShape(shape),
+        pins: arbPinsForShape(shape, options.requireDigitalOut === true),
         supply: arbSupply,
         output_level: fc.constantFrom(...outputLevels),
         current_ma: fc.oneof(fc.constant(null), fc.integer({ min: 1, max: 300 })),

@@ -269,10 +269,20 @@ export function mapSketchToCard(input: MapCardInput): IGORPartCard {
     physical: {
       mount: "breadboard",
       connector: "male-header",
+      pitch_mm: 2.54,
       body_mm:
         sketch.size_mm !== undefined && sketch.size_mm !== null
           ? { l: sketch.size_mm.w, w: sketch.size_mm.h }
           : null,
+      footprint: {
+        origin: "ai-draft",
+        anchor_pin: pins[0].id,
+        pins: pins.map((pin, idx) => ({
+          pin_id: pin.id,
+          d_column: idx,
+          d_half: "same" as const,
+        })),
+      },
     },
     checks: {
       meter: [],

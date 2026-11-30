@@ -107,14 +107,14 @@ Conventions that apply to every task:
   - [x] 5.2 Gate and commit
     - Run the gate, commit `feat(ownparts): add the part prompt [spec own-parts task 5]`, push.
 
-- [ ] 6. Rules stay in force for own parts (no change to `src/rules` or `src/planner`)
-  - [ ] 6.1 Add example tests that show no rules change is needed
+- [x] 6. Rules stay in force for own parts (no change to `src/rules` or `src/planner`)
+  - [x] 6.1 Add example tests that show no rules change is needed
     - File: `src/ownparts/rules-integration.test.ts`.
     - Build the Own_Card from FC-51 with `mapSketchToCard`, merge it, and run the existing `checkPlan` and `planBuild` on the plan fixture of task 9.1 (create a minimal inline plan here if task 9 has not run; task 9.1 later replaces it with the shared fixture file). Assert: the label-confirm gate precedes the first wiring step; the unpowered supply-to-ground check is present; no built-in-only branch is hit.
     - Assert `git`-independent facts only: this test must not read the git diff. Separately, record in the test file header that `src/rules` and `src/planner` are unchanged by this spec.
     - _Requirements: 8.9, 10.3, 10.4, 10.7_
 
-  - [ ] 6.2 Write property tests for O7 and O8
+  - [x] 6.2 Write property tests for O7 and O8
     - Files: `tests/property/own-parts-o7-level-5v-on-3v3.property.test.ts`, `tests/property/own-parts-o8-gates-not-fewer.property.test.ts`.
     - **Property 7: A 5 V-capable Own_Card into a 3.3 V board pin is always caught**
     - **Property 8: An Own_Card never has fewer gates than the same card verified** (reuse the oracle in `tests/property/p12-gate-count-monotonic.property.test.ts` with Own_Cards as the input population)
