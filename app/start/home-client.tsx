@@ -8,13 +8,13 @@ import { buildReel } from "../../src/render/home-reel";
 import { HomeReel } from "../../src/render/home-reel-view";
 import type { IGORPlan } from "../../src/parts";
 import { EXAMPLES } from "../check/examples";
-import { context } from "../check/library";
+import { baseContext } from "../check/library";
 
 const REPO_URL = "https://github.com/ArunRahul7878/igor";
 
 const REEL_FRAME = { w: 400, h: 230 };
 const guide = BLINK_BUTTON_GUIDE;
-const profileEntry = context.library.boardProfiles.get(guide.plan.board);
+const profileEntry = baseContext.library.boardProfiles.get(guide.plan.board);
 const aiBlinkPlan = (EXAMPLES.find((e) => e.id === "blink-button")?.plan ?? null) as IGORPlan | null;
 const reel =
   profileEntry === undefined
@@ -22,7 +22,7 @@ const reel =
     : buildReel(
         guide,
         profileEntry.board,
-        { guide, profile: profileEntry.board, library: context.library, ruleGates: checkPlan(guide.plan, context).gates },
+        { guide, profile: profileEntry.board, library: baseContext.library, ruleGates: checkPlan(guide.plan, baseContext).gates },
         aiBlinkPlan,
         REEL_FRAME.w / REEL_FRAME.h,
       );
@@ -50,7 +50,7 @@ export default function HomeClient() {
 
       {reel !== null && profileEntry !== undefined && (
         <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
-        <HomeReel guide={guide} profile={profileEntry.board} library={context.library} reel={reel} frame={REEL_FRAME} dots={false} />
+        <HomeReel guide={guide} profile={profileEntry.board} library={baseContext.library} reel={reel} frame={REEL_FRAME} dots={false} />
         </div>
       )}
 

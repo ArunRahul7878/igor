@@ -9,7 +9,7 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { behaviourOptions } from "../../src/compose";
 import type { Choices } from "../../src/compose";
 import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
-import { context } from "../check/library";
+import { useLibraryContext } from "../check/library";
 import { Adds, BuildBar } from "./result";
 import { Sentences } from "./sentences";
 import { Shelf, Spares, YourParts } from "./shelf";
@@ -31,6 +31,7 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 export default function MakeClient() {
+  const context = useLibraryContext();
   const [choices, setChoices] = useState<Choices>(EMPTY);
   const [openRef, setOpenRef] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ name: string; why: string } | null>(null);
@@ -40,9 +41,9 @@ export default function MakeClient() {
 
   const settled = useDeferredValue(choices);
   const opts = useMemo(() => behaviourOptions(choices.parts, library), [choices.parts, library]);
-  const view = useMemo(() => (settled.parts.length === 0 ? ({ kind: "empty" } as const) : viewFor(settled, context, BOARD_ID)), [settled]);
+  const view = useMemo(() => (settled.parts.length === 0 ? ({ kind: "empty" } as const) : viewFor(settled, context, BOARD_ID)), [settled, context]);
   const offers = useOffers(choices, context, BOARD_ID);
-  const versions = useMemo(() => (openRef === null ? new Map() : versionOffers(choices, openRef, context, BOARD_ID)), [choices, openRef]);
+  const versions = useMemo(() => (openRef === null ? new Map() : versionOffers(choices, openRef, context, BOARD_ID)), [choices, openRef, context]);
   const culprit = culpritOf(view, settled);
 
   // The plan the build pages read.
@@ -85,9 +86,14 @@ export default function MakeClient() {
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pt-4 pb-40 sm:px-6 sm:pb-12">
-      <header className="flex items-baseline gap-3">
-        <Link href="/" className="text-2xl font-bold tracking-tight text-[#ebe7db]">IGOR</Link>
-        <span className="text-sm text-[#9ba39c]">start from the parts you have</span>
+      <header className="flex items-baseline justify-between gap-3">
+        <div className="flex items-baseline gap-3">
+          <Link href="/" className="text-2xl font-bold tracking-tight text-[#ebe7db]">IGOR</Link>
+          <span className="text-sm text-[#9ba39c]">start from the parts you have</span>
+        </div>
+        <Link href="/parts" className="min-h-10 py-2 text-[15px] text-[#9ba39c] underline underline-offset-4 hover:text-[#ebe7db]">
+          My parts
+        </Link>
       </header>
       <h1 className="mt-3 text-[22px] leading-[1.25] font-semibold tracking-tight text-[#ebe7db] sm:text-3xl">
         Tap the parts you have. <span className="text-[#f2b33d]">IGOR plans the wiring.</span>

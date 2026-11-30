@@ -123,33 +123,33 @@ Conventions that apply to every task:
     - O8 compares the plan's gate count with the card as mapped and with its `trust` replaced by a verified block and hand checks done.
     - Run the gate with `npm run test:property`, commit `test(ownparts): own parts keep every rule check [spec own-parts task 6]`, push.
 
-- [ ] 7. App wiring: merged library, add flow, My parts page, check page
-  - [ ] 7.1 Make the library context include My_Parts
+- [x] 7. App wiring: merged library, add flow, My parts page, check page
+  - [x] 7.1 Make the library context include My_Parts
     - Files: `app/check/library.ts` (rename the constant to `baseContext`, add `useLibraryContext()`), and every importer of `context`: `app/check/paste-flow.tsx`, `app/sheets/sheets-page.tsx`, `app/bench/bench-page.tsx`, `app/connect/plan-config.ts`, `app/make/*`. Test file: `app/check/library.test.tsx`.
     - `useLibraryContext()` reads `loadMyParts` with the base validator, memoises `mergeLibrary(baseContext.library, cards)`, and re-reads on a `my-parts-changed` window event. `saveOwnCard` and `removeOwnCard` callers dispatch that event. `app/api/mcp/load-library.ts` keeps the base library and is not changed.
     - Non-hook callers (such as `plan-config.ts`) take the context as an argument from their page instead of importing a constant. List each changed importer in the commit message.
     - Tests: with a mocked store holding the FC-51 card, the hook returns a library that contains it and `findByText("FC-51")` finds it; after a save event the next render sees the new card; with an empty store the library cards equal the base cards.
     - _Requirements: 8.4, 8.5, 14.1_
 
-  - [ ] 7.2 Build the add flow component and the Part_Block
+  - [x] 7.2 Build the add flow component and the Part_Block
     - Files: `app/parts/add-flow.tsx`, `app/parts/part-block.tsx`, `app/parts/add-flow.test.tsx`.
     - Props: `unknown?: UnknownEntryInput`, `onSaved?(card)`. Three steps: copy the Part_Prompt, paste into any AI with photos, paste the answer back. On paste: `readPastedSketch`, `checkSketch`, then on success `mapSketchToCard` (date from the page, passed in) and a Part_Block (name, body colour, pin labels in printed order), "Check every label against your real part.", the Not_Checked_Note "your part, not hand-checked", and a Save button. On failure show the first issue's Plain_Sentence, keep the pasted text, show no Save button. A refusal shows its sentence and no workaround. Wrap the whole computation in try/catch that falls back to a Plain_Sentence. No file input, no image element. Every sketch string renders as text.
     - Tests (Testing Library, no snapshots): FC-51 pasted inside chat text shows the three pins in order, the sentence and the note, and a Save button; a duplicate-label sketch shows the sentence and no Save button; pasted text survives a failed check; no `input[type=file]` and no `img`; a sketch whose name is `<img src=x>` renders as text; the Save button calls `saveOwnCard` once.
     - _Requirements: 1.2, 1.5, 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 14.2, 14.4, 14.5, 14.6_
 
-  - [ ] 7.3 Build the My parts page and the links
+  - [x] 7.3 Build the My parts page and the links
     - Files: `app/parts/page.tsx`, `app/parts/my-parts-client.tsx`, `app/parts/my-parts-client.test.tsx`; one link in `app/check/check-client.tsx` and one in `app/make/make-client.tsx`.
     - The page lists each Own_Card with its Part_Block, the Not_Checked_Note and a Remove button, shows the decode note when entries were skipped, shows the session-only sentence when storage fails, and hosts the add flow without an Unknown_Entry.
     - Tests: list, remove, empty state, skipped-entry note, session-only sentence; the Check and Make pages each contain a link to `/parts`.
     - _Requirements: 1.3, 1.4, 1.5, 7.4, 7.5, 7.6, 7.8_
 
-  - [ ] 7.4 Add "Add this part" to the check page and replace the plan entry
+  - [x] 7.4 Add "Add this part" to the check page and replace the plan entry
     - Files: `app/check/paste-flow.tsx`, `app/check/replace-unknown.ts` (pure helper: `replaceUnknownEntry(plan, ref, ownCardId): IGORPlan`), `app/check/replace-unknown.test.ts`, `app/check/paste-flow.test.tsx`.
     - Show "Add this part" under each `PART_NEEDS_IDENTIFY` problem, using `problem.refs[0]` to find the entry. Open the add flow in place and keep `text` and `picks` state. On `onSaved`, replace only that entry (`part` set to the Own_Card id, `unknown` removed, `ref`, `name`, `value`, `params` kept), re-run the check with the merged context, and describe the replacement in the verdict as a change IGOR made, worded like accepted fixes. Keep the person's original pasted text.
     - Tests: the helper changes exactly one `parts[]` entry and no connection; two Unknown_Entry items each get a button and only the chosen one changes; the button appears only for `PART_NEEDS_IDENTIFY`; a connection to a pin the Own_Card lacks gives the existing unknown-pin problem naming the card's labels and the connection is unchanged; removing the saved card and re-checking the same text brings back `PART_NEEDS_IDENTIFY`; a thrown error in the add flow keeps the plan and the pasted text.
     - _Requirements: 1.1, 1.2, 1.6, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 14.6_
 
-  - [ ] 7.5 Gate and commit
+  - [x] 7.5 Gate and commit
     - Run the gate including `npm run build`, commit `feat(app): add your own part from the check page [spec own-parts task 7]`, push.
 
 - [ ] 8. Sheets wording and the IGOR prompt

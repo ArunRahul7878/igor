@@ -1,28 +1,73 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { Component, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { checkPlan } from "../../src/rules";
-import type { IGORPlan } from "../../src/parts";
+import type { IGORPartCard, IGORPlan } from "../../src/parts";
 import { buildCheckView, buildRevisionView } from "../../src/render";
 import { GUIDE_PLAN_KEY, buildLink, plannerGuideFor } from "../../src/render/build-link";
 import { checkPicture } from "../../src/render/check-picture";
+import type { PictureMark } from "../../src/render/check-picture";
 import { fillPromptUrl } from "../../src/render/igor-prompt";
 import { planVerdict, readPastedPlan } from "../../src/render/plan-verdict";
 import { CopyAiButton } from "../../src/render/sheets/copy-ai-button";
 import { variantQuestions, withVariant } from "../../src/render/variant-choice";
 import type { VariantQuestion } from "../../src/render/variant-choice";
 import { sheetPack } from "../../src/sheets/model";
+import { AddPartFlow } from "../parts/add-flow";
 import { Report } from "./check-client";
 import { EXAMPLES } from "./examples";
 import { FixedPicture } from "./fixed-picture";
-import { context } from "./library";
+import { baseContext, useLibraryContext, withExtraOwnCards } from "./library";
+import { replaceUnknownEntry, unknownEntryInputFor } from "./replace-unknown";
 
-const GUIDE_FOR = plannerGuideFor(context, EXAMPLES);
+const GUIDE_FOR = plannerGuideFor(baseContext, EXAMPLES);
 
 const btnPrimary = "flex min-h-14 w-full items-center justify-center rounded-lg bg-[#f2b33d] px-5 text-lg font-bold text-[#1a1405]";
 const btnSecondary = "flex min-h-12 w-full items-center justify-center rounded-lg border-2 border-[#f2b33d] px-5 text-base font-bold text-[#f2b33d]";
 const btnQuiet = "flex min-h-11 w-full items-center justify-center rounded-lg border border-[#3a443f] px-4 text-[15px] font-semibold text-[#ebe7db] hover:border-[#555e66]";
+
+class AddFlowErrorBoundary extends Component<
+  { children: ReactNode; onReset: () => void },
+  { hasError: boolean }
+> {
+  constructor(props: { children: ReactNode; onReset: () => void }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          className="space-y-2 rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3 text-[15px] text-[#ffd9d2]"
+          role="alert"
+        >
+          <p>
+            IGOR hit an unexpected error while adding that part. Your plan is still safe; close this
+            box and try again.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false });
+              this.props.onReset();
+            }}
+            className="min-h-10 rounded-lg border border-[#ffd9d2]/50 px-3 text-sm font-semibold text-[#ffd9d2]"
+          >
+            Close
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -53,7 +98,12 @@ function Top({ right }: { right?: React.ReactNode }) {
   return (
     <header className="flex items-center justify-between gap-3">
       <Link href="/" className="text-xl font-bold tracking-tight text-[#ebe7db]">IGOR</Link>
-      {right}
+      <div className="flex items-center gap-4">
+        <Link href="/parts" className="min-h-10 py-2 text-[15px] text-[#9ba39c] underline underline-offset-4 hover:text-[#ebe7db]">
+          My parts
+        </Link>
+        {right}
+      </div>
     </header>
   );
 }
@@ -70,8 +120,8 @@ export function looksLikeChatAnswer(text: string): boolean {
 function benchCanSetOut(plan: unknown): boolean {
   try {
     let p = plan as IGORPlan;
-    for (const q of variantQuestions(p, checkPlan(p, context), context.library)) if (q.choices[0] !== undefined) p = withVariant(p, q.ref, q.choices[0].id);
-    return checkPicture(p, planVerdict(p, context), context).build.state === "ready";
+    for (const q of variantQuestions(p, checkPlan(p, baseContext), baseContext.library)) if (q.choices[0] !== undefined) p = withVariant(p, q.ref, q.choices[0].id);
+    return checkPicture(p, planVerdict(p, baseContext), baseContext).build.state === "ready";
   } catch {
     return false;
   }
@@ -92,6 +142,7 @@ function CopyPrompt({ prompt, className }: { prompt: string | null; className: s
 }
 
 export default function PasteFlow({ prompt }: { prompt: string | null }) {
+  const context = useLibraryContext();
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [problem, setProblem] = useState<{ words: string; chat: boolean } | null>(null);
@@ -208,30 +259,61 @@ function VersionRow({ question, chosen, onChoose }: { question: VariantQuestion;
   );
 }
 
+interface ReplacementInfo {
+  cardId: string;
+  cardName: string;
+}
+
 function Result({ text }: { text: string }) {
+  const libContext = useLibraryContext();
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [picked, setPicked] = useState<string | null>(null);
+  const [replacements, setReplacements] = useState<Record<string, ReplacementInfo>>({});
+  const [sessionCards, setSessionCards] = useState<IGORPartCard[]>([]);
+  const [sessionNote, setSessionNote] = useState<string | null>(null);
+  const [addingRef, setAddingRef] = useState<string | null>(null);
+
+  const context = useMemo(
+    () => withExtraOwnCards(libContext, sessionCards),
+    [libContext, sessionCards],
+  );
+
   const out = useMemo(() => {
     const read = readPastedPlan(text, context.validator);
     if (!read.ok) return { kind: "unreadable", read } as const;
     try {
-      const questions = variantQuestions(read.plan, checkPlan(read.plan, context), context.library);
       let plan = read.plan;
+      const appliedReplacements: Array<{ ref: string; info: ReplacementInfo }> = [];
+      for (const [ref, info] of Object.entries(replacements)) {
+        // Apply a replacement only while that Own_Card is still in the merged library (Req 9.7).
+        if (context.library.partCards.has(info.cardId)) {
+          plan = replaceUnknownEntry(plan, ref, info.cardId);
+          appliedReplacements.push({ ref, info });
+        }
+      }
+      const questions = variantQuestions(plan, checkPlan(plan, context), context.library);
       for (const [ref, id] of Object.entries(picks)) plan = withVariant(plan, ref, id);
       const waiting = questions.filter((q) => picks[q.ref] === undefined);
       if (waiting.length > 0) return { kind: "ask", questions, waiting } as const;
       const verdict = planVerdict(plan, context);
-      return { kind: "done", questions, plan, verdict, picture: checkPicture(plan, verdict, context) } as const;
+      return {
+        kind: "done",
+        questions,
+        plan,
+        verdict,
+        picture: checkPicture(plan, verdict, context),
+        appliedReplacements,
+      } as const;
     } catch {
       return { kind: "unreadable", read: { ok: false, headline: "IGOR could not check this plan.", issues: [], more: 0 } } as const;
     }
-  }, [text, picks]);
+  }, [text, picks, replacements, context]);
 
   const aiText = useMemo(() => {
     if (out.kind !== "done") return null;
     const res = sheetPack("plan", out.verdict.plan, context);
     return res.ok ? res.pack.aiText : null;
-  }, [out]);
+  }, [out, context]);
 
   if (out.kind === "unreadable") {
     const r = out.read;
@@ -259,11 +341,34 @@ function Result({ text }: { text: string }) {
     );
   }
 
-  const { verdict, picture } = out;
+  const { verdict, picture, appliedReplacements } = out;
   const plan = verdict.plan; // the plan IGOR would build: the AI's plan after IGOR's fixes
   const tone = picture.tone === "safe" ? "border-[#7fcf6a] bg-[#16221a] text-[#c9e8bf]" : picture.tone === "fixed" ? "border-[#f2b33d] bg-[#221f14] text-[#f6d48a]" : "border-[#e5604d] bg-[#2a1714] text-[#ffd9d2]";
-  const marks = picture.marks;
+
+  const replacementMarks: PictureMark[] = appliedReplacements.map(({ ref, info }) => ({
+    id: `own-part:${ref}`,
+    kind: "changed",
+    refs: [ref],
+    chip: `Changed: ${info.cardName}`,
+    what: `IGOR pointed ${ref} at your saved part ${info.cardName}.`,
+    why: "You added this part from your own photos, so IGOR checked the plan with it.",
+  }));
+  const marks: PictureMark[] = [...replacementMarks, ...picture.marks];
   const selected = marks.find((m) => m.id === picked) ?? marks[0] ?? null;
+
+  // Unknown_Entry blockers that offer "Add this part" (Req 1.1, 9.5).
+  const unknownBlockers: Array<{ ref: string; message: string; label: string }> = [];
+  const seenUnknown = new Set<string>();
+  for (const p of verdict.check.problems) {
+    if (p.code !== "PART_NEEDS_IDENTIFY") continue;
+    const ref = p.refs[0];
+    if (ref === undefined || seenUnknown.has(ref)) continue;
+    seenUnknown.add(ref);
+    const entry = out.plan.parts.find((part) => part.ref === ref);
+    const label = entry?.name ?? ref;
+    unknownBlockers.push({ ref, message: p.message, label });
+  }
+
   const link = picture.build.state === "ready" ? buildLink(plan, GUIDE_FOR) : { ready: false as const };
   const handOver = () => {
     try {
@@ -277,16 +382,24 @@ function Result({ text }: { text: string }) {
   const unchecked = buildCheckView(plan, verdict.check, context.library).unverifiedBanner;
   const note = unchecked === null ? null : <p className="text-[13px] leading-snug text-[#9ba39c]" data-testid="unchecked-note">{unchecked}</p>;
   const revision = verdict.accepted === null ? null : buildRevisionView(verdict.check, verdict.accepted, context.library);
+  const replacementLines = appliedReplacements.map(
+    ({ ref, info }) => `Replaced unknown part ${ref} with your saved part ${info.cardName} (${info.cardId}).`,
+  );
 
   const ready = picture.build.state === "ready";
   return (
     <div className="space-y-3">
       {chooser(out.questions)}
+      {sessionNote !== null && (
+        <p role="alert" className="rounded-lg border border-[#f2b33d] bg-[#221f14] p-3 text-[14px] text-[#f6d48a]">
+          {sessionNote}
+        </p>
+      )}
       <div className={ready ? "grid gap-3 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8 lg:gap-y-4" : "max-w-xl space-y-3"}>
         <div className={`rounded-lg border-2 p-3 ${tone} ${ready ? "lg:col-start-2 lg:row-start-1" : ""}`} role="status">
           <p className="text-[19px] leading-snug font-bold lg:text-[22px]" data-testid="verdict-line">{picture.headline}</p>
-          {picture.open.map((o) => (
-            <p key={o} className="mt-1.5 text-[15px] leading-snug text-[#e9e6dc]">{o}</p>
+          {picture.open.map((o, idx) => (
+            <p key={`${o}-${idx}`} className="mt-1.5 text-[15px] leading-snug text-[#e9e6dc]">{o}</p>
           ))}
           {picture.openMore > 0 && <p className="mt-1.5 text-[15px] text-[#e9e6dc]">and {picture.openMore} more in the full findings.</p>}
           {picture.notes.map((o) => (
@@ -297,6 +410,50 @@ function Result({ text }: { text: string }) {
           ))}
         </div>
 
+        {unknownBlockers.length > 0 && (
+          <div className="space-y-3" data-testid="unknown-part-actions">
+            {unknownBlockers.map((item) => (
+              <div
+                key={item.ref}
+                className="space-y-2 rounded-lg border border-[#f2b33d]/60 bg-[#181d1b] p-3"
+                data-testid={`unknown-part-${item.ref}`}
+              >
+                <p className="text-[15px] leading-snug text-[#ebe7db]">
+                  <span className="font-semibold">{item.ref}</span>
+                  {item.label !== item.ref ? ` (${item.label})` : ""}: {item.message}
+                </p>
+                {addingRef !== item.ref ? (
+                  <button
+                    type="button"
+                    onClick={() => setAddingRef(item.ref)}
+                    className={btnSecondary}
+                  >
+                    Add this part
+                  </button>
+                ) : (
+                  <AddFlowErrorBoundary onReset={() => setAddingRef(null)}>
+                    <AddPartFlow
+                      unknown={unknownEntryInputFor(out.plan, item.ref)}
+                      onCancel={() => setAddingRef(null)}
+                      onSaved={(card, storageNote) => {
+                        if (storageNote !== null) {
+                          setSessionNote(storageNote);
+                          setSessionCards((prev) => [...prev.filter((c) => c.id !== card.id), card]);
+                        }
+                        setReplacements((prev) => ({
+                          ...prev,
+                          [item.ref]: { cardId: card.id, cardName: card.identity.name },
+                        }));
+                        setAddingRef(null);
+                      }}
+                    />
+                  </AddFlowErrorBoundary>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
         {picture.build.state === "ready" && (
           <div className="space-y-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
             <FixedPicture guide={picture.build.guide} plan={plan} library={context.library} marks={marks} selected={selected?.id ?? null} onSelect={setPicked} />
@@ -305,7 +462,7 @@ function Result({ text }: { text: string }) {
         )}
 
         <div className={`space-y-3 ${ready ? "lg:col-start-2 lg:row-start-2" : ""}`}>
-          {picture.build.state === "ready" && marks.length > 0 && selected !== null && (
+          {marks.length > 0 && selected !== null && (
             <div className="space-y-2">
               <ul className="flex flex-wrap gap-2" aria-label="What IGOR added or changed">
                 {marks.map((m) => (
@@ -371,13 +528,16 @@ function Result({ text }: { text: string }) {
             <p className="mb-2 text-sm font-semibold text-[#9ba39c]">The plan as the AI wrote it: {before.title}</p>
             <Report view={before} />
           </div>
-          {revision !== null && (
+          {(revision !== null || replacementLines.length > 0) && (
             <div className="border-t border-[#2a322e] pt-4">
-              <p className="text-base font-semibold text-[#ebe7db]">What IGOR changed (revision {revision.rev})</p>
+              <p className="text-base font-semibold text-[#ebe7db]">
+                What IGOR changed{revision !== null ? ` (revision ${revision.rev})` : ""}
+              </p>
               <ul className="mt-1 mb-3 list-disc space-y-1 pl-5 text-[15px] text-[#d9d5c9]">
-                {revision.changes.map((c, i) => <li key={i}>{c}</li>)}
+                {replacementLines.map((line) => <li key={line}>{line}</li>)}
+                {revision?.changes.map((c, i) => <li key={i}>{c}</li>)}
               </ul>
-              <Report view={revision.after} />
+              {revision !== null && <Report view={revision.after} />}
             </div>
           )}
         </div>
@@ -387,4 +547,3 @@ function Result({ text }: { text: string }) {
     </div>
   );
 }
-

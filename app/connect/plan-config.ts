@@ -9,8 +9,9 @@ import { pinMapOf, runConfigFor } from "../../src/bridge";
 import type { ExpectedBuild, RunConfig } from "../../src/bridge";
 import type { IGORBoardProfile, IGORPlan } from "../../src/parts";
 import { blockerSentences, planBuild } from "../../src/planner";
+import type { RuleContext } from "../../src/rules";
 import { EXAMPLES } from "../check/examples";
-import { context } from "../check/library";
+import { baseContext } from "../check/library";
 
 export interface PinChoice {
   ref: string;
@@ -26,25 +27,28 @@ export type ConnectPlan =
 export const CONNECT_EXAMPLES = EXAMPLES.map((e) => ({ id: e.id, title: e.title }));
 export const DEFAULT_CONNECT_PLAN = "plant-alarm";
 
-export function boardProfileOf(plan: IGORPlan): IGORBoardProfile | null {
-  return context.library.boardProfiles.get(plan.board)?.board ?? null;
+export function boardProfileOf(
+  plan: IGORPlan,
+  ctx: RuleContext = baseContext,
+): IGORBoardProfile | null {
+  return ctx.library.boardProfiles.get(plan.board)?.board ?? null;
 }
 
-export function connectPlanFor(id: string): ConnectPlan {
+export function connectPlanFor(id: string, ctx: RuleContext = baseContext): ConnectPlan {
   const ex = EXAMPLES.find((e) => e.id === id);
   if (ex === undefined) return { ok: false, id, title: id, sentences: [`There is no example plan "${id}".`] };
   const plan = ex.plan as IGORPlan;
-  const profile = boardProfileOf(plan);
+  const profile = boardProfileOf(plan, ctx);
   if (profile === null) return { ok: false, id, title: ex.title, sentences: [`IGOR does not know the board "${plan.board}".`] };
-  const built = planBuild(plan, context);
+  const built = planBuild(plan, ctx);
   if (!built.ok) return { ok: false, id, title: ex.title, sentences: blockerSentences(built) };
-  const run = runConfigFor(plan, built.guide, context.library, profile);
+  const run = runConfigFor(plan, built.guide, ctx.library, profile);
   if (!run.ok) return { ok: false, id, title: ex.title, sentences: run.problems.map((p) => p.sentence) };
-  const map = pinMapOf(built.guide, plan, context.library, profile);
+  const map = pinMapOf(built.guide, plan, ctx.library, profile);
   const labelOf = (gpio: number) => (map.ok ? map.entries.find((e) => e.gpio === gpio)?.label : undefined) ?? `GPIO${gpio}`;
   const kindOf = (ref: string) => {
     const part = plan.parts.find((p) => p.ref === ref);
-    const card = part === undefined ? undefined : context.library.partCards.get(part.part)?.card;
+    const card = part === undefined ? undefined : ctx.library.partCards.get(part.part)?.card;
     return (card?.interface as { load_kind?: string } | undefined)?.load_kind;
   };
   const pick = (driver: string, prefer?: (ref: string) => boolean): PinChoice | null => {

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { CheckView, FindingCard, VariantQuestion } from "../../src/render";
 
 const SEVERITY_STYLE: Record<FindingCard["severity"], string> = {
@@ -93,6 +94,11 @@ export function Report({ view }: { view: CheckView }) {
           ))}
         </ul>
       )}
+      <p className="text-sm text-[#9ba39c]">
+        <Link href="/parts" className="underline underline-offset-4 hover:text-[#ebe7db]">
+          Manage your own parts in My parts
+        </Link>
+      </p>
     </div>
   );
 }

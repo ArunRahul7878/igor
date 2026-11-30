@@ -11,6 +11,7 @@ import type { Reply, CommandName } from "../../src/bridge/protocol";
 import { SIM_BOARD_PROFILE, SimFirmware } from "../../src/bridge/sim-firmware";
 import { emptyWorld } from "../../src/bridge/sim-world";
 import { WebSerialTransport, requestBoardPort, webSerialSupported } from "../../src/bridge/web-serial-transport";
+import { useLibraryContext } from "../check/library";
 import FirstContact from "./first-contact";
 import InstallPanel from "./install-panel";
 import { CONNECT_EXAMPLES, DEFAULT_CONNECT_PLAN, connectPlanFor } from "./plan-config";
@@ -47,9 +48,10 @@ export default function ConnectClient() {
   const apiRef = useRef<CommandApi | null>(null);
   const simRef = useRef<SimFirmware | null>(null);
   const seq = useRef(0);
+  const context = useLibraryContext();
   const [planId, setPlanId] = useState(DEFAULT_CONNECT_PLAN);
   // The pins come from the chosen plan through planBuild and runConfigFor; none is typed here.
-  const chosen = useMemo(() => connectPlanFor(planId), [planId]);
+  const chosen = useMemo(() => connectPlanFor(planId, context), [planId, context]);
   const PINS = chosen.ok && chosen.light !== null && chosen.button !== null ? { led: chosen.light, button: chosen.button } : null;
   const [reported, setReported] = useState<{ boot: string | null; stored: string | null }>({ boot: null, stored: null });
 

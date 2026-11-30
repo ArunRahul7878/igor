@@ -12,7 +12,7 @@ import { layoutSheet } from "../../src/sheets/layout";
 import { sheetPack } from "../../src/sheets/model";
 import { VariantChooser } from "../check/check-client";
 import { EXAMPLES } from "../check/examples";
-import { context } from "../check/library";
+import { useLibraryContext } from "../check/library";
 
 /** Reads the plan handed over from /check or /make, or null; undefined before mount. */
 function useHandedPlan(): IGORPlan | null | undefined {
@@ -34,12 +34,13 @@ function useHandedPlan(): IGORPlan | null | undefined {
 
 /** `/sheets/<id>`: printable A4 landscape wiring sheets for an example plan or `/sheets/plan`. */
 export default function SheetsPage({ id }: { id: string }) {
+  const context = useLibraryContext();
   const handed = useHandedPlan();
   const example = EXAMPLES.find((e) => e.id === id);
   const rawExample = (example?.plan as IGORPlan | undefined) ?? null;
   const fixedExample = useMemo(
     () => (rawExample === null ? null : planVerdict(rawExample, context).plan),
-    [rawExample],
+    [rawExample, context],
   );
   const handedPlan: IGORPlan | null =
     handed !== undefined &&
@@ -54,7 +55,7 @@ export default function SheetsPage({ id }: { id: string }) {
   const [pdfError, setPdfError] = useState<string | null>(null);
   const questions = useMemo(
     () => (basePlan === null ? [] : variantQuestions(basePlan, checkPlan(basePlan, context), context.library)),
-    [basePlan],
+    [basePlan, context],
   );
   const plan: IGORPlan | null = useMemo(
     () =>
@@ -73,7 +74,7 @@ export default function SheetsPage({ id }: { id: string }) {
   const packResult = useMemo(
     () => (ready && plan !== null ? sheetPack(id, plan, context) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [id, planKey, ready],
+    [id, planKey, ready, context],
   );
   const layout = useMemo(
     () => (packResult !== null && packResult.ok ? layoutSheet(packResult.pack) : null),

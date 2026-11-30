@@ -60,7 +60,7 @@ import {
 import type { Control, RuleView } from "../../src/render/workbench";
 import { OutputMarks, useBeat, useTone } from "./outputs";
 import type { Action, BenchReading, BenchSpec, BenchState, CheckRow, Hit, Inspection, Item, Placed, Reaction } from "../../src/render/workbench";
-import { context } from "../check/library";
+import { useLibraryContext } from "../check/library";
 
 
 const WIRE_SWATCH: Record<string, string> = {
@@ -89,6 +89,7 @@ function focusOf(param: string | null): Focus {
 }
 
 export default function Workbench({ spec, screen, storageKey, params, runner = runBench }: { spec: BenchSpec; screen: BuildGuide; storageKey: string; params: URLSearchParams | null; /** The lab's powered run; a test can hand in another. */ runner?: typeof runBench }) {
+  const context = useLibraryContext();
   const profile = spec.profile;
   const [state, setState] = useState<BenchState>(() => initialState(spec, params));
   const [tool, setTool] = useState<Tool>(() => (params?.get("meter") ? "meter" : "build"));
@@ -230,7 +231,7 @@ export default function Workbench({ spec, screen, storageKey, params, runner = r
   const screenGuide: BuildGuide = useMemo(() => {
     const led = spec.plan.parts.find((p) => (context.library.partCards.get(p.part)?.card.interface as { load_kind?: string } | undefined)?.load_kind === "led");
     return buttons.length > 0 ? { ...screen, alive: { buttonRef: buttons[0], ledRef: led?.ref ?? "", whilePressed: "on" } } : screen;
-  }, [screen, buttons, spec]);
+  }, [screen, buttons, spec, context.library.partCards]);
 
   // ---- camera --------------------------------------------------------------
   const aspect = size.w / Math.max(1, size.h);
