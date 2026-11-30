@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { replaceUnknownEntry } from "../../app/check/replace-unknown";
 import { loadRealLibrary } from "../../tests/property/helpers/real-library";
 import type { IGORPlan } from "../parts";
 import { planBuild } from "../planner";
@@ -19,7 +20,9 @@ import { mapSketchToCard } from "./sketch/card-mapper";
 
 const ROOT = resolve(__dirname, "..", "..");
 const FC51_PATH = join(ROOT, "tests", "fixtures", "own-parts", "fc-51.sketch.json");
+const IR_LED_PLAN_PATH = join(ROOT, "tests", "fixtures", "own-parts", "ir-led.plan.json");
 const fc51Sketch = JSON.parse(readFileSync(FC51_PATH, "utf8")) as PartSketch;
+const irLedPlanFixture = JSON.parse(readFileSync(IR_LED_PLAN_PATH, "utf8")) as IGORPlan;
 
 describe("rules and planner integration with Own_Cards (no src/rules or src/planner changes)", () => {
   const { library: baseLibrary, validator } = loadRealLibrary();
@@ -31,27 +34,7 @@ describe("rules and planner integration with Own_Cards (no src/rules or src/plan
   const mergedLibrary = mergeLibrary(baseLibrary, [fc51Card], validator);
   const context = { library: mergedLibrary, validator };
 
-  const fc51Plan: IGORPlan = {
-    igor_plan: "1.0",
-    title: "LED that lights when an IR sensor is blocked",
-    description: "An indicator LED that lights when an FC-51 IR obstacle sensor sees an object.",
-    board: "esp32-devkit-v1-30pin",
-    power: { source: "usb" },
-    wifi: false,
-    parts: [
-      { ref: "U1", part: fc51Card.id, name: "IR obstacle sensor" },
-      { ref: "LED1", part: "led-5mm", variant: "red", name: "Status LED" },
-      { ref: "R1", part: "resistor", value: "220R", name: "LED resistor" },
-    ],
-    connections: [
-      { from: "U1.VCC", to: "board.3V3" },
-      { from: "U1.GND", to: "board.GND" },
-      { from: "U1.OUT", to: "board.D27" },
-      { from: "board.D26", to: "R1.1" },
-      { from: "R1.2", to: "LED1.A" },
-      { from: "LED1.K", to: "board.GND" },
-    ],
-  };
+  const fc51Plan: IGORPlan = replaceUnknownEntry(irLedPlanFixture, "U1", fc51Card.id);
 
   it("checks FC-51 cleanly and runs label-confirm and supply-to-ground gates before wiring and power", () => {
     const check = checkPlan(fc51Plan, context);

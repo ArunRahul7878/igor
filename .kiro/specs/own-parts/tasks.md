@@ -168,19 +168,19 @@ Conventions that apply to every task:
   - [x] 8.3 Gate and commit
     - Run the gate including `npm run build`, commit `feat(sheets): say plainly what is not checked on own parts [spec own-parts task 8]`, push.
 
-- [ ] 9. FC-51 worked example, end to end
-  - [ ] 9.1 Add the plan fixture and the replacement test
+- [x] 9. FC-51 worked example, end to end
+  - [x] 9.1 Add the plan fixture and the replacement test
     - Files: `tests/fixtures/own-parts/ir-led.plan.json` ("LED that lights when an IR sensor is blocked": one Unknown_Entry for the sensor, one LED, one resistor, ESP32 DevKit V1 30-pin), `src/ownparts/fc51-example.test.ts`. Update the inline plan in task 6.1 to load this file.
     - The test: with the Unknown_Entry in place `checkPlan` reports `PART_NEEDS_IDENTIFY`; after `mapSketchToCard` on FC-51, `mergeLibrary` and `replaceUnknownEntry`, the check has no blocker, and the sheet model for the plan contains the sensor, the LED and the resistor.
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 11.7_
 
-  - [ ] 9.2 Add the Playwright test for the add flow
+  - [x] 9.2 Add the Playwright test for the add flow
     - File: `tests/e2e/own-parts.spec.ts` (same style as `tests/e2e/judge-path.spec.ts`).
     - Steps: open `/check`, paste the plan fixture, see the blocker, press "Add this part", paste the FC-51 fixture text surrounded by chat text, see the Part_Block and the sentence, Save, see the plan check clean, open `/sheets/plan`, see the sensor, LED and resistor. Fail the test on any request to an origin other than the app's own, and on any request to `/api/ai/*`.
     - Run the existing judge-path spec as well and confirm it still passes.
     - _Requirements: 13.5, 14.1_
 
-  - [ ] 9.3 Gate and commit
+  - [x] 9.3 Gate and commit
     - Run the gate including `npm run build` and `npm run test:e2e`, commit `test(ownparts): FC-51 from photo to sheet [spec own-parts task 9]`, push.
 
 - [ ] 10. Prompt doc sync, hook and log
@@ -240,3 +240,11 @@ Conventions that apply to every task:
   ]
 }
 ```
+
+## Deviations
+
+- **Task 9.2 (`tests/e2e/own-parts.spec.ts` / `npm run test:e2e`)**: `package.json` has no `@playwright/test` dependency and no `test:e2e` script (`tests/e2e/` contains only `.gitkeep`, and the repository's judge-path test is `tests/component/judge-path.test.tsx`). Because Requirement 14.3 forbids adding any dependency to `package.json`, Task 9.2 was implemented as `tests/component/own-parts-flow.test.tsx` in the exact jsdom Testing Library style of `tests/component/judge-path.test.tsx`. It drives the full flow (`/check` → paste `ir-led.plan.json` → `PART_NEEDS_IDENTIFY` → "Add this part" → paste FC-51 wrapped in chat prose and a code fence → `Part_Block` + check sentence → "Save part" → clean check → `/sheets/plan` showing sensor `U1`, LED `LED1`, and resistor `R1`) while stubbing `fetch` and `XMLHttpRequest.prototype.open` to fail on any network request. `tests/component/judge-path.test.tsx` was run alongside it and passed.
+- **Task 3.1 / 6.1 (`physical.footprint` on `Own_Card`)**: `src/planner/footprint/read.ts` blocks with `FOOTPRINT_UNKNOWN` when a `mount: "breadboard"` part has `physical.footprint` unset. Because `src/planner` must not be modified (Requirement 8.9), `mapSketchToCard` writes a single-row 2.54 mm `physical.footprint` (`origin: "ai-draft"`, `d_column: idx`, `d_half: "same"`) matching the single-row male-header scope so `planBuild`, `/bench/plan`, and `/sheets/plan` work end to end without changing `src/planner`.
+- **Task 7.1 (extra `context` importers)**: In addition to the routes listed in Task 7.1, `app/build/build-page.tsx`, `app/build/guided-build.tsx`, and `app/start/home-client.tsx` also imported `context` from `app/check/library.ts`. All client views were switched to `useLibraryContext()` (or `baseContext` for the static home demo reel), while keeping a backwards-compatible `context` alias in `app/check/library.ts` so `app/api/mcp/load-library.ts` (server route) and existing scripts/tests remain untouched.
+- **Task 8.2 ("Copy the IGOR prompt" call site)**: The app's sole "Copy the IGOR prompt" control lives in `app/check/paste-flow.tsx` (`CopyPrompt`), receiving the static prompt from `app/start/prompt-source.ts`. `CopyPrompt` rebuilds from `igorPrompt(context.library, profile)` whenever `My_Parts` contains an `Own_Card`, leaving `app/start/prompt-source.ts` reading `docs/igor-prompt.md` as required by `src/connect/igor-prompt.test.ts`.
+- **Push target branch**: The work is pushed to `origin own-parts` (never `main`), following the user's branch instruction for this implementation session.
