@@ -514,7 +514,7 @@ function lowercaseLeadPhrase(phrase: string): string {
 }
 
 /** One-click button label to switch back to a buildable version, e.g. "Use the 3-pin buzzer module". */
-export function useVariantButtonLabel(partLabel: string, variantName: string): string {
+export function variantButtonLabel(partLabel: string, variantName: string): string {
   const short = shortVariantTitle(variantName);
   const partClean = partLabel.trim();
   const partLower = partClean.toLowerCase();

@@ -151,7 +151,7 @@ describe("replaceUnknownEntry", () => {
       { from: "U1.-", to: "board.GND" },
       { from: "U1.S", to: "board.D34" },
     ]);
-    expect(res.plan.behavior?.rules?.[0].when).toEqual({
+    expect(res.plan.behavior?.rules?.[0]?.when).toEqual({
       reading: "U1.level_mv",
       op: "lt",
       value: 500,
@@ -248,6 +248,8 @@ describe("replaceUnknownEntry", () => {
         name: "Pulse beeper",
         category: "actuator",
         summary: "Test single-action card",
+        aliases: [],
+        markings: [],
       },
       pins: [
         { id: "VCC", label: "VCC", role: "power", direction: "power", connects_to: "board", required: true },
@@ -289,6 +291,6 @@ describe("replaceUnknownEntry", () => {
     };
     const res = replaceUnknownWithRemap(plan, "U1", singleActionCard.id, { card: singleActionCard });
     expect(res.unmapped).toEqual([]);
-    expect(res.plan.behavior?.rules?.[0].then[0].action).toBe("pulse");
+    expect(res.plan.behavior?.rules?.[0]?.then[0].action).toBe("pulse");
   });
 });

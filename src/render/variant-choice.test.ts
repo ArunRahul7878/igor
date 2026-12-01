@@ -9,7 +9,7 @@ import {
   inferVariantFromPins,
   resolveDefaultVariants,
   shortVariantTitle,
-  useVariantButtonLabel,
+  variantButtonLabel,
   variantQuestions,
   withVariant,
 } from "./variant-choice";
@@ -131,7 +131,7 @@ describe("version inference and role-based wire remapping (FIX-ROUND-2 item 4)",
     expect(resolved.defaults[0].autoPicked?.fromVariantId).toBe("bare-5v");
     expect(shortVariantTitle(resolved.defaults[0].variantName)).toBe("3-pin module");
     expect(
-      useVariantButtonLabel(resolved.defaults[0].partLabel, resolved.defaults[0].variantName),
+      variantButtonLabel(resolved.defaults[0].partLabel, resolved.defaults[0].variantName),
     ).toBe("Use the 3-pin buzzer module");
     expect(planVerdict(resolved.plan, context).open).toBe(0);
   });
@@ -147,7 +147,7 @@ describe("version inference and role-based wire remapping (FIX-ROUND-2 item 4)",
       ...real.library,
       partCards: new Map([
         ...real.library.partCards.entries(),
-        ["status-lamp", { card: customLamp, source: "in-memory" }],
+        ["status-lamp", { fileName: "status-lamp.json", card: customLamp }],
       ]),
     };
     const customCtx: RuleContext = { library: customLib, validator: real.validator };

@@ -12,7 +12,6 @@
 import type {
   Behavior,
   Command,
-  Condition,
   IGORBoardProfile,
   IGORPartCard,
   IGORPlan,
@@ -22,6 +21,8 @@ import type {
 } from "../../src/parts";
 import { resolvePin } from "../../src/parts";
 import type { UnknownEntryInput } from "../../src/ownparts";
+
+type PlanCondition = NonNullable<Behavior["rules"]>[number]["when"];
 
 export interface UnmappedPinChoice {
   id: string;
@@ -196,7 +197,6 @@ function targetSignalKind(pin: Pin): SignalKind {
     case "digital-out":
       return "digital_out";
     case "digital-in":
-    case "analog-in":
     case "pwm-in":
     case "clock-in":
       return "input";
@@ -244,11 +244,11 @@ function aliasMatchesPin(oldPin: string, target: Pin): "specific" | "generic" | 
 }
 
 function remapCondition(
-  cond: Condition,
+  cond: PlanCondition,
   targetRef: string,
   onlyReadingId: string | null,
   validReadings: ReadonlySet<string>,
-): Condition {
+): PlanCondition {
   if ("reading" in cond) {
     const prefix = `${targetRef}.`;
     if (cond.reading.startsWith(prefix)) {

@@ -61,12 +61,20 @@ describe("replaceUnknownWithRemap over single-signal own parts (FIX-ROUND-3 item
           oldReading,
           order,
         ) => {
-          const rawPins: PartSketch["pins"] = [
+          const rawPins: [
+            PartSketch["pins"][number],
+            PartSketch["pins"][number],
+            PartSketch["pins"][number],
+          ] = [
             { label: ownPwr, role: "power" },
             { label: ownGnd, role: "ground" },
             { label: ownSig, role: sigRole },
           ];
-          const orderedPins = order.map((i) => rawPins[i]);
+          const orderedPins: [
+            PartSketch["pins"][number],
+            PartSketch["pins"][number],
+            PartSketch["pins"][number],
+          ] = [rawPins[order[0]], rawPins[order[1]], rawPins[order[2]]];
           const sketch: PartSketch = {
             igor_part: "1.0",
             name: "Custom single signal part",
@@ -145,7 +153,7 @@ describe("replaceUnknownWithRemap over single-signal own parts (FIX-ROUND-3 item
           expect(checked.buildable).toBe(true);
 
           if (ownCard.runtime.readings.length === 1) {
-            const cond = res.plan.behavior?.rules?.[0].when;
+            const cond = res.plan.behavior?.rules?.[0]?.when;
             expect(cond && "reading" in cond ? cond.reading : "").toBe(
               `U1.${ownCard.runtime.readings[0].id}`,
             );

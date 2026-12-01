@@ -19,7 +19,7 @@ import { SheetPackView, CopyAiButton, downloadSheetsPdf, sheetPageCount } from "
 import {
   resolveDefaultVariants,
   shortVariantTitle,
-  useVariantButtonLabel,
+  variantButtonLabel,
   withVariant,
 } from "../../src/render/variant-choice";
 import { SHEET_WIDTH, layoutSheet } from "../../src/sheets/layout";
@@ -224,7 +224,7 @@ export default function SheetsPage({ id }: { id: string }) {
         blockerMessages={activeBlockers.map((b) => b.message)}
         switchbacks={buildableSwitchbacks.map((d) => ({
           ref: d.ref,
-          label: useVariantButtonLabel(d.partLabel, d.variantName),
+          label: variantButtonLabel(d.partLabel, d.variantName),
           onUse: () => {
             setPicks((prev) => ({ ...prev, [d.ref]: d.variantId }));
             setChangingRef(null);
