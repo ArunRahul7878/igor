@@ -411,6 +411,7 @@ function renderModule(mod: LayoutModule) {
             fill="#ffffff"
             textAnchor="middle"
             data-module-title={mod.ref}
+            aria-label={mod.name}
           >
             {labelLayout.title.lines.map((ln, idx) => (
               <tspan key={idx} x={cx} dy={idx === 0 ? 0 : labelLayout.title.lineHeight}>
@@ -442,6 +443,7 @@ function renderModule(mod: LayoutModule) {
                 fontWeight={400}
                 fill="#dbe6ff"
                 textAnchor="middle"
+                aria-label={mod.subtitle}
               >
                 {labelLayout.subtitle.lines.map((ln, idx) => (
                   <tspan key={idx} x={cx} dy={idx === 0 ? 0 : labelLayout.subtitle!.lineHeight}>

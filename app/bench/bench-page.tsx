@@ -47,7 +47,7 @@ export default function BenchPage({ id }: { id: string }) {
   const questions = useMemo(() => (basePlan === null ? [] : variantQuestions(basePlan, checkPlan(basePlan, context), context.library)), [basePlan, context]);
   const plan: IGORPlan | null = useMemo(
     () => (basePlan === null ? null : Object.entries(picks).reduce((p, [ref, v]) => (questions.some((q) => q.ref === ref) ? withVariant(p, ref, v, context.library) : p), basePlan)),
-    [basePlan, picks, questions],
+    [basePlan, picks, questions, context.library],
   );
   const unanswered = questions.filter((q) => picks[q.ref] === undefined);
   const key = plan === null ? "" : circuitKey(plan) + JSON.stringify(picks);

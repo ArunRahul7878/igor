@@ -123,7 +123,7 @@ export default function SheetsPage({ id }: { id: string }) {
       }
     }
     return next;
-  }, [defaultResolution, picks]);
+  }, [defaultResolution, picks, context.library]);
 
   const verdict = useMemo(
     () => (planWithChoices === null ? null : planVerdict(planWithChoices, context)),

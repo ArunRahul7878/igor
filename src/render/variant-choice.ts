@@ -145,7 +145,9 @@ function railEndpointFor(
   rail: string,
 ): string {
   if (board !== undefined) {
-    const match = board.pins.find((p) => p.provides === rail);
+    const wantedRole =
+      rail === "GND" ? "ground" : rail === "5V" ? "supply-5v" : "supply-3v3";
+    const match = board.pins.find((p) => p.roles.includes(wantedRole));
     if (match !== undefined) return `board.${match.label}`;
   }
   if (rail === "GND") return "board.GND";
@@ -170,8 +172,14 @@ function boardPinKind(
   if (board !== undefined) {
     const pin = board.pins.find((p) => norm(p.label) === norm(label));
     if (pin !== undefined) {
-      if (pin.kind === "ground" || pin.provides === "GND") return "ground";
-      if (pin.kind === "power" || pin.provides === "3V3" || pin.provides === "5V") return "power";
+      if (pin.kind === "ground" || pin.roles.includes("ground")) return "ground";
+      if (
+        pin.kind === "power" ||
+        pin.roles.includes("supply-3v3") ||
+        pin.roles.includes("supply-5v")
+      ) {
+        return "power";
+      }
       if (pin.kind === "gpio") return "signal";
     }
   }
