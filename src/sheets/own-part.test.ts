@@ -7,17 +7,31 @@ import { join, resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { loadRealLibrary } from "../../tests/property/helpers/real-library";
-import type { IGORPlan } from "../parts";
+import type { IGORPartCard, IGORPlan } from "../parts";
 import type { PartSketch } from "../ownparts";
 import { mapSketchToCard, mergeLibrary } from "../ownparts";
 import { sheetPageSvgElements } from "../render/sheets/svg-page";
 import { layoutSheet } from "./layout";
 import { sheetPack } from "./model";
+import type { SheetPack } from "./model";
 
 const ROOT = resolve(__dirname, "..", "..");
 const fc51Sketch = JSON.parse(
   readFileSync(join(ROOT, "tests", "fixtures", "own-parts", "fc-51.sketch.json"), "utf8"),
 ) as PartSketch;
+
+/** Every line a sheet pack prints, in every box and in the text for the coding AI. */
+function printedText(pack: SheetPack): string {
+  return [
+    pack.verdictLine,
+    ...pack.notes,
+    ...pack.partsNeeded,
+    ...pack.rules,
+    ...pack.neverRules,
+    ...pack.steps.flatMap((s) => [s.title, s.subLine, ...s.before, ...s.works]),
+    pack.aiText,
+  ].join("\n");
+}
 
 describe("sheets for an Own_Card (Requirement 11)", () => {
   const { library: baseLibrary, validator } = loadRealLibrary();
@@ -98,9 +112,13 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     for (const svg of pagesShowingU1) {
       expect(svg).toContain("your part, not hand-checked");
     }
+    // No printed page of an own-part plan carries the word "self-test" (Amendment 3).
+    for (const svg of svgStrings) {
+      expect(svg.replace(/<[^>]+>/g, " ")).not.toMatch(/self[- ]test/i);
+    }
   });
 
-  it("measures the Own_Card's output before its signal wire goes on, points to the coding-AI text, and claims no self-test pass (11.3 as amended, 11.6)", () => {
+  it("asks for no reading from an Own_Card on the 3.3 V supply, points to the coding-AI text, and claims no self-test pass (11.3 as amended, 11.6)", () => {
     const res = sheetPack("fc51-test", fc51Plan, context);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
@@ -114,22 +132,95 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
       "IR obstacle sensor GND → − rail",
       "Board D27 → IR obstacle sensor OUT",
     ]);
-    const signalWire = stepWires[stepWires.length - 1].number;
-    expect(u1Step!.before[1]).toBe(`Leave wire ${signalWire} out for now: Board D27 → IR obstacle sensor OUT.`);
+    // On 3.3 V the output cannot be above its supply: nothing is held back and nothing is measured.
+    expect(u1Step!.before).toEqual([
+      "USB unplugged while you move wires.",
+      "Read the labels on your IR obstacle sensor: VCC GND OUT.",
+      "Beep: IR obstacle sensor VCC ↔ board 3V3.",
+      "Silent: board 3V3 ↔ − rail.",
+    ]);
     expect(u1Step!.works).toEqual([
       "Plug in USB. The board's power light stays on and nothing gets warm.",
-      "Meter on DC volts: red on IR obstacle sensor OUT, black on board GND. It must read 0 to 3.4 V.",
-      `Unplug USB. If the reading was right, fit wire ${signalWire}: Board D27 → IR obstacle sensor OUT.`,
-      "Do the Silent checks again, then plug in USB.",
       "Load your program: give the plan text on the last page to your coding AI.",
+      // The card says "low" (the sketch gave the idle level), but an own sensor is never hand-checked.
+      "If it works the wrong way round, tell your coding AI the sensor is active-high.",
     ]);
     const worksText = u1Step!.works.join(" ");
     // Amendment 3: a single-signal own part has a driver, so the board can read it. The old line was false.
     expect(worksText).not.toMatch(/cannot test this part by itself/i);
     expect(worksText).toMatch(/coding AI/i);
-    expect(worksText).not.toMatch(/run the self-test|passes the self-test/i);
-    // The sketch states the idle level, so there is nothing to warn about.
-    expect(worksText).not.toMatch(/wrong way round/);
+    expect(worksText).not.toMatch(/self-test|Meter on DC volts|Silent checks again/i);
+  });
+
+  /** An IR-sensor-like own part and the plan that wires it, for the three supply cases of Amendment 3. */
+  const supplyCase = (name: string, sketchChange: Partial<PartSketch>, supplyPin: "3V3" | "VIN", editCard?: (card: IGORPartCard) => IGORPartCard) => {
+    const mapped = mapSketchToCard({
+      sketch: { ...fc51Sketch, name, ...sketchChange } as PartSketch,
+      draftedOn: "2026-12-01",
+      takenIds: new Set(baseLibrary.partCards.keys()),
+    });
+    const card = editCard !== undefined ? editCard(mapped) : mapped;
+    const plan: IGORPlan = {
+      ...fc51Plan,
+      parts: [{ ref: "U1", part: card.id, name }, fc51Plan.parts[1], fc51Plan.parts[2]],
+      connections: [{ from: "U1.VCC", to: `board.${supplyPin}` }, ...fc51Plan.connections.slice(1)],
+    };
+    const res = sheetPack(name, plan, { library: mergeLibrary(baseLibrary, [card], validator), validator });
+    if (!res.ok) throw new Error(`${name}: ${res.message}`);
+    const step = res.pack.steps.find((s) => s.partRefs.includes("U1"))!;
+    return { pack: res.pack, step, wires: res.pack.wires.filter((w) => w.step === step.number) };
+  };
+
+  it("case 1, own part on 3.3 V: the output cannot exceed its supply, so no wire is held back and nothing is measured", () => {
+    const { pack, step, wires } = supplyCase("Low volt sensor", {}, "3V3");
+    expect(wires[wires.length - 1].to).toBe("low volt sensor OUT");
+    expect([...step.before, ...step.works].join(" ")).not.toMatch(/Leave wire|Meter on DC volts|Silent checks again/);
+    expect(step.works).toEqual([
+      "Plug in USB. The board's power light stays on and nothing gets warm.",
+      "Load your program: give the plan text on the last page to your coding AI.",
+      "If it works the wrong way round, tell your coding AI the sensor is active-high.",
+    ]);
+    expect(printedText(pack)).not.toMatch(/self[- ]test/i);
+  });
+
+  it("case 2, own part on 5 V behind the divider IGOR adds: the divider's proof lines are the protection, no reading", () => {
+    // IGOR ignores an own card's claim about its output level: on VIN it always adds the divider.
+    for (const level of ["follows_supply", "3v3"] as const) {
+      const { pack, step } = supplyCase("Five volt sensor", { supply: { min_v: 4.5, max_v: 5.5 }, output_level: level }, "VIN");
+      expect(pack.verdictLine, level).toContain("Add a 2.2 kΩ and 3.3 kΩ divider between the five volt sensor OUT and D27.");
+      expect(step.before, level).toContain("Beep: 3.3 kΩ other leg ↔ board GND.");
+      expect(step.before, level).toContain("Silent: five volt sensor OUT ↔ board D27. (The 2.2 kΩ resistor sits between them.)");
+      expect(step.before[step.before.length - 1], level).toBe("Silent: board VIN ↔ − rail.");
+      expect([...step.before, ...step.works].join(" "), level).not.toMatch(/Leave wire|Meter on DC volts|Silent checks again/);
+      expect(printedText(pack), level).not.toMatch(/self[- ]test/i);
+    }
+  });
+
+  it("case 3, own part on 5 V with its output straight on a board pin: the wire is held back and the reading is printed", () => {
+    // The Card_Mapper cannot produce this today: IGOR's level rule puts a divider on every own output on VIN
+    // (case 2). The case exists for an own card the rule does not see as a level source. Here the mapped card
+    // is edited by hand so that its output pin has a role the level rule does not watch; the engine then lets
+    // the wire through and still asks for the reading, which is the only thing left to protect the pin.
+    const { pack, step, wires } = supplyCase(
+      "Five volt sensor",
+      { supply: { min_v: 4.5, max_v: 5.5 }, output_level: "3v3" },
+      "VIN",
+      (card) => ({ ...card, pins: card.pins.map((p) => (p.id === "OUT" ? { ...p, role: "spi-miso" } : p)) }) as IGORPartCard,
+    );
+    expect(wires.map((w) => `${w.number}. ${w.from} → ${w.to}`)).toEqual([
+      "5. Board VIN → five volt sensor VCC",
+      "6. five volt sensor GND → − rail",
+      "7. Board D27 → five volt sensor OUT",
+    ]);
+    expect(step.before[1]).toBe("Leave wire 7 out for now: Board D27 → five volt sensor OUT.");
+    expect(step.works.slice(0, 5)).toEqual([
+      "Plug in USB. The board's power light stays on and nothing gets warm.",
+      "Meter on DC volts: red on five volt sensor OUT, black on board GND. It must read 0 to 3.4 V.",
+      "Unplug USB. If the reading was right, fit wire 7: Board D27 → five volt sensor OUT.",
+      "Do the Silent checks again, then plug in USB.",
+      "Load your program: give the plan text on the last page to your coding AI.",
+    ]);
+    expect(printedText(pack)).not.toMatch(/self[- ]test/i);
   });
 
   it("says plainly that IGOR has no test for an Own_Card without a driver, and warns when a sensor's level is not known (11.3 as amended)", () => {
@@ -170,8 +261,8 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     const step = res.pack.steps.find((s) => s.partRefs.includes("U1"))!;
     expect(step.works).toContain("IGOR has no ready-made test for this part. Your own program tests it.");
     expect(step.works.join(" ")).not.toMatch(/IGOR's board|self-test/i);
-    // Both outputs are measured before their wires go on, and both wires come after power and ground.
-    expect(step.works.filter((l) => l.startsWith("Meter on DC volts: red on sound sensor "))).toHaveLength(2);
+    // On 3.3 V neither output is measured; both signal wires still come after power and ground.
+    expect([...step.before, ...step.works].join(" ")).not.toMatch(/Meter on DC volts|Leave wire/);
     const stepWires = res.pack.wires.filter((w) => w.step === step.number);
     expect(stepWires.slice(-2).map((w) => w.net).sort()).toEqual(["board:D27", "board:D34"]);
 
@@ -278,7 +369,7 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
       "Plug in USB. The board's power light stays on and nothing gets warm.",
       "Unplug USB before the next step.",
     ]);
-    // Step 3: power and ground, the reading, then the signal wire.
+    // Step 3: power and ground first, the signal wire last.
     const sensorWires = pack.wires.filter((w) => w.step === 3).map((w) => `${w.number}. ${w.from} → ${w.to}`);
     expect(sensorWires).toEqual([
       '9. water level sensor pin "+" → + rail',
@@ -287,20 +378,20 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     ]);
     expect(pack.steps[2].before).toEqual([
       "USB unplugged while you move wires.",
-      "Leave wire 11 out for now: Board D34 → water level sensor S.",
       "Read the labels on your water level sensor: pins marked S, + and −.",
       'Beep: water level sensor pin "−" ↔ board GND.',
       "Silent: board D34 ↔ board 3V3.",
       "Silent: + rail ↔ − rail.",
     ]);
+    // The sensor is on the 3.3 V rail, so nobody is asked to measure anything (Amendment 3).
     expect(pack.steps[2].works).toEqual([
       "Plug in USB. The board's power light stays on and nothing gets warm.",
-      "Meter on DC volts: red on water level sensor S, black on board GND. It must read 0 to 3.4 V.",
-      "Unplug USB. If the reading was right, fit wire 11: Board D34 → water level sensor S.",
-      "Do the Silent checks again, then plug in USB.",
       "Load your program: give the plan text on the last page to your coding AI.",
       "LED on and buzzer off when the water level sensor level is above 1000 mV. Otherwise LED off and buzzer on.",
+      "If it works the wrong way round, tell your coding AI to swap above and below.",
     ]);
+    // No sheet says "self-test", in any box or in the text for the coding AI.
+    expect(printedText(pack)).not.toMatch(/self[- ]test/i);
 
     // The text for the coding AI: without the active level the checker would buzz while there is water.
     const ai = pack.aiText.split("\n");
@@ -314,7 +405,7 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     expect(ai).toContain("  U1.level_mv (mV): Voltage on S, in millivolts.");
   });
 
-  it("names the Own_Card in the coding-AI text as the person's own with pin labels, not hand-checked, and no firmware self-test (11.4)", () => {
+  it("names the Own_Card in the coding-AI text as the person's own with pin labels, not hand-checked, with no ready-made test (11.4 as amended)", () => {
     const res = sheetPack("fc51-test", fc51Plan, context);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
@@ -325,7 +416,9 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     expect(ai).toContain("GND");
     expect(ai).toContain("OUT");
     expect(ai).toMatch(/not hand-checked/i);
-    expect(ai).toMatch(/no firmware self-test/i);
+    // Amendment 3: the phrase "no firmware self-test" is replaced, so no sheet carries the word "self-test".
+    expect(ai).toContain("IGOR has no ready-made test for it");
+    expect(printedText(res.pack)).not.toMatch(/self[- ]test/i);
     expect(ai.split("\n").length).toBeLessThanOrEqual(12);
   });
 
