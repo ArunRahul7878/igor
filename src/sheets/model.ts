@@ -157,7 +157,7 @@ export interface SheetStep {
   /** BEFORE YOU POWER lines (USB unplugged first, required checks first). */
   before: string[];
   beforeChecks: SheetCheckItem[];
-  /** CHECK IT WORKS lines (self-test statement, first if_fail, behaviour summary on last step). */
+  /** CHECK IT WORKS lines: what the hardware shows; on the last step also what the loaded program should do. */
   works: string[];
 }
 
@@ -919,171 +919,262 @@ function buildBeforeLines(
   return items;
 }
 
-/** Turns a self-test prompt question into a short plain statement. */
-function selfTestAsStatement(
-  prompt: string | null,
-  partName: string,
-  passObj: Record<string, unknown> | undefined,
-): string {
-  if (prompt !== null && prompt.trim() !== "") {
-    const q = prompt.trim();
-    const mSee = /^Do you see (.+?)\?$/i.exec(q);
-    if (mSee !== null) return `The ${partName} shows ${mSee[1]}.`;
-    const mHear = /^Did you hear (.+?)\?$/i.exec(q);
-    if (mHear !== null) return `You hear ${mHear[1]}.`;
-    const mBlink = /^Did the LED blink (.+?)\?$/i.exec(q);
-    if (mBlink !== null) return `The LED blinks ${mBlink[1]}.`;
-    const mSwing = /^Did the servo horn swing (.+?), and stop (.+?)\?$/i.exec(q);
-    if (mSwing !== null) return `The servo horn swings ${mSwing[1]}, and stops ${mSwing[2]}.`;
-    const mDid = /^Did (.+?)\?$/i.exec(q);
-    if (mDid !== null) return `${cap(mDid[1])}.`;
-    return q.endsWith(".") ? q : `${q.replace(/\?$/, "")}.`;
-  }
-  const idOneOf = Array.isArray(passObj?.id_one_of) ? passObj.id_one_of : null;
-  if (idOneOf !== null && idOneOf.length > 0) {
-    return `The ${partName} answers with ID ${String(idOneOf[0])}.`;
-  }
-  const foundOneOf = Array.isArray(passObj?.found_one_of) ? passObj.found_one_of : null;
-  if (foundOneOf !== null && foundOneOf.length > 0) {
-    return `The ${partName} answers at ${String(foundOneOf[0])}.`;
-  }
-  return `The ${partName} passes the self-test.`;
+// ---------------------------------------------------------------------------
+// CHECK IT WORKS
+//
+// No page of the app runs a per-part test on the person's board, so these lines
+// never ask for one. Before the last step they say only what the hardware shows
+// with no program loaded. The last step points to the plan text for the coding
+// AI, then says what the plan's behaviour should look like once a program runs.
+// ---------------------------------------------------------------------------
+
+const LOAD_PROGRAM_LINE = "Load your program: give the plan text on the last page to your coding AI.";
+const UNPLUG_LINE = "Unplug USB before the next step.";
+
+/** First power-up line: what the board itself shows, taken from the board profile. */
+function powerUpLine(board: IGORBoardProfile): string {
+  const hasPowerLight = (board.onboard ?? []).some((o) => /\bpower\s+(led|light)\b/i.test(o.what));
+  return hasPowerLight
+    ? "Plug in USB. The board's power light stays on and nothing gets warm."
+    : "Plug in USB. Nothing gets warm.";
 }
 
-/** Splits behavior.summary into at most two concise complete lines without mid-phrase ellipses. */
-function cutSummaryToTwoLines(summary: string | undefined): string[] {
-  if (summary === undefined || summary.trim() === "") return [];
-  const clean = summary.trim().replace(/\s+/g, " ");
-  const trimClause = (s: string, maxLen: number): string => {
-    const withDot = /[.!?]$/.test(s) ? s : `${s}.`;
-    if (withDot.length <= maxLen) return withDot;
-    const head = s.slice(0, maxLen - 1);
-    const comma = head.lastIndexOf(",");
-    if (comma >= 32) {
-      const cut = head.slice(0, comma).trim();
-      return /[.!?]$/.test(cut) ? cut : `${cut}.`;
+/** "the LED", "the soil sensor", but "Sensor A" for a name the plan gave. */
+function theName(name: string): string {
+  return /^[A-Z][a-z]+\s/.test(name) ? name : `the ${name}`;
+}
+
+/** A line only when the part's own card says its power light shows without a program. */
+function visibleWithoutProgram(card: IGORPartCard | null, partName: string): string | null {
+  if (card === null) return null;
+  const texts = [card.identity.summary, ...(card.notes ?? []), card.physical.note ?? ""];
+  for (const text of texts) {
+    for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+      if (!/\b(power|pwr)\s+(led|light|lamp)\b/i.test(sentence)) continue;
+      if (!/\b(lights?|lit|glows?|comes on|turns on|is on)\b/i.test(sentence)) continue;
+      if (/\b(no|not|never|without|removed?)\b/i.test(sentence)) continue;
+      return `${cap(theName(partName))}'s own power light comes on.`;
     }
-    const ws = head.lastIndexOf(" ");
-    const cut = (ws >= 24 ? head.slice(0, ws) : head).replace(/[,;:\s]+$/, "");
-    return `${cut}.`;
+  }
+  return null;
+}
+
+const OP_WORD: Readonly<Record<string, string>> = {
+  lt: "under",
+  le: "at most",
+  gt: "above",
+  ge: "at least",
+  eq: "equal to",
+  ne: "not equal to",
+};
+
+function durationWords(ms: number): string {
+  return ms >= 1000 && ms % 1000 === 0 ? `${ms / 1000} s` : `${ms} ms`;
+}
+
+type CardLookup = (ref: string) => IGORPartCard | null;
+type NameLookup = (ref: string) => string;
+
+/** A plan condition as words a person can check by looking: "the HC-SR04 distance is under 20 cm". */
+function conditionWords(cond: unknown, cardOf: CardLookup, nameOf: NameLookup): string {
+  if (typeof cond !== "object" || cond === null) return "";
+  const c = cond as { reading?: string; op?: string; value?: number; for_ms?: number; all?: unknown[]; any?: unknown[] };
+  if (Array.isArray(c.all)) return c.all.map((x) => conditionWords(x, cardOf, nameOf)).join(" and ");
+  if (Array.isArray(c.any)) return c.any.map((x) => conditionWords(x, cardOf, nameOf)).join(" or ");
+  if (c.reading === undefined || c.op === undefined || c.value === undefined) return "";
+  const dot = c.reading.indexOf(".");
+  const ref = dot >= 0 ? c.reading.slice(0, dot) : c.reading;
+  const readingId = dot >= 0 ? c.reading.slice(dot + 1) : "";
+  const reading = cardOf(ref)?.runtime.readings.find((r) => r.id === readingId);
+  const held = c.for_ms !== undefined ? ` for ${durationWords(c.for_ms)}` : "";
+  if (reading === undefined) return `${c.reading} ${OP_SYMBOL[c.op] ?? c.op} ${c.value}${held}`;
+  if (reading.unit === "bool") {
+    const whenTrue = /^1 while (.+?), 0 otherwise/i.exec(reading.description)?.[1];
+    const asksTrue =
+      (c.op === "eq" && c.value === 1) || (c.op === "ne" && c.value === 0) || (c.op === "gt" && c.value === 0) || (c.op === "ge" && c.value === 1);
+    if (whenTrue !== undefined && asksTrue) return `${whenTrue}${held}`;
+    return `${theName(nameOf(ref))} ${readingId.replace(/_/g, " ")} is ${c.op === "eq" ? "" : `${OP_WORD[c.op] ?? c.op} `}${c.value}${held}`;
+  }
+  const label = readingId.replace(/_(cm|mm|m|pct|mv|v|ma|c|f|g|kg|hpa|pa|dps|us|ms|s|hz|lux|ppm)$/i, "").replace(/_/g, " ");
+  const unit = reading.unit === "" || reading.unit === "counts" ? "" : ` ${reading.unit}`;
+  return `${theName(nameOf(ref))} ${label} is ${OP_WORD[c.op] ?? c.op} ${c.value}${unit}${held}`;
+}
+
+const ACTION_WORD: Readonly<Record<string, string>> = {
+  on: "on",
+  off: "off",
+  beep: "beeps",
+  blink: "blinks",
+  mute: "stays quiet",
+  set_angle: "moves",
+  release: "relaxes",
+  show: "shows text",
+  clear: "goes blank",
+  tare: "is set to zero",
+};
+
+/** The parameters of a plan command in plain words; every parameter is kept. */
+function paramWords(params: unknown): string {
+  if (typeof params !== "object" || params === null) return "";
+  const p = { ...(params as Record<string, unknown>) };
+  const bits: string[] = [];
+  const take = (key: string): unknown => {
+    const v = p[key];
+    delete p[key];
+    return v;
   };
-  const sentences = clean
-    .split(/(?<=[.!?])\s+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0);
-  if (sentences.length >= 2) {
-    return sentences.slice(0, 2).map((s) => trimClause(s, 155));
+  if (typeof p.on_ms === "number") bits.push(`${take("on_ms") as number} ms on`);
+  if (typeof p.off_ms === "number") bits.push(`${take("off_ms") as number} ms off`);
+  if (typeof p.count === "number") {
+    const n = take("count") as number;
+    if (n > 0) bits.push(`${n} times`);
   }
-  if (clean.length <= 85) return [clean];
-  // Split a long single sentence at a clause boundary (preferring ", and <verb>" or "; ").
-  const clauseMatch = /, and (?=(?:turns|lights|logs|updates|beeps|moves|shows|sends|sounds|activates|signals|reads|blinks)\b)/i.exec(clean);
-  if (clauseMatch !== null && clauseMatch.index > 25 && clauseMatch.index < clean.length - 15) {
-    const left = clean.slice(0, clauseMatch.index).trim();
-    const rightRaw = clean.slice(clauseMatch.index + 6).trim();
-    const right = cap(rightRaw);
-    return [trimClause(left, 155), trimClause(right, 155)];
-  }
-  const mid = Math.floor(clean.length / 2);
-  let best = -1;
-  for (const sep of ["; ", ", "]) {
-    let idx = clean.indexOf(sep);
-    while (idx !== -1) {
-      if (idx > 25 && idx < clean.length - 20) {
-        if (best === -1 || Math.abs(idx - mid) < Math.abs(best - mid)) best = idx;
-      }
-      idx = clean.indexOf(sep, idx + 1);
-    }
-    if (best !== -1) {
-      const left = clean.slice(0, best).trim();
-      const rightRaw = clean.slice(best).replace(/^[,;]\s*/i, "").trim();
-      return [trimClause(left, 155), trimClause(cap(rightRaw), 155)];
-    }
-  }
-  return [trimClause(clean, 155)];
+  if (typeof p.for_s === "number") bits.push(`for ${take("for_s") as number} s`);
+  if (typeof p.deg === "number") bits.push(`to ${take("deg") as number} degrees`);
+  for (const [k, v] of Object.entries(p)) bits.push(`${k.replace(/_/g, " ")} ${String(v)}`);
+  return bits.join(", ");
 }
 
-function buildWorksLines(
-  step: StageInfo,
-  isLastStep: boolean,
-  planner: IGORBuildGuide | null,
-  resolved: ResolvedPlan,
-  partsByRef: ReadonlyMap<string, SheetPart>,
-  behaviorSummary: string | undefined,
-): string[] {
-  let statement: string | null = null;
-  let firstFail: { reading: string; likely: string } | null = null;
+function commandWords(
+  cmds: readonly { target: string; action: string; params?: unknown }[] | undefined,
+  nameOf: NameLookup,
+): string {
+  if (cmds === undefined || cmds.length === 0) return "";
+  return listWords(
+    cmds.map((c) => {
+      const word = ACTION_WORD[c.action] ?? c.action.replace(/_/g, " ");
+      const params = paramWords(c.params);
+      const tail = params === "" ? "" : /^(for|to) /.test(params) ? ` ${params}` : ` (${params})`;
+      return `${nameOf(c.target)} ${word}${tail}`;
+    }),
+  );
+}
 
-  if (planner !== null) {
-    const familySet = new Set(step.familyStageIds);
-    const stageGates = planner.stages
-      .filter((s) => familySet.has(s.id))
-      .flatMap((s) => s.steps.filter((st): st is Extract<typeof st, { kind: "gate" }> => st.kind === "gate"))
-      .map((st) => planner.gates.find((g) => g.id === st.gate_id))
-      .filter((g): g is GuideGate => g !== undefined);
-    const selfTestGate = stageGates.find((g) => g.kind === "self-test");
-    if (selfTestGate !== undefined) {
-      const partName = (selfTestGate.ref !== null ? partsByRef.get(selfTestGate.ref)?.name : undefined) ?? step.title;
-      const passObj = selfTestGate.self_test?.pass as Record<string, unknown> | undefined;
-      statement = selfTestAsStatement(selfTestGate.user_action, partName, passObj);
-      if (selfTestGate.if_fail.length > 0) {
-        firstFail = { reading: selfTestGate.if_fail[0].reading, likely: selfTestGate.if_fail[0].likely };
-      }
-    }
-  } else {
-    // Fallback when planner skipped due to FOOTPRINT_UNKNOWN: read directly from the lead part's card.
-    for (const ref of step.partRefs) {
-      const rp = resolved.parts.find((p) => p.ref === ref);
-      const st = rp?.card?.checks.self_test;
-      if (st !== null && st !== undefined) {
-        const partName = partsByRef.get(ref)?.name ?? step.title;
-        statement = selfTestAsStatement(st.prompt ?? null, partName, st.pass as Record<string, unknown>);
-        if (st.if_fail.length > 0) {
-          firstFail = { reading: st.if_fail[0].reading, likely: st.if_fail[0].likely };
-        }
-        break;
-      }
-    }
-  }
-
-  const hasOwnPartWithoutSelfTest =
-    statement === null &&
-    step.partRefs.some((ref) => {
-      const card = resolved.parts.find((p) => p.ref === ref)?.card;
-      return card !== null && card !== undefined && card.trust.origin === "user-import" && card.checks.self_test === null;
-    });
-
-  const summaryLines = isLastStep ? cutSummaryToTwoLines(behaviorSummary) : [];
+/**
+ * What the build should do once the person's program runs, from the plan's behaviour:
+ * one line per rule, one per display, or the plan's own summary when it has neither.
+ */
+function behaviourOutcomeLines(plan: IGORPlan, cardOf: CardLookup, nameOf: NameLookup): string[] {
+  const beh = plan.behavior;
+  if (beh === undefined) return [];
   const lines: string[] = [];
+  const rules = beh.rules ?? [];
+  const shownRules = rules.slice(0, 3);
+  for (const r of shownRules) {
+    const when = conditionWords(r.when, cardOf, nameOf);
+    const then = commandWords(r.then, nameOf);
+    const otherwise = commandWords(r.otherwise, nameOf);
+    if (then === "" || when === "") continue;
+    lines.push(`${cap(then)} when ${when}.${otherwise !== "" ? ` Otherwise ${otherwise}.` : ""}`);
+  }
+  if (rules.length > shownRules.length) {
+    const more = rules.length - shownRules.length;
+    lines.push(`${more} more ${more === 1 ? "rule is" : "rules are"} in the plan text on the last page.`);
+  }
+  for (const d of beh.display ?? []) {
+    const fixed = d.lines.find((l) => !l.includes("{") && l.trim() !== "");
+    const live = d.lines.some((l) => l.includes("{"));
+    const what = [fixed !== undefined ? `"${fixed.trim()}"` : null, live ? "the readings" : null].filter(Boolean).join(" and ");
+    if (what !== "") lines.push(`${cap(theName(nameOf(d.target)))} shows ${what}.`);
+  }
+  if (lines.length === 0 && beh.summary.trim() !== "") {
+    const summary = beh.summary.trim().replace(/\s+/g, " ");
+    lines.push(`Then it should do this: ${/[.!?]$/.test(summary) ? summary : `${summary}.`}`);
+  }
+  return lines;
+}
 
-  if (hasOwnPartWithoutSelfTest) {
-    lines.push("IGOR's board cannot test this part by itself.");
-    lines.push("Use the plan text for a coding AI on the last page to test it.");
-    for (const sl of summaryLines) {
-      if (lines.length < 4) lines.push(sl);
-    }
-  } else if (isLastStep && summaryLines.length > 0) {
-    // Keep last step within 4 lines: combine "Plug in USB..." with self-test statement.
-    if (statement !== null) {
-      const lowered = /^[A-Z][a-z]/.test(statement) ? statement.charAt(0).toLowerCase() + statement.slice(1) : statement;
-      lines.push(`Plug in USB and run the self-test: ${lowered}`);
-    } else {
-      lines.push("Plug in USB and run the self-test.");
-    }
-    if (firstFail !== null) {
-      lines.push(`${stripTrailingStop(firstFail.reading)} = ${firstFail.likely}`);
-    }
-    for (const sl of summaryLines) {
-      if (lines.length < 4) lines.push(sl);
-    }
-  } else {
-    lines.push("Plug in USB and run the self-test.");
-    if (statement !== null) lines.push(statement);
-    if (firstFail !== null) {
-      lines.push(`${stripTrailingStop(firstFail.reading)} = ${firstFail.likely}`);
-    }
+const NUMBER_WORD = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+interface HintContext {
+  /** Number of wires in the part's step. */
+  stepWireCount: number;
+  /** Board pin label on the part's signal wire, if it has one. */
+  signalBoardPin: string | null;
+}
+
+/**
+ * At most one "what went wrong" line that is true for a jumper build and for the
+ * chosen part version. The cards' own first hints were written for parts pushed
+ * into breadboard rows and for the default version, so those are replaced here.
+ */
+function failureHint(part: SheetPart, card: IGORPartCard | null, ctx: HintContext): string | null {
+  if (card === null) return null;
+  if (part.symbolKind === "led") {
+    const n = NUMBER_WORD[ctx.stepWireCount] ?? String(ctx.stepWireCount);
+    return `Stays dark = ${part.name} the wrong way round, or one of this step's ${n} wires is loose.`;
+  }
+  if (part.symbolKind === "button") {
+    return part.variant === "two-leg"
+      ? "Nothing happens when pressed = signal wire on the wrong board pin, or the GND wire is missing."
+      : "Reads pressed all the time = both wires are on the same pair of legs. Move one wire to the leg diagonally opposite.";
+  }
+  if (card.interface.type === "load" && card.interface.load_kind === "buzzer" && part.kind === "module") {
+    const io = part.pins.find((p) => p.role !== "power" && p.role !== "ground")?.label ?? "signal";
+    const pin = ctx.signalBoardPin !== null ? ` not on ${ctx.signalBoardPin}` : " loose";
+    return `No beep = ${io} wire${pin}, or VCC and GND swapped.`;
+  }
+  if (card.identity.category === "display") {
+    return "Nothing on the screen = SDA and SCL swapped, or a loose wire.";
+  }
+  const entries = card.checks.self_test?.if_fail ?? [];
+  const usable = entries.find((e) => !/\brows?\b|breadboard|quarter turn/i.test(`${e.reading} ${e.likely}`));
+  if (usable === undefined) return null;
+  const reading = stripTrailingStop(usable.reading).replace(/^Silent$/i, "No beep");
+  return `${reading} = ${usable.likely}`;
+}
+
+interface WorksContext {
+  isLastStep: boolean;
+  board: IGORBoardProfile;
+  plan: IGORPlan;
+  stepParts: readonly SheetPart[];
+  stepWires: readonly SheetWire[];
+  cardOf: CardLookup;
+  nameOf: NameLookup;
+}
+
+function buildWorksLines(ctx: WorksContext): string[] {
+  const lines: string[] = [powerUpLine(ctx.board)];
+  for (const p of ctx.stepParts) {
+    const seen = visibleWithoutProgram(ctx.cardOf(p.ref), p.name);
+    if (seen !== null) lines.push(seen);
   }
 
-  return lines.slice(0, 4);
+  const ownPartWithoutTest = ctx.stepParts.some((p) => {
+    const card = ctx.cardOf(p.ref);
+    return card !== null && card.trust.origin === "user-import" && card.checks.self_test === null;
+  });
+  if (ownPartWithoutTest) {
+    lines.push("IGOR's board cannot test this part by itself.");
+    if (!ctx.isLastStep) lines.push("Use the plan text for a coding AI on the last page to test it.");
+  }
+
+  if (!ctx.isLastStep) {
+    lines.push(UNPLUG_LINE);
+    return lines;
+  }
+
+  lines.push(LOAD_PROGRAM_LINE);
+  lines.push(...behaviourOutcomeLines(ctx.plan, ctx.cardOf, ctx.nameOf));
+  for (const p of ctx.stepParts) {
+    const signalWire = ctx.stepWires.find(
+      (w) =>
+        (w.fromEnd.kind === "board" && w.toEnd.kind === "part" && w.toEnd.ref === p.ref) ||
+        (w.toEnd.kind === "board" && w.fromEnd.kind === "part" && w.fromEnd.ref === p.ref && w.net !== "GND"),
+    );
+    const boardEnd =
+      signalWire === undefined ? null : signalWire.fromEnd.kind === "board" ? signalWire.fromEnd : signalWire.toEnd;
+    const hint = failureHint(p, ctx.cardOf(p.ref), {
+      stepWireCount: ctx.stepWires.length,
+      signalBoardPin: boardEnd !== null && boardEnd.kind === "board" && signalWire?.net.startsWith("board:") ? boardEnd.label : null,
+    });
+    if (hint !== null) {
+      lines.push(hint);
+      break;
+    }
+  }
+  return lines;
 }
 
 // ---------------------------------------------------------------------------
@@ -2128,6 +2219,8 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   }
 
   // Build steps (BEFORE YOU POWER + CHECK IT WORKS + sub-line)
+  const cardOf: CardLookup = (ref) => resolved.parts.find((p) => p.ref === ref)?.card ?? null;
+  const nameOf: NameLookup = (ref) => partsByRef.get(ref)?.name ?? ref;
   const gateById = planner !== null ? new Map(planner.gates.map((g) => [g.id, g] as const)) : null;
   const steps: SheetStep[] = stageInfos.map((st, idx) => {
     const isLast = idx === stageInfos.length - 1;
@@ -2178,14 +2271,15 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     const beforeChecks = buildBeforeLines(requiredUnpowered, requiredLabels, optionalChecks, stepParts).map(
       (c) => ({ ...c, text: roundHumanNumbers(c.text) }),
     );
-    const works = buildWorksLines(
-      st,
-      isLast,
-      planner,
-      resolved,
-      partsByRef,
-      fixedPlan.behavior?.summary,
-    ).map((line) => roundHumanNumbers(line));
+    const works = buildWorksLines({
+      isLastStep: isLast,
+      board,
+      plan: fixedPlan,
+      stepParts,
+      stepWires,
+      cardOf,
+      nameOf,
+    }).map((line) => roundHumanNumbers(line));
 
     // Step sub-line: mention rails/columns introduced in this step + wire range.
     const wireRange =

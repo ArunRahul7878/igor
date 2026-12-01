@@ -141,8 +141,9 @@ describe("sheetPack model", () => {
         for (const step of pack.steps) {
           expect(step.before[0]).toBe("USB unplugged while you move wires.");
           expect(step.before.length).toBeLessThanOrEqual(4);
-          expect(step.works.length).toBeGreaterThanOrEqual(1);
-          expect(step.works.length).toBeLessThanOrEqual(4);
+          // One instruction per line: the old four-line cap forced two instructions into one bullet.
+          expect(step.works.length).toBeGreaterThanOrEqual(2);
+          expect(step.works.length).toBeLessThanOrEqual(8);
         }
 
         const fixed = planVerdict(plan, context).plan;
@@ -206,6 +207,57 @@ describe("sheetPack model", () => {
       });
     });
   }
+
+  it("never asks for a self-test: CHECK IT WORKS says what the hardware shows, then what the loaded program does", () => {
+    for (const { id, plan } of ALL_CASES) {
+      const res = sheetPack(id, plan, context);
+      expect(res.ok, id).toBe(true);
+      if (!res.ok) continue;
+      const { pack } = res;
+      const printed = [
+        pack.verdictLine,
+        ...pack.notes,
+        ...pack.partsNeeded,
+        ...pack.rules,
+        ...pack.neverRules,
+        ...pack.steps.flatMap((s) => [s.title, s.subLine, ...s.before, ...s.works]),
+        pack.aiText,
+      ].join("\n");
+      expect(printed, `${id} mentions a self-test`).not.toMatch(/self[- ]test/i);
+      expect(printed, `${id} points to Connect a board`).not.toMatch(/connect a board/i);
+
+      const summarySentences = (pack.plan.behavior?.summary ?? "")
+        .split(/(?<=[.!?])\s+/)
+        .map((x) => x.trim())
+        .filter((x) => x !== "");
+      pack.steps.forEach((step, idx) => {
+        const last = idx === pack.steps.length - 1;
+        expect(step.works[0], `${id} step ${step.number}`).toBe(
+          "Plug in USB. The board's power light stays on and nothing gets warm.",
+        );
+        const loadAt = step.works.indexOf("Load your program: give the plan text on the last page to your coding AI.");
+        if (last) {
+          expect(loadAt, `${id} last step tells the person to load a program`).toBeGreaterThan(0);
+        } else {
+          expect(loadAt, `${id} step ${step.number} needs no program`).toBe(-1);
+          expect(step.works[step.works.length - 1]).toBe("Unplug USB before the next step.");
+        }
+        // The plan's behaviour is never printed as a bare instruction to the person (audit U5).
+        for (const line of step.works) {
+          expect(summarySentences, `${id} step ${step.number}: "${line}"`).not.toContain(line);
+        }
+      });
+    }
+
+    const blink = sheetPack("blink-button", ALL_CASES.find((c) => c.id === "blink-button")!.plan, context);
+    expect(blink.ok).toBe(true);
+    if (!blink.ok) return;
+    const lastWorks = blink.pack.steps[blink.pack.steps.length - 1].works;
+    expect(lastWorks).toContain("LED on when the button is held down. Otherwise LED off.");
+    // A hint written for breadboard rows or for another part version is not printed (audit U6).
+    expect(lastWorks.join(" ")).not.toMatch(/quarter turn|GND row|share a row|transistor/i);
+    expect(lastWorks[lastWorks.length - 1]).toMatch(/^Reads pressed all the time = both wires are on the same pair of legs/);
+  });
 
   it("matches the reference plan structure (16 wires, 13 F–M, 3 F–F, 3 steps, 2 columns, 2 rails)", () => {
     const res = sheetPack("ref-mpu-oled-led", REF_PLAN, context);

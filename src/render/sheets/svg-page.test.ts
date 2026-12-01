@@ -87,6 +87,7 @@ describe("standalone SVG sheet export", () => {
         const textOnly = svg.replace(/<[^>]+>/g, " ");
         expect(textOnly, `${ex.id} jargon`).not.toMatch(/\b(fault|net|gate)s?\b/i);
         expect(textOnly, `${ex.id} cannot simulate`).not.toMatch(/cannot simulate/i);
+        expect(textOnly, `${ex.id} self-test`).not.toMatch(/self[- ]test/i);
         expect(textOnly, `${ex.id} ellipsis truncation`).not.toContain("…");
       }
     }
