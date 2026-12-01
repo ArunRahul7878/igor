@@ -21,6 +21,7 @@ import parts_resistor from "../../../data/parts/resistor.json";
 import parts_sg90 from "../../../data/parts/sg90.json";
 import parts_soil_moisture_capacitive from "../../../data/parts/soil-moisture-capacitive.json";
 import parts_ssd1306_oled_i2c from "../../../data/parts/ssd1306-oled-i2c.json";
+import parts_water_level_sensor from "../../../data/parts/water-level-sensor.json";
 
 import boards_esp32_devkit_v1_30pin from "../../../data/boards/esp32-devkit-v1-30pin.json";
 
@@ -51,6 +52,7 @@ export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "sg90.json", json: parts_sg90 },
   { fileName: "soil-moisture-capacitive.json", json: parts_soil_moisture_capacitive },
   { fileName: "ssd1306-oled-i2c.json", json: parts_ssd1306_oled_i2c },
+  { fileName: "water-level-sensor.json", json: parts_water_level_sensor },
 ];
 
 export const BOARDS_DOCS: readonly NamedDocument[] = [

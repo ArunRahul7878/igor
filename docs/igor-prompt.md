@@ -53,6 +53,7 @@ resistor — Resistor, through-hole, 1/4 W. Pins: 1 2. Must have "value", for ex
 sg90 — SG90 micro servo (9 g). Pins: GND VCC SIG. Power: VIN. Actions: set_angle {"deg"} release.
 soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC AOUT. Power: 3V3. Readings: moisture_mv moisture_pct.
 ssd1306-oled-i2c — SSD1306 OLED display, 0.96 inch, 128x64, I2C. Pins: GND VCC SCL SDA. Power: 3V3. Actions: show clear. Use it in "display".
+water-level-sensor — Water level sensor. Pins: S VCC GND. Power: 3V3. Readings: level_mv level_pct.
 END PARTS
 
 If my project needs a part that is not in this list, still include it: use "part": "unknown" and add "unknown": {"description": "...", "markings": ["text printed on it"], "pins": ["its pin labels"]}. Do not leave it out and do not swap in a different part. IGOR will identify or import it.

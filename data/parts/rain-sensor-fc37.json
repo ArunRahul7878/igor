@@ -42,7 +42,8 @@
       },
       {
         "name": "Water level sensor",
-        "how_to_tell": "One red board with strips and three pins S + -, and no separate small board."
+        "how_to_tell": "One red board with strips and three pins S + -, and no separate small board.",
+        "part": "water-level-sensor"
       }
     ],
     "image": null

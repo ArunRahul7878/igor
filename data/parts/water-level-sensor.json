@@ -1,0 +1,341 @@
+{
+  "schema_version": "1.0",
+  "id": "water-level-sensor",
+  "kind": "module",
+  "identity": {
+    "name": "Water level sensor",
+    "short_name": "water sensor",
+    "category": "sensor",
+    "summary": "Analog sensor with bare copper strips. Its output voltage rises as more of the strips are under water. Three pins printed S, + and -.",
+    "aliases": [
+      "water level sensor",
+      "water sensor",
+      "water level sensor module",
+      "water depth sensor",
+      "water level depth detection sensor",
+      "water detection sensor",
+      "liquid level sensor"
+    ],
+    "markings": [
+      {
+        "text": "S + -",
+        "where": "silkscreen",
+        "note": "Beside the three pins."
+      },
+      {
+        "text": "Water Sensor",
+        "where": "silkscreen",
+        "note": "On some boards."
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Rain sensor pad with a separate small board (FC-37 with YL-38)",
+        "how_to_tell": "A larger pad with no parts on it, joined by two wires to a small board with a blue knob.",
+        "part": "rain-sensor-fc37"
+      },
+      {
+        "name": "Capacitive soil moisture sensor",
+        "how_to_tell": "A long black blade with no bare metal showing.",
+        "part": "soil-moisture-capacitive"
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "red-3pin",
+      "name": "Red board, three pins S + -",
+      "how_to_tell": "Red board about 60 x 20 mm with ten bare strips at one end, a small transistor and a power light at the other.",
+      "default": true,
+      "pin_order": [
+        "S",
+        "VCC",
+        "GND"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "S",
+      "label": "S",
+      "label_variants": [
+        "SIG",
+        "OUT",
+        "A",
+        "AO",
+        "signal"
+      ],
+      "role": "analog-out",
+      "direction": "out",
+      "notes": "About 0 V when dry. Rises as more of the strips are under water."
+    },
+    {
+      "id": "VCC",
+      "label": "+",
+      "label_variants": [
+        "VCC",
+        "V",
+        "5V",
+        "3V3"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "GND",
+      "label": "-",
+      "label_variants": [
+        "GND",
+        "G"
+      ],
+      "role": "ground",
+      "direction": "power"
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.3,
+      "typ_v": 3.3,
+      "max_v": 5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Two guides give 3.3 to 5 V and one seller gives 3 to 5 V; one maker lists 5 V only. IGOR uses 3V3 so the output cannot go above 3.3 V.",
+      "regulates_own_supply": "no"
+    },
+    "logic": {
+      "family": "none",
+      "tolerant_5v": null
+    },
+    "current_ma": {
+      "idle": null,
+      "typ": 20,
+      "max": 20,
+      "note": "Two sellers list under 20 mA. No source gives a typical figure, so 20 mA is used for both."
+    }
+  },
+  "interface": {
+    "type": "analog",
+    "out_min_v": 0,
+    "out_max_v": 3.3,
+    "out_max_v_at_5v": null,
+    "ratiometric": false,
+    "note": "No source gives the highest output voltage, so IGOR takes it as the supply voltage. One guide read about half of 5 V with the strips fully under water. The output changes with the supply voltage and with how clean the water is."
+  },
+  "runtime": {
+    "driver": "adc",
+    "readings": [
+      {
+        "id": "level_mv",
+        "unit": "mV",
+        "description": "Raw output voltage. Higher is more water.",
+        "calibration": "none"
+      },
+      {
+        "id": "level_pct",
+        "unit": "%",
+        "description": "0 = dry, 100 = strips fully under water, after a two-point calibration.",
+        "calibration": "two-point"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "flying-leads",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 60,
+      "w": 20
+    },
+    "note": "Use three female-to-male jumper wires. Only the striped end goes in water. Keep the end with the pins, the transistor and the light dry.",
+    "footprint": null
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 3.3 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "adc-range",
+      "command": "adc_read",
+      "params": {
+        "samples": 32
+      },
+      "pass": {
+        "phases": [
+          "dry",
+          "wet"
+        ],
+        "user_confirms": true
+      },
+      "needs_user": true,
+      "prompt": "First hold the sensor dry, in the air. When asked, dip the striped end in a glass of water. Did the reading go up?",
+      "if_fail": [
+        {
+          "reading": "Reads 0 mV in water",
+          "likely": "The S wire is on the wrong pin, or the sensor has no power.",
+          "fix": "Unplug USB and check the three wires against the step. The power light on the sensor should be lit."
+        },
+        {
+          "reading": "Reads high when dry",
+          "likely": "Water or dirt is bridging the strips, or S and + are swapped.",
+          "fix": "Unplug USB. Dry the strips and read the three labels again."
+        },
+        {
+          "reading": "Above 3.3 V on the meter",
+          "likely": "The sensor is on VIN.",
+          "fix": "Unplug USB now. Move the + wire to 3V3."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.S}};\nint {{ref}}_dry_mv = 0;     // from calibration\nint {{ref}}_wet_mv = 1500;  // from calibration",
+      "setup": "analogSetPinAttenuation({{ref}}_pin, ADC_11db);",
+      "loop": "int mv = analogReadMilliVolts({{ref}}_pin);\nint pct = constrain(map(mv, {{ref}}_dry_mv, {{ref}}_wet_mv, 0, 100), 0, 100);\nSerial.println(pct);\ndelay(1000);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "Last Minute Engineers: How water level sensor works",
+        "url": "https://lastminuteengineers.com/water-level-sensor-arduino-tutorial/",
+        "kind": "tutorial",
+        "accessed": "2026-12-01",
+        "note": "Pins S, + and -. 3.3 to 5 V. Output about 0 V dry, rising with water; readings of about 420 and 520 out of 1023 on a 5 V board. S8050 transistor, 100 ohm resistor, ten strips, power light. Advises powering it only while reading."
+      },
+      {
+        "title": "SunFounder: water level sensor module",
+        "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/25-component_water_level.html",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "Supply 3.3 V or 5 V, board 22 x 60 mm, the higher the water the greater the output voltage."
+      },
+      {
+        "title": "Robu.in: water level depth detection sensor",
+        "url": "https://st.robu.in/product/water-level-sensor-depth-detection-water-sensor-arduino",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "DC 3 to 5 V, less than 20 mA, sensing area 40 x 16 mm, 60 x 20 mm."
+      },
+      {
+        "title": "Keyestudio KS0048 water sensor",
+        "url": "https://docs.keyestudio.com/projects/KS0048/en/latest/docs/KS0048.html",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "DC 5 V, under 20 mA, sensing area 40 x 16 mm."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Printed labels of the three pins.",
+        "how": "Read the board beside the pins.",
+        "expect": "S, + and -.",
+        "affects": [
+          "pins",
+          "variants"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "output-dry-wet",
+        "what": "Output on 3V3 when dry and with the strips fully under water.",
+        "how": "Sensor on 3V3. Meter red on S, black on -. Read it dry, then with the strips in a glass of tap water.",
+        "expect": "About 0 V dry. Record the wet value; it must be under 3.3 V.",
+        "affects": [
+          "interface",
+          "checks.self_test.pass",
+          "code"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "output-at-5v",
+        "what": "Highest output if powered from VIN.",
+        "how": "Sensor alone on VIN, S not connected to the board. Measure S with the strips fully under water.",
+        "expect": "Record it. Above 3.3 V means it must never be on VIN with S on a board pin.",
+        "affects": [
+          "interface.out_max_v_at_5v"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current",
+        "what": "Supply current dry and in water.",
+        "how": "Meter in series with + on the mA range.",
+        "expect": "Under 20 mA. Record both.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "works-at-3v2",
+        "what": "It still works when the 3V3 pin sags to 3.2 V.",
+        "how": "Run the self-test with the other parts of your build powered.",
+        "expect": "The reading still rises in water.",
+        "affects": [
+          "electrical.supply.min_v"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the sensor's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Sensor on its own, nothing wired. Meter on resistance, then on diode. For each pair + and -, + and S, S and -: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twelve readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  },
+  "notes": [
+    "The bare strips corrode in water while the sensor is powered. Guides switch its power on only for each reading. IGOR keeps it powered, so take it out of the water when you are not using the build.",
+    "Water and electronics: keep the board, the breadboard and the USB cable away from the glass.",
+    "The board ADC is accurate only from 150 to 2450 mV. The percent calibration absorbs that."
+  ]
+}
