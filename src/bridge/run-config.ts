@@ -31,7 +31,7 @@ import { runtimePinKeys } from "./value-keys";
 export type RunConfigResult = { ok: true; config: RunConfig; expected: ExpectedBuild } | { ok: false; problems: BridgeProblem[] };
 
 /** Pin keys the board drives, per driver. The others it only reads. */
-const OUTPUT_KEYS: Record<DriverName, readonly string[]> = {
+export const OUTPUT_KEYS: Record<DriverName, readonly string[]> = {
   adc: [],
   "digital-in": [],
   "digital-out": ["signal"],
