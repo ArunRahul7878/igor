@@ -90,12 +90,12 @@
   ],
   "electrical": {
     "supply": {
-      "min_v": 3.3,
+      "min_v": 2,
       "typ_v": 3.3,
       "max_v": 5,
       "abs_max_v": null,
       "recommended_rail": "3V3",
-      "note": "The guide gives 3.3 to 5 V for the board. The comparator chip itself is rated from 2 V. IGOR uses 3V3 so the output is 3.3 V.",
+      "note": "The lower limit is the comparator's: the LM393 is the only chip on the board and its datasheet gives 2 V as the lowest supply. No source used gives a minimum for the microphone. The guide lists 3.3 to 5 V for the board; 5 V is kept as the upper limit. IGOR uses 3V3 so the output is 3.3 V.",
       "regulates_own_supply": "no"
     },
     "logic": {
@@ -246,7 +246,7 @@
         "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
         "kind": "datasheet",
         "accessed": "2026-12-01",
-        "note": "Open-collector output, supply 2 to 30 V (absolute maximum 36 V), supply current 0.45 mA typical and 1 mA maximum at 5 V, low output 0.4 V maximum at 4 mA."
+        "note": "Recommended operating supply 2 V minimum, 30 V maximum (absolute maximum 36 V). Open-collector output, supply current 0.45 mA typical and 1 mA maximum at 5 V, low output 0.4 V maximum at 4 mA."
       },
       {
         "title": "Components101: SW-420 vibration sensor module",
@@ -314,10 +314,10 @@
         "result": null
       },
       {
-        "id": "works-at-3v2",
-        "what": "It still works when the 3V3 pin sags to 3.2 V.",
+        "id": "works-on-3v3",
+        "what": "It works from the board's 3V3 pin.",
         "how": "Run the self-test with the other parts of your build powered.",
-        "expect": "A clap is seen.",
+        "expect": "A clap is seen. The 2 V lower limit is the comparator chip's own; the microphone may need more.",
         "affects": [
           "electrical.supply.min_v"
         ],

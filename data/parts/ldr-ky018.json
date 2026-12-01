@@ -103,12 +103,12 @@
   ],
   "electrical": {
     "supply": {
-      "min_v": 3.3,
+      "min_v": 0,
       "typ_v": 3.3,
       "max_v": 5,
       "abs_max_v": null,
       "recommended_rail": "3V3",
-      "note": "Listed as 3.3 to 5 V. IGOR uses 3V3 so the output cannot go above 3.3 V.",
+      "note": "The board is a photoresistor and a 10 kilohm resistor with no chip or transistor (schematic parts list). A plain resistor divider has no minimum working voltage, so the 0 V lower limit is a stand-in for 'none', not a listed figure. Sellers list 3.3 to 5 V; 5 V is kept as the upper limit. IGOR uses 3V3 so the output cannot go above 3.3 V.",
       "regulates_own_supply": "no"
     },
     "logic": {
@@ -267,6 +267,13 @@
         "note": "3.3 to 5 V, fixed resistor 10 kilohm, 21 x 15 x 6 mm. Its code works out the LDR from 10 kilohm x V / (5 V - V), which puts the measured voltage across the LDR."
       },
       {
+        "title": "EasyEDA: KY-018 photo resistor module, schematic and parts list",
+        "url": "https://easyeda.com/adrirobot/ky-018-photo-resistor-module",
+        "kind": "schematic",
+        "accessed": "2026-12-01",
+        "note": "Parts list: one GL5528 photoresistor, one 10 kilohm resistor and a three-pin header. No chip or transistor."
+      },
+      {
         "title": "ESPBoards: KY-018 photoresistor module",
         "url": "https://www.espboards.dev/sensors/ky-018",
         "kind": "tutorial",
@@ -297,6 +304,18 @@
           "interface",
           "runtime.readings",
           "code"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "no-active-part",
+        "what": "The board carries only the LDR and one resistor.",
+        "how": "Look at both faces of the board.",
+        "expect": "One round LDR and one small resistor. A chip, a transistor or a knob means a different module that needs its own card.",
+        "affects": [
+          "electrical.supply.min_v",
+          "identity.lookalikes"
         ],
         "done": false,
         "result": null

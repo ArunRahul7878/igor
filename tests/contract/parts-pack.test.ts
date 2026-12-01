@@ -35,14 +35,14 @@ const DIR = join(__dirname, "..", "..", "data", "parts");
 const PACK: readonly { id: string; driver: string; findings: readonly string[] }[] = [
   // The PIR needs 5 V; its output is taken as 5 V until verified, so compose's plan carries the divider (R1, R2).
   { id: "hc-sr501", driver: "digital-in", findings: ["info:MARGIN_TIGHT:R1,R2,U1"] },
-  { id: "ldr-ky018", driver: "adc", findings: ["info:ADC_CLIPPING:U1", "warning:SUPPLY_MARGINAL:U1"] },
-  { id: "rain-sensor-fc37", driver: "adc", findings: ["info:ADC_CLIPPING:U1", "warning:SUPPLY_MARGINAL:U1"] },
+  { id: "ldr-ky018", driver: "adc", findings: ["info:ADC_CLIPPING:U1"] },
+  { id: "rain-sensor-fc37", driver: "adc", findings: ["info:ADC_CLIPPING:U1"] },
   // The truth about a 3.3 V pin and a 5 V low-trigger relay board is in input_high_min_v: a warning, not hidden.
   { id: "relay-module-5v", driver: "digital-out", findings: ["warning:LEVEL_TOO_LOW:M1"] },
-  { id: "sound-sensor-lm393", driver: "digital-in", findings: ["warning:SUPPLY_MARGINAL:U1"] },
-  { id: "sw-420-vibration", driver: "digital-in", findings: ["warning:SUPPLY_MARGINAL:U1"] },
+  { id: "sound-sensor-lm393", driver: "digital-in", findings: [] },
+  { id: "sw-420-vibration", driver: "digital-in", findings: [] },
   { id: "ttp223-touch", driver: "digital-in", findings: [] },
-  { id: "water-level-sensor", driver: "adc", findings: ["info:ADC_CLIPPING:U1", "warning:SUPPLY_MARGINAL:U1"] },
+  { id: "water-level-sensor", driver: "adc", findings: ["info:ADC_CLIPPING:U1"] },
 ];
 
 function cardOf(id: string): IGORPartCard {
@@ -135,6 +135,29 @@ describe.each(PACK)("parts pack: $id", ({ id, driver, findings: expected }) => {
 
     const sketch = sketchFor(plan, built.guide, library, board);
     expect(sketch.ok).toBe(true);
+  });
+});
+
+describe("parts pack: supply minimums come from the active device, not from a seller's nominal 3.3 V", () => {
+  // The 3V3 pin can sag to 3.2 V. A card minimum above that raises SUPPLY_MARGINAL on every plan.
+  it.each([
+    ["rain-sensor-fc37", 2], // LM393 recommended minimum supply (TI datasheet)
+    ["sound-sensor-lm393", 2],
+    ["sw-420-vibration", 2],
+    ["ldr-ky018", 0], // passive divider: no minimum, a stand-in
+    ["water-level-sensor", 3], // two sellers list 3 V
+  ] as const)("%s has min_v %d and raises no supply warning on 3V3", (id, min) => {
+    expect(cardOf(id).electrical.supply?.min_v).toBe(min);
+    expect(checkPlan(madeFrom(id), context).codes).not.toContain("SUPPLY_MARGINAL");
+  });
+
+  it("a comparator board on VIN can now be moved to 3V3 by the rules", () => {
+    const plan = structuredClone(madeFrom("sound-sensor-lm393"));
+    for (const c of plan.connections) if (c.from === "U1.VCC") c.to = "board.VIN";
+    const r = checkPlan(plan, context);
+    expect(r.buildable).toBe(false);
+    const move = r.problems.find((p) => p.code === "MOVE_TO_3V3");
+    expect(move?.fix?.summary).toBe("Move the power wire of U1 to 3V3.");
   });
 });
 

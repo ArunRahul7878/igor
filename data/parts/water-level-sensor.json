@@ -95,12 +95,12 @@
   ],
   "electrical": {
     "supply": {
-      "min_v": 3.3,
+      "min_v": 3,
       "typ_v": 3.3,
       "max_v": 5,
       "abs_max_v": null,
       "recommended_rail": "3V3",
-      "note": "Two guides give 3.3 to 5 V and one seller gives 3 to 5 V; one maker lists 5 V only. IGOR uses 3V3 so the output cannot go above 3.3 V.",
+      "note": "One seller's data sheet gives 3.0 to 5.0 V and another seller gives DC 3 to 5 V, so 3.0 V is the lower limit here. Two guides give 3.3 to 5 V and one maker lists 5 V only. IGOR uses 3V3 so the output cannot go above 3.3 V.",
       "regulates_own_supply": "no"
     },
     "logic": {
@@ -245,6 +245,13 @@
         "note": "Supply 3.3 V or 5 V, board 22 x 60 mm, the higher the water the greater the output voltage."
       },
       {
+        "title": "Wiltronics ARD2-3025 water level sensor data sheet",
+        "url": "https://www.wiltronics.com.au/wp-content/uploads/datasheets/ARD2-3025%20Data%20Sheet.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-12-01",
+        "note": "Operating voltage 3.0 to 5.0 V, less than 20 mA, sensing area 40 x 16 mm, 62 x 20 x 8 mm, pins S, + and -."
+      },
+      {
         "title": "Robu.in: water level depth detection sensor",
         "url": "https://st.robu.in/product/water-level-sensor-depth-detection-water-sensor-arduino",
         "kind": "vendor-page",
@@ -310,10 +317,10 @@
         "result": null
       },
       {
-        "id": "works-at-3v2",
-        "what": "It still works when the 3V3 pin sags to 3.2 V.",
+        "id": "works-on-3v3",
+        "what": "It works from the board's 3V3 pin.",
         "how": "Run the self-test with the other parts of your build powered.",
-        "expect": "The reading still rises in water.",
+        "expect": "The reading still rises in water. Two sellers list 3 V as the lowest supply; two guides list 3.3 V.",
         "affects": [
           "electrical.supply.min_v"
         ],

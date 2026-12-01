@@ -153,16 +153,17 @@ describe("parts-pack plans: real checkPlan findings", () => {
     expect(r.buildable).toBe(false);
   });
 
-  it("water-level-alarm: buildable; the 3.3 V minimum against a 3.2 V rail is a warning, the ADC range a note", () => {
+  it("water-level-alarm: buildable; only the ADC range note and the buzzer note", () => {
     const r = run("water-level-alarm");
-    // The card lists 3.3 to 5 V and no regulator, so the 3V3 pin's 3.2 V minimum raises the warning.
-    expect(findings(r)).toEqual(["warning:SUPPLY_MARGINAL:U1", "info:ADC_CLIPPING:U1", "info:BUZZER_ACTIVE_LOW:BZ1"]);
+    // The card's 3.0 V minimum (two sellers' figure) is under the 3V3 pin's 3.2 V minimum, so there is no supply warning.
+    expect(findings(r)).toEqual(["info:ADC_CLIPPING:U1", "info:BUZZER_ACTIVE_LOW:BZ1"]);
     expect(r.buildable).toBe(true);
   });
 
-  it("night-light: buildable, with the same supply warning and ADC note for the light sensor", () => {
+  it("night-light: buildable; only the ADC range note for the light sensor", () => {
     const r = run("night-light");
-    expect(findings(r)).toEqual(["warning:SUPPLY_MARGINAL:U1", "info:ADC_CLIPPING:U1"]);
+    // The KY-018 is a passive divider with no minimum supply, so there is no supply warning.
+    expect(findings(r)).toEqual(["info:ADC_CLIPPING:U1"]);
     expect(r.buildable).toBe(true);
   });
 });
