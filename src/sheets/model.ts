@@ -27,6 +27,7 @@ import { SIGNAL_PALETTE, groupModules, shortName, wordsFor } from "../planner";
 import type { Words } from "../planner";
 import { buildNetlist, checkPlan, netOf, resolvePlan } from "../rules";
 import type { CheckResult, GateRequirement, Net, ResolvedPart, ResolvedPlan, RuleContext } from "../rules";
+import { resistorBands } from "../render/breadboard/resistor-bands";
 import { planVerdict } from "../render/plan-verdict";
 import { deRef, plannedBuild } from "../render/planner-guide";
 
@@ -824,6 +825,126 @@ function formatRuleUnpoweredGate(
     };
   }
   return null;
+}
+
+/** A resistor below this value could make a continuity meter beep, so no "Silent" is asked across it. */
+const SILENT_ACROSS_MIN_OHM = 470;
+
+interface SheetDivider {
+  /** Resistor between the part's output and the board pin. */
+  top: SheetPart;
+  topSourceLeg: string;
+  topBoardLeg: string;
+  /** Resistor from the board pin to ground. */
+  bottom: SheetPart;
+  bottomBoardLeg: string;
+  bottomGroundLeg: string;
+  /** The part pin whose voltage the divider lowers. */
+  source: { ref: string; pinId: string };
+  boardLabel: string;
+}
+
+/** Two-resistor dividers in the build: part output, top resistor, board pin, bottom resistor, ground. */
+function findDividers(parts: readonly SheetPart[], netByNode: ReadonlyMap<string, Net>): SheetDivider[] {
+  const out: SheetDivider[] = [];
+  const resistors = parts.filter((p) => p.symbolKind === "resistor" && p.pins.length === 2);
+  const isResistor = (ref: string): boolean => resistors.some((r) => r.ref === ref);
+  for (const top of resistors) {
+    for (const [boardLeg, sourceLeg] of [
+      [top.pins[0].id, top.pins[1].id],
+      [top.pins[1].id, top.pins[0].id],
+    ]) {
+      const mid = netByNode.get(`part:${top.ref}.${boardLeg}`);
+      const src = netByNode.get(`part:${top.ref}.${sourceLeg}`);
+      if (mid === undefined || src === undefined || mid.klass !== "signal" || src.klass !== "signal") continue;
+      const boardMember = mid.members.find((m) => m.startsWith("board:"));
+      if (boardMember === undefined || src.members.some((m) => m.startsWith("board:"))) continue;
+      const sourceMember = src.members.find((m) => m.startsWith("part:") && !isResistor(m.slice(5, m.indexOf(".", 5))));
+      if (sourceMember === undefined) continue;
+      for (const bottom of resistors) {
+        if (bottom.ref === top.ref) continue;
+        const onMid = bottom.pins.find((pin) => mid.members.includes(`part:${bottom.ref}.${pin.id}`));
+        const other = bottom.pins.find((pin) => pin.id !== onMid?.id);
+        if (onMid === undefined || other === undefined) continue;
+        if (netByNode.get(`part:${bottom.ref}.${other.id}`)?.klass !== "ground") continue;
+        const dot = sourceMember.indexOf(".", 5);
+        out.push({
+          top,
+          topSourceLeg: sourceLeg,
+          topBoardLeg: boardLeg,
+          bottom,
+          bottomBoardLeg: onMid.id,
+          bottomGroundLeg: other.id,
+          source: { ref: sourceMember.slice(5, dot), pinId: sourceMember.slice(dot + 1) },
+          boardLabel: boardMember.slice(6),
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** "red-red-red-gold" for a resistor, from its value and the tolerance on its card; null when bands cannot show it. */
+function bandWords(part: SheetPart, resolvedPart: ResolvedPart | undefined): string | null {
+  const card = resolvedPart?.card ?? null;
+  if (card === null || part.value === undefined) return null;
+  const parsed = parseValue(part.value);
+  if (!parsed.ok || parsed.value.unit !== "ohm") return null;
+  const tolerance = (effectiveInterface(card, resolvedPart?.variantId ?? null) as { tolerance_pct?: unknown }).tolerance_pct;
+  if (typeof tolerance !== "number") return null;
+  const bands = resistorBands(parsed.value.value, tolerance);
+  return bands === null ? null : bands.join("-");
+}
+
+/**
+ * The checks that prove a divider before power. Without them every other check on the step passes with
+ * the ground leg missing, or with the part's output also touching the board pin: both put the part's
+ * full voltage on the pin.
+ */
+function dividerChecks(
+  d: SheetDivider,
+  partsByRef: ReadonlyMap<string, SheetPart>,
+  railsByNet: ReadonlyMap<string, SheetRail>,
+  resolvedOf: (ref: string) => ResolvedPart | undefined,
+): { label: RawCheck; checks: RawCheck[] } {
+  const topName = d.top.valueLabel ?? d.top.name;
+  const bottomName = d.bottom.valueLabel ?? d.bottom.name;
+  const topBands = bandWords(d.top, resolvedOf(d.top.ref));
+  const bottomBands = bandWords(d.bottom, resolvedOf(d.bottom.ref));
+  const sourceName = shortProbeName(`part:${d.source.ref}.${d.source.pinId}`, "", partsByRef, railsByNet);
+  const labelText =
+    topName === bottomName
+      ? `Both resistors here are ${topName}${topBands !== null ? `: ${topBands} bands` : ""}. Not sure? Measure them.`
+      : topBands !== null && bottomBands !== null
+        ? `${topName} is ${topBands}, ${bottomName} is ${bottomBands}. Not sure? Measure them.`
+        : `${topName} goes between ${sourceName} and ${d.boardLabel}, ${bottomName} from ${d.boardLabel} to GND. Measure them.`;
+  const label: RawCheck = {
+    gateId: `label-confirm:${d.top.ref}`,
+    kind: "label",
+    required: true,
+    text: labelText,
+  };
+  const groundLeg = shortProbeName(`part:${d.bottom.ref}.${d.bottomGroundLeg}`, "", partsByRef, railsByNet);
+  const checks: RawCheck[] = [
+    {
+      gateId: `gnd-cont:${d.bottom.ref}.${d.bottomGroundLeg}:GND`,
+      kind: "continuity",
+      required: true,
+      text: `Beep: ${groundLeg} ↔ board GND.`,
+      probe: { expect: "beep", a: `part:${d.bottom.ref}.${d.bottomGroundLeg}`, b: "rail:GND" },
+    },
+  ];
+  const topOhm = d.top.value !== undefined ? parseValue(d.top.value) : null;
+  if (topOhm !== null && topOhm.ok && topOhm.value.unit === "ohm" && topOhm.value.value >= SILENT_ACROSS_MIN_OHM) {
+    checks.push({
+      gateId: `divider-apart:${d.source.ref}.${d.source.pinId}:${d.boardLabel}`,
+      kind: "isolation",
+      required: true,
+      text: `Silent: ${sourceName} ↔ board ${d.boardLabel}. (The ${topName} resistor sits between them.)`,
+      probe: { expect: "silent", a: `part:${d.source.ref}.${d.source.pinId}`, b: `board:${d.boardLabel}` },
+    });
+  }
+  return { label, checks };
 }
 
 const USB_UNPLUGGED_LINE = "USB unplugged while you move wires.";
@@ -2385,7 +2506,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         return klasses.includes(klass) && klasses.includes("ground");
       });
       out.push({
-        text: `Silent: ${place(net)} ↔ ${place("GND")}.${capAcross ? " A short beep that stops is the capacitor filling. That is fine." : ""}`,
+        text: `Silent: ${place(net)} ↔ ${place("GND")}.${capAcross ? " A short beep that stops is only the capacitor filling." : ""}`,
         gateIds: [...(gateOf(net)?.ids ?? [])],
         probe: { expect: "silent", a: `rail:${net}`, b: "rail:GND" },
       });
@@ -2403,6 +2524,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       ? [{ ref: p.ref, cardId: card.id, address: addr.address, pin: addr.pin, tiedTo: addr.tiedTo, tied: addr.tiedTo !== null }]
       : [];
   });
+  const dividers = findDividers(parts, netByNode);
   const gateById = planner !== null ? new Map(planner.gates.map((g) => [g.id, g] as const)) : null;
   const steps: SheetStep[] = stageInfos.map((st, idx) => {
     const isLast = idx === stageInfos.length - 1;
@@ -2443,6 +2565,18 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         if (formatted.kind === "supply") noteSupplyGate(st.number, formatted);
         else if (g.check.mode === "label-confirm") requiredLabels.push(formatted);
         else if (formatted.required) requiredUnpowered.push(formatted);
+      }
+    }
+
+    // A divider (IGOR's own fix when a 5 V output meets a 3.3 V pin) is proven before power.
+    for (const d of dividers) {
+      if (Math.max(d.top.step, d.bottom.step) !== st.number) continue;
+      const proof = dividerChecks(d, partsByRef, railsByNet, (ref) => resolved.parts.find((p) => p.ref === ref));
+      requiredLabels.push({ ...proof.label, gateId: `label-confirm:${d.top.ref}` });
+      requiredLabels.push({ ...proof.label, gateId: `label-confirm:${d.bottom.ref}` });
+      for (const c of proof.checks) {
+        const same = requiredUnpowered.find((x) => x.text === c.text);
+        if (same === undefined) requiredUnpowered.push(c);
       }
     }
 

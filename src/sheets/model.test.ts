@@ -380,7 +380,7 @@ describe("sheetPack model", () => {
     // A 470 µF capacitor sits across the 5 V rail: many meters beep for a moment while it charges (audit U12).
     const servo = linesOf("servo-pot", example("servo-pot"));
     expect(servo[0][servo[0].length - 1]).toBe(
-      "Silent: + rail ↔ − rail. A short beep that stops is the capacitor filling. That is fine.",
+      "Silent: + rail ↔ − rail. A short beep that stops is only the capacitor filling.",
     );
     // Both + rails: a feeder wire in the wrong strip puts 5 V on the 3.3 V parts (audit E1).
     const both = linesOf("both-rails", BOTH_RAILS_PLAN);
@@ -388,6 +388,25 @@ describe("sheetPack model", () => {
       expect(before).toContain("Silent: + rail (3.3 V) ↔ + rail (5 V).");
       expect(before).toContain("Silent: + rail (3.3 V) ↔ − rail.");
     }
+  });
+
+  it("proves the divider that keeps 5 V off the board pin before power (audit W4)", () => {
+    for (const id of ["ultrasonic-distance", "ultrasonic-no-divider"]) {
+      const res = sheetPack(id, ALL_CASES.find((c) => c.id === id)!.plan, context);
+      expect(res.ok, id).toBe(true);
+      if (!res.ok) continue;
+      const before = res.pack.steps[1].before;
+      // Without these two, every check passes with the ground leg missing or with Echo also on D19.
+      expect(before, id).toContain("Beep: 3.3 kΩ other leg ↔ board GND.");
+      expect(before, id).toContain("Silent: HC-SR04 Echo ↔ board D19. (The 2.2 kΩ resistor sits between them.)");
+      // Swapped resistors leave the build safe but dead, so the sheet says which is which.
+      expect(before, id).toContain("2.2 kΩ is red-red-red-gold, 3.3 kΩ is orange-orange-red-gold. Not sure? Measure them.");
+      expect(before.indexOf("Beep: 3.3 kΩ other leg ↔ board GND.")).toBeLessThan(before.length - 1);
+    }
+    // A plan with no divider prints none of this.
+    const blink = sheetPack("blink-button", ALL_CASES.find((c) => c.id === "blink-button")!.plan, context);
+    expect(blink.ok).toBe(true);
+    if (blink.ok) expect(blink.pack.steps.flatMap((s) => s.before).join(" ")).not.toMatch(/sits between them|Measure them/);
   });
 
   it("tells the coding AI the active level of the chosen part version and what each reading means", () => {

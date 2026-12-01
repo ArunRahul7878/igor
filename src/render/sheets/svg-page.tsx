@@ -395,6 +395,7 @@ const BULLET_FIT_STEPS: readonly (readonly [number, number, number])[] = [
   [-0.8, -1.4, 1.5],
   [-1.4, -2.4, 1.0],
   [-2.0, -3.2, 0.8],
+  [-2.6, -4.4, 0.6],
 ];
 
 export interface BulletFit {
@@ -422,8 +423,8 @@ export function fitBullets(
 ): BulletFit {
   let fit: BulletFit = { fontSize, lineHeight, gap: 1.5, wrapped: [], fits: false };
   for (const [dFont, dLine, gap] of BULLET_FIT_STEPS) {
-    const fs = Math.max(7, r1(fontSize + dFont));
-    const lh = Math.max(8.8, r1(lineHeight + dLine));
+    const fs = Math.max(6.6, r1(fontSize + dFont));
+    const lh = Math.max(7.8, r1(lineHeight + dLine));
     const wrapped = items.map((item) => wrapSansLines(item, textWidth, fs));
     const lines = wrapped.reduce((sum, arr) => sum + arr.length, 0);
     const used = fs + Math.max(0, lines - 1) * lh + Math.max(0, items.length - 1) * gap;
