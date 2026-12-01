@@ -54,6 +54,7 @@ resistor — Resistor, through-hole, 1/4 W. Pins: 1 2. Must have "value", for ex
 sg90 — SG90 micro servo (9 g). Pins: GND VCC SIG. Power: VIN. Actions: set_angle {"deg"} release.
 soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC AOUT. Power: 3V3. Readings: moisture_mv moisture_pct.
 ssd1306-oled-i2c — SSD1306 OLED display, 0.96 inch, 128x64, I2C. Pins: GND VCC SCL SDA. Power: 3V3. Actions: show clear. Use it in "display".
+ttp223-touch — TTP223 touch sensor module. Pins: SIG VCC GND. Power: 3V3. Readings: touched.
 water-level-sensor — Water level sensor. Pins: S VCC GND. Power: 3V3. Readings: level_mv level_pct.
 END PARTS
 
