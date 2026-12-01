@@ -147,6 +147,12 @@ export interface ProjectBoxProps {
   showPrivacyLine?: boolean;
   /** A second button that sits next to the main one (the home page's one-click example), with hosted AI on or off. */
   secondaryAction?: React.ReactNode;
+  /**
+   * With hosted AI on, keep "Copy the prompt for my own AI" out of the box until it is the
+   * next thing to do: IGOR's AI failed, or the parent says so with `copyNeeded`.
+   */
+  quietCopy?: boolean;
+  copyNeeded?: boolean;
 }
 
 export function ProjectBox({
@@ -164,6 +170,8 @@ export function ProjectBox({
   onBeforeAiRequest,
   showPrivacyLine = false,
   secondaryAction,
+  quietCopy = false,
+  copyNeeded = false,
 }: ProjectBoxProps) {
   const [innerProject, setInnerProject] = useState("");
   const [innerError, setInnerError] = useState<string | null>(null);
@@ -246,6 +254,7 @@ export function ProjectBox({
       fallbackToLibrary={fallbackToLibrary}
     />
   );
+  const showCopyBelow = aiEnabled && (!quietCopy || aiFallback !== null || copyNeeded);
 
   return (
     <div className="space-y-2">
@@ -299,7 +308,7 @@ export function ProjectBox({
           {aiFallback}
         </p>
       )}
-      {aiEnabled && copyButton(copyClass)}
+      {showCopyBelow && copyButton(copyClass)}
       {showPrivacyLine && (
         <p className="text-[13px] text-[#6f7872]" data-testid="privacy-line">
           {aiEnabled

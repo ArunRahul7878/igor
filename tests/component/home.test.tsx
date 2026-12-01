@@ -24,14 +24,17 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
     expect(screen.getByRole("img", { name: /Breadboard drawing/ })).toBeTruthy();
     expect(screen.getByLabelText("What do you want to build?")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Make my plan" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Copy the prompt for my AI" })).toBeTruthy();
+    // Copy the prompt stays the main button, with the one-click example next to it.
+    const actions = screen.getByTestId("main-actions");
+    expect(within(actions).getByRole("button", { name: "Copy the prompt for my AI" })).toBeTruthy();
+    expect(within(actions).getByRole("link", { name: "See IGOR catch a 5 V mistake" })).toBeTruthy();
 
     const waysIn = screen.getByRole("navigation", { name: "Ways in" });
     const links = Array.from(waysIn.querySelectorAll("a"));
     expect(links.map((a) => a.textContent)).toEqual([
       "I already have an AI's answer",
       "Pick from parts",
-      "See an example",
+      "More examples",
     ]);
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "/check#paste-plan",
@@ -54,6 +57,47 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
     expect(proof.getAttribute("href")).toBe("/sheets/ultrasonic-no-divider");
     // A plain link to a page that exists for that example: no typing, no AI call.
     expect(EXAMPLES.some((e) => `/sheets/${e.id}` === proof.getAttribute("href"))).toBe(true);
+  });
+
+  it("with AI on: three quiet links under the box, everything else in the footer, Copy the prompt out of the box", () => {
+    render(<HomeClient prompt={prompt} aiEnabled={true} />);
+    const waysIn = screen.getByRole("navigation", { name: "Ways in" });
+    expect(Array.from(waysIn.querySelectorAll("a, button")).map((a) => a.textContent)).toEqual([
+      "I already have an AI's answer",
+      "Pick from parts",
+      "More examples",
+    ]);
+
+    const footer = screen.getByRole("contentinfo");
+    expect(Array.from(footer.querySelectorAll("a, button")).map((a) => a.textContent)).toEqual([
+      "Connect a board",
+      "Try the 30-second demo",
+      "Copy the prompt for my own AI",
+      "GitHub",
+    ]);
+    expect(within(footer).getByRole("link", { name: "Connect a board" }).getAttribute("href")).toBe("/connect");
+    // Only one Copy the prompt control while IGOR's AI is working: the quiet one in the footer.
+    expect(screen.getAllByRole("button", { name: "Copy the prompt for my own AI" }).length).toBe(1);
+    // Between the header and the footer the page has the two buttons and the three links, nothing more.
+    const main = screen.getByRole("main");
+    const outsideFooter = Array.from(main.querySelectorAll("a, button")).filter(
+      (el) => !footer.contains(el) && el.closest("header") === null,
+    );
+    expect(outsideFooter.map((el) => el.textContent)).toEqual([
+      "Make my plan",
+      "See IGOR catch a 5 V mistake",
+      "I already have an AI's answer",
+      "Pick from parts",
+      "More examples",
+    ]);
+  });
+
+  it("with AI on: the footer's Copy the prompt asks for a sentence first, like the box", async () => {
+    const user = userEvent.setup();
+    render(<HomeClient prompt={prompt} aiEnabled={true} />);
+    await user.click(screen.getByRole("button", { name: "Copy the prompt for my own AI" }));
+    expect(screen.getByTestId("project-error").textContent).toBe("Say what you want to build first.");
+    expect(document.activeElement).toBe(screen.getByLabelText("What do you want to build?"));
   });
 
   it("with AI on: shows Make my plan and goes straight to /sheets/plan on a valid answer", async () => {
@@ -100,11 +144,21 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
       "Change your description and try again, or copy the prompt for your own AI.",
     );
     expect(box.value).toBe("Run a 24 V workshop motor");
+    // The refusal says to copy the prompt, so the button is now in the box as well.
+    expect(
+      within(screen.getByLabelText("What do you want to build?").parentElement as HTMLElement).getByRole("button", {
+        name: "Copy the prompt for my own AI",
+      }),
+    ).toBeTruthy();
   });
 
-  it("keeps the 30-second demo as a small link and has no jargon on the page", () => {
+  it("keeps the 30-second demo as a footer link to the real walk-through and has no jargon on the page", () => {
     render(<HomeClient prompt={prompt} aiEnabled={false} />);
-    expect(screen.getByRole("link", { name: "Watch the 30-second demo" }).getAttribute("href")).toBe("/build/preview?demo=judge");
+    const footer = screen.getByRole("contentinfo");
+    expect(within(footer).getByRole("link", { name: "Try the 30-second demo" }).getAttribute("href")).toBe("/build/preview?demo=judge");
+    expect(screen.queryByRole("link", { name: "Watch the 30-second demo" })).toBeNull();
+    // With AI off the main button is Copy the prompt, so the footer does not repeat it.
+    expect(within(footer).queryByRole("button")).toBeNull();
     expect(document.body.textContent).not.toMatch(/\b(fault|net|gate)s?\b/i);
   });
 });
