@@ -66,6 +66,7 @@ describe("sketchFor", () => {
       "blink-button": "ok",
       "dual-mpu6050": "ok",
       "motion-alarm": "ok",
+      "night-light": "ok",
       "plant-alarm": "ok",
       "ultrasonic-distance": "SKETCH_RULE_UNSUPPORTED",
       "ultrasonic-no-divider": "SKETCH_RULE_UNSUPPORTED",

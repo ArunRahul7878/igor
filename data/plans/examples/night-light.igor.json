@@ -1,0 +1,38 @@
+{
+  "igor_plan": "1.0",
+  "title": "Night light",
+  "description": "A red LED that comes on when the room gets dark.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    { "ref": "U1", "part": "ldr-ky018", "variant": "ky-018", "name": "Light sensor" },
+    { "ref": "LED1", "part": "led-5mm", "variant": "red", "name": "Night light LED" },
+    { "ref": "R1", "part": "resistor", "value": "220R", "name": "LED resistor" }
+  ],
+  "connections": [
+    { "from": "U1.VCC", "to": "board.3V3", "note": "The middle pin." },
+    { "from": "U1.GND", "to": "board.GND", "note": "The pin printed -." },
+    { "from": "U1.S", "to": "board.D34", "note": "Analog input on ADC1." },
+
+    { "from": "board.D26", "to": "R1.1" },
+    { "from": "R1.2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" }
+  ],
+  "behavior": {
+    "summary": "When the light level stays under 30 % for two seconds, turn the LED on. Otherwise turn it off.",
+    "sample_ms": 500,
+    "rules": [
+      {
+        "when": { "reading": "U1.light_pct", "op": "lt", "value": 30, "for_ms": 2000 },
+        "then": [{ "target": "LED1", "action": "on" }],
+        "otherwise": [{ "target": "LED1", "action": "off" }]
+      }
+    ]
+  },
+  "notes": [
+    "Calibrate the light sensor covered and under a bright light before relying on the 30 % threshold.",
+    "Point the sensor away from the LED, or the LED's own light will switch it off again."
+  ],
+  "source": { "kind": "starter", "prompt_version": "igor-prompt-1" }
+}
