@@ -23,6 +23,7 @@ import parts_sg90 from "../../../data/parts/sg90.json";
 import parts_soil_moisture_capacitive from "../../../data/parts/soil-moisture-capacitive.json";
 import parts_sound_sensor_lm393 from "../../../data/parts/sound-sensor-lm393.json";
 import parts_ssd1306_oled_i2c from "../../../data/parts/ssd1306-oled-i2c.json";
+import parts_sw_420_vibration from "../../../data/parts/sw-420-vibration.json";
 import parts_ttp223_touch from "../../../data/parts/ttp223-touch.json";
 import parts_water_level_sensor from "../../../data/parts/water-level-sensor.json";
 
@@ -57,6 +58,7 @@ export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "soil-moisture-capacitive.json", json: parts_soil_moisture_capacitive },
   { fileName: "sound-sensor-lm393.json", json: parts_sound_sensor_lm393 },
   { fileName: "ssd1306-oled-i2c.json", json: parts_ssd1306_oled_i2c },
+  { fileName: "sw-420-vibration.json", json: parts_sw_420_vibration },
   { fileName: "ttp223-touch.json", json: parts_ttp223_touch },
   { fileName: "water-level-sensor.json", json: parts_water_level_sensor },
 ];

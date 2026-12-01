@@ -1,0 +1,350 @@
+{
+  "schema_version": "1.0",
+  "id": "sw-420-vibration",
+  "kind": "module",
+  "identity": {
+    "name": "SW-420 vibration sensor module",
+    "short_name": "vibration sensor",
+    "category": "sensor",
+    "summary": "A spring switch and a comparator on a small board. Its output goes high while the board is shaken or knocked and is low at rest.",
+    "aliases": [
+      "SW-420",
+      "SW420",
+      "vibration sensor",
+      "vibration sensor module",
+      "vibration switch",
+      "shake sensor",
+      "knock sensor",
+      "tilt and vibration sensor"
+    ],
+    "markings": [
+      {
+        "text": "SW-420",
+        "where": "body",
+        "note": "On the black cylinder."
+      },
+      {
+        "text": "VCC GND DO",
+        "where": "silkscreen"
+      },
+      {
+        "text": "LM393",
+        "where": "chip"
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Other spring switch modules on the same board",
+        "how_to_tell": "Read the marking on the cylinder. A switch that is not an SW-420 may rest open, so its output works the other way round."
+      },
+      {
+        "name": "KY-002 shock switch module",
+        "how_to_tell": "Three pins and no chip or knob. A bare switch."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "three-pin",
+      "name": "Three pins VCC GND DO",
+      "how_to_tell": "Small board with a black cylinder marked SW-420, a blue knob, an 8-pin chip, two lights and three pins.",
+      "default": true,
+      "pin_order": [
+        "VCC",
+        "GND",
+        "DO"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "label_variants": [
+        "+",
+        "3V3",
+        "5V"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "label_variants": [
+        "-",
+        "G"
+      ],
+      "role": "ground",
+      "direction": "power"
+    },
+    {
+      "id": "DO",
+      "label": "DO",
+      "label_variants": [
+        "D0",
+        "OUT",
+        "SIG",
+        "S"
+      ],
+      "role": "digital-out",
+      "direction": "out",
+      "notes": "Low at rest. High while it is shaken."
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.3,
+      "typ_v": 3.3,
+      "max_v": 5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Listed as 3.3 to 5 V. The comparator chip itself is rated from 2 V. IGOR uses 3V3 so the output is 3.3 V.",
+      "regulates_own_supply": "no"
+    },
+    "logic": {
+      "family": "follows-supply",
+      "input_high_min_v": null,
+      "input_low_max_v": null,
+      "output_high_max_v": null,
+      "tolerant_5v": null,
+      "note": "Open-collector comparator output. Its high level comes from a pull-up on the board to the supply voltage."
+    },
+    "current_ma": {
+      "idle": null,
+      "typ": 15,
+      "max": 15,
+      "note": "One source lists an operating current of 15 mA. No other figure is in the sources, so it is used for both."
+    }
+  },
+  "interface": {
+    "type": "digital",
+    "output_type": "open-collector",
+    "active_level": "high",
+    "needs_pullup": false,
+    "note": "The output is high only while the spring inside is moving. A knock gives short pulses, so a slow sample rate can miss it."
+  },
+  "runtime": {
+    "driver": "digital-in",
+    "readings": [
+      {
+        "id": "shaking",
+        "unit": "bool",
+        "description": "1 while the sensor is being shaken or knocked, 0 at rest. Knocks give short pulses.",
+        "calibration": "none"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": null,
+    "note": "Three pins in a row at the edge of the board.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "VCC",
+      "pins": [
+        {
+          "pin_id": "VCC",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "GND",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "DO",
+          "d_column": 2,
+          "d_half": "same"
+        }
+      ]
+    }
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 3.3 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "digital-edge-prompt",
+      "command": "wait_edge",
+      "params": {
+        "edge": "rising",
+        "glitch_us": 0,
+        "pull": "none",
+        "timeout_ms": 10000
+      },
+      "pass": {
+        "edge_seen": true,
+        "idle_level": 0
+      },
+      "needs_user": true,
+      "prompt": "Leave the breadboard still for a moment, then tap the sensor with a finger.",
+      "if_fail": [
+        {
+          "reading": "Pin already high at rest",
+          "likely": "The knob is set too sensitive, or this board has a switch that rests open.",
+          "fix": "Turn the knob until the second light on the board goes out. If it never does, read the marking on the black cylinder."
+        },
+        {
+          "reading": "Nothing happens on a tap",
+          "likely": "The DO wire is on the wrong board pin, or the knob is at the far end.",
+          "fix": "Turn the knob slowly while tapping until the second light flickers. Then check the wires against the step."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.DO}};",
+      "setup": "pinMode({{ref}}_pin, INPUT);",
+      "loop": "if (digitalRead({{ref}}_pin) == HIGH) {\n  Serial.println(\"shaking\");\n}\ndelay(50);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "Components101: SW-420 vibration sensor module",
+        "url": "https://components101.com/sensors/sw-420-vibration-sensor-module",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "3.3 to 5 V, operating current 15 mA, LM393, pins VCC, GND, DO, logic low with no vibration and logic high with vibration, power and output lights, 10 kilohm knob."
+      },
+      {
+        "title": "SunFounder: vibration sensor module (SW-420)",
+        "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/24-component_vibration.html",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "3.3 to 5 V, pins VCC, GND, DO, low in normal operation and high on vibration."
+      },
+      {
+        "title": "Texas Instruments LM393 dual comparator datasheet",
+        "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-12-01",
+        "note": "Open-collector output, supply 2 to 30 V (absolute maximum 36 V), supply current 0.45 mA typical and 1 mA maximum at 5 V, low output 0.4 V maximum at 4 mA."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Printed labels and order of the three pins.",
+        "how": "Read the board beside the pins.",
+        "expect": "VCC GND DO.",
+        "affects": [
+          "pins",
+          "variants",
+          "physical.footprint"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "idle-level",
+        "what": "DO rests low and goes high when tapped.",
+        "how": "Board on 3V3, lying still. Meter red on DO, black on GND. Then tap it.",
+        "expect": "Near 0 V at rest. Jumps towards 3.3 V when tapped.",
+        "affects": [
+          "interface.active_level",
+          "electrical.logic"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current",
+        "what": "Supply current on 3V3.",
+        "how": "Meter in series with VCC on the mA range.",
+        "expect": "Under 15 mA. Record it.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pulse-length",
+        "what": "Whether a knock is caught at the plan's sample rate.",
+        "how": "Run a plan that lights an LED while the sensor is shaking, and tap it ten times.",
+        "expect": "Record how many taps were seen.",
+        "affects": [
+          "interface.note"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "works-at-3v2",
+        "what": "It still works when the 3V3 pin sags to 3.2 V.",
+        "how": "Run the self-test with the other parts of your build powered.",
+        "expect": "A tap is seen.",
+        "affects": [
+          "electrical.supply.min_v"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. Three header pins 2.54 mm apart in the printed order, one column each, all in one half.",
+        "expect": "Matches physical.footprint.pins.",
+        "affects": [
+          "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the module's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Module on its own, nothing wired. Meter on resistance, then on diode. For each pair VCC and GND, VCC and DO, DO and GND: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twelve readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}
