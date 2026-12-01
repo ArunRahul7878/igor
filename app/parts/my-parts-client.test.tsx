@@ -4,11 +4,12 @@ import { join, resolve } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mapSketchToCard, MY_PARTS_KEY, saveOwnCard } from "../../src/ownparts";
+import { FC51_WORKED_EXAMPLE, mapSketchToCard, MY_PARTS_KEY, saveOwnCard } from "../../src/ownparts";
 import type { PartSketch } from "../../src/ownparts";
 import { baseContext, notifyMyPartsChanged } from "../check/library";
 import PasteFlow from "../check/paste-flow";
 import MakeClient from "../make/make-client";
+import { AddPartFlow } from "./add-flow";
 import MyPartsClient from "./my-parts-client";
 
 const ROOT = resolve(__dirname, "..", "..");
@@ -33,6 +34,33 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   notifyMyPartsChanged();
+});
+
+describe("/parts: Try the example", () => {
+  it("fills the paste box with the FC-51 IR obstacle sensor sketch, the same one as the test fixture and the part prompt", async () => {
+    const user = userEvent.setup();
+    render(<MyPartsClient />);
+    const box = screen.getByLabelText(/Paste the AI's part description/i) as HTMLTextAreaElement;
+    expect(box.value).toBe("");
+
+    await user.click(screen.getByRole("button", { name: "Try the example" }));
+
+    // Reused, not rewritten: the pasted text is the prompt's worked example, and that is the fixture.
+    expect(box.value).toBe(FC51_WORKED_EXAMPLE);
+    expect(JSON.parse(box.value)).toEqual(fc51Sketch);
+    expect(JSON.parse(box.value).printed).toContain("FC-51");
+    expect(readFileSync(join(ROOT, "docs", "part-prompt.md"), "utf8")).toContain(FC51_WORKED_EXAMPLE);
+
+    // IGOR reads it like any pasted answer: the part preview and Save part appear.
+    expect(screen.getByTestId("sketch-preview").textContent).toContain("IR obstacle sensor");
+    expect(screen.getByRole("button", { name: "Save part" })).toBeTruthy();
+  });
+
+  it("is offered on /parts only, not when adding an unknown part from a plan", () => {
+    cleanup();
+    render(<AddPartFlow unknown={{ description: "A blue board with three pins" }} />);
+    expect(screen.queryByRole("button", { name: "Try the example" })).toBeNull();
+  });
 });
 
 describe("MyPartsClient and links from /check and /make", () => {

@@ -10,7 +10,12 @@ export interface UnknownEntryInput {
   pins?: string[];
 }
 
-const FC51_WORKED_EXAMPLE = `{
+/**
+ * The worked example in the part prompt: an FC-51 IR obstacle sensor as a Part
+ * Sketch. Also what "Try the example" on /parts pastes in. The same sketch as
+ * `tests/fixtures/own-parts/fc-51.sketch.json` (a test keeps the two equal).
+ */
+export const FC51_WORKED_EXAMPLE = `{
   "igor_part": "1.0",
   "name": "IR obstacle sensor",
   "printed": ["FC-51", "VCC GND OUT"],

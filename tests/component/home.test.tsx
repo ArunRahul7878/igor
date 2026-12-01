@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { Activity } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXAMPLES } from "../../app/check/examples";
+import PasteFlow from "../../app/check/paste-flow";
 import HomeClient from "../../app/start/home-client";
 import { loadIgorPrompt } from "../../app/start/prompt-source";
 import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
@@ -164,5 +166,130 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
     // With AI off the main button is Copy the prompt, so the footer does not repeat it.
     expect(within(footer).queryByRole("button")).toBeNull();
     expect(document.body.textContent).not.toMatch(/\b(fault|net|gate)s?\b/i);
+  });
+});
+
+/**
+ * Next.js keeps a page it navigates away from, hidden inside React's <Activity>, and shows it
+ * again with its state when the person comes back. These tests hide and show the page the same way.
+ */
+function HomeInActivity({ mode, onNav }: { mode: "visible" | "hidden"; onNav?: () => void }) {
+  return (
+    <Activity mode={mode}>
+      <HomeClient prompt={prompt} aiEnabled={true} onNavigateToSheets={onNav} />
+    </Activity>
+  );
+}
+
+function answerWith(text: string): void {
+  globalThis.fetch = vi.fn(async () =>
+    new Response(JSON.stringify({ ok: true, text }), { status: 200, headers: { "Content-Type": "application/json" } }),
+  ) as unknown as typeof fetch;
+}
+
+describe("home page: coming back to / shows a fresh box (stale state bug)", () => {
+  it("after a plan was made: no progress card from the last run, and an empty box", async () => {
+    answerWith(JSON.stringify((EXAMPLES.find((e) => e.id === "blink-button") ?? EXAMPLES[0]).plan));
+    const onNav = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<HomeInActivity mode="visible" onNav={onNav} />);
+
+    await user.type(screen.getByLabelText("What do you want to build?"), "A button that lights an LED");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+    await waitFor(() => expect(onNav).toHaveBeenCalledTimes(1));
+    // While the sheets open, the progress card is what the page shows.
+    expect(screen.getByTestId("opening-sheets").textContent).toContain("Drawing your wiring sheets");
+    expect(screen.getByRole("link", { name: "Get the wiring sheets" })).toBeTruthy();
+
+    // The person is now on /sheets/plan; the home page is hidden. Then they click the IGOR logo.
+    rerender(<HomeInActivity mode="hidden" onNav={onNav} />);
+    rerender(<HomeInActivity mode="visible" onNav={onNav} />);
+
+    expect(screen.queryByTestId("opening-sheets")).toBeNull();
+    expect(screen.queryByText("Drawing your wiring sheets")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Get the wiring sheets" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Start again" })).toBeNull();
+    const box = screen.getByLabelText("What do you want to build?") as HTMLTextAreaElement;
+    expect(box.value).toBe("");
+    expect((screen.getByRole("button", { name: "Make my plan" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("after a run that failed: the message is gone but the typed sentence is kept", async () => {
+    answerWith("I cannot design a 24 V motor circuit because IGOR caps external supply at 12 V.");
+    const user = userEvent.setup();
+    const { rerender } = render(<HomeInActivity mode="visible" />);
+
+    await user.type(screen.getByLabelText("What do you want to build?"), "Run a 24 V workshop motor");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+    await waitFor(() => expect(screen.getByTestId("ai-plan-refusal")).toBeTruthy());
+
+    rerender(<HomeInActivity mode="hidden" />);
+    rerender(<HomeInActivity mode="visible" />);
+
+    expect(screen.queryByTestId("ai-plan-refusal")).toBeNull();
+    expect((screen.getByLabelText("What do you want to build?") as HTMLTextAreaElement).value).toBe(
+      "Run a 24 V workshop motor",
+    );
+  });
+
+  it("after a plan IGOR could not make safe: the result is gone and the sentence is back in the box", async () => {
+    const unknownPart = {
+      igor_plan: "1.0",
+      title: "Mystery sensor",
+      board: "esp32-devkit-v1-30pin",
+      power: { source: "usb" },
+      wifi: false,
+      parts: [{ ref: "U1", part: "unknown", name: "Mystery sensor", unknown: { description: "A board with three pins" } }],
+      connections: [
+        { from: "U1.VCC", to: "board.3V3" },
+        { from: "U1.GND", to: "board.GND" },
+      ],
+    };
+    answerWith(JSON.stringify(unknownPart));
+    const user = userEvent.setup();
+    const { rerender } = render(<HomeInActivity mode="visible" />);
+
+    await user.type(screen.getByLabelText("What do you want to build?"), "Read my mystery sensor");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+    await waitFor(() => expect(screen.getByTestId("check-blockers")).toBeTruthy());
+
+    rerender(<HomeInActivity mode="hidden" />);
+    rerender(<HomeInActivity mode="visible" />);
+
+    expect(screen.queryByTestId("check-blockers")).toBeNull();
+    expect((screen.getByLabelText("What do you want to build?") as HTMLTextAreaElement).value).toBe(
+      "Read my mystery sensor",
+    );
+  });
+
+  it("Start again after a plan was made also gives an empty box", async () => {
+    answerWith(JSON.stringify((EXAMPLES.find((e) => e.id === "blink-button") ?? EXAMPLES[0]).plan));
+    const onNav = vi.fn();
+    const user = userEvent.setup();
+    render(<HomeInActivity mode="visible" onNav={onNav} />);
+    await user.type(screen.getByLabelText("What do you want to build?"), "A button that lights an LED");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+    await waitFor(() => expect(onNav).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("button", { name: "Start again" }));
+    expect((screen.getByLabelText("What do you want to build?") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("/check: coming back after the sheets opened shows the paste form, not the last run's progress card", async () => {
+    const onNav = vi.fn();
+    const user = userEvent.setup();
+    const Check = ({ mode }: { mode: "visible" | "hidden" }) => (
+      <Activity mode={mode}>
+        <PasteFlow prompt={prompt} onNavigateToSheets={onNav} />
+      </Activity>
+    );
+    const { rerender } = render(<Check mode="visible" />);
+    await user.click(screen.getByRole("button", { name: "LED + button" }));
+    expect(onNav).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("opening-sheets")).toBeTruthy();
+
+    rerender(<Check mode="hidden" />);
+    rerender(<Check mode="visible" />);
+    expect(screen.queryByTestId("opening-sheets")).toBeNull();
+    expect(screen.getByRole("button", { name: "Check it" })).toBeTruthy();
   });
 });

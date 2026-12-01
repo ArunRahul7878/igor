@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { readPastedPlan } from "../../src/render/plan-verdict";
 import { AiProgress } from "../check/ai-progress";
@@ -45,6 +45,32 @@ export default function HomeClient({
   >(null);
   const [openingSheets, setOpeningSheets] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
+  // Set when a run ended on the wiring sheets: the next visit to `/` then starts with an empty box.
+  const madeSheets = useRef(false);
+
+  // Next.js keeps this page (hidden) when the person moves on, so its state would still be here
+  // when they come back. This cleanup runs as the page is hidden: a finished run's progress card,
+  // result and messages go, so `/` always opens on a fresh box. The typed sentence is kept when the
+  // run failed (so it can be changed and tried again) and cleared when it made the sheets.
+  useLayoutEffect(() => {
+    return () => {
+      setOpeningSheets(false);
+      setBlockedText(null);
+      setAnswerError(null);
+      setProjectError(null);
+      if (madeSheets.current) {
+        madeSheets.current = false;
+        setProject("");
+      }
+    };
+  }, []);
+
+  const openedSheets = (started: number) => {
+    madeSheets.current = true;
+    setBlockedText(null);
+    setStartedAt(started);
+    setOpeningSheets(true);
+  };
 
   const handleAiAnswer = (answer: string, started: number): boolean => {
     setAnswerError(null);
@@ -60,9 +86,7 @@ export default function HomeClient({
     }
     const outcome = tryOpenSheetsForPlan(read.plan, context, [], onNavigateToSheets);
     if (outcome.navigated) {
-      setBlockedText(null);
-      setStartedAt(started);
-      setOpeningSheets(true);
+      openedSheets(started);
       return true;
     }
     setOpeningSheets(false);
@@ -77,7 +101,11 @@ export default function HomeClient({
           <span className="text-2xl font-bold tracking-tight text-[#ebe7db]">IGOR</span>
           <button
             type="button"
-            onClick={() => setOpeningSheets(false)}
+            onClick={() => {
+              madeSheets.current = false;
+              setProject("");
+              setOpeningSheets(false);
+            }}
             className="min-h-10 text-[15px] text-[#9ba39c] underline underline-offset-4"
           >
             Start again
@@ -114,11 +142,7 @@ export default function HomeClient({
           text={blockedText}
           aiEnabled={aiEnabled}
           onNavigateToSheets={onNavigateToSheets}
-          onHandedOff={() => {
-            setBlockedText(null);
-            setStartedAt(Date.now());
-            setOpeningSheets(true);
-          }}
+          onHandedOff={() => openedSheets(Date.now())}
         />
       </main>
     );

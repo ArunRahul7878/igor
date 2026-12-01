@@ -13,6 +13,7 @@ import type { IGORPartCard } from "../../src/parts";
 import {
   buildPartPrompt,
   checkSketch,
+  FC51_WORKED_EXAMPLE,
   mapSketchToCard,
   readPastedSketch,
   saveOwnCard,
@@ -38,6 +39,12 @@ export interface AddPartFlowProps {
   onSaved?: (card: IGORPartCard, storageNote: string | null) => void;
   /** Optional cancel handler when rendered inline on /check. */
   onCancel?: () => void;
+  /**
+   * Shows a small "Try the example" link that fills the paste box with the FC-51 IR obstacle
+   * sensor sketch from the part prompt. On /parts only: inline on /check the box is for the
+   * person's own unknown part.
+   */
+  showExample?: boolean;
 }
 
 const btnPrimary =
@@ -121,6 +128,7 @@ export function AddPartFlow({
   shrinkPhoto = shrinkPhotoFile,
   onSaved,
   onCancel,
+  showExample = false,
 }: AddPartFlowProps) {
   const context = useLibraryContext();
   const [pasted, setPasted] = useState("");
@@ -436,6 +444,25 @@ export function AddPartFlow({
           <p className="text-[15px] leading-snug text-[#ebe7db]">
             <span className="mr-2 font-bold text-[#f2b33d]">3</span>
             Paste the AI&apos;s answer back here.
+            {showExample && (
+              <>
+                {" "}
+                <button
+                  type="button"
+                  data-testid="try-part-example"
+                  onClick={() => {
+                    if (draftedOn === undefined) setDateStamp(todayIsoDate());
+                    setPasted(FC51_WORKED_EXAMPLE);
+                    setAiDecline(null);
+                    setSaveError(null);
+                    setSavedNotice(null);
+                  }}
+                  className="cursor-pointer text-[14px] text-[#9ba39c] underline underline-offset-4 hover:text-[#f2b33d]"
+                >
+                  Try the example
+                </button>
+              </>
+            )}
           </p>
           <label htmlFor="paste-part-sketch" className="sr-only">
             Paste the AI&apos;s part description

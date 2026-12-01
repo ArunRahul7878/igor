@@ -88,6 +88,39 @@ describe("check page unknown-part add flow (Task 7.4)", () => {
     expect(screen.queryByRole("button", { name: "Add this part" })).toBeNull();
   });
 
+  it("two unknown parts: the red box says the explanation once, then lists the parts it applies to", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={null} />);
+    fireEvent.change(screen.getByLabelText("The AI's answer"), {
+      target: { value: JSON.stringify(planWithTwoUnknowns) },
+    });
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+
+    const summary = screen.getByTestId("verdict-line").parentElement as HTMLElement;
+    const sentence = "IGOR does not know this part yet. A part IGOR has no data for cannot be checked, so a wrong wire could go unnoticed.";
+    expect(summary.textContent?.split(sentence).length).toBe(2);
+    expect(within(summary).getAllByTestId("open-item").length).toBe(1);
+    expect(within(summary).getByTestId("open-item-parts").textContent).toBe(
+      "Parts: IR obstacle sensor (U1), Second unknown sensor (U2).",
+    );
+    // Nothing in the summary is printed twice.
+    const lines = Array.from(summary.querySelectorAll("p")).map((p) => p.textContent);
+    expect(new Set(lines).size).toBe(lines.length);
+    expect(summary.textContent).not.toMatch(/more in the full findings/);
+  });
+
+  it("one unknown part: the explanation alone, as before", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={null} />);
+    fireEvent.change(screen.getByLabelText("The AI's answer"), {
+      target: { value: JSON.stringify(planWithOneUnknown) },
+    });
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    const summary = screen.getByTestId("verdict-line").parentElement as HTMLElement;
+    expect(within(summary).getAllByTestId("open-item").length).toBe(1);
+    expect(within(summary).queryByTestId("open-item-parts")).toBeNull();
+  });
+
   it("offers Add this part for each of two Unknown_Entry items and replaces only the chosen one", async () => {
     const user = userEvent.setup();
     render(<PasteFlow prompt={null} />);

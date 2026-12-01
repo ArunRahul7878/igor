@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Component, useMemo, useRef, useState } from "react";
+import { Component, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { checkPlan } from "../../src/rules";
 import type { IGORPartCard, IGORPlan } from "../../src/parts";
@@ -120,6 +120,11 @@ export default function PasteFlow({
     | { kind: "ai-refusal"; text: string }
     | null
   >(null);
+  // Next.js keeps this page (hidden) after the person moves on to the sheets. This cleanup runs as the
+  // page is hidden, so coming back shows the paste form again and not the last run's progress card.
+  useLayoutEffect(() => {
+    return () => setOpeningSheets(false);
+  }, []);
   // Only examples the bench can set out are offered (decided by the planner, not by a list of ids).
   const examples = useMemo(() => EXAMPLES.filter((ex) => benchCanSetOut(ex.plan)), []);
 
@@ -461,7 +466,7 @@ export function BlockerResult({
     : picture.headline;
   const visibleOpen = onlyUnmappedRemaining
     ? []
-    : picture.open.filter((line) => !unmappedProblemMessages.has(line));
+    : picture.openItems.filter((item) => !unmappedProblemMessages.has(item.text));
   const visibleStillOpen = onlyUnmappedRemaining
     ? []
     : picture.stillOpen.filter((line) => !unmappedProblemMessages.has(line));
@@ -604,8 +609,16 @@ export function BlockerResult({
         <p className="text-[19px] leading-snug font-bold lg:text-[22px]" data-testid="verdict-line">
           {visibleHeadline}
         </p>
-        {visibleOpen.map((o, idx) => (
-          <p key={`${o}-${idx}`} className="mt-1.5 text-[15px] leading-snug text-[#e9e6dc]">{o}</p>
+        {visibleOpen.map((item) => (
+          <div key={item.text} className="mt-1.5 text-[15px] leading-snug text-[#e9e6dc]" data-testid="open-item">
+            <p>{item.text}</p>
+            {/* One explanation shared by several findings is said once, then the parts it is about. */}
+            {item.count > 1 && item.parts.length > 0 && (
+              <p className="mt-0.5" data-testid="open-item-parts">
+                {item.parts.length === 1 ? "Part" : "Parts"}: {item.parts.join(", ")}.
+              </p>
+            )}
+          </div>
         ))}
         {!onlyUnmappedRemaining && picture.openMore > 0 && (
           <p className="mt-1.5 text-[15px] text-[#e9e6dc]">and {picture.openMore} more in the full findings.</p>

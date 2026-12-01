@@ -62,3 +62,55 @@ describe("warning-level fixes are improvements, not mistakes", () => {
     expect(pic.headline).not.toMatch(/nothing it can fix|mistake/);
   });
 });
+
+describe("open explanations are said once each, with the parts they apply to", () => {
+  const unknown = (ref: string, name: string) => ({ ref, part: "unknown", name, unknown: { description: `${name} board` } });
+  const twoUnknown = {
+    igor_plan: "1.0",
+    title: "Two parts IGOR does not know",
+    board: "esp32-devkit-v1-30pin",
+    power: { source: "usb" },
+    wifi: false,
+    parts: [unknown("U1", "IR obstacle sensor"), unknown("U2", "Rain sensor")],
+    connections: [
+      { from: "U1.VCC", to: "board.3V3" },
+      { from: "U1.GND", to: "board.GND" },
+      { from: "U2.VCC", to: "board.3V3" },
+      { from: "U2.GND", to: "board.GND" },
+    ],
+  } as unknown as IGORPlan;
+  const SENTENCE = "IGOR does not know this part yet. A part IGOR has no data for cannot be checked, so a wrong wire could go unnoticed.";
+
+  it("two unknown parts: one explanation, followed by both parts", () => {
+    const verdict = planVerdict(twoUnknown, context);
+    expect(verdict.check.problems.filter((p) => p.code === "PART_NEEDS_IDENTIFY").length).toBe(2);
+    const picture = checkPicture(twoUnknown, verdict, context);
+    expect(picture.open).toEqual([SENTENCE]);
+    expect(picture.openItems).toEqual([
+      { text: SENTENCE, parts: ["IR obstacle sensor (U1)", "Rain sensor (U2)"], count: 2 },
+    ]);
+    expect(picture.openMore).toBe(0);
+  });
+
+  it("three unknown parts and nothing else: still one explanation and no 'and more'", () => {
+    const three = {
+      ...twoUnknown,
+      parts: [...twoUnknown.parts, unknown("U3", "Gas sensor")],
+      connections: [...twoUnknown.connections, { from: "U3.VCC", to: "board.3V3" }, { from: "U3.GND", to: "board.GND" }],
+    } as unknown as IGORPlan;
+    const picture = checkPicture(three, planVerdict(three, context), context);
+    expect(picture.open).toEqual([SENTENCE]);
+    expect(picture.openItems[0].parts).toEqual(["IR obstacle sensor (U1)", "Rain sensor (U2)", "Gas sensor (U3)"]);
+    expect(picture.openItems[0].count).toBe(3);
+    expect(picture.openMore).toBe(0);
+  });
+
+  it("no example or plan here ever repeats an explanation in its open list", () => {
+    for (const ex of EXAMPLES) {
+      const plan = ex.plan as IGORPlan;
+      const picture = checkPicture(plan, planVerdict(plan, context), context);
+      expect(new Set(picture.open).size, ex.id).toBe(picture.open.length);
+      expect(picture.openItems.map((i) => i.text), ex.id).toEqual(picture.open);
+    }
+  });
+});

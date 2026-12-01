@@ -43,13 +43,25 @@ export type PictureBuild =
   /** No build is offered (the plan needs a decision, or it is refused). */
   | { state: "none" };
 
+/** One explanation of something IGOR cannot fix, with the parts it is about. */
+export interface OpenItem {
+  /** The explanation, said once however many findings share it. */
+  text: string;
+  /** The parts those findings name, in plan order, as `Name (ref)`. */
+  parts: string[];
+  /** How many findings share this explanation. */
+  count: number;
+}
+
 export interface CheckPicture {
   tone: PlanVerdict["tone"];
   /** One headline, plain words. */
   headline: string;
-  /** What IGOR cannot fix and why, one sentence each (at most two). */
+  /** What IGOR cannot fix and why: each different explanation once (at most two). */
   open: string[];
-  /** Further open items not listed. */
+  /** The same explanations as `open`, each with the parts it applies to. */
+  openItems: OpenItem[];
+  /** Further different explanations not listed. */
   openMore: number;
   marks: PictureMark[];
   build: PictureBuild;
@@ -92,6 +104,35 @@ const refOf = (endpoint: string): string | null => {
   const ref = endpoint.split(".")[0];
   return ref === "" || ref === "board" ? null : ref;
 };
+
+/** A part as the plan calls it, with its ref: `Rain sensor (U2)`; the ref alone when the plan gives no name. */
+function partLabel(plan: IGORPlan, ref: string): string {
+  const name = plan.parts.find((p) => p.ref === ref)?.name;
+  return name === undefined || name.trim() === "" || name === ref ? ref : `${name} (${ref})`;
+}
+
+/**
+ * The explanations of the open blockers, each one once. Several findings with the
+ * same explanation (two parts IGOR does not know) become one item that lists
+ * the parts, in the order the rules reported them.
+ */
+function openItemsOf(blockers: readonly Problem[], plan: IGORPlan): OpenItem[] {
+  const items: OpenItem[] = [];
+  for (const p of blockers) {
+    const text = `${sentence(titleOf(p))} ${problemText(p.code)?.why ?? ""}`.trim();
+    let item = items.find((i) => i.text === text);
+    if (item === undefined) {
+      item = { text, parts: [], count: 0 };
+      items.push(item);
+    }
+    item.count += 1;
+    for (const ref of p.refs) {
+      const label = partLabel(plan, ref);
+      if (!item.parts.includes(label)) item.parts.push(label);
+    }
+  }
+  return items;
+}
 
 interface Pass {
   before: IGORPlan;
@@ -220,26 +261,30 @@ export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: 
   const finalProblems = (verdict.accepted?.result ?? verdict.check).problems;
   const stillOpen = [...new Set(finalProblems.filter((p) => BUDGET_CODES.has(p.code) && p.severity !== "info").map((p) => `${sentence(titleOf(p))} ${problemText(p.code)?.why ?? ""}`.trim()))];
   const notes = [...new Set(finalProblems.filter((p) => p.severity === "info" && !p.code.startsWith("REFUSED_")).map((p) => sentence(titleOf(p))))].slice(0, 2);
-  const base = { tone: verdict.tone, warnings: verdict.warnings, marks: [] as PictureMark[], open: [] as string[], openMore: 0, stillOpen, notes };
+  const base = { tone: verdict.tone, warnings: verdict.warnings, marks: [] as PictureMark[], open: [] as string[], openItems: [] as OpenItem[], openMore: 0, stillOpen, notes };
 
   if (verdict.tone === "refused") {
     const why = verdict.check.problems.find((p) => p.code.startsWith("REFUSED_"));
+    const items = why === undefined ? [] : openItemsOf([why], original);
     return {
       ...base,
       headline: "IGOR will not guide this build.",
-      open: why === undefined ? [] : [`${sentence(titleOf(why))} ${problemText(why.code)?.why ?? ""}`.trim()],
+      open: items.map((i) => i.text),
+      openItems: items,
       build: { state: "none" },
     };
   }
 
   if (verdict.open > 0) {
     const left = (verdict.accepted?.result ?? verdict.check).problems.filter((p) => p.severity === "blocker");
-    const lines = left.map((p) => `${sentence(titleOf(p))} ${problemText(p.code)?.why ?? ""}`.trim());
+    // Each different explanation once, with its parts: two unknown parts are one sentence and a list.
+    const items = openItemsOf(left, verdict.accepted?.plan ?? original);
     return {
       ...base,
       headline: verdict.fixed > 0 ? `IGOR fixed ${things(verdict.fixed)}, but cannot make this plan safe yet.` : "IGOR cannot make this plan safe yet.",
-      open: lines.slice(0, 2),
-      openMore: Math.max(0, lines.length - 2),
+      open: items.slice(0, 2).map((i) => i.text),
+      openItems: items.slice(0, 2),
+      openMore: Math.max(0, items.length - 2),
       build: { state: "none" },
     };
   }

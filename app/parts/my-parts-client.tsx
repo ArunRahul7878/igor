@@ -127,6 +127,7 @@ export default function MyPartsClient({ aiEnabled = false }: { aiEnabled?: boole
 
       <AddPartFlow
         aiEnabled={aiEnabled}
+        showExample
         onSaved={(card, storageNote) => {
           if (storageNote !== null) {
             setSessionNote(storageNote);
