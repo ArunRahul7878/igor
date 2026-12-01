@@ -16,7 +16,12 @@ import { checkPicture } from "../../src/render/check-picture";
 import { planVerdict } from "../../src/render/plan-verdict";
 import { sheetStripLine } from "../../src/render/sheet-strip";
 import { SheetPackView, CopyAiButton, downloadSheetsPdf, sheetPageCount } from "../../src/render/sheets";
-import { resolveDefaultVariants, withVariant } from "../../src/render/variant-choice";
+import {
+  resolveDefaultVariants,
+  shortVariantTitle,
+  useVariantButtonLabel,
+  withVariant,
+} from "../../src/render/variant-choice";
 import { SHEET_WIDTH, layoutSheet } from "../../src/sheets/layout";
 import { sheetPack } from "../../src/sheets/model";
 import { Report, VariantChooser } from "../check/check-client";
@@ -191,7 +196,23 @@ export default function SheetsPage({ id }: { id: string }) {
     );
   }
 
+  const defaults = defaultResolution?.defaults ?? [];
+  const replacements = activeHandoff?.replacements ?? [];
+  const autoPickedActiveCount = defaults.filter(
+    (d) => d.autoPicked !== undefined && (picks[d.ref] ?? d.variantId) === d.variantId,
+  ).length;
+  const stripSummary = sheetStripLine(verdict, picture, replacements.length, autoPickedActiveCount);
+
   if (packResult === null || !packResult.ok || layout === null) {
+    const activeBlockers = (verdict.accepted?.result ?? verdict.check).problems.filter(
+      (p) => p.severity === "blocker",
+    );
+    const buildableSwitchbacks = defaults.filter(
+      (d) =>
+        picks[d.ref] !== undefined &&
+        picks[d.ref] !== d.variantId &&
+        activeBlockers.some((b) => b.refs.includes(d.ref)),
+    );
     return (
       <Blocked
         title={planWithChoices.title}
@@ -200,15 +221,21 @@ export default function SheetsPage({ id }: { id: string }) {
             ? packResult.message
             : "IGOR could not prepare wiring sheets for this plan."
         }
+        blockerMessages={activeBlockers.map((b) => b.message)}
+        switchbacks={buildableSwitchbacks.map((d) => ({
+          ref: d.ref,
+          label: useVariantButtonLabel(d.partLabel, d.variantName),
+          onUse: () => {
+            setPicks((prev) => ({ ...prev, [d.ref]: d.variantId }));
+            setChangingRef(null);
+          },
+        }))}
       />
     );
   }
 
   const { pack } = packResult;
   const pages = sheetPageCount(pack);
-  const defaults = defaultResolution?.defaults ?? [];
-  const replacements = activeHandoff?.replacements ?? [];
-  const stripSummary = sheetStripLine(verdict, picture, replacements.length);
 
   const handleDownloadPdf = async () => {
     if (downloadingPdf) return;
@@ -302,6 +329,8 @@ export default function SheetsPage({ id }: { id: string }) {
               d.question.choices.find((c) => c.id === currentId) ?? d.question.choices[0];
             const currentName = currentChoice?.name ?? d.variantName;
             const isChanging = changingRef === d.ref;
+            const showAutoReason =
+              d.autoPicked !== undefined && currentId === d.variantId;
             return (
               <div
                 key={d.ref}
@@ -311,7 +340,9 @@ export default function SheetsPage({ id }: { id: string }) {
                 <div className="flex flex-wrap items-center gap-2">
                   <span>
                     <strong className="font-semibold text-[#ebe7db]">{d.partLabel}:</strong>{" "}
-                    {currentName}. Not what you have?
+                    {showAutoReason
+                      ? `IGOR chose the ${shortVariantTitle(d.variantName)}, because ${d.autoPicked!.reason}. Not what you have?`
+                      : `${currentName}. Not what you have?`}
                   </span>
                   <button
                     type="button"
@@ -410,7 +441,17 @@ function SheetDetailsDrawer({
   );
 }
 
-function Blocked({ title, message }: { title: string; message: string }) {
+function Blocked({
+  title,
+  message,
+  blockerMessages = [],
+  switchbacks = [],
+}: {
+  title: string;
+  message: string;
+  blockerMessages?: string[];
+  switchbacks?: Array<{ ref: string; label: string; onUse: () => void }>;
+}) {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 py-6">
       <header className="flex items-center gap-3">
@@ -422,16 +463,43 @@ function Blocked({ title, message }: { title: string; message: string }) {
         </span>
         <h1 className="text-lg font-semibold text-[#ebe7db]">{title}</h1>
       </header>
-      <section className="rounded-xl border-2 border-[#f2b33d] bg-[#221f14] p-4" role="alert">
-        <p className="text-lg font-semibold text-[#f6d48a]">
+      <section
+        className={`rounded-xl border-2 p-4 ${switchbacks.length > 0 ? "border-[#e5604d] bg-[#2a1714]" : "border-[#f2b33d] bg-[#221f14]"}`}
+        role="alert"
+        data-testid="sheet-blocked-alert"
+      >
+        <p className={`text-lg font-semibold ${switchbacks.length > 0 ? "text-[#ffd9d2]" : "text-[#f6d48a]"}`}>
           IGOR cannot draw wiring sheets for this plan yet.
         </p>
-        <p className="mt-2 text-[16px] leading-snug text-[#ebe7db]">{message}</p>
+        {blockerMessages.length > 0 ? (
+          <ul className="mt-2 space-y-1.5 text-[16px] leading-snug text-[#ebe7db]">
+            {blockerMessages.map((msg, i) => (
+              <li key={`${i}-${msg}`}>{msg}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-[16px] leading-snug text-[#ebe7db]">{message}</p>
+        )}
+        {switchbacks.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {switchbacks.map((sb) => (
+              <button
+                key={sb.ref}
+                type="button"
+                data-testid={`use-buildable-${sb.ref}`}
+                onClick={sb.onUse}
+                className="cursor-pointer rounded-lg bg-[#f2b33d] px-4 py-2.5 text-base font-bold text-[#1a1405] hover:bg-[#f7c560]"
+              >
+                {sb.label}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
       <div className="flex flex-wrap gap-3">
         <Link
           href="/check"
-          className="rounded-lg bg-[#f2b33d] px-4 py-2.5 text-base font-bold text-[#1a1405]"
+          className="rounded-lg border border-[#f2b33d]/60 px-4 py-2.5 text-base font-semibold text-[#f6d48a]"
         >
           Check a plan
         </Link>

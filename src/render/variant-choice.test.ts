@@ -4,7 +4,15 @@ import { checkPlan } from "../rules";
 import type { RuleContext } from "../rules";
 import type { IGORPlan } from "../parts";
 import { EXAMPLES } from "../../app/check/examples";
-import { chooseVariant, inferVariantFromPins, resolveDefaultVariants, variantQuestions, withVariant } from "./variant-choice";
+import {
+  chooseVariant,
+  inferVariantFromPins,
+  resolveDefaultVariants,
+  shortVariantTitle,
+  useVariantButtonLabel,
+  variantQuestions,
+  withVariant,
+} from "./variant-choice";
 import { planVerdict } from "./plan-verdict";
 
 const real = loadRealLibrary();
@@ -99,12 +107,66 @@ describe("version inference and role-based wire remapping (FIX-ROUND-2 item 4)",
     const resolvedMod = resolveDefaultVariants(moduleBuzzerPlan, context);
     expect(resolvedMod.defaults).toHaveLength(1);
     expect(resolvedMod.defaults[0].variantId).toBe("module-low-trigger");
+    expect(resolvedMod.defaults[0].autoPicked).toBeUndefined();
     expect(resolvedMod.plan.parts[0].variant).toBe("module-low-trigger");
 
+    // Bare buzzer causes the 30 mA blocker, so IGOR auto-picks the buildable 3-pin module version.
     const resolvedBare = resolveDefaultVariants(bareBuzzerPlan, context);
     expect(resolvedBare.defaults).toHaveLength(1);
-    expect(resolvedBare.defaults[0].variantId).toBe("bare-5v");
-    expect(resolvedBare.plan.parts[0].variant).toBe("bare-5v");
+    expect(resolvedBare.defaults[0].variantId).toBe("module-low-trigger");
+    expect(resolvedBare.defaults[0].autoPicked?.fromVariantId).toBe("bare-5v");
+    expect(resolvedBare.defaults[0].autoPicked?.reason).toMatch(/more current than a board pin can give/i);
+    expect(resolvedBare.plan.parts[0].variant).toBe("module-low-trigger");
+    expect(planVerdict(resolvedBare.plan, context).open).toBe(0);
+  });
+
+  it("auto-picks a buildable version even when the AI explicitly named bare-5v, and formats the strip & button labels (FIX-ROUND-3 item 2)", () => {
+    const explicitBare: IGORPlan = {
+      ...bareBuzzerPlan,
+      parts: [{ ref: "BZ1", part: "active-buzzer", variant: "bare-5v", name: "Buzzer" }],
+    };
+    const resolved = resolveDefaultVariants(explicitBare, context);
+    expect(resolved.plan.parts[0].variant).toBe("module-low-trigger");
+    expect(resolved.defaults).toHaveLength(1);
+    expect(resolved.defaults[0].autoPicked?.fromVariantId).toBe("bare-5v");
+    expect(shortVariantTitle(resolved.defaults[0].variantName)).toBe("3-pin module");
+    expect(
+      useVariantButtonLabel(resolved.defaults[0].partLabel, resolved.defaults[0].variantName),
+    ).toBe("Use the 3-pin buzzer module");
+    expect(planVerdict(resolved.plan, context).open).toBe(0);
+  });
+
+  it("applies buildable-version auto-pick generally to any multi-variant card, not only the buzzer", () => {
+    const baseBuzzer = real.library.partCards.get("active-buzzer")!.card;
+    const customLamp = {
+      ...structuredClone(baseBuzzer),
+      id: "status-lamp",
+      identity: { ...baseBuzzer.identity, name: "Status lamp", short_name: "lamp" },
+    };
+    const customLib = {
+      ...real.library,
+      partCards: new Map([
+        ...real.library.partCards.entries(),
+        ["status-lamp", { card: customLamp, source: "in-memory" }],
+      ]),
+    };
+    const customCtx: RuleContext = { library: customLib, validator: real.validator };
+    const lampPlan: IGORPlan = {
+      igor_plan: "1.0",
+      title: "Custom lamp test",
+      board: "esp32-devkit-v1-30pin",
+      power: { source: "usb" },
+      wifi: false,
+      parts: [{ ref: "L1", part: "status-lamp", variant: "bare-5v", name: "Lamp" }],
+      connections: [
+        { from: "L1.POS", to: "board.D25" },
+        { from: "L1.NEG", to: "board.GND" },
+      ],
+    };
+    const resolved = resolveDefaultVariants(lampPlan, customCtx);
+    expect(resolved.plan.parts[0].variant).toBe("module-low-trigger");
+    expect(resolved.defaults[0].autoPicked?.fromVariantId).toBe("bare-5v");
+    expect(planVerdict(resolved.plan, customCtx).open).toBe(0);
   });
 
   it("remaps a 2-pin bare buzzer (POS, NEG) to 3-pin module (VCC, IO, GND) with zero missing-pin blockers", () => {

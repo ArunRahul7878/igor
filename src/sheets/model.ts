@@ -3077,23 +3077,29 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       return `capacitor ${p.valueLabel ?? p.value ?? ""}`.trim();
     }
     if (p.symbolKind === "button") return "push button";
-    if (p.symbolKind === "buzzer") return "active buzzer";
+    if (p.symbolKind === "buzzer") return "active buzzer (bare 2-pin)";
     const baseName = card?.identity.short_name ?? p.name;
     if (card?.identity.category === "display") {
       const vShort = variant?.name ? ` (${variant.name})` : "";
       return `SSD1306 ${baseName}${vShort}`;
     }
     if (card?.id === "mpu6050-gy521") return "MPU-6050 (GY-521)";
-    if (card?.id === "hc-sr04") return "HC-SR04 (5 V)";
+    if (card?.id === "hc-sr04") {
+      return variant?.id === "hc-sr04p-3v3" ? "HC-SR04P (3.3 V)" : "HC-SR04 (5 V)";
+    }
     if (card?.id === "sg90-servo" || card?.id === "servo-sg90" || /^sg90\b/i.test(card?.identity.name ?? "")) {
       return "SG90 servo";
     }
     if (card?.id === "potentiometer-10k") return "10 kΩ potentiometer";
     if (card?.id === "load-cell-4wire") return "4-wire load cell";
-    if (card?.id === "active-buzzer") return "active buzzer (3-pin)";
+    if (card?.id === "active-buzzer") return "active buzzer (3-pin module)";
     if (card?.id === "soil-moisture-capacitive") return "soil sensor";
-    if (card?.id === "bme280") return "BME280 (6-pin 3.3 V)";
-    if (card?.id === "hx711") return "HX711 (load cell amp)";
+    if (card?.id === "bme280") {
+      return variant?.id === "gy-4pin-5v" ? "BME280 (4-pin 5 V)" : "BME280 (6-pin 3.3 V)";
+    }
+    if (card?.id === "hx711") {
+      return variant?.id === "sparkfun-red" ? "HX711 (SparkFun red)" : "HX711 (load cell amp)";
+    }
     if (variant !== undefined && (card?.variants?.length ?? 0) > 1) {
       return `${baseName} (${variant.name})`;
     }

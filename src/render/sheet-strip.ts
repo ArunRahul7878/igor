@@ -21,6 +21,7 @@ export function sheetStripLine(
   verdict: PlanVerdict,
   picture: CheckPicture,
   replacementCount = 0,
+  autoPickedCount = 0,
 ): string {
   const segments: string[] = ["IGOR checked this plan"];
 
@@ -30,6 +31,12 @@ export function sheetStripLine(
     const countWord = fixCount === 1 ? "1 thing" : `${fixCount} things`;
     segments.push(
       actions.length > 0 ? `fixed ${countWord}: ${actions.join(", ")}` : `fixed ${countWord}`,
+    );
+  } else if (autoPickedCount > 0) {
+    segments.push(
+      autoPickedCount === 1
+        ? "chose a buildable version for 1 part"
+        : `chose buildable versions for ${autoPickedCount} parts`,
     );
   } else if (replacementCount > 0) {
     segments.push(

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXAMPLES } from "../../app/check/examples";
+import PasteFlow from "../../app/check/paste-flow";
 import SheetsPage from "../../app/sheets/sheets-page";
 import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
 import * as downloadPdfMod from "../../src/render/sheets/download-pdf";
@@ -248,5 +249,59 @@ describe("wiring sheets page (/sheets/[id])", () => {
       expect(container.querySelector('[data-sheet="wire-list"]'), `${ex.id} wire list`).toBeTruthy();
       cleanup();
     }
+  });
+
+  it("auto-picks the buildable 3-pin buzzer module for a bare-buzzer plan, names it in PARTS NEEDED and the strip, and offers a one-click return button if changed back (FIX-ROUND-3 item 2)", async () => {
+    const user = userEvent.setup();
+    const bareBuzzerPlan = {
+      igor_plan: "1.0",
+      title: "Simple buzzer alert",
+      board: "esp32-devkit-v1-30pin",
+      power: { source: "usb" },
+      wifi: false,
+      parts: [
+        { ref: "BZ1", part: "active-buzzer", variant: "bare-5v", name: "Buzzer" },
+      ],
+      connections: [
+        { from: "BZ1.POS", to: "board.D25" },
+        { from: "BZ1.NEG", to: "board.GND" },
+      ],
+    };
+
+    const onNav = vi.fn();
+    const { unmount } = render(<PasteFlow prompt={null} onNavigateToSheets={onNav} />);
+    const box = screen.getByLabelText("The AI's answer") as HTMLTextAreaElement;
+    box.focus();
+    // Use fireEvent via userEvent paste/change by pasting JSON into the box.
+    await user.click(box);
+    await user.paste(JSON.stringify(bareBuzzerPlan));
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(onNav).toHaveBeenCalledTimes(1);
+    unmount();
+
+    // Sheets page renders straight away with the 3-pin module version and explanatory strip line.
+    const { container } = render(<SheetsPage id="plan" />);
+    expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
+    const stripRow = screen.getByTestId("default-variant-BZ1");
+    expect(stripRow.textContent).toMatch(
+      /Buzzer:\s*IGOR chose the 3-pin module, because .*needs more current than a board pin can give\.\s*Not what you have\?/i,
+    );
+    // Page 1 PARTS NEEDED names the chosen 3-pin module version.
+    expect(container.textContent).toContain("active buzzer (3-pin module)");
+
+    // Changing back to the bare version shows the blocker with a one-click button back to the 3-pin module.
+    await user.click(within(stripRow).getByRole("button", { name: "Change" }));
+    await user.click(within(stripRow).getByRole("radio", { name: /Bare 5 V active buzzer/i }));
+
+    const blockedAlert = screen.getByTestId("sheet-blocked-alert");
+    expect(blockedAlert.textContent).toMatch(/30 mA/);
+    const switchBackBtn = within(blockedAlert).getByRole("button", {
+      name: "Use the 3-pin buzzer module",
+    });
+    await user.click(switchBackBtn);
+
+    // One click restores the buildable sheets cleanly.
+    expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
+    expect(screen.getByTestId("default-variant-BZ1").textContent).toMatch(/IGOR chose the 3-pin module/i);
   });
 });

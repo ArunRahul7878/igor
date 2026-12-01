@@ -7,10 +7,11 @@
  * and board profile, and every verdict comes from `checkPlan`.
  */
 import type { IGORBoardProfile, IGORPartCard, IGORPlan, Library } from "../parts";
-import type { CheckResult, RuleContext } from "../rules";
+import type { CheckResult, Problem, RuleContext } from "../rules";
 import { checkPlan } from "../rules";
 import { buildCheckView } from "./check-view";
 import type { CheckView } from "./check-view";
+import { planVerdict } from "./plan-verdict";
 
 export interface VariantChoice {
   id: string;
@@ -28,6 +29,17 @@ export interface VariantQuestion {
   choices: VariantChoice[];
 }
 
+export interface AutoPickedVariantInfo {
+  /** Variant id that caused a blocker before IGOR switched away from it. */
+  fromVariantId: string;
+  /** Display name of the blocked variant. */
+  fromVariantName: string;
+  /** Plain one-clause reason starting lowercase, e.g. "a bare 5 V active buzzer needs more current than a board pin can give". */
+  reason: string;
+  /** Blocker message reported for the original blocked variant. */
+  blockerMessage: string;
+}
+
 export interface DefaultVariantChoice {
   ref: string;
   /** Short part label without leading ref (for example "Buzzer" or "Display"). */
@@ -38,6 +50,8 @@ export interface DefaultVariantChoice {
   variantName: string;
   /** Full question with every variant option so the user can switch it. */
   question: VariantQuestion;
+  /** Set when IGOR auto-picked a buildable version because the written or inferred version had a blocker. */
+  autoPicked?: AutoPickedVariantInfo;
 }
 
 type Loose = Record<string, unknown>;
@@ -367,6 +381,9 @@ function remapConnectionsForVariant(
       const mapped = pickTargetPin(f.pin, oldPin, conn.to, targetPins, board);
       if (mapped !== null) {
         pushUnique(`${ref}.${mapped.id}`, conn.to);
+      } else if (oldPin === undefined) {
+        // Never silently drop a wire naming an unknown pin (would hide ENDPOINT_UNKNOWN).
+        pushUnique(conn.from, conn.to);
       }
       continue;
     }
@@ -376,6 +393,8 @@ function remapConnectionsForVariant(
       const mapped = pickTargetPin(t.pin, oldPin, conn.from, targetPins, board);
       if (mapped !== null) {
         pushUnique(conn.from, `${ref}.${mapped.id}`);
+      } else if (oldPin === undefined) {
+        pushUnique(conn.from, conn.to);
       }
     }
   }
@@ -481,21 +500,109 @@ export function chooseVariant(
   return { plan: next, result, view: buildCheckView(next, result, context.library) };
 }
 
+/** Concise human title for a variant name (strips parentheticals and trailing comma details). */
+export function shortVariantTitle(name: string): string {
+  const noParens = name.replace(/\s*\([^)]*\)/g, "").trim();
+  const commaIdx = noParens.indexOf(",");
+  const head = commaIdx > 0 ? noParens.slice(0, commaIdx).trim() : noParens;
+  return head || name.trim();
+}
+
+function lowercaseLeadPhrase(phrase: string): string {
+  if (/^(?:[A-Z]{2,}|[A-Z]{1,3}-)/.test(phrase)) return phrase;
+  return phrase.charAt(0).toLowerCase() + phrase.slice(1);
+}
+
+/** One-click button label to switch back to a buildable version, e.g. "Use the 3-pin buzzer module". */
+export function useVariantButtonLabel(partLabel: string, variantName: string): string {
+  const short = shortVariantTitle(variantName);
+  const partClean = partLabel.trim();
+  const partLower = partClean.toLowerCase();
+  const lastWord = partLower.split(/\s+/).at(-1) ?? partLower;
+  const alreadyMentionsPart =
+    lastWord.length > 0 && short.toLowerCase().includes(lastWord);
+
+  if (!alreadyMentionsPart && /\bmodule$/i.test(short)) {
+    const inserted = short.replace(/\bmodule$/i, `${partLower} module`);
+    return `Use the ${lowercaseLeadPhrase(inserted)}`;
+  }
+  if (!alreadyMentionsPart && /\bboard$/i.test(short)) {
+    const inserted = short.replace(/\bboard$/i, `${partClean} board`);
+    return `Use the ${lowercaseLeadPhrase(inserted)}`;
+  }
+  return `Use the ${lowercaseLeadPhrase(short)}`;
+}
+
+function plainAutoPickReason(blocker: Problem, fromVariantName: string): string {
+  const fromPhrase = lowercaseLeadPhrase(shortVariantTitle(fromVariantName));
+  if (blocker.code === "LOAD_NEEDS_DRIVER") {
+    return `a ${fromPhrase} needs more current than a board pin can give`;
+  }
+  if (blocker.code === "SUPPLY_OVERVOLTAGE") {
+    return `the ${fromPhrase} cannot safely take that supply voltage`;
+  }
+  if (blocker.code === "LEVEL_5V_ON_3V3") {
+    return `the ${fromPhrase} sends a 5 V signal that can damage a 3.3 V pin`;
+  }
+  if (blocker.code === "I2C_ADDRESS_CLASH") {
+    return `the ${fromPhrase} shares an address with another part`;
+  }
+  const firstSentence = (blocker.message.split(/(?<=[.!?])\s+/)[0] ?? blocker.message)
+    .replace(/\.$/, "")
+    .trim();
+  if (firstSentence.length > 0 && !/\b(faults?|nets?|gates?)\b/i.test(firstSentence)) {
+    return lowercaseLeadPhrase(firstSentence);
+  }
+  return `the ${fromPhrase} is blocked by IGOR's safety checks`;
+}
+
+function buildVariantQuestion(
+  ref: string,
+  partName: string | undefined,
+  card: IGORPartCard,
+): VariantQuestion {
+  return {
+    ref,
+    label: partName ? `${ref} ${partName}` : `${ref} ${card.identity.name}`,
+    choices: (card.variants ?? []).map((v) => ({
+      id: v.id,
+      name: v.name,
+      fact: v.how_to_tell,
+      extras: extrasOf(v),
+    })),
+  };
+}
+
+function blockerKey(p: Problem): string {
+  return `${p.code}|${[...p.refs].sort().join(",")}`;
+}
+
+function remainingBlockersOf(verdict: ReturnType<typeof planVerdict>): Problem[] {
+  return (verdict.accepted?.result ?? verdict.check).problems.filter(
+    (p) => p.severity === "blocker",
+  );
+}
+
 /**
- * Picks a version for every VARIANT_UNCONFIRMED part:
- * - If the plan's pin names match exactly one version of the part, selects that version.
- * - Otherwise selects the card's default (or first) version.
- * Records every part chosen so the sheets strip can offer "Not what you have? Change".
+ * Picks a version for every VARIANT_UNCONFIRMED part and, when a part's chosen or
+ * inferred version causes an unfixable blocker that another version of the same
+ * card does not (and switching with role remap leaves no blocker from that part),
+ * automatically selects the buildable version (FIX-ROUND-3 item 2).
+ * Records every auto-selected part so the sheets strip can explain it and offer
+ * "Not what you have? Change".
  */
 export function resolveDefaultVariants(
   plan: IGORPlan,
   context: RuleContext,
 ): { plan: IGORPlan; defaults: DefaultVariantChoice[] } {
-  const questions = variantQuestions(plan, checkPlan(plan, context), context.library);
-  if (questions.length === 0) return { plan, defaults: [] };
+  const initialCheck = checkPlan(plan, context);
+  const questions = variantQuestions(plan, initialCheck, context.library);
 
   let next = plan;
   const defaults: DefaultVariantChoice[] = [];
+  const defaultByRef = new Map<string, DefaultVariantChoice>();
+
+  // Phase 1: resolve VARIANT_UNCONFIRMED parts (pin-matched first, else card default / first).
   for (const q of questions) {
     const entry = next.parts.find((p) => p.ref === q.ref);
     const card = entry === undefined ? undefined : context.library.partCards.get(entry.part)?.card;
@@ -510,13 +617,88 @@ export function resolveDefaultVariants(
     if (chosen === undefined) continue;
 
     next = withVariant(next, q.ref, chosen.id, context.library);
-    defaults.push({
+    const rec: DefaultVariantChoice = {
       ref: q.ref,
       partLabel: q.label.replace(/^[A-Z]+\d+\s+(?=\S)/, ""),
       variantId: chosen.id,
       variantName: chosen.name,
       question: q,
-    });
+    };
+    defaults.push(rec);
+    defaultByRef.set(q.ref, rec);
   }
+
+  // Phase 2: for any multi-variant part whose current version causes a remaining blocker
+  // that another version of the same card clears without introducing new blockers, auto-pick
+  // the buildable version (applies generally to every card with versions).
+  let verdict = planVerdict(next, context);
+  if (verdict.tone === "refused") return { plan: next, defaults };
+  let remaining = remainingBlockersOf(verdict);
+  if (remaining.length === 0) return { plan: next, defaults };
+
+  for (const entry of [...next.parts]) {
+    const card = context.library.partCards.get(entry.part)?.card;
+    const variants = card?.variants ?? [];
+    if (card === undefined || variants.length < 2) continue;
+
+    const partBlockers = remaining.filter((p) => p.refs.includes(entry.ref));
+    if (partBlockers.length === 0) continue;
+
+    const currentVariantId =
+      entry.variant ?? variants.find((v) => v.default === true)?.id ?? variants[0].id;
+    const fromVariant = variants.find((v) => v.id === currentVariantId);
+    const existingKeys = new Set(remaining.map(blockerKey));
+
+    // Try every other version of the card (card default first if it wasn't the blocked one).
+    const candidates = variants
+      .filter((v) => v.id !== currentVariantId)
+      .sort((a, b) => Number(b.default === true) - Number(a.default === true));
+
+    for (const cand of candidates) {
+      const switched = withVariant(next, entry.ref, cand.id, context.library);
+      const candVerdict = planVerdict(switched, context);
+      if (candVerdict.tone === "refused") continue;
+      const candRemaining = remainingBlockersOf(candVerdict);
+      // Must leave zero blockers from this part, strictly reduce blockers, and add zero new blockers.
+      if (candRemaining.some((p) => p.refs.includes(entry.ref))) continue;
+      if (candRemaining.length >= remaining.length) continue;
+      if (candRemaining.some((p) => !existingKeys.has(blockerKey(p)))) continue;
+
+      next = switched;
+      verdict = candVerdict;
+      remaining = candRemaining;
+
+      const blocker = partBlockers[0];
+      const fromName = fromVariant?.name ?? currentVariantId;
+      const autoPicked: AutoPickedVariantInfo = {
+        fromVariantId: currentVariantId,
+        fromVariantName: fromName,
+        reason: plainAutoPickReason(blocker, fromName),
+        blockerMessage: blocker.message,
+      };
+      const existingDefault = defaultByRef.get(entry.ref);
+      if (existingDefault !== undefined) {
+        existingDefault.variantId = cand.id;
+        existingDefault.variantName = cand.name;
+        existingDefault.autoPicked = autoPicked;
+      } else {
+        const question = buildVariantQuestion(entry.ref, entry.name, card);
+        const rec: DefaultVariantChoice = {
+          ref: entry.ref,
+          partLabel: question.label.replace(/^[A-Z]+\d+\s+(?=\S)/, ""),
+          variantId: cand.id,
+          variantName: cand.name,
+          question,
+          autoPicked,
+        };
+        defaults.push(rec);
+        defaultByRef.set(entry.ref, rec);
+      }
+      break;
+    }
+
+    if (remaining.length === 0) break;
+  }
+
   return { plan: next, defaults };
 }
