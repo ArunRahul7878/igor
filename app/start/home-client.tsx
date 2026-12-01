@@ -15,6 +15,7 @@ import { baseContext, useLibraryContext } from "../check/library";
 import { BlockerResult } from "../check/paste-flow";
 import { ProjectBox, btnPrimary } from "../check/project-box";
 import { tryOpenSheetsForPlan } from "../check/sheet-handoff";
+import { DEMO_SHEETS_HREF } from "./demo-example";
 
 const REPO_URL = "https://github.com/ArunRahul7878/igor";
 
@@ -165,6 +166,15 @@ export default function HomeClient({
             emphasizeCopyWhenOff={true}
             fallbackToLibrary={true}
             showPrivacyLine={true}
+            secondaryAction={
+              <Link
+                href={DEMO_SHEETS_HREF}
+                data-testid="demo-proof"
+                className="flex min-h-12 w-full items-center justify-center rounded-lg border-2 border-[#f2b33d] px-4 text-center text-[15px] leading-tight font-bold text-[#f2b33d] hover:bg-[#2b2412] sm:min-h-14 sm:w-auto sm:shrink-0 sm:whitespace-nowrap"
+              >
+                See IGOR catch a 5 V mistake
+              </Link>
+            }
             onBeforeAiRequest={() => setAnswerError(null)}
             onAiAnswer={handleAiAnswer}
           />

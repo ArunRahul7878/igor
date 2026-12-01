@@ -145,6 +145,8 @@ export interface ProjectBoxProps {
   onBeforeAiRequest?: () => void;
   /** Whether to show the privacy line directly inside this box (true on home; /check shows it at column bottom). */
   showPrivacyLine?: boolean;
+  /** A second button that sits next to the main one (the home page's one-click example), with hosted AI on or off. */
+  secondaryAction?: React.ReactNode;
 }
 
 export function ProjectBox({
@@ -161,6 +163,7 @@ export function ProjectBox({
   onAiAnswer,
   onBeforeAiRequest,
   showPrivacyLine = false,
+  secondaryAction,
 }: ProjectBoxProps) {
   const [innerProject, setInnerProject] = useState("");
   const [innerError, setInnerError] = useState<string | null>(null);
@@ -230,6 +233,19 @@ export function ProjectBox({
 
   const copyLabel = aiEnabled ? "Copy the prompt for my own AI" : "Copy the prompt for my AI";
   const copyClass = !aiEnabled && emphasizeCopyWhenOff ? btnPrimary : btnSecondary;
+  const besideAction = secondaryAction !== undefined && secondaryAction !== null;
+  // Side by side from tablet width up: the main button takes the room the second one leaves.
+  const mainInRow = besideAction ? " sm:w-auto sm:flex-1" : "";
+  const copyButton = (className: string) => (
+    <CopyPromptButton
+      prompt={prompt}
+      project={project}
+      onEmptyProject={requireProject}
+      label={copyLabel}
+      className={className}
+      fallbackToLibrary={fallbackToLibrary}
+    />
+  );
 
   return (
     <div className="space-y-2">
@@ -256,16 +272,21 @@ export function ProjectBox({
           {projectError}
         </p>
       )}
-      {aiEnabled && (
-        <button
-          type="button"
-          disabled={aiStage !== null}
-          onClick={askAiForPlan}
-          className={`${btnPrimary} disabled:cursor-wait disabled:opacity-75`}
-        >
-          Make my plan
-        </button>
-      )}
+      <div className={besideAction ? "flex flex-col gap-2 sm:flex-row" : undefined} data-testid="main-actions">
+        {aiEnabled ? (
+          <button
+            type="button"
+            disabled={aiStage !== null}
+            onClick={askAiForPlan}
+            className={`${btnPrimary}${mainInRow} disabled:cursor-wait disabled:opacity-75`}
+          >
+            Make my plan
+          </button>
+        ) : (
+          copyButton(`${copyClass}${mainInRow}`)
+        )}
+        {secondaryAction}
+      </div>
       {aiStage !== null && (
         <AiProgress job="plan" stage={aiStage} startedAt={aiStartedAt} testId="ai-waiting" />
       )}
@@ -278,14 +299,7 @@ export function ProjectBox({
           {aiFallback}
         </p>
       )}
-      <CopyPromptButton
-        prompt={prompt}
-        project={project}
-        onEmptyProject={requireProject}
-        label={copyLabel}
-        className={copyClass}
-        fallbackToLibrary={fallbackToLibrary}
-      />
+      {aiEnabled && copyButton(copyClass)}
       {showPrivacyLine && (
         <p className="text-[13px] text-[#6f7872]" data-testid="privacy-line">
           {aiEnabled

@@ -113,7 +113,22 @@ export default function SheetsPage({ id }: { id: string }) {
       ? session.handoff
       : null;
 
-  const basePlan: IGORPlan | null = activeHandoff?.rawPlan ?? handedPlan ?? rawExample;
+  // An example always starts from the plan as the AI wrote it, so the strip says what IGOR fixed
+  // even when the same example was opened earlier (the handed plan is then the fixed one, and
+  // would read "safe as written"). A version the person chose for a part the example leaves open
+  // is carried over from the handed plan.
+  const exampleBase: IGORPlan | null = useMemo(() => {
+    if (rawExample === null || handedPlan === null) return rawExample;
+    const chosen = new Map(handedPlan.parts.map((p) => [p.ref, p.variant]));
+    return {
+      ...rawExample,
+      parts: rawExample.parts.map((p) =>
+        p.variant === undefined && chosen.get(p.ref) !== undefined ? { ...p, variant: chosen.get(p.ref) } : p,
+      ),
+    } as IGORPlan;
+  }, [rawExample, handedPlan]);
+
+  const basePlan: IGORPlan | null = activeHandoff?.rawPlan ?? (id === "plan" ? handedPlan : exampleBase);
 
   const [picks, setPicks] = useState<Record<string, string>>({});
   const [changingRef, setChangingRef] = useState<string | null>(null);

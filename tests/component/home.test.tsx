@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXAMPLES } from "../../app/check/examples";
 import HomeClient from "../../app/start/home-client";
@@ -38,6 +38,22 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
       "/make",
       "/check#ex",
     ]);
+  });
+
+  it("the one-click proof sits next to the main action, AI on or off, and opens the 5 V example's wiring sheets", () => {
+    const { unmount } = render(<HomeClient prompt={prompt} aiEnabled={true} />);
+    let actions = screen.getByTestId("main-actions");
+    expect(within(actions).getByRole("button", { name: "Make my plan" })).toBeTruthy();
+    let proof = within(actions).getByRole("link", { name: "See IGOR catch a 5 V mistake" });
+    expect(proof.getAttribute("href")).toBe("/sheets/ultrasonic-no-divider");
+    unmount();
+
+    render(<HomeClient prompt={prompt} aiEnabled={false} />);
+    actions = screen.getByTestId("main-actions");
+    proof = within(actions).getByRole("link", { name: "See IGOR catch a 5 V mistake" });
+    expect(proof.getAttribute("href")).toBe("/sheets/ultrasonic-no-divider");
+    // A plain link to a page that exists for that example: no typing, no AI call.
+    expect(EXAMPLES.some((e) => `/sheets/${e.id}` === proof.getAttribute("href"))).toBe(true);
   });
 
   it("with AI on: shows Make my plan and goes straight to /sheets/plan on a valid answer", async () => {
