@@ -10,12 +10,14 @@ import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
 import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
 import {
   LEAD_BOLD_PREFIXES,
+  LOAD_SKETCH_TITLE,
   OVERVIEW_BOX_FIT,
   STEP_BOX_FIT,
   fitAiBlock,
   fitBullets,
   formatSheetHeaderLeft,
   howToReadItems,
+  loadSketchBoxFit,
 } from "./svg-page";
 import "./sheets.css";
 
@@ -507,6 +509,7 @@ function WireListSheet({
   const aiLines = pack.aiText.split("\n").length;
   const aiFit = fitAiBlock(pack.aiText, pack.neverRules);
   const compactRows = wires.length > 18;
+  const loadFit = showSideCards && pack.loadSketch.length > 0 ? loadSketchBoxFit(pack.loadSketch, wires.length) : null;
 
   return (
     <article
@@ -538,8 +541,8 @@ function WireListSheet({
           boxSizing: "border-box",
         }}
       >
-        {/* Left: tick-off wire table */}
-        <div>
+        {/* Left: tick-off wire table, with the sketch box at the foot of the first wire-list page */}
+        <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
           <div
             style={{
               display: "grid",
@@ -624,6 +627,24 @@ function WireListSheet({
               </div>
             ))}
           </div>
+
+          {loadFit !== null && (
+            <section
+              className="sheet-box"
+              data-box="load-sketch"
+              style={{ width: 528, marginTop: "auto", flexShrink: 0 }}
+            >
+              <h3 className="sheet-box-title">{LOAD_SKETCH_TITLE}</h3>
+              <ul
+                className="sheet-bullets"
+                style={{ fontSize: loadFit.fit.fontSize, lineHeight: `${loadFit.fit.lineHeight}px`, marginTop: 6 }}
+              >
+                {pack.loadSketch.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         {/* Right: FOR YOUR CODING AI + NEVER */}

@@ -23,6 +23,8 @@ import type {
   Variant,
 } from "../parts";
 import { effectiveInterface } from "../bridge/run-config";
+import { arduinoBoardChoice, sketchDownloadFor } from "../bridge/sketch-single";
+import type { SketchDownload } from "../bridge/sketch-single";
 import { SIGNAL_PALETTE, groupModules, shortName, wordsFor } from "../planner";
 import type { Words } from "../planner";
 import { buildNetlist, checkPlan, netOf, resolvePlan } from "../rules";
@@ -203,6 +205,10 @@ export interface SheetPack {
   rules: string[];
   neverRules: string[];
   aiText: string;
+  /** The one-file Arduino sketch for this plan, or why IGOR cannot write one. The sheets page offers it as a download. */
+  sketch: SketchDownload;
+  /** "How to load the sketch" lines for the last page. Empty when there is no sketch. */
+  loadSketch: string[];
 }
 
 export type SheetPackResult =
@@ -1133,6 +1139,25 @@ function buildBeforeLines(
 // ---------------------------------------------------------------------------
 
 const LOAD_PROGRAM_LINE = "Load your program: give the plan text on the last page to your coding AI.";
+/** The same line when IGOR can write the sketch itself: the download first, the coding AI as the other way. */
+const LOAD_SKETCH_LINE =
+  "Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.";
+
+/**
+ * The "How to load the sketch" box of the last page: at most five short lines.
+ * `boardChoice` is the board name to pick in Arduino IDE, or null when IGOR has none for this board.
+ */
+export function loadSketchLines(boardChoice: string | null, libraries: readonly string[], needsNumbers: boolean): string[] {
+  return [
+    libraries.length > 0
+      ? `Install Arduino IDE. In Library Manager install: ${libraries.join(", ")}.`
+      : "Install Arduino IDE on your computer.",
+    "In Boards Manager install \"esp32 by Espressif Systems\".",
+    boardChoice !== null ? `Choose the board \"${boardChoice}\" and the port.` : "Choose your board and the port.",
+    "Open the .ino file and press Upload. If it says \"Connecting...\", hold the BOOT button.",
+    `IGOR has not compiled this sketch.${needsNumbers ? " It has numbers you must measure: search it for NAN." : ""} If Arduino IDE shows an error, give the error and the plan text to your coding AI.`,
+  ];
+}
 const UNPLUG_LINE = "Unplug USB before the next step.";
 
 /** First power-up line: what the board itself shows, taken from the board profile. */
@@ -1351,6 +1376,8 @@ interface WorksContext {
   outputChecks: readonly { place: string; min: number; max: number; wire: SheetWire | undefined }[];
   /** What to tell the coding AI when an own sensor works the opposite way to the plan. */
   wrongWayLines: readonly string[];
+  /** True when IGOR can write the Arduino sketch for this plan, so the sheets page offers it as a download. */
+  hasSketch: boolean;
 }
 
 function buildWorksLines(ctx: WorksContext): string[] {
@@ -1389,7 +1416,7 @@ function buildWorksLines(ctx: WorksContext): string[] {
   }
 
   if (refitted) lines.push("Do the Silent checks again, then plug in USB.");
-  lines.push(LOAD_PROGRAM_LINE);
+  lines.push(ctx.hasSketch ? LOAD_SKETCH_LINE : LOAD_PROGRAM_LINE);
   lines.push(...behaviourOutcomeLines(ctx.plan, ctx.cardOf, ctx.nameOf));
   // Where a wire sets an I2C address, say which address each of those parts ends up at.
   const tiedCards = new Set(ctx.i2cAddresses.filter((a) => a.tied).map((a) => a.cardId));
@@ -1916,6 +1943,9 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       message: built.sentences[0] ?? "IGOR could not prepare wiring sheets for this plan.",
     };
   }
+
+  // The Arduino sketch, from the same plan and the same guide as the sheets. Without a guide there is none.
+  const sketch = sketchDownloadFor(fixedPlan, planner, context.library, board);
 
   const netColours = buildNetColours(resolved, netlist.nets, planner);
 
@@ -2911,6 +2941,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         wire: heldBackWireOf(c),
       })),
       wrongWayLines,
+      hasSketch: sketch.ok,
     }).map((line) => roundHumanNumbers(line));
 
     // Step sub-line: mention rails/columns introduced in this step + wire range.
@@ -3203,6 +3234,8 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       rules: rules.map(roundHumanNumbers),
       neverRules: neverRules.map(roundHumanNumbers),
       aiText,
+      sketch,
+      loadSketch: sketch.ok ? loadSketchLines(arduinoBoardChoice(board.id), sketch.libraries, sketch.needsNumbers) : [],
     },
   };
 }

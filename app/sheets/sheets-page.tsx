@@ -15,7 +15,14 @@ import type { SheetHandoff } from "../../src/render/build-link";
 import { checkPicture } from "../../src/render/check-picture";
 import { planVerdict } from "../../src/render/plan-verdict";
 import { sheetStripLine } from "../../src/render/sheet-strip";
-import { SheetPackView, CopyAiButton, downloadSheetsPdf, sheetPageCount } from "../../src/render/sheets";
+import {
+  SheetPackView,
+  CopyAiButton,
+  downloadSheetsPdf,
+  downloadSketchFile,
+  sheetPageCount,
+  sketchFallbackLine,
+} from "../../src/render/sheets";
 import {
   resolveDefaultVariants,
   shortVariantTitle,
@@ -113,6 +120,7 @@ export default function SheetsPage({ id }: { id: string }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [sketchError, setSketchError] = useState<string | null>(null);
 
   const defaultResolution = useMemo(
     () => (basePlan === null ? null : resolveDefaultVariants(basePlan, context)),
@@ -250,6 +258,18 @@ export default function SheetsPage({ id }: { id: string }) {
     }
   };
 
+  // The sketch comes with the pack: the same checked plan, the same pins as the drawings.
+  const sketch = pack.sketch;
+  const handleDownloadSketch = () => {
+    if (!sketch.ok) return;
+    setSketchError(null);
+    try {
+      downloadSketchFile(sketch.fileName, sketch.text);
+    } catch {
+      setSketchError("Could not save the sketch on this device. Use Copy for AI and ask your coding AI.");
+    }
+  };
+
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <header className="sheet-toolbar sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-[#2a2f34] bg-[#101316]/95 px-4 py-3 backdrop-blur">
@@ -280,6 +300,17 @@ export default function SheetsPage({ id }: { id: string }) {
             resetMs={2000}
             className="cursor-pointer rounded-lg border border-[#4a5562] bg-[#1e242b] px-3.5 py-2 text-sm font-semibold text-[#ebe7db] hover:border-[#718096] hover:bg-[#272f38]"
           />
+          {sketch.ok && (
+            <button
+              type="button"
+              onClick={handleDownloadSketch}
+              data-testid="download-sketch"
+              title={sketch.fileName}
+              className="cursor-pointer rounded-lg border border-[#4a5562] bg-[#1e242b] px-3.5 py-2 text-sm font-semibold text-[#ebe7db] hover:border-[#718096] hover:bg-[#272f38]"
+            >
+              Download the sketch
+            </button>
+          )}
           <button
             type="button"
             onClick={handleDownloadPdf}
@@ -299,6 +330,11 @@ export default function SheetsPage({ id }: { id: string }) {
         {pdfError !== null && (
           <p role="alert" className="w-full text-xs text-[#f6d48a]">
             {pdfError}
+          </p>
+        )}
+        {sketchError !== null && (
+          <p role="alert" className="w-full text-xs text-[#f6d48a]">
+            {sketchError}
           </p>
         )}
       </header>
@@ -322,6 +358,17 @@ export default function SheetsPage({ id }: { id: string }) {
               {detailsOpen ? "Hide details" : "Show details"}
             </button>
           </div>
+
+          {!sketch.ok && (
+            <p className="text-sm text-[#9ba39c]" data-testid="sheet-sketch-fallback">
+              {sketchFallbackLine(sketch.reason)}
+            </p>
+          )}
+          {sketch.ok && sketch.needsNumbers && (
+            <p className="text-sm text-[#9ba39c]" data-testid="sheet-sketch-note">
+              The sketch has numbers you must measure and type in before it works. Open it and search for NAN.
+            </p>
+          )}
 
           {defaults.map((d) => {
             const currentId = picks[d.ref] ?? d.variantId;

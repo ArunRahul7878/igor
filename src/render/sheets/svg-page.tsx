@@ -189,6 +189,35 @@ export function fitAiBlock(
   return last;
 }
 
+/** Where the wire table of a wire-list page starts, and how far apart its rows are. */
+const WIRE_LIST_TOP = 104;
+function wireListRowStep(wireCount: number): number {
+  return wireCount > 18 ? 23 : 25.5;
+}
+
+export const LOAD_SKETCH_TITLE = "HOW TO LOAD THE SKETCH";
+/** The "How to load the sketch" box: under the wire table, the table's width. */
+const LOAD_SKETCH_BOX = { x: 32, w: 528, fontSize: 9.2, lineHeight: 12.2, pad: 12, titleH: 26 } as const;
+
+/**
+ * Places the "How to load the sketch" box at the foot of the first wire-list page, under the wire
+ * table. `fits` is false when a line would be cut or the box would touch the table's last row.
+ */
+export function loadSketchBoxFit(
+  lines: readonly string[],
+  wiresOnPage: number,
+): { y: number; h: number; textWidth: number; tableBottom: number; fit: BulletFit; fits: boolean } {
+  const { w, fontSize, lineHeight, pad, titleH } = LOAD_SKETCH_BOX;
+  const textWidth = w - 2 * pad - 12;
+  const tableBottom = WIRE_LIST_TOP + 26 + Math.max(0, wiresOnPage - 1) * wireListRowStep(wiresOnPage) + 8;
+  const wrappedLines = lines.reduce((sum, item) => sum + wrapSansLines(item, textWidth, fontSize).length, 0);
+  const wanted = titleH + fontSize + Math.max(0, wrappedLines - 1) * lineHeight + Math.max(0, lines.length - 1) * 1.5 + 10;
+  const room = SHEET_HEIGHT - 24 - tableBottom - 10;
+  const h = r1(Math.min(wanted, room));
+  const fit = fitBullets(lines, textWidth, h - titleH - 8, fontSize, lineHeight);
+  return { y: r1(SHEET_HEIGHT - 24 - h), h, textWidth, tableBottom, fit, fits: fit.fits && h > titleH };
+}
+
 function paginateWireList(wires: readonly SheetWire[]): SheetWire[][] {
   if (wires.length <= 22) return [[...wires]];
   const pages: SheetWire[][] = [];
@@ -827,8 +856,9 @@ function WireListSvgPage({
   continued: boolean;
   showSideCards: boolean;
 }) {
-  const y0 = 104;
-  const rowStep = wires.length > 18 ? 23 : 25.5;
+  const y0 = WIRE_LIST_TOP;
+  const rowStep = wireListRowStep(wires.length);
+  const loadBox = showSideCards && pack.loadSketch.length > 0 ? loadSketchBoxFit(pack.loadSketch, wires.length) : null;
   const aiX = 596;
   const rawAiLines = pack.aiText.split("\n");
   const aiFit = fitAiBlock(pack.aiText, pack.neverRules);
@@ -951,6 +981,23 @@ function WireListSvgPage({
           );
         })}
       </g>
+
+      {/* Under the wire table: how to load the sketch the sheets page offers */}
+      {loadBox !== null && (
+        <g data-box="load-sketch">
+          <SvgBox x={LOAD_SKETCH_BOX.x} y={loadBox.y} w={LOAD_SKETCH_BOX.w} h={loadBox.h} title={LOAD_SKETCH_TITLE}>
+            <SvgBullets
+              x={LOAD_SKETCH_BOX.x + LOAD_SKETCH_BOX.pad}
+              y={loadBox.y + LOAD_SKETCH_BOX.titleH}
+              w={loadBox.textWidth + 12}
+              maxY={loadBox.y + loadBox.h - 8}
+              items={pack.loadSketch}
+              fontSize={LOAD_SKETCH_BOX.fontSize}
+              lineHeight={LOAD_SKETCH_BOX.lineHeight}
+            />
+          </SvgBox>
+        </g>
+      )}
 
       {/* Right column: FOR YOUR CODING AI + NEVER */}
       {showSideCards && (
