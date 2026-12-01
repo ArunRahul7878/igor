@@ -19,6 +19,8 @@ import {
 } from "../../src/ownparts";
 import type { UnknownEntryInput } from "../../src/ownparts";
 import { baseContext, notifyMyPartsChanged, useLibraryContext } from "../check/library";
+import { AiProgress } from "../check/ai-progress";
+import type { AiProgressStage } from "../check/ai-progress";
 import { PartBlock } from "./part-block";
 import { MAX_PART_PHOTOS, shrinkPhotoFile } from "./shrink-image";
 
@@ -127,9 +129,11 @@ export function AddPartFlow({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [photoNote, setPhotoNote] = useState<string>(() => initialNoteFromUnknown(unknown));
-  const [photoReading, setPhotoReading] = useState(false);
+  const [photoStage, setPhotoStage] = useState<AiProgressStage | null>(null);
+  const [photoStartedAt, setPhotoStartedAt] = useState<number>(0);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [aiDecline, setAiDecline] = useState<string | null>(null);
+  const photoReading = photoStage !== null;
 
   const promptText = useMemo(() => buildPartPrompt(unknown), [unknown]);
   const builtInIds = useMemo(() => new Set(baseContext.library.partCards.keys()), []);
@@ -197,7 +201,8 @@ export function AddPartFlow({
     setAiDecline(null);
     setSaveError(null);
     setSavedNotice(null);
-    setPhotoReading(true);
+    setPhotoStartedAt(Date.now());
+    setPhotoStage("asking");
 
     const filesToSend = selectedFiles.slice(0, MAX_PART_PHOTOS);
     // Drop references to the chosen files right away; photos are never stored.
@@ -231,6 +236,8 @@ export function AddPartFlow({
         typeof (data as { text?: unknown }).text === "string"
       ) {
         const answer = (data as { text: string }).text;
+        setPhotoStage("checking");
+        await new Promise((r) => setTimeout(r, 0));
         if (draftedOn === undefined) setDateStamp(todayIsoDate());
         setPasted(answer);
         const read = readPastedSketch(answer, context.validator);
@@ -245,7 +252,7 @@ export function AddPartFlow({
     } catch {
       setPhotoError(partAiFallbackSentence("busy"));
     } finally {
-      setPhotoReading(false);
+      setPhotoStage(null);
     }
   };
 
@@ -360,10 +367,13 @@ export function AddPartFlow({
           >
             Read my photos
           </button>
-          {photoReading && (
-            <p role="status" data-testid="ai-part-waiting" className="text-[14px] text-[#f6d48a]">
-              Asking the AI. This can take up to half a minute.
-            </p>
+          {photoStage !== null && (
+            <AiProgress
+              job="part"
+              stage={photoStage}
+              startedAt={photoStartedAt}
+              testId="ai-part-waiting"
+            />
           )}
           {photoError !== null && (
             <p

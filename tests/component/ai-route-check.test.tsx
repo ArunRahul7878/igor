@@ -67,9 +67,9 @@ describe("/check hosted AI flow (phase 2)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Make my plan" }));
 
-    expect(screen.getByTestId("ai-waiting").textContent).toBe(
-      "Asking the AI. This can take up to half a minute.",
-    );
+    expect(screen.getByTestId("ai-waiting-stage").textContent).toBe("Asking the AI for a plan");
+    expect(screen.getByRole("progressbar")).toBeTruthy();
+    expect(screen.getByTestId("ai-waiting-elapsed").textContent).toMatch(/^\d+s$/);
     expect((screen.getByRole("button", { name: "Make my plan" }) as HTMLButtonElement).disabled).toBe(
       true,
     );

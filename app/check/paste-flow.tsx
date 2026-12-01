@@ -15,6 +15,8 @@ import { fillPromptUrl } from "../../src/render/igor-prompt";
 import { planVerdict, readPastedPlan } from "../../src/render/plan-verdict";
 import { resolveDefaultVariants, variantQuestions, withVariant } from "../../src/render/variant-choice";
 import { AddPartFlow } from "../parts/add-flow";
+import { AiProgress } from "./ai-progress";
+import type { AiProgressStage } from "./ai-progress";
 import { Report } from "./check-client";
 import { EXAMPLES } from "./examples";
 import { baseContext, useLibraryContext, withExtraOwnCards } from "./library";
@@ -204,7 +206,8 @@ export default function PasteFlow({
   const [project, setProject] = useState("");
   const [projectError, setProjectError] = useState<string | null>(null);
   const projectRef = useRef<HTMLTextAreaElement | null>(null);
-  const [aiAsking, setAiAsking] = useState(false);
+  const [aiStage, setAiStage] = useState<AiProgressStage | null>(null);
+  const [aiStartedAt, setAiStartedAt] = useState<number>(0);
   const [aiFallback, setAiFallback] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
@@ -223,19 +226,20 @@ export default function PasteFlow({
    * a plan with zero blockers after automatic fixes and default versions goes straight
    * to /sheets/plan; a plan with remaining blockers stays here to show only the blockers.
    */
-  const submit = (t: string) => {
+  const submit = (t: string): boolean => {
     const read = readPastedPlan(t, context.validator);
     if (read.ok) {
       setProblem(null);
       const outcome = tryOpenSheetsForPlan(read.plan, context, [], onNavigateToSheets);
       if (outcome.navigated) {
         setSubmitted(null);
+        setAiStartedAt((prev) => (prev > 0 ? prev : Date.now()));
         setOpeningSheets(true);
-        return;
+        return true;
       }
       setOpeningSheets(false);
       setSubmitted(t);
-      return;
+      return false;
     }
     if (read.headline.startsWith("IGOR could not find a plan")) {
       const chat = looksLikeChatAnswer(t);
@@ -245,9 +249,10 @@ export default function PasteFlow({
           ? "This looks like a normal chat answer. Ask the AI again with the IGOR prompt so IGOR can read it."
           : "IGOR could not find a plan in that text: paste the AI's whole answer, which starts with { once it was written with the IGOR prompt.",
       });
-      return;
+      return false;
     }
     setProblem({ chat: false, words: `${read.headline} ${read.issues[0] ?? ""}`.trim() });
+    return false;
   };
 
   const askAiForPlan = async () => {
@@ -258,7 +263,9 @@ export default function PasteFlow({
     setProjectError(null);
     setAiFallback(null);
     setProblem(null);
-    setAiAsking(true);
+    const started = Date.now();
+    setAiStartedAt(started);
+    setAiStage("asking");
     try {
       const ownParts = loadMyParts(baseContext.validator).cards.slice(0, MAX_AI_OWN_PARTS);
       const res = await fetch("/api/ai", {
@@ -281,16 +288,19 @@ export default function PasteFlow({
       ) {
         const answer = (data as { text: string }).text;
         setText(answer);
-        submit(answer);
+        setAiStage("checking");
+        await new Promise((r) => setTimeout(r, 0));
+        const navigated = submit(answer);
+        setAiStage(navigated ? "drawing" : null);
         return;
       }
       const reason =
         data !== null && typeof data === "object" ? (data as { reason?: unknown }).reason : undefined;
+      setAiStage(null);
       setAiFallback(aiFallbackSentence(reason));
     } catch {
+      setAiStage(null);
       setAiFallback(aiFallbackSentence("busy"));
-    } finally {
-      setAiAsking(false);
     }
   };
 
@@ -301,7 +311,10 @@ export default function PasteFlow({
           right={
             <button
               type="button"
-              onClick={() => setOpeningSheets(false)}
+              onClick={() => {
+                setOpeningSheets(false);
+                setAiStage(null);
+              }}
               className="min-h-10 text-[15px] text-[#9ba39c] underline underline-offset-4"
             >
               Paste another plan
@@ -309,11 +322,15 @@ export default function PasteFlow({
           }
         />
         <div
-          role="status"
           data-testid="opening-sheets"
           className="space-y-3 rounded-xl border border-[#3a443f] bg-[#151a18] p-5"
         >
-          <p className="text-lg font-semibold text-[#ebe7db]">Drawing your wiring sheets…</p>
+          <AiProgress
+            job="plan"
+            stage="drawing"
+            startedAt={aiStartedAt}
+            testId="ai-drawing"
+          />
           <Link href="/sheets/plan" className={btnPrimary}>
             Get the wiring sheets
           </Link>
@@ -384,17 +401,20 @@ export default function PasteFlow({
             {aiEnabled && (
               <button
                 type="button"
-                disabled={aiAsking}
+                disabled={aiStage !== null}
                 onClick={askAiForPlan}
                 className={`${btnPrimary} disabled:cursor-wait disabled:opacity-75`}
               >
                 Make my plan
               </button>
             )}
-            {aiAsking && (
-              <p role="status" data-testid="ai-waiting" className="text-[14px] text-[#f6d48a]">
-                Asking the AI. This can take up to half a minute.
-              </p>
+            {aiStage !== null && (
+              <AiProgress
+                job="plan"
+                stage={aiStage}
+                startedAt={aiStartedAt}
+                testId="ai-waiting"
+              />
             )}
             {aiFallback !== null && (
               <p
