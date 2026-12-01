@@ -11,12 +11,14 @@ import { sheetPack } from "../../sheets/model";
 import { variantQuestions, withVariant } from "../variant-choice";
 import { SheetPackView } from "./sheet-pack";
 import {
+  LOAD_SKETCH_TITLE,
   OVERVIEW_BOX_FIT,
   STEP_BOX_FIT,
   estimateMonoWidth,
   fitBullets,
   formatSheetHeaderLeft,
   howToReadItems,
+  loadSketchBoxFit,
   sheetPageSvgElements,
 } from "./svg-page";
 
@@ -198,6 +200,77 @@ describe("standalone SVG sheet export", () => {
           }
         }
       }
+    }
+  });
+
+  it("prints HOW TO LOAD THE SKETCH under the wire list only when there is a sketch, the same lines on paper, in the PDF and on screen, inside the page", () => {
+    const cases = [
+      ...EXAMPLES.map((ex) => ({ id: ex.id, plan: confirmFirstVariants(ex.plan as IGORPlan) })),
+      { id: "ref", plan: REF_PLAN },
+    ];
+    const plain = (markup: string) =>
+      markup
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&quot;/g, '"')
+        .replace(/&#x27;/g, "'")
+        .replace(/&amp;/g, "&")
+        .replace(/\s+/g, " ");
+    let withBox = 0;
+    for (const { id, plan } of cases) {
+      const res = sheetPack(id, plan, context);
+      expect(res.ok, id).toBe(true);
+      if (!res.ok) continue;
+      const { pack } = res;
+      const layout = layoutSheet(pack);
+      // The PDF is drawn from these same SVG pages (download-pdf.ts), so what is here is in the PDF.
+      const svgs = sheetPageSvgElements(pack, layout).map((el) => renderToStaticMarkup(el));
+      const screen = renderToStaticMarkup(SheetPackView({ pack, layout }));
+      const all = `${svgs.join("\n")}\n${screen}`;
+      expect(all, `${id} self-test`).not.toMatch(/self[- ]test/i);
+      expect(all, `${id} Connect a board`).not.toMatch(/connect a board/i);
+      if (!pack.sketch.ok) {
+        expect(all, id).not.toContain(LOAD_SKETCH_TITLE);
+        expect(all, id).not.toContain("Download the sketch");
+        continue;
+      }
+      withBox++;
+      // The box is on the first wire-list page, the page with the plan text for the coding AI.
+      const listPage = 1 + pack.steps.length;
+      const wiresOnPage = pack.wires.length <= 22 ? pack.wires.length : 20;
+      const box = loadSketchBoxFit(pack.loadSketch, wiresOnPage);
+      expect(box.fits, `${id} box fits`).toBe(true);
+      expect(box.fit.fontSize, `${id} type size is not shrunk`).toBe(9.2);
+      expect(box.y, `${id} box clears the wire table`).toBeGreaterThanOrEqual(box.tableBottom + 10);
+      expect(box.y + box.h, `${id} box ends inside the page`).toBeLessThanOrEqual(794 - 24);
+      svgs.forEach((svg, i) => expect(svg.includes(LOAD_SKETCH_TITLE), `${id} page ${i + 1}`).toBe(i === listPage));
+      // Every wrapped line is printed: nothing is cut at the bottom of the box.
+      const pageText = svgs[listPage].replace(/<tspan[^>]*>|<\/tspan>/g, "");
+      for (const line of box.fit.wrapped.flat()) {
+        const escaped = line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+        expect(pageText.includes(escaped), `${id}: "${line}"`).toBe(true);
+      }
+      // The same lines on screen, once, and the last step's line names the download on paper and on screen.
+      expect(screen.split(LOAD_SKETCH_TITLE).length - 1, `${id} screen box`).toBe(1);
+      const screenText = plain(screen);
+      for (const line of pack.loadSketch) expect(screenText, `${id} screen: "${line}"`).toContain(line);
+      const lastStep = plain(svgs[pack.steps.length].replace(/<tspan[^>]*>|<\/tspan>/g, ""));
+      expect(lastStep, id).toContain("press Download the sketch on IGOR's sheets page");
+      expect(screenText, id).toContain("Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE.");
+    }
+    expect(withBox).toBeGreaterThanOrEqual(5);
+
+    // The fullest page: 22 wires in one list. The box still clears the table.
+    const lines = [
+      "Install Arduino IDE. In Library Manager install: Adafruit SSD1306, Adafruit GFX Library, Adafruit BusIO, Adafruit BME280 Library, Adafruit Unified Sensor.",
+      'In Boards Manager install "esp32 by Espressif Systems".',
+      'Choose the board "DOIT ESP32 DEVKIT V1" and the port.',
+      'Open the .ino file and press Upload. If it says "Connecting...", hold the BOOT button.',
+      "IGOR has not compiled this sketch. It has numbers you must measure: search it for NAN. If Arduino IDE shows an error, give the error and the plan text to your coding AI.",
+    ];
+    for (const n of [1, 18, 19, 20, 22]) {
+      const box = loadSketchBoxFit(lines, n);
+      expect(box.fits, `${n} wires`).toBe(true);
+      expect(box.y, `${n} wires`).toBeGreaterThanOrEqual(box.tableBottom + 10);
     }
   });
 

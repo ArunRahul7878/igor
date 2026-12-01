@@ -9,6 +9,7 @@
  *   compiled the sketch. The generator's code lines are kept as they are.
  * - `sketchDownloadFor`: runs `sketchFor` and returns the one file with its file
  *   name, or, when the generator fails closed, one plain sentence saying why.
+ *   A plan without a behaviour rule gets no sketch either: it would do nothing.
  * - `sketchProblemReason`: a problem code as that plain sentence.
  *
  * Nothing here compiles the sketch. Pure: no clock, no randomness, no I/O.
@@ -226,7 +227,9 @@ export function sketchDownloadFor(plan: IGORPlan, guide: BuildGuide | null, libr
   const parts = resolvedParts(plan, library);
   const partName = (ref: string): string | null => {
     const name = parts?.get(ref)?.card?.identity.name;
-    return name === undefined ? null : lowerFirstWord(name);
+    // The short name: a card name's detail after a comma or in brackets is left out of the sentence.
+    const short = name?.split(/,| \(/)[0]?.trim();
+    return short === undefined || short === "" ? null : lowerFirstWord(short);
   };
   if (guide === null) {
     // No guide: say first whether a part has no code at all, the commoner and clearer reason.
@@ -243,6 +246,10 @@ export function sketchDownloadFor(plan: IGORPlan, guide: BuildGuide | null, libr
 
   const sketch = sketchFor(plan, guide, library, profile);
   if (!sketch.ok) return { ok: false, ...sketchProblemReason(sketch.problems, partName) };
+  // A plan without a rule gives a sketch that sets the pins up and then does nothing: not a program to hand out.
+  if ((plan.behavior?.rules ?? []).length === 0) {
+    return { ok: false, code: "SKETCH_NO_RULES", reason: "the plan does not say what the parts should do, so there is no program to write" };
+  }
   const inoKey = Object.keys(sketch.files).find((k) => k.endsWith(".ino"));
   const ino = inoKey === undefined ? undefined : sketch.files[inoKey];
   if (ino === undefined) return { ok: false, code: "SKETCH_UNKNOWN", reason: "something in it is not ready for code yet" };

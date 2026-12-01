@@ -15,6 +15,10 @@ const REF_PLAN = JSON.parse(
   readFileSync(resolve(__dirname, "../../docs/briefs/sheets/reference/mpu-oled-led.igor.json"), "utf8"),
 ) as IGORPlan;
 
+const LOAD_AI = "Load your program: give the plan text on the last page to your coding AI.";
+const LOAD_SKETCH =
+  "Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.";
+
 function confirmFirstVariants(raw: IGORPlan): IGORPlan {
   let p = raw;
   const qs = variantQuestions(p, checkPlan(p, context), context.library);
@@ -256,6 +260,7 @@ describe("sheetPack model", () => {
         ...pack.rules,
         ...pack.neverRules,
         ...pack.steps.flatMap((s) => [s.title, s.subLine, ...s.before, ...s.works]),
+        ...pack.loadSketch,
         pack.aiText,
       ].join("\n");
       expect(printed, `${id} mentions a self-test`).not.toMatch(/self[- ]test/i);
@@ -270,7 +275,9 @@ describe("sheetPack model", () => {
         expect(step.works[0], `${id} step ${step.number}`).toBe(
           "Plug in USB. The board's power light stays on and nothing gets warm.",
         );
-        const loadAt = step.works.indexOf("Load your program: give the plan text on the last page to your coding AI.");
+        // With a sketch to download the line names the download first; without one it is the coding AI only.
+        const loadAt = step.works.indexOf(pack.sketch.ok ? LOAD_SKETCH : LOAD_AI);
+        expect(step.works, `${id} step ${step.number}`).not.toContain(pack.sketch.ok ? LOAD_AI : LOAD_SKETCH);
         if (last) {
           expect(loadAt, `${id} last step tells the person to load a program`).toBeGreaterThan(0);
         } else {
@@ -818,6 +825,59 @@ describe("sheetPack model", () => {
       expect(pack.partsNeeded[0], `${entry.id} board`).toMatch(/^1 × ESP32/);
       expect(pack.partsNeeded, `${entry.id} jumpers`).toContain(`Jumpers: ${expectedBits.join(", ")}`);
     }
+  });
+
+  it("points to the sketch download only when IGOR can write the sketch, and then prints how to load it", () => {
+    const withSketch: string[] = [];
+    for (const { id, plan } of ALL_CASES) {
+      const res = sheetPack(id, plan, context);
+      expect(res.ok, id).toBe(true);
+      if (!res.ok) continue;
+      const { pack } = res;
+      const lastWorks = pack.steps[pack.steps.length - 1].works;
+      if (pack.sketch.ok) {
+        withSketch.push(id);
+        expect(lastWorks, id).toContain(LOAD_SKETCH);
+        expect(lastWorks, id).not.toContain(LOAD_AI);
+        expect(pack.sketch.fileName, id).toMatch(/^[a-z0-9][a-z0-9-]*\.ino$/);
+        expect(pack.sketch.text, id).not.toContain("igor_pins.h");
+        // The box on the last page: at most five short lines, the board to choose, and the honest last line.
+        expect(pack.loadSketch.length, id).toBeGreaterThan(0);
+        expect(pack.loadSketch.length, id).toBeLessThanOrEqual(5);
+        expect(pack.loadSketch[1], id).toBe('In Boards Manager install "esp32 by Espressif Systems".');
+        expect(pack.loadSketch[2], id).toBe('Choose the board "DOIT ESP32 DEVKIT V1" and the port.');
+        expect(pack.loadSketch[3], id).toBe('Open the .ino file and press Upload. If it says "Connecting...", hold the BOOT button.');
+        expect(pack.loadSketch[4], id).toMatch(/^IGOR has not compiled this sketch\./);
+        expect(pack.loadSketch[4], id).toMatch(/If Arduino IDE shows an error, give the error and the plan text to your coding AI\.$/);
+        // A sketch that waits for the person's own measurements says so on paper too.
+        expect(pack.loadSketch[4].includes("search it for NAN"), id).toBe(pack.sketch.needsNumbers);
+      } else {
+        expect(lastWorks, id).toContain(LOAD_AI);
+        expect(lastWorks, id).not.toContain(LOAD_SKETCH);
+        expect(pack.loadSketch, id).toEqual([]);
+        expect(pack.sketch.reason, id).not.toMatch(/[.!?]$/);
+      }
+      for (const step of pack.steps.slice(0, -1)) {
+        expect(step.works.join(" "), `${id} step ${step.number}`).not.toMatch(/Download the sketch/);
+      }
+    }
+    expect(withSketch).toEqual(expect.arrayContaining(["blink-button", "motion-alarm", "night-light", "plant-alarm", "water-level-alarm"]));
+    expect(withSketch).not.toContain("weather-station");
+    expect(withSketch).not.toContain("ultrasonic-distance");
+
+    // A card whose `code` is null: no sketch, a plain reason, and today's line on the sheet.
+    const cards = new Map(context.library.partCards);
+    const entry = cards.get("push-button")!;
+    cards.set("push-button", { ...entry, card: { ...structuredClone(entry.card), code: null } as typeof entry.card });
+    const noCode = { ...context, library: { ...context.library, partCards: cards } };
+    const blink = ALL_CASES.find((c) => c.id === "blink-button")!.plan;
+    const res = sheetPack("blink-button", blink, noCode);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.pack.sketch).toEqual({ ok: false, code: "SKETCH_NO_CODE", reason: expect.stringMatching(/^IGOR has no Arduino code for the push button/i) });
+    expect(res.pack.steps[res.pack.steps.length - 1].works).toContain(LOAD_AI);
+    expect(res.pack.steps.flatMap((s) => s.works).join(" ")).not.toMatch(/Download the sketch/);
+    expect(res.pack.loadSketch).toEqual([]);
   });
 
   it("includes polarity, I2C addresses, GPIO map, never-use pins, and behaviour in the coding-AI text", () => {

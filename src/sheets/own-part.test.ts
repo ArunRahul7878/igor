@@ -29,6 +29,7 @@ function printedText(pack: SheetPack): string {
     ...pack.rules,
     ...pack.neverRules,
     ...pack.steps.flatMap((s) => [s.title, s.subLine, ...s.before, ...s.works]),
+    ...pack.loadSketch,
     pack.aiText,
   ].join("\n");
 }
@@ -384,9 +385,11 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
       "Silent: + rail ↔ − rail.",
     ]);
     // The sensor is on the 3.3 V rail, so nobody is asked to measure anything (Amendment 3).
+    // IGOR can write the sketch for this plan (an own analog part read in millivolts), so the download comes first.
+    expect(pack.sketch.ok).toBe(true);
     expect(pack.steps[2].works).toEqual([
       "Plug in USB. The board's power light stays on and nothing gets warm.",
-      "Load your program: give the plan text on the last page to your coding AI.",
+      "Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.",
       "LED on and buzzer off when the water level sensor level is above 1000 mV. Otherwise LED off and buzzer on.",
       "If it works the wrong way round, tell your coding AI to swap above and below.",
     ]);
