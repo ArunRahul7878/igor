@@ -8,7 +8,15 @@ import type { SheetPack, SheetStep, SheetWire } from "../../sheets/model";
 import { CopyAiButton } from "./copy-ai-button";
 import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
 import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
-import { STEP_BOX_FIT, fitAiBlock, fitBullets, formatSheetHeaderLeft } from "./svg-page";
+import {
+  LEAD_BOLD_PREFIXES,
+  OVERVIEW_BOX_FIT,
+  STEP_BOX_FIT,
+  fitAiBlock,
+  fitBullets,
+  formatSheetHeaderLeft,
+  howToReadItems,
+} from "./svg-page";
 import "./sheets.css";
 
 function SheetHeader({
@@ -157,6 +165,11 @@ function OverviewSheet({
   const compactLegend = legendItems.length > 6;
   const denseParts = pack.partsNeeded.length > 8;
   const twoColParts = pack.partsNeeded.length > 10;
+  // Same list and same rule as the printed SVG page: smaller type, never fewer lines.
+  const howItems = howToReadItems(pack, usesBreadboard);
+  const { fontSize: boxFont, lineHeight: boxLine } = OVERVIEW_BOX_FIT;
+  const howFit = fitBullets(howItems, OVERVIEW_BOX_FIT.how.textWidth - 8, OVERVIEW_BOX_FIT.how.height - 12, boxFont, boxLine);
+  const rulesFit = fitBullets(pack.rules, OVERVIEW_BOX_FIT.rules.textWidth - 8, OVERVIEW_BOX_FIT.rules.height - 12, boxFont, boxLine);
 
   return (
     <article
@@ -256,34 +269,13 @@ function OverviewSheet({
           <h3 className="sheet-box-title">HOW TO READ IT</h3>
           <ul
             className="sheet-bullets"
-            style={{ marginTop: 5, fontSize: 8.5, lineHeight: "11.4px" }}
+            style={{ marginTop: 5, fontSize: howFit.fontSize, lineHeight: `${howFit.lineHeight}px` }}
           >
-            <li>
-              <strong>Dot</strong> = the wire ends there.
-            </li>
-            <li>
-              Crossings <strong>without a dot</strong> are not joined.
-            </li>
-            <li>
-              <strong>Numbers</strong> = build order and wire list row (last page).
-            </li>
-            {usesBreadboard && (
-              <li>
-                <strong>Rails and columns</strong> are breadboard pieces: horizontal rails and
-                vertical columns (holes a to e) are each joined.
+            {howItems.map((item, i) => (
+              <li key={i} style={i > 0 ? { marginTop: howFit.gap } : undefined}>
+                {formatLeadBold(item, LEAD_BOLD_PREFIXES)}
               </li>
-            )}
-            <li>
-              <strong>Yellow</strong> on step pages = the ends you wire in that step.
-            </li>
-            <li>
-              <strong>F–M / F–F / M–M</strong> = the jumper wire to use.
-            </li>
-            {pack.wires.some((w) => w.jumper === "solder") && (
-              <li>
-                <strong>solder</strong> = no jumper fits that wire: solder or screw it.
-              </li>
-            )}
+            ))}
           </ul>
         </section>
 
@@ -292,10 +284,12 @@ function OverviewSheet({
           <h3 className="sheet-box-title">RULES</h3>
           <ul
             className="sheet-bullets"
-            style={{ marginTop: 5, fontSize: 8.5, lineHeight: "11.4px" }}
+            style={{ marginTop: 5, fontSize: rulesFit.fontSize, lineHeight: `${rulesFit.lineHeight}px` }}
           >
             {pack.rules.map((rule, i) => (
-              <li key={i}>{formatRuleLine(rule)}</li>
+              <li key={i} style={i > 0 ? { marginTop: rulesFit.gap } : undefined}>
+                {formatRuleLine(rule)}
+              </li>
             ))}
           </ul>
         </section>
@@ -305,13 +299,10 @@ function OverviewSheet({
 }
 
 function formatRuleLine(line: string): ReactNode {
-  const leadBold = [
-    "Nothing goes to VIN.",
-    "VIN:",
-    "USB unplugged",
-    "Beep:",
-    "Silent:",
-  ];
+  return formatLeadBold(line, ["Nothing goes to VIN.", "VIN:", "USB unplugged", "Beep:", "Silent:"]);
+}
+
+function formatLeadBold(line: string, leadBold: readonly string[]): ReactNode {
   for (const prefix of leadBold) {
     if (line.startsWith(prefix) && line.length > prefix.length) {
       return (
@@ -352,25 +343,44 @@ function StepWireColumns({ wires }: { wires: readonly SheetWire[] }) {
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
-                padding: compact ? "2.5px 0" : "4px 0",
+                padding: colCount === 3 ? "1.5px 0" : compact ? "2.5px 0" : "4px 0",
                 borderBottom: ri < col.length - 1 ? "0.7px solid #e5e7eb" : "none",
                 minWidth: 0,
               }}
             >
               <WireBadgeInline number={w.number} colour={w.colour} />
-              <span
-                style={{
-                  flex: 1,
-                  fontSize: compact ? 8.4 : 9.1,
-                  color: SHEET_INK,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {`${w.from} → ${w.to}`}
-              </span>
-              <WireSwatch colour={w.colour} width={16} height={5} />
+              {colCount === 3 ? (
+                // Three columns are too narrow for one line: the destination was cut off. Two lines, no swatch.
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontSize: perCol >= 7 ? 6.6 : perCol >= 6 ? 7.0 : 7.6,
+                    lineHeight: perCol >= 7 ? "7.4px" : perCol >= 6 ? "8px" : "8.8px",
+                    color: SHEET_INK,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                  }}
+                >
+                  {`${w.from} →`}
+                  <br />
+                  {w.to}
+                </span>
+              ) : (
+                <span
+                  style={{
+                    flex: 1,
+                    fontSize: compact ? 8.4 : 9.1,
+                    color: SHEET_INK,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {`${w.from} → ${w.to}`}
+                </span>
+              )}
+              {colCount !== 3 && <WireSwatch colour={w.colour} width={16} height={5} />}
               <span
                 style={{
                   fontFamily: SHEET_FONT_MONO,

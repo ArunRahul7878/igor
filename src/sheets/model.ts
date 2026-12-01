@@ -421,7 +421,11 @@ function stageTitleAfterDash(rawTitle: string): string {
   const parts = tail.split(/\s*\+\s*/).map((s) => s.trim());
   const collapsed: string[] = [];
   for (const seg of parts) {
-    const base = seg.replace(/,\s*(?:top|bottom)$/i, "").trim();
+    let base = seg.replace(/,\s*(?:top|bottom)$/i, "").trim();
+    // "LED + LED resistor" -> "LED + resistor": do not repeat the name of the part just before it.
+    for (const prev of collapsed) {
+      if (base.toLowerCase().startsWith(`${prev.toLowerCase()} `)) base = base.slice(prev.length + 1).trim();
+    }
     if (!collapsed.some((x) => x.toLowerCase() === base.toLowerCase())) {
       collapsed.push(base);
     }
@@ -508,6 +512,11 @@ function buildNetColours(
 // Formatting pin / probe labels
 // ---------------------------------------------------------------------------
 
+/** A pin printed as a bare sign reads badly in a sentence ("sensor + → + rail"), so it is named as a pin. */
+function modulePinWords(partName: string, label: string): string {
+  return /^[-+−]$/.test(label.trim()) ? `${partName} pin "${label.trim().replace("-", "−")}"` : `${partName} ${label.replace("-", "−")}`;
+}
+
 function formatPartPinLabel(part: SheetPart, pinId: string): string {
   const pin = part.pins.find((p) => p.id === pinId);
   const label = pin?.label ?? pinId;
@@ -528,7 +537,7 @@ function formatPartPinLabel(part: SheetPart, pinId: string): string {
   if (part.symbolKind === "button") {
     return `${part.name}, ${label}`;
   }
-  return `${part.name} ${label}`;
+  return part.kind === "module" ? modulePinWords(part.name, label) : `${part.name} ${label}`;
 }
 
 function boardPinLabel(
@@ -558,9 +567,7 @@ function shortProbeName(
       const part = partsByRef.get(ref);
       if (part !== undefined) {
         const pin = part.pins.find((p) => p.id === pinId);
-        const pLabel = (pin?.label ?? pinId).replace("-", "−");
-        if (part.symbolKind === "resistor") return `${part.name} ${pLabel}`;
-        return `${part.name} ${pLabel}`;
+        return modulePinWords(part.name, pin?.label ?? pinId);
       }
       return `${ref} ${pinId}`;
     }
@@ -955,6 +962,57 @@ function dividerChecks(
   return { label, checks };
 }
 
+/**
+ * What to look at on a part before it is wired, for parts where "read the labels" is not the right
+ * instruction: a servo lead has wire colours, a knob and a load cell have no printed labels at all.
+ * Null keeps the line the check came with.
+ */
+function partLabelLine(part: SheetPart, resolvedPart: ResolvedPart | undefined, netByNode: ReadonlyMap<string, Net>): string | null {
+  const card = resolvedPart?.card ?? null;
+  if (card === null) return null;
+  const name = cap(part.name);
+  if (part.symbolKind === "button") {
+    return part.variant === "two-leg" ? null : `${name}: put its two wires on legs diagonally opposite each other.`;
+  }
+  if (part.kind !== "module") return null;
+  const colourLead = card.pins.length > 0 && card.pins.every((p) => /\bwire$/i.test(p.label));
+  if (colourLead && card.physical.connector === "female-socket") {
+    const what = part.pins.map((pin) => {
+      const net = netByNode.get(`part:${part.ref}.${pin.id}`);
+      const is = pin.role === "ground" ? "GND" : net?.klass === "supply-5v" ? "5 V" : net?.klass === "supply-3v3" ? "3.3 V" : "signal";
+      return `${pin.label} = ${is}`;
+    });
+    return `${name} lead: ${what.join(", ")}.`;
+  }
+  if (colourLead) {
+    // Bare bridge wires: the card says the colours are common but not guaranteed, and gives the meter proof.
+    const pairs = card.checks.meter
+      .filter((m) => m.phase === "part-alone" && m.mode === "resistance" && /pair$/.test(m.id) && !/adjacent/.test(m.id))
+      .flatMap((m) => {
+        const byVariant = (m as { expect_by_variant?: Record<string, { min?: number; max?: number }> }).expect_by_variant;
+        const chosen = variantOfPart(card, resolvedPart?.entry.variant)?.id;
+        const expect = (m.expect ?? (chosen !== undefined ? byVariant?.[chosen] : undefined)) as { min?: number; max?: number } | undefined;
+        const labelOf = (probe: string): string | undefined => part.pins.find((x) => `pin:${x.id}` === probe)?.label;
+        const a = labelOf(m.red);
+        const b = labelOf(m.black);
+        return expect?.min !== undefined && expect.max !== undefined && a !== undefined && b !== undefined
+          ? [`${a} to ${b} ${expect.min} to ${expect.max} Ω`]
+          : [];
+      });
+    return pairs.length > 0
+      ? `${name}: wire colours can differ. Meter on Ω: ${pairs.join(", ")}.`
+      : `${name}: wire colours can differ. Check them against the part's own sheet.`;
+  }
+  if (card.interface.type === "passive" && card.interface.passive_kind === "potentiometer") {
+    const wiper = part.pins.find((x) => /wiper/i.test(x.label));
+    return wiper !== undefined ? `${name}: the middle leg is the ${wiper.label}.` : null;
+  }
+  if (part.pins.some((x) => /^[-+−]$/.test(x.label.trim()))) {
+    return `Read the labels on your ${part.name}: pins marked ${listWords(part.pins.map((x) => x.label.trim().replace("-", "−")))}.`;
+  }
+  return null;
+}
+
 /** A capacitor with a + leg and a stripe leg: fitted backwards across a supply it can heat and burst. */
 function isPolarisedCapacitor(part: SheetPart): boolean {
   return part.symbolKind === "capacitor" && part.pins.some((p) => p.role === "anode") && part.pins.some((p) => p.role === "cathode");
@@ -988,6 +1046,8 @@ function capacitorPolarityLine(
 
 const CAPACITOR_BACKWARDS_LINE = "Capacitor warm or bulging = it is backwards: unplug at once.";
 
+/** Characters that fit on the verdict line under the page title. */
+const VERDICT_LINE_MAX_CHARS = 175;
 /** Characters that fit on the one line under a step title. */
 const SUB_LINE_MAX_CHARS = 185;
 
@@ -1000,7 +1060,7 @@ const BEFORE_CHARS_PER_LINE = 44;
  * Builds a step's BEFORE YOU POWER bullets, one instruction per bullet:
  * 1. "USB unplugged while you move wires."
  * 2. What to look at on each part (labels, polarity).
- * 3. Every required "Beep:" check, then every required "Silent:" check.
+ * 3. Every required "Beep:" check, then every required "Silent:" check and what follows from one.
  * 4. A reminder of unused pins, only while the box has room.
  * 5. The supply short check, always last: it is the line to do right before power.
  */
@@ -1040,11 +1100,12 @@ function buildBeforeLines(
 
   const toItem = (c: RawCheck): SheetCheckItem => ({
     text: c.text,
-    gateIds: [c.gateId],
+    gateIds: c.gateId === "" ? [] : [c.gateId],
     ...(c.probe !== undefined ? { probe: c.probe } : {}),
   });
-  for (const c of requiredUnpowered) if (c.kind !== "isolation") add(toItem(c));
+  for (const c of requiredUnpowered) if (c.kind === "continuity") add(toItem(c));
   for (const c of requiredUnpowered) if (c.kind === "isolation") add(toItem(c));
+  for (const c of requiredUnpowered) if (c.kind === "other") add(toItem(c));
 
   const printedLines = [...items, ...supplyChecks].reduce(
     (sum, it) => sum + Math.max(1, Math.ceil(it.text.length / BEFORE_CHARS_PER_LINE)),
@@ -1055,7 +1116,7 @@ function buildBeforeLines(
       .filter((p) => p.kind === "module")
       .map((p) => ({ name: p.name, pins: p.pins.filter((pin) => !pin.used).map((pin) => pin.label) }))
       .find((x) => x.pins.length > 0);
-    if (unused !== undefined) add({ text: `${listWords(unused.pins)} on ${unused.name} stay empty.`, gateIds: [] });
+    if (unused !== undefined) add({ text: `${listWords(unused.pins)} on ${theName(unused.name)} stay empty.`, gateIds: [] });
   }
 
   for (const c of supplyChecks) add(c);
@@ -2672,6 +2733,35 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       }
     }
 
+    // Parts where "read the labels" is the wrong instruction get their own line.
+    for (let i = requiredLabels.length - 1; i >= 0; i--) {
+      const c = requiredLabels[i];
+      const part = c.ref !== undefined ? partsByRef.get(c.ref) : undefined;
+      if (part === undefined) continue;
+      if (part.symbolKind === "button" && part.variant === "two-leg") {
+        requiredLabels.splice(i, 1);
+        continue;
+      }
+      const own = partLabelLine(part, resolved.parts.find((p) => p.ref === part.ref), netByNode);
+      if (own !== null) requiredLabels[i] = { ...c, text: own };
+    }
+    // The button card has two unpowered checks: open when released, closed when pressed. The second proves
+    // the choice of legs, so it follows the first.
+    for (const p of stepParts) {
+      const openCheck = requiredUnpowered.find((c) => c.gateId === `card:${p.ref}:open-when-released`);
+      const closes = cardOf(p.ref)?.checks.meter.find((m) => m.id === "closed-when-pressed" && m.phase === "unpowered");
+      const action = (closes as { user_action?: string } | undefined)?.user_action;
+      if (openCheck === undefined || closes === undefined || action === undefined) continue;
+      requiredUnpowered.push({
+        // No engine id on this line: it is true only while the button is held, and a line that carries a
+        // continuity check's id reads as "these two places are one wire".
+        gateId: "",
+        kind: "other",
+        required: true,
+        text: `${stripTrailingStop(action)}: the same two legs beep.`,
+      });
+    }
+
     // Every polarised capacitor of the step gets its polarity line, whatever the engine marked required.
     for (const p of stepParts) {
       if (!isPolarisedCapacitor(p)) continue;
@@ -2740,7 +2830,11 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     const introBits: string[] = [];
     const stepRailFeeders = stepWires.filter((w) => w.fromEnd.kind === "board" && w.toEnd.kind === "rail");
     const stepColFeeders = stepWires.filter((w) => w.fromEnd.kind === "board" && w.toEnd.kind === "column");
-    if (stepRailFeeders.length > 0) introBits.push("power rails");
+    if (stepRailFeeders.length > 0) {
+      const fedPlus = stepRailFeeders.some((w) => w.net !== "GND");
+      const fedMinus = stepRailFeeders.some((w) => w.net === "GND");
+      introBits.push(fedPlus && fedMinus ? "power rails" : fedPlus ? "the + rail" : "the − rail");
+    }
     for (const cw of stepColFeeders) introBits.push(cw.to);
     const subParts: string[] = [];
     if (introBits.length > 0) {
@@ -2791,9 +2885,36 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   const allRefs = resolved.parts.map((p) => p.ref);
   const notes = rawNotes.map((n) => roundHumanNumbers(deRef(n, allRefs, words)));
 
-  const verdictParts: string[] = [roundHumanNumbers(verdict.headline)];
+  // What IGOR changed in the plan, in the plan's own change list. The sheets only match the changed plan,
+  // so the person has to be able to see which parts and wires their AI never mentioned.
+  const sheetWords: Pick<Words, "part"> = { part: (ref: string) => theName(partNameMap.get(ref) ?? ref) };
+  const changes = (fixedPlan.revision?.changes ?? []).map((c) => {
+    // "U2.AD0" is a plan address; on the sheet it is "Sensor B pin AD0".
+    const plain = c.replace(/\b([A-Za-z]+\d+)\.([A-Za-z0-9_+-]+)/g, (m, ref: string, pin: string) =>
+      allRefs.includes(ref) ? `${ref} pin ${pin}` : m,
+    );
+    const said = deRef(plain, allRefs, sheetWords).replace(/\b\d+(?:\.\d+)?(?:R|[kKM]\d*|uF|nF|pF)\b/g, (v) => prettyValue(v) ?? v);
+    return /[.!?]$/.test(said) ? said : `${said}.`;
+  });
+  const fixedCount = verdict.fixed;
+  const withChanges = (lead: string, list: readonly string[]): string => `${lead} ${list.join(" ")}`;
+  const changeLead =
+    fixedCount > 0
+      ? `IGOR fixed ${fixedCount === 1 ? "1 mistake" : `${fixedCount} mistakes`}:`
+      : changes.length === 1
+        ? "IGOR's change:"
+        : "IGOR's changes:";
+  let verdictHead = roundHumanNumbers(verdict.headline);
+  if (changes.length > 0) {
+    const full = fixedCount > 0 ? `${verdictHead}: ${changes.join(" ")}` : `${verdictHead} · ${withChanges(changeLead, changes)}`;
+    const shortForm = withChanges(changeLead, changes);
+    const firstOnly = `${withChanges(changeLead, changes.slice(0, 1))} ${changes.length - 1} more ${changes.length - 1 === 1 ? "change is" : "changes are"} in the wire list.`;
+    verdictHead = [full, shortForm, firstOnly].find((v) => v.length <= VERDICT_LINE_MAX_CHARS) ?? firstOnly;
+  }
+  const verdictParts: string[] = [roundHumanNumbers(verdictHead)];
   if (notes.length > 0) {
-    verdictParts.push(`Note: ${roundHumanNumbers(firstSentence(notes[0]))}`);
+    const note = `Note: ${roundHumanNumbers(firstSentence(notes[0]))}`;
+    if ([...verdictParts, note].join(" · ").length <= VERDICT_LINE_MAX_CHARS) verdictParts.push(note);
   }
   const supplyTag =
     uses3V3 && uses5V
@@ -2926,7 +3047,14 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     .filter((x) => x.pins.length > 0);
   if (unusedByPart.length > 0) {
     const u = unusedByPart[0];
-    rules.push(`${listWords(u.pins)} on the ${u.name} stay empty.`);
+    rules.push(`${listWords(u.pins)} on ${theName(u.name)} stay empty.`);
+  }
+  if (rails.length > 0 || columns.length > 0) {
+    // Every board wire has a socket end, which only works with the board lying beside the breadboard.
+    rules.push("The board and the parts sit on the table, not in the breadboard. Only wire ends go into it.");
+  }
+  if (rails.length > 0) {
+    rules.push("Use one end of the breadboard only: its long strips are often split in the middle.");
   }
   const hasUnverified =
     !board.trust.verified || resolved.parts.some((p) => p.card !== null && !p.card.trust.verified);
@@ -2945,9 +3073,9 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     usedSignalBoardPins.length > 0
       ? `Only ${listWords(usedSignalBoardPins)} are used on the board; leave EN, TX0 and RX0 empty.`
       : "Leave EN, TX0 and RX0 empty.",
-    rails.length > 0
+    rails.some((r) => r.polarity === "+")
       ? "The + rail and the − rail must never touch: check with the meter before every power-up."
-      : "Never let a power wire touch GND: check with the meter before power-up.",
+      : "Never let a power wire touch GND: check with the meter before every power-up.",
     "If you move a part to another pin, paste the plan into IGOR again. These sheets only match this plan.",
   ];
 

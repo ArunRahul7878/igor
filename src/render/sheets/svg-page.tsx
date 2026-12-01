@@ -360,7 +360,8 @@ function SvgBox({
   );
 }
 
-const LEAD_BOLD_PREFIXES = [
+/** Words printed bold at the start of a bullet. */
+export const LEAD_BOLD_PREFIXES = [
   "Dot",
   "Numbers",
   "Rails and columns",
@@ -396,6 +397,7 @@ const BULLET_FIT_STEPS: readonly (readonly [number, number, number])[] = [
   [-0.8, -1.4, 1.5],
   [-1.4, -2.4, 1.0],
   [-2.0, -3.2, 0.8],
+  [-2.0, -3.8, 0.6],
   [-2.6, -4.4, 0.6],
 ];
 
@@ -495,17 +497,9 @@ function SvgBullets({
   return <g>{elements}</g>;
 }
 
-function OverviewSvgPage({
-  pack,
-  layout,
-  totalPages,
-}: {
-  pack: SheetPack;
-  layout: SheetLayout;
-  totalPages: number;
-}) {
-  const usesBreadboard = layout.railStrips.length > 0 || layout.columns.length > 0;
-  const howItems = [
+/** The HOW TO READ IT box of page 1, one string per bullet. The same list is printed on screen and on paper. */
+export function howToReadItems(pack: SheetPack, usesBreadboard: boolean): string[] {
+  return [
     "Dot = the wire ends there.",
     "Crossings without a dot are not joined.",
     "Numbers = build order and wire list row (last page).",
@@ -519,7 +513,30 @@ function OverviewSvgPage({
     ...(pack.wires.some((w) => w.jumper === "solder")
       ? ["solder = no jumper fits that wire: solder or screw it."]
       : []),
+    // Every safety check on the step pages is a "Beep:" or "Silent:" line, so the two words are explained once here.
+    "Beep: meter on continuity, touch the two points, it must beep. Silent: it must not beep.",
   ];
+}
+
+/** Text width and usable height of the HOW TO READ IT and RULES boxes on page 1. */
+export const OVERVIEW_BOX_FIT = {
+  how: { textWidth: 242, height: 136 },
+  rules: { textWidth: 235, height: 136 },
+  fontSize: 8.5,
+  lineHeight: 11.4,
+} as const;
+
+function OverviewSvgPage({
+  pack,
+  layout,
+  totalPages,
+}: {
+  pack: SheetPack;
+  layout: SheetLayout;
+  totalPages: number;
+}) {
+  const usesBreadboard = layout.railStrips.length > 0 || layout.columns.length > 0;
+  const howItems = howToReadItems(pack, usesBreadboard);
   const legendItems = pack.colourLegend.slice(0, 16);
   const twoColLegend = legendItems.length > 8;
   const rowsPerCol = twoColLegend ? Math.ceil(legendItems.length / 2) : legendItems.length;
@@ -673,7 +690,11 @@ function StepSvgPage({
   const per = Math.max(1, Math.ceil(stepWires.length / cols));
   const cw = 524 / cols;
   const rowStep = per >= 5 ? Math.min(24, Math.floor(124 / per)) : 25;
-  const fontSize = cols === 3 ? 8.0 : per >= 5 ? 8.6 : 9.2;
+  // Three columns are too narrow for "from → to" on one line: the destination was cut off. The two ends go
+  // on two lines there, and the colour swatch gives its room to the text (the number badge has the colour).
+  const twoLine = cols === 3;
+  const fontSize = twoLine ? (per >= 7 ? 7.0 : 7.6) : per >= 5 ? 8.6 : 9.2;
+  const lineGap = twoLine ? Math.min(8.6, rowStep / 2 - 0.6) : 0;
 
   return (
     <svg
@@ -703,30 +724,57 @@ function StepSvgPage({
             const cy = BOX_Y + 38 + rowIdx * rowStep;
             const hex = wireHex(w.colour);
             const white = isWhiteWire(w.colour);
-            const labelMaxW = cw - 86;
+            const labelMaxW = twoLine ? cw - 66 : cw - 86;
             return (
               <g key={w.number}>
                 <SvgBadge x={cx + 9} y={cy} number={w.number} colour={w.colour} />
-                <text
-                  x={cx + 24}
-                  y={cy + 3.2}
-                  fontFamily={SHEET_FONT_SANS}
-                  fontSize={fontSize}
-                  fontWeight={400}
-                  fill={SHEET_INK}
-                >
-                  {clipSans(`${w.from} → ${w.to}`, labelMaxW, fontSize)}
-                </text>
-                <rect
-                  x={cx + cw - 58}
-                  y={cy - 2.5}
-                  width={16}
-                  height={5}
-                  rx={2.5}
-                  fill={hex}
-                  stroke={white ? "#111111" : "none"}
-                  strokeWidth={white ? 0.8 : 0}
-                />
+                {twoLine ? (
+                  <g>
+                    <text
+                      x={cx + 24}
+                      y={r1(cy + 3.2 - lineGap / 2)}
+                      fontFamily={SHEET_FONT_SANS}
+                      fontSize={fontSize}
+                      fontWeight={400}
+                      fill={SHEET_INK}
+                    >
+                      {clipSans(`${w.from} →`, labelMaxW, fontSize)}
+                    </text>
+                    <text
+                      x={cx + 24}
+                      y={r1(cy + 3.2 + lineGap / 2)}
+                      fontFamily={SHEET_FONT_SANS}
+                      fontSize={fontSize}
+                      fontWeight={400}
+                      fill={SHEET_INK}
+                    >
+                      {clipSans(w.to, labelMaxW, fontSize)}
+                    </text>
+                  </g>
+                ) : (
+                  <text
+                    x={cx + 24}
+                    y={cy + 3.2}
+                    fontFamily={SHEET_FONT_SANS}
+                    fontSize={fontSize}
+                    fontWeight={400}
+                    fill={SHEET_INK}
+                  >
+                    {clipSans(`${w.from} → ${w.to}`, labelMaxW, fontSize)}
+                  </text>
+                )}
+                {!twoLine && (
+                  <rect
+                    x={cx + cw - 58}
+                    y={cy - 2.5}
+                    width={16}
+                    height={5}
+                    rx={2.5}
+                    fill={hex}
+                    stroke={white ? "#111111" : "none"}
+                    strokeWidth={white ? 0.8 : 0}
+                  />
+                )}
                 <text
                   x={cx + cw - 36}
                   y={cy + 3.2}

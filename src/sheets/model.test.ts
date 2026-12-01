@@ -495,6 +495,75 @@ describe("sheetPack model", () => {
     expect(plant.steps[1].subLine).toContain("Push the F ends firmly onto the bare legs and keep the legs apart.");
   });
 
+  it("says in the verdict line what IGOR changed, so added parts and wires are no surprise (audit U14)", () => {
+    const verdictOf = (id: string): string => {
+      const res = sheetPack(id, ALL_CASES.find((c) => c.id === id)!.plan, context);
+      expect(res.ok, id).toBe(true);
+      return res.ok ? res.pack.verdictLine : "";
+    };
+    expect(verdictOf("blink-button")).toBe(
+      "IGOR found 1 mistake that could damage your board or stop it working, and fixed it: Add a 220 Ω resistor in series with the LED.",
+    );
+    expect(verdictOf("dual-mpu6050")).toContain("fixed it: Connect Sensor B pin AD0 to 3V3 so Sensor B answers at 0x69.");
+    expect(verdictOf("ultrasonic-no-divider")).toContain("fixed it: Add a 2.2 kΩ and 3.3 kΩ divider between the HC-SR04 Echo and D19.");
+    // Two changes: the knob moved off 5 V and a capacitor added.
+    expect(verdictOf("servo-pot-vin")).toBe(
+      "IGOR fixed 1 mistake: Wire the high end of the knob to 3V3. Add a 470 µF capacitor across the servo's supply and ground, stripe side to ground.",
+    );
+    // "Nothing dangerous", and still a part the person's AI never mentioned.
+    expect(verdictOf("servo-pot")).toBe(
+      "IGOR found nothing dangerous · IGOR's change: Add a 470 µF capacitor across the servo's supply and ground, stripe side to ground.",
+    );
+    expect(verdictOf("weather-station")).toBe("IGOR found nothing dangerous · every part runs on 3.3 V");
+    // The line under the title is one printed line: it is never long enough to be cut.
+    for (const { id, plan } of ALL_CASES) {
+      const res = sheetPack(id, plan, context);
+      if (res.ok) expect(res.pack.verdictLine.length, id).toBeLessThanOrEqual(175);
+    }
+  });
+
+  it("names what is really in the build: one rail, parts without labels, a button's legs (audit C1, C3, U7, U8)", () => {
+    const packOf = (id: string): SheetPack => {
+      const res = sheetPack(id, ALL_CASES.find((c) => c.id === id)!.plan, context);
+      if (!res.ok) throw new Error(`${id}: ${res.message}`);
+      return res.pack;
+    };
+    // A build with a − rail only is not told about a + rail.
+    const blink = packOf("blink-button");
+    expect(blink.rails.map((r) => r.polarity)).toEqual(["−"]);
+    expect(blink.neverRules.join(" ")).not.toContain("+ rail");
+    expect(blink.neverRules).toContain("Never let a power wire touch GND: check with the meter before every power-up.");
+    expect(blink.steps[0].subLine).toMatch(/^Sets up the − rail and connects LED \+ resistor\./);
+    expect(packOf("plant-alarm").neverRules).toContain(
+      "The + rail and the − rail must never touch: check with the meter before every power-up.",
+    );
+    // The button: which legs, open when released, closed when pressed.
+    expect(blink.steps[1].before.slice(1, 4)).toEqual([
+      "Button: put its two wires on legs diagonally opposite each other.",
+      "Silent: button one side ↔ button other side.",
+      "Hold the button down: the same two legs beep.",
+    ]);
+    // The page says where the board and the parts go.
+    expect(blink.rules).toContain("The board and the parts sit on the table, not in the breadboard. Only wire ends go into it.");
+    expect(blink.rules).toContain("Use one end of the breadboard only: its long strips are often split in the middle.");
+
+    // "LED + LED resistor" was the planner's title; the part before is not repeated.
+    expect(packOf("ultrasonic-distance").steps[0].title).toBe("LED + resistor");
+    // A name the plan gave takes no article.
+    expect(packOf("dual-mpu6050").rules).toContain("XDA, XCL, AD0 and INT on Sensor A stay empty.");
+
+    // Every part of a step gets its own line; the cap of one label line per step dropped the others.
+    const servoBefore = packOf("servo-pot").steps[0].before;
+    expect(servoBefore).toContain("Servo lead: brown = GND, red = 5 V, orange = signal.");
+    expect(servoBefore).toContain("Knob: the middle leg is the wiper.");
+    expect(servoBefore.join(" ")).not.toContain("Read the labels on your servo");
+    const scaleBefore = packOf("loadcell-scale").steps[1].before;
+    expect(scaleBefore).toContain("Read the labels on your HX711: GND DT SCK VCC E+ E- A- A+ B- B+.");
+    expect(scaleBefore).toContain(
+      "Load cell: wire colours can differ. Meter on Ω: red to black 900 to 1200 Ω, green to white 900 to 1200 Ω.",
+    );
+  });
+
   it("tells the coding AI the active level of the chosen part version and what each reading means", () => {
     const plant = sheetPack("plant-alarm", ALL_CASES.find((c) => c.id === "plant-alarm")!.plan, context);
     expect(plant.ok).toBe(true);

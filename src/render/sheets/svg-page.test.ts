@@ -10,7 +10,15 @@ import { layoutSheet } from "../../sheets/layout";
 import { sheetPack } from "../../sheets/model";
 import { variantQuestions, withVariant } from "../variant-choice";
 import { SheetPackView } from "./sheet-pack";
-import { STEP_BOX_FIT, estimateMonoWidth, fitBullets, formatSheetHeaderLeft, sheetPageSvgElements } from "./svg-page";
+import {
+  OVERVIEW_BOX_FIT,
+  STEP_BOX_FIT,
+  estimateMonoWidth,
+  fitBullets,
+  formatSheetHeaderLeft,
+  howToReadItems,
+  sheetPageSvgElements,
+} from "./svg-page";
 
 const REF_PLAN = JSON.parse(
   readFileSync(resolve(__dirname, "../../../docs/briefs/sheets/reference/mpu-oled-led.igor.json"), "utf8"),
@@ -90,6 +98,75 @@ describe("standalone SVG sheet export", () => {
         expect(textOnly, `${ex.id} self-test`).not.toMatch(/self[- ]test/i);
         expect(textOnly, `${ex.id} ellipsis truncation`).not.toContain("…");
       }
+    }
+  });
+
+  it("explains Beep and Silent once on page 1, on paper and on screen (audit U2)", () => {
+    const legend = "Beep: meter on continuity, touch the two points, it must beep. Silent: it must not beep.";
+    const plain = (markup: string): string => markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    for (const ex of EXAMPLES) {
+      const res = sheetPack(ex.id, confirmFirstVariants(ex.plan as IGORPlan), context);
+      expect(res.ok, ex.id).toBe(true);
+      if (!res.ok) continue;
+      const layout = layoutSheet(res.pack);
+      const page1 = renderToStaticMarkup(sheetPageSvgElements(res.pack, layout)[0]);
+      expect(plain(page1), `${ex.id} paper`).toContain(legend);
+      const screen = renderToStaticMarkup(SheetPackView({ pack: res.pack, layout }));
+      expect(plain(screen), `${ex.id} screen`).toContain(legend);
+      // The page-1 boxes keep every line as well.
+      const items = howToReadItems(res.pack, layout.railStrips.length > 0 || layout.columns.length > 0);
+      for (const [box, list] of [
+        ["how", items],
+        ["rules", res.pack.rules],
+      ] as const) {
+        const { textWidth, height } = OVERVIEW_BOX_FIT[box];
+        const fit = fitBullets(list, textWidth - 8, height - 12, OVERVIEW_BOX_FIT.fontSize, OVERVIEW_BOX_FIT.lineHeight);
+        expect(fit.fits, `${ex.id} ${box} box`).toBe(true);
+      }
+    }
+  });
+
+  it("prints both ends of every wire in full when a step needs three columns (audit E2)", () => {
+    // Not an example: the ultrasonic and weather-station examples on one board, with a servo, so that
+    // step 1 sets up both + rails and two columns and has more than ten wires.
+    const sonar = EXAMPLES.find((e) => e.id === "ultrasonic-distance")!.plan as IGORPlan;
+    const weather = confirmFirstVariants(EXAMPLES.find((e) => e.id === "weather-station")!.plan as IGORPlan);
+    const rename = (end: string): string => end.replace(/^U1\./, "U9.");
+    const merged = {
+      ...sonar,
+      title: "Both rails",
+      parts: [
+        ...sonar.parts,
+        ...weather.parts.map((p) => (p.ref === "U1" ? { ...p, ref: "U9" } : p)),
+        { ref: "M1", part: "sg90", name: "Servo" },
+      ],
+      connections: [
+        ...sonar.connections,
+        ...weather.connections.map((c) => ({ ...c, from: rename(c.from), to: rename(c.to) })),
+        { from: "M1.VCC", to: "board.VIN" },
+        { from: "M1.GND", to: "board.GND" },
+        { from: "board.D25", to: "M1.SIG" },
+      ],
+    } as unknown as IGORPlan;
+    delete (merged as { behavior?: unknown }).behavior;
+    const res = sheetPack("both-rails", merged, context);
+    expect(res.ok, res.ok ? "" : res.message).toBe(true);
+    if (!res.ok) return;
+    const wide = res.pack.steps.find((s) => res.pack.wires.filter((w) => w.step === s.number).length > 10);
+    expect(wide, "a step with more than ten wires").toBeDefined();
+    const layout = layoutSheet(res.pack);
+    const page = renderToStaticMarkup(sheetPageSvgElements(res.pack, layout)[wide!.number]);
+    expect(page).not.toContain("…");
+    const texts = [...page.matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+    for (const w of res.pack.wires.filter((x) => x.step === wide!.number)) {
+      expect(texts, `wire ${w.number} from`).toContain(`${w.from} →`);
+      expect(texts, `wire ${w.number} to`).toContain(w.to);
+    }
+    // Both + rails are on the table from step 1, so the check between them is on the page too.
+    expect(page.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("Silent: + rail (3.3 V) ↔ + rail (5 V).");
+    const screen = renderToStaticMarkup(SheetPackView({ pack: res.pack, layout }));
+    for (const w of res.pack.wires.filter((x) => x.step === wide!.number)) {
+      expect(screen, `screen wire ${w.number}`).toContain(`${w.from} →<br/>${w.to}`);
     }
   });
 
