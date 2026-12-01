@@ -1,5 +1,6 @@
 "use client";
 /** Move 1: "What do you have?" A shelf of part tiles drawn from the cards, and "which one looks like yours?" as a picture choice. */
+import Link from "next/link";
 import { useState } from "react";
 import { partNames, valueWords } from "../../src/compose";
 import type { Choices, StockChoice } from "../../src/compose";
@@ -19,45 +20,71 @@ const TAGS: Record<Exclude<Offer["status"], "ok">, string> = {
 
 export function Shelf({ library, board, choices, offers, onAdd, onRemoveOne }: { library: Library; board: string; choices: Choices; offers: Map<string, Offer>; onAdd: (part: string) => void; onRemoveOne: (ref: string) => void }) {
   const cards = shelfCards(library);
-  return (
-    <ul className="grid grid-cols-3 gap-2 lg:grid-cols-4" aria-label="Parts you can add">
-      {cards.map((card) => {
-        const count = choices.parts.filter((p) => p.part === card.id).length;
-        const last = lastOf(choices, card.id);
-        const offer = offers.get(card.id);
-        const blocked = offer !== undefined && offer.status !== "ok";
-        return (
-          <li key={card.id} className="relative">
-            <button
-              type="button"
-              onClick={() => onAdd(card.id)}
-              aria-label={count === 0 ? `Add ${shortName(card)}` : `Add another ${shortName(card)}`}
-              aria-disabled={blocked || undefined}
-              className={`flex min-h-[7.5rem] w-full flex-col items-stretch gap-0.5 rounded-xl border-2 p-1.5 text-left transition-colors ${count > 0 ? "border-[#f2b33d] bg-[#221f14]" : "border-[#2a322e] bg-[#1b211e]"} ${blocked ? "opacity-60" : ""}`}
+  const ownCards = cards.filter((c) => c.trust.origin === "user-import");
+  const builtInCards = cards.filter((c) => c.trust.origin !== "user-import");
+
+  const renderTile = (card: IGORPartCard) => {
+    const count = choices.parts.filter((p) => p.part === card.id).length;
+    const last = lastOf(choices, card.id);
+    const offer = offers.get(card.id);
+    const blocked = offer !== undefined && offer.status !== "ok";
+    return (
+      <li key={card.id} className="relative">
+        <button
+          type="button"
+          onClick={() => onAdd(card.id)}
+          aria-label={count === 0 ? `Add ${shortName(card)}` : `Add another ${shortName(card)}`}
+          aria-disabled={blocked || undefined}
+          className={`flex min-h-[7.5rem] w-full flex-col items-stretch gap-0.5 rounded-xl border-2 p-1.5 text-left transition-colors ${count > 0 ? "border-[#f2b33d] bg-[#221f14]" : "border-[#2a322e] bg-[#1b211e]"} ${blocked ? "opacity-60" : ""}`}
+        >
+          <PartPicture library={library} board={board} part={card.id} variant={card.variants?.find((v) => v.default === true)?.id ?? card.variants?.[0]?.id} label={`${shortName(card)}, drawn from its card`} />
+          <span className="px-0.5 text-[14px] leading-tight font-semibold text-[#ebe7db]">{shortName(card)}</span>
+          {blocked && (
+            <span
+              className={`px-0.5 text-[12px] leading-tight ${offer.status === "needs-ai" ? "text-[#c9c5b9]" : "text-[#f0a090]"}`}
+              data-testid={`tag-${card.id}`}
             >
-              <PartPicture library={library} board={board} part={card.id} variant={card.variants?.find((v) => v.default === true)?.id ?? card.variants?.[0]?.id} label={`${shortName(card)}, drawn from its card`} />
-              <span className="px-0.5 text-[14px] leading-tight font-semibold text-[#ebe7db]">{shortName(card)}</span>
-              {blocked && (
-                <span
-                  className={`px-0.5 text-[12px] leading-tight ${offer.status === "needs-ai" ? "text-[#c9c5b9]" : "text-[#f0a090]"}`}
-                  data-testid={`tag-${card.id}`}
-                >
-                  {TAGS[offer.status as Exclude<Offer["status"], "ok">]}
-                </span>
-              )}
+              {TAGS[offer.status as Exclude<Offer["status"], "ok">]}
+            </span>
+          )}
+        </button>
+        {count > 0 && last !== undefined && (
+          <div className="absolute top-1 right-1 flex items-center gap-0.5">
+            <span className="rounded-full bg-[#f2b33d] px-2 py-0.5 text-[13px] font-bold text-[#1a1405]" aria-label={`${String(count)} added`}>x{count}</span>
+            <button type="button" onClick={() => onRemoveOne(last.ref)} aria-label={`Take away one ${shortName(card)}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0b0d0e]/85 text-lg font-bold text-[#ebe7db]">
+              −
             </button>
-            {count > 0 && last !== undefined && (
-              <div className="absolute top-1 right-1 flex items-center gap-0.5">
-                <span className="rounded-full bg-[#f2b33d] px-2 py-0.5 text-[13px] font-bold text-[#1a1405]" aria-label={`${String(count)} added`}>x{count}</span>
-                <button type="button" onClick={() => onRemoveOne(last.ref)} aria-label={`Take away one ${shortName(card)}`} className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0b0d0e]/85 text-lg font-bold text-[#ebe7db]">
-                  −
-                </button>
-              </div>
-            )}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      <div data-testid="shelf-own-parts">
+        <h2 className="text-sm font-bold tracking-wide text-[#f2b33d] uppercase">Your parts</h2>
+        <ul className="mt-2 grid grid-cols-3 gap-2 lg:grid-cols-4" aria-label="Your saved parts">
+          {ownCards.map(renderTile)}
+          <li>
+            <Link
+              href="/parts"
+              className="flex min-h-[7.5rem] w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#4a554f] bg-[#151a18] p-2 text-center text-[14px] font-semibold text-[#f2b33d] transition-colors hover:border-[#f2b33d] hover:bg-[#1f2421]"
+            >
+              <span className="text-2xl leading-none" aria-hidden="true">+</span>
+              <span>Add a part</span>
+            </Link>
           </li>
-        );
-      })}
-    </ul>
+        </ul>
+      </div>
+
+      <div data-testid="shelf-builtin-parts">
+        <h2 className="text-sm font-bold tracking-wide text-[#9ba39c] uppercase">IGOR&apos;s parts</h2>
+        <ul className="mt-2 grid grid-cols-3 gap-2 lg:grid-cols-4" aria-label="IGOR's parts">
+          {builtInCards.map(renderTile)}
+        </ul>
+      </div>
+    </div>
   );
 }
 

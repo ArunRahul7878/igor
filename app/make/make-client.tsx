@@ -1,15 +1,23 @@
 "use client";
 /**
- * /make: the door for "I have these parts". One screen: tap the parts you have, check or change the
- * sentence IGOR wrote ("When ... then ..."), read what IGOR adds, press Build it.
+ * /make: the door for "I have these parts". One screen: tap the parts you have, say what they
+ * should do (with hosted AI when enabled, or the rule sentences by hand), read what IGOR adds,
+ * and open the wiring sheets.
  * Every offer comes from the cards, the rules and the planner (`verdict.ts`); nothing here names a part.
  */
 import Link from "next/link";
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { MAX_AI_OWN_PARTS, MAX_AI_PICKED_PARTS } from "../../src/ai/env";
 import { behaviourOptions } from "../../src/compose";
 import type { Choices } from "../../src/compose";
+import { MAX_PROJECT_CHARS, sanitizeProjectText } from "../../src/connect/igor-prompt";
+import { loadMyParts } from "../../src/ownparts";
 import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
-import { useLibraryContext } from "../check/library";
+import { readPastedPlan } from "../../src/render/plan-verdict";
+import { AiProgress } from "../check/ai-progress";
+import type { AiProgressStage } from "../check/ai-progress";
+import { baseContext, useLibraryContext } from "../check/library";
+import { tryOpenSheetsForPlan } from "../check/sheet-handoff";
 import { Adds, BuildBar } from "./result";
 import { Sentences } from "./sentences";
 import { Shelf, Spares, YourParts } from "./shelf";
@@ -30,13 +38,41 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export default function MakeClient() {
+function makeAiFallbackSentence(reason: unknown): string {
+  if (reason === "limit") {
+    return "IGOR's AI has reached its limit for now. You can set the rules by hand below.";
+  }
+  if (reason === "off") {
+    return "IGOR's AI is turned off right now. You can set the rules by hand below.";
+  }
+  if (reason === "bad_input") {
+    return "IGOR could not send that sentence. Shorten it or set the rules by hand below.";
+  }
+  return "IGOR's AI is busy right now. You can set the rules by hand below.";
+}
+
+export default function MakeClient({
+  aiEnabled = false,
+  onNavigateToSheets,
+}: {
+  aiEnabled?: boolean;
+  onNavigateToSheets?: () => void;
+}) {
   const context = useLibraryContext();
   const [choices, setChoices] = useState<Choices>(EMPTY);
   const [openRef, setOpenRef] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ name: string; why: string; tone?: "error" | "neutral"; linkToCheck?: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const [showSpares, setShowSpares] = useState(false);
+
+  // Hosted AI sentence box state (used only when aiEnabled is true).
+  const [aiIdea, setAiIdea] = useState("");
+  const [aiIdeaError, setAiIdeaError] = useState<string | null>(null);
+  const aiIdeaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [aiStage, setAiStage] = useState<AiProgressStage | null>(null);
+  const [aiStartedAt, setAiStartedAt] = useState<number>(0);
+  const [aiFallback, setAiFallback] = useState<string | null>(null);
+
   const library = context.library;
 
   const settled = useDeferredValue(choices);
@@ -84,6 +120,75 @@ export default function MakeClient() {
     // When the usual version was refused, say so and ask which one they have.
     const added = r.next.parts[r.next.parts.length - 1];
     if (!r.usedDefault && added !== undefined) setOpenRef(added.ref);
+  };
+
+  const askAiForMakePlan = async () => {
+    if (sanitizeProjectText(aiIdea) === "") {
+      setAiIdeaError("Say what it should do first.");
+      aiIdeaRef.current?.focus();
+      return;
+    }
+    setAiIdeaError(null);
+    setAiFallback(null);
+    setAiStartedAt(Date.now());
+    setAiStage("asking");
+
+    try {
+      const ownParts = loadMyParts(baseContext.validator).cards.slice(0, MAX_AI_OWN_PARTS);
+      const pickedIds = [...new Set(choices.parts.map((p) => p.part))].slice(0, MAX_AI_PICKED_PARTS);
+      const res = await fetch("/api/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          job: "plan",
+          project: aiIdea,
+          ownParts,
+          parts: pickedIds,
+        }),
+      });
+      let data: unknown = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+      if (
+        res.ok &&
+        data !== null &&
+        typeof data === "object" &&
+        (data as { ok?: unknown }).ok === true &&
+        typeof (data as { text?: unknown }).text === "string"
+      ) {
+        const answer = (data as { text: string }).text;
+        setAiStage("checking");
+        await new Promise((r) => setTimeout(r, 0));
+        const read = readPastedPlan(answer, context.validator);
+        if (!read.ok) {
+          setAiStage(null);
+          setAiFallback(
+            "IGOR could not read a valid plan from that answer. Try again or set the rules by hand below.",
+          );
+          return;
+        }
+        const outcome = tryOpenSheetsForPlan(read.plan, context, [], onNavigateToSheets);
+        if (outcome.navigated) {
+          setAiStage("drawing");
+          return;
+        }
+        setAiStage(null);
+        setAiFallback(
+          "That plan still had an issue IGOR could not fix on its own. Try again or set the rules by hand below.",
+        );
+        return;
+      }
+      const reason =
+        data !== null && typeof data === "object" ? (data as { reason?: unknown }).reason : undefined;
+      setAiStage(null);
+      setAiFallback(makeAiFallbackSentence(reason));
+    } catch {
+      setAiStage(null);
+      setAiFallback(makeAiFallbackSentence("busy"));
+    }
   };
 
   const hint = culprit !== null ? "Fix the part marked red first." : view.kind === "stuck" ? view.why : "";
@@ -164,9 +269,77 @@ export default function MakeClient() {
       {choices.parts.length > 0 && (
         <section className="mt-4" aria-labelledby="when-h">
           <h2 id="when-h" className="text-xl font-bold tracking-tight text-[#ebe7db]">What should it do?</h2>
-          <div className="mt-2">
-            <Sentences choices={choices} opts={opts} onChange={change} />
-          </div>
+          {aiEnabled ? (
+            <div className="mt-2 space-y-3">
+              <div className="space-y-2 rounded-xl border border-[#3a443f] bg-[#151a18] p-3">
+                <label htmlFor="make-behavior-idea" className="block text-[15px] font-semibold text-[#ebe7db]">
+                  Say what it should do
+                </label>
+                <textarea
+                  ref={aiIdeaRef}
+                  id="make-behavior-idea"
+                  value={aiIdea}
+                  maxLength={MAX_PROJECT_CHARS}
+                  onChange={(e) => {
+                    setAiIdea(e.target.value.slice(0, MAX_PROJECT_CHARS));
+                    if (aiIdeaError !== null) setAiIdeaError(null);
+                    if (aiFallback !== null) setAiFallback(null);
+                  }}
+                  rows={2}
+                  placeholder="buzz when there is no water, light the LED when there is"
+                  className="w-full rounded-lg border border-[#2a3033] bg-[#0b0d0e] p-3 text-[15px] text-[#ebe7db] placeholder:text-[#6f7872]"
+                />
+                {aiIdeaError !== null && (
+                  <p role="alert" data-testid="make-ai-error" className="text-[14px] font-semibold text-[#ffd9d2]">
+                    {aiIdeaError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={aiStage !== null}
+                  onClick={askAiForMakePlan}
+                  className="flex min-h-12 w-full items-center justify-center rounded-lg bg-[#f2b33d] px-5 text-base font-bold text-[#1a1405] disabled:cursor-wait disabled:opacity-75"
+                >
+                  Make my plan
+                </button>
+                {aiStage !== null && (
+                  <AiProgress
+                    job="plan"
+                    stage={aiStage}
+                    startedAt={aiStartedAt}
+                    testId="make-ai-waiting"
+                  />
+                )}
+                {aiFallback !== null && (
+                  <p
+                    role="alert"
+                    data-testid="make-ai-fallback"
+                    className="rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3 text-[14px] leading-snug text-[#ffd9d2]"
+                  >
+                    {aiFallback}
+                  </p>
+                )}
+                <p className="text-[13px] text-[#9ba39c]">
+                  Make my plan sends your sentence and picked parts to IGOR&apos;s server and an AI service. Nothing is stored.
+                </p>
+              </div>
+              <details
+                data-testid="make-rules-by-hand"
+                className="rounded-lg border border-[#2a322e] bg-[#151a18] p-3"
+              >
+                <summary className="cursor-pointer text-[15px] font-semibold text-[#c9c5b9]">
+                  Set the rules by hand
+                </summary>
+                <div className="mt-3">
+                  <Sentences choices={choices} opts={opts} onChange={change} />
+                </div>
+              </details>
+            </div>
+          ) : (
+            <div className="mt-2">
+              <Sentences choices={choices} opts={opts} onChange={change} />
+            </div>
+          )}
         </section>
       )}
 
