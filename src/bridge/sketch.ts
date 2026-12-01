@@ -17,7 +17,13 @@
  *   `INPUT` on a pin with no pull-up of its own when the build has the resistor.
  * - Serial at 115200 baud: once per sample, one line with each reading the rules
  *   use and the state of each output (`U1.level_mv=1840 LED1=on BZ1=off`).
- * - Fail closed: a card with `code: null` is `SKETCH_NO_CODE`; a placeholder for a
+ * - Numbers for the person's own part: a threshold on an analog reading is a named
+ *   number near the top (`RULE1_U1_level_mv`), said in the file header to be the
+ *   plan's starting value. A reading that needs a two-point calibration is unknown
+ *   until its four numbers replace NAN; the header says so and each sample prints
+ *   the raw millivolts to measure with.
+ * - Fail closed: a card with `code: null`, or code that does not show the I2C address
+ *   the build must change, is `SKETCH_NO_CODE`; a placeholder for a
  *   pin the build does not put on a GPIO is `SKETCH_PIN_UNKNOWN`; a reading, an
  *   action or action params this export cannot write, or a pin that cannot do what
  *   the code asks, is `SKETCH_RULE_UNSUPPORTED`. No files then.
