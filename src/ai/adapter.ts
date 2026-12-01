@@ -10,7 +10,12 @@ import {
   PLAN_MAX_TOKENS,
   providerOrder,
 } from "./env";
-import type { AiConfig, AiProviderName, ProviderCredentials } from "./env";
+import type {
+  AiConfig,
+  AiProviderName,
+  GeminiThinkingConfig,
+  ProviderCredentials,
+} from "./env";
 
 export type AiJob = "plan" | "part";
 export type AiImageMediaType = "image/jpeg" | "image/png" | "image/webp";
@@ -46,7 +51,7 @@ export type AiCallResult =
     }
   | {
       readonly ok: false;
-      readonly reason: "busy";
+      readonly reason: "busy" | "timeout";
       readonly attempts: readonly AiAttemptLog[];
     };
 
@@ -64,6 +69,7 @@ function buildGeminiRequest(
   images: readonly AiImageInput[],
   maxTokens: number,
   temperature: number,
+  thinkingConfig: GeminiThinkingConfig | null,
 ): { url: string; headers: Record<string, string>; body: string } {
   const modelId = creds.model.replace(/^models\//, "");
   const url = `${GEMINI_BASE_URL}/${encodeURIComponent(modelId)}:generateContent`;
@@ -74,6 +80,13 @@ function buildGeminiRequest(
     },
   }));
   parts.push({ text: prompt });
+  const generationConfig: Record<string, unknown> = {
+    temperature,
+    maxOutputTokens: maxTokens,
+  };
+  if (thinkingConfig !== null) {
+    generationConfig.thinkingConfig = thinkingConfig;
+  }
   return {
     url,
     headers: {
@@ -82,10 +95,7 @@ function buildGeminiRequest(
     },
     body: JSON.stringify({
       contents: [{ role: "user", parts }],
-      generationConfig: {
-        temperature,
-        maxOutputTokens: maxTokens,
-      },
+      generationConfig,
     }),
   };
 }
@@ -214,6 +224,7 @@ async function callSingleProvider(
   provider: AiProviderName,
   creds: ProviderCredentials,
   req: AiCallRequest,
+  geminiThinking: GeminiThinkingConfig | null,
   fetchImpl: FetchLike,
   now: () => number,
 ): Promise<{ ok: true; text: string; log: AiAttemptLog } | { ok: false; log: AiAttemptLog }> {
@@ -225,7 +236,7 @@ async function callSingleProvider(
 
   const built =
     provider === "gemini"
-      ? buildGeminiRequest(creds, req.prompt, images, maxTokens, temperature)
+      ? buildGeminiRequest(creds, req.prompt, images, maxTokens, temperature, geminiThinking)
       : buildAnthropicRequest(creds, req.prompt, images, maxTokens, temperature);
 
   const startedAt = now();
@@ -291,15 +302,18 @@ async function callSingleProvider(
  */
 export async function callAiWithFallback(
   req: AiCallRequest,
-  config: Pick<AiConfig, "primary" | "gemini" | "anthropic">,
+  config: Pick<AiConfig, "primary" | "gemini" | "anthropic"> & {
+    readonly geminiThinking?: GeminiThinkingConfig | null;
+  },
   fetchImpl: FetchLike,
   now: () => number = () => Date.now(),
 ): Promise<AiCallResult> {
   const ordered = providerOrder(config);
   const attempts: AiAttemptLog[] = [];
+  const geminiThinking = config.geminiThinking ?? null;
 
   for (const { name, creds } of ordered) {
-    const res = await callSingleProvider(name, creds, req, fetchImpl, now);
+    const res = await callSingleProvider(name, creds, req, geminiThinking, fetchImpl, now);
     attempts.push(res.log);
     if (res.ok) {
       return {
@@ -311,5 +325,7 @@ export async function callAiWithFallback(
     }
   }
 
-  return { ok: false, reason: "busy", attempts };
+  const allTimedOut =
+    attempts.length > 0 && attempts.every((attempt) => attempt.status === "timeout");
+  return { ok: false, reason: allTimedOut ? "timeout" : "busy", attempts };
 }

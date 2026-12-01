@@ -92,6 +92,9 @@ function initialNoteFromUnknown(unknown?: UnknownEntryInput): string {
 }
 
 function partAiFallbackSentence(reason: unknown): string {
+  if (reason === "timeout") {
+    return "The AI took too long this time. Try again, or copy the part prompt for your own AI.";
+  }
   if (reason === "limit") {
     return "IGOR's AI has reached its limit for now, so copy the part prompt for your own AI below.";
   }

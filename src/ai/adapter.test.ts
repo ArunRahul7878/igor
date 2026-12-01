@@ -58,19 +58,20 @@ describe("readAiConfig & providerOrder", () => {
     const defaults = readAiConfig({});
     expect(defaults.planMaxTokens).toBe(6000);
     expect(defaults.partMaxTokens).toBe(3000);
-    expect(defaults.timeoutMs).toBe(40_000);
+    expect(defaults.timeoutMs).toBe(75_000);
+    expect(defaults.geminiThinking).toBeNull();
     expect(PLAN_MAX_TOKENS).toBe(6000);
     expect(PART_MAX_TOKENS).toBe(3000);
-    expect(DEFAULT_TIMEOUT_MS).toBe(40_000);
+    expect(DEFAULT_TIMEOUT_MS).toBe(75_000);
 
     const custom = readAiConfig({
       AI_PLAN_MAX_TOKENS: "8000",
       AI_PART_MAX_TOKENS: "4500",
-      AI_TIMEOUT_MS: "55000",
+      AI_TIMEOUT_MS: "90000",
     });
     expect(custom.planMaxTokens).toBe(8000);
     expect(custom.partMaxTokens).toBe(4500);
-    expect(custom.timeoutMs).toBe(55_000);
+    expect(custom.timeoutMs).toBe(90_000);
 
     const invalid = readAiConfig({
       AI_PLAN_MAX_TOKENS: "0",
@@ -79,7 +80,32 @@ describe("readAiConfig & providerOrder", () => {
     });
     expect(invalid.planMaxTokens).toBe(6000);
     expect(invalid.partMaxTokens).toBe(3000);
-    expect(invalid.timeoutMs).toBe(40_000);
+    expect(invalid.timeoutMs).toBe(75_000);
+  });
+
+  it("parses optional AI_GEMINI_THINKING into thinkingLevel or thinkingBudget, ignoring unset or invalid values (FIX-ROUND-3 item 3)", () => {
+    expect(readAiConfig({}).geminiThinking).toBeNull();
+    expect(readAiConfig({ AI_GEMINI_THINKING: "   " }).geminiThinking).toBeNull();
+    expect(readAiConfig({ AI_GEMINI_THINKING: "low" }).geminiThinking).toEqual({
+      thinkingLevel: "LOW",
+    });
+    expect(readAiConfig({ AI_GEMINI_THINKING: "Minimal" }).geminiThinking).toEqual({
+      thinkingLevel: "MINIMAL",
+    });
+    expect(readAiConfig({ AI_GEMINI_THINKING: "MEDIUM" }).geminiThinking).toEqual({
+      thinkingLevel: "MEDIUM",
+    });
+    expect(readAiConfig({ AI_GEMINI_THINKING: "high" }).geminiThinking).toEqual({
+      thinkingLevel: "HIGH",
+    });
+    expect(readAiConfig({ AI_GEMINI_THINKING: "0" }).geminiThinking).toEqual({
+      thinkingBudget: 0,
+    });
+    expect(readAiConfig({ AI_GEMINI_THINKING: "1024" }).geminiThinking).toEqual({
+      thinkingBudget: 1024,
+    });
+    expect(readAiConfig({ AI_GEMINI_THINKING: "-5" }).geminiThinking).toBeNull();
+    expect(readAiConfig({ AI_GEMINI_THINKING: "turbo" }).geminiThinking).toBeNull();
   });
 });
 
@@ -452,5 +478,78 @@ describe("callAiWithFallback", () => {
       text: "{\"igor_part\": \"1.0\",",
       attempts: [{ job: "part", provider: "anthropic", status: "cut", ms: 0 }],
     });
+  });
+
+  it("sends generationConfig.thinkingConfig for Gemini plan and part jobs only when AI_GEMINI_THINKING is set (FIX-ROUND-3 item 3)", async () => {
+    const seenConfigs: Array<Record<string, unknown>> = [];
+    const fakeFetch: FetchLike = async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+        generationConfig: Record<string, unknown>;
+      };
+      seenConfigs.push(parsed.generationConfig);
+      return jsonResponse({
+        candidates: [{ content: { parts: [{ text: "ok" }] } }],
+      });
+    };
+
+    const baseEnv = {
+      AI_ENABLED: "1",
+      AI_PROVIDER: "gemini",
+      GEMINI_API_KEY: "stub-gemini-key",
+      AI_GEMINI_MODEL: "stub-gemini-model",
+    };
+
+    // Unset -> thinkingConfig omitted completely.
+    await callAiWithFallback(
+      { job: "plan", prompt: "test" },
+      readAiConfig(baseEnv),
+      fakeFetch,
+    );
+    expect("thinkingConfig" in seenConfigs[0]).toBe(false);
+
+    // Level string -> thinkingLevel sent for both plan and part jobs.
+    const levelCfg = readAiConfig({ ...baseEnv, AI_GEMINI_THINKING: "low" });
+    await callAiWithFallback({ job: "plan", prompt: "test" }, levelCfg, fakeFetch);
+    await callAiWithFallback(
+      { job: "part", prompt: "test", images: [{ mediaType: "image/jpeg", base64: "AAAA" }] },
+      levelCfg,
+      fakeFetch,
+    );
+    expect(seenConfigs[1].thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+    expect(seenConfigs[2].thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+
+    // Integer string -> thinkingBudget sent.
+    const budgetCfg = readAiConfig({ ...baseEnv, AI_GEMINI_THINKING: "0" });
+    await callAiWithFallback({ job: "plan", prompt: "test" }, budgetCfg, fakeFetch);
+    expect(seenConfigs[3].thinkingConfig).toEqual({ thinkingBudget: 0 });
+  });
+
+  it("returns reason timeout when the sole configured provider times out (FIX-ROUND-3 item 3)", async () => {
+    const stalledFetch: FetchLike = (_url, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => {
+          const err = new Error("aborted");
+          err.name = "AbortError";
+          reject(err);
+        });
+      });
+
+    const soloCfg = readAiConfig({
+      AI_ENABLED: "1",
+      AI_PROVIDER: "gemini",
+      GEMINI_API_KEY: "stub-gemini-key",
+      AI_GEMINI_MODEL: "stub-gemini-model",
+    });
+
+    const res = await callAiWithFallback(
+      { job: "plan", prompt: "test", timeoutMs: 20 },
+      soloCfg,
+      stalledFetch,
+    );
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.reason).toBe("timeout");
+    expect(res.attempts).toHaveLength(1);
+    expect(res.attempts[0].status).toBe("timeout");
   });
 });

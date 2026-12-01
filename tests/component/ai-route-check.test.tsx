@@ -123,6 +123,27 @@ describe("/check hosted AI flow (phase 2)", () => {
     expect(copied[0].startsWith("MY PROJECT: A desk temperature alarm\n")).toBe(true);
   });
 
+  it("on timeout with no second provider: shows the plain timeout sentence and keeps the typed sentence (FIX-ROUND-3 item 3)", async () => {
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: false, reason: "timeout" }), {
+        status: 503,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={prompt} aiEnabled={true} />);
+    const box = screen.getByLabelText(/What do you want to build/i) as HTMLTextAreaElement;
+    await user.type(box, "A greenhouse monitor with fan and buzzer");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+
+    await waitFor(() => expect(screen.getByTestId("ai-fallback")).toBeTruthy());
+    expect(screen.getByTestId("ai-fallback").textContent).toBe(
+      "The AI took too long this time. Try again, or copy the prompt for your own AI.",
+    );
+    expect(box.value).toBe("A greenhouse monitor with fan and buzzer");
+  });
+
   it("renders model output strictly as text, never as HTML markup", async () => {
     const rawHtmlPayload = "<img src=x onerror=alert(1)><script>window.__xss=1</script>";
     globalThis.fetch = vi.fn(async () =>

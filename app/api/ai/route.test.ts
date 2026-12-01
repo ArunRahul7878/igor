@@ -387,8 +387,52 @@ describe("POST /api/ai handler (phase 4: tunable limits, error reason, cut statu
 
     const res = await handler(postJson({ job: "plan", project: "Plant alarm" }));
     expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ ok: false, reason: "busy" });
+    expect(await res.json()).toEqual({ ok: false, reason: "timeout" });
     expect(logs[0]?.status).toBe("timeout");
+  });
+
+  it("exports maxDuration 180 and forwards AI_GEMINI_THINKING on plan and part requests only when set (FIX-ROUND-3 item 3)", async () => {
+    const routeModule = await import("./route");
+    expect(routeModule.maxDuration).toBe(180);
+
+    const seenThinking: Array<unknown> = [];
+    const capturingFetch: FetchLike = async (_url, init) => {
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+        generationConfig?: { thinkingConfig?: unknown };
+      };
+      seenThinking.push(parsed.generationConfig?.thinkingConfig);
+      return new Response(
+        JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    };
+
+    const withThinking = createAiRouteHandler({
+      env: () => makeEnv({ AI_GEMINI_THINKING: "low" }),
+      fetchImpl: capturingFetch,
+      log: () => {},
+    });
+    expect((await withThinking(postJson({ job: "plan", project: "Motion alarm" }))).status).toBe(200);
+    expect(
+      (
+        await withThinking(
+          postJson({ job: "part", images: [{ mediaType: "image/jpeg", base64: "AAAA" }] }),
+        )
+      ).status,
+    ).toBe(200);
+
+    const withoutThinking = createAiRouteHandler({
+      env: () => makeEnv(),
+      fetchImpl: capturingFetch,
+      log: () => {},
+    });
+    expect((await withoutThinking(postJson({ job: "plan", project: "Motion alarm" }))).status).toBe(200);
+
+    expect(seenThinking).toEqual([
+      { thinkingLevel: "LOW" },
+      { thinkingLevel: "LOW" },
+      undefined,
+    ]);
   });
 
   it("logs provider error reason on non-2xx and logs status cut while still returning partial text", async () => {

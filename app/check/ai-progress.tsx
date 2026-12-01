@@ -10,6 +10,7 @@ export type AiProgressJob = "plan" | "part";
 export type AiProgressStage = "asking" | "checking" | "drawing";
 
 export const SLOW_NOTICE_SECONDS = 25;
+export const VERY_SLOW_NOTICE_SECONDS = 50;
 
 /** Human label for each true stage. */
 export function aiStageLabel(job: AiProgressJob, stage: AiProgressStage): string {
@@ -20,6 +21,17 @@ export function aiStageLabel(job: AiProgressJob, stage: AiProgressStage): string
     return "Checking it against IGOR's rules";
   }
   return "Drawing your wiring sheets";
+}
+
+/** Calm waiting note shown past 25 s and updated at 50 s. */
+export function aiWaitingNotice(elapsedSec: number): string | null {
+  if (elapsedSec >= VERY_SLOW_NOTICE_SECONDS) {
+    return "Almost there. Some AI models think for a while.";
+  }
+  if (elapsedSec >= SLOW_NOTICE_SECONDS) {
+    return "Still working. Bigger projects take longer.";
+  }
+  return null;
 }
 
 /**
@@ -60,6 +72,7 @@ export function AiProgress({
   const elapsedSec = Math.floor(elapsedMs / 1000);
   const pct = aiProgressPercent(stage, elapsedMs);
   const label = aiStageLabel(job, stage);
+  const slowNotice = aiWaitingNotice(elapsedSec);
 
   return (
     <div
@@ -89,9 +102,9 @@ export function AiProgress({
           style={{ width: `${pct}%` }}
         />
       </div>
-      {elapsedSec >= SLOW_NOTICE_SECONDS && (
+      {slowNotice !== null && (
         <p className="text-[13px] text-[#c9c5b9]" data-testid={`${testId}-slow`}>
-          Still working. Bigger projects take longer.
+          {slowNotice}
         </p>
       )}
     </div>

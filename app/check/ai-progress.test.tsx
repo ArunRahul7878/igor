@@ -53,5 +53,13 @@ describe("AiProgress (FIX-ROUND-2 item 2)", () => {
     expect(screen.getByTestId("prog-slow").textContent).toBe(
       "Still working. Bigger projects take longer.",
     );
+
+    act(() => {
+      vi.advanceTimersByTime(25_000);
+    });
+    expect(screen.getByTestId("prog-elapsed").textContent).toBe("50s");
+    expect(screen.getByTestId("prog-slow").textContent).toBe(
+      "Almost there. Some AI models think for a while.",
+    );
   });
 });

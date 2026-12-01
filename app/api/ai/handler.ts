@@ -28,7 +28,7 @@ import { fillPromptUrl } from "../../../src/render/igor-prompt";
 import { baseContext } from "../../check/library";
 import { DEFAULT_BOARD_ID } from "../mcp/load-library";
 
-export type AiFailureReason = "off" | "limit" | "busy" | "bad_input";
+export type AiFailureReason = "off" | "limit" | "busy" | "timeout" | "bad_input";
 
 export type AiRouteResponse =
   | { readonly ok: true; readonly text: string }
@@ -272,7 +272,7 @@ export function createAiRouteHandler(
       );
 
       for (const attempt of result.attempts) log(attempt);
-      if (!result.ok) return fail("busy", 503);
+      if (!result.ok) return fail(result.reason, 503);
       const okBody: AiRouteResponse = { ok: true, text: result.text };
       return Response.json(okBody, { status: 200 });
     }
@@ -311,7 +311,7 @@ export function createAiRouteHandler(
       );
 
       for (const attempt of result.attempts) log(attempt);
-      if (!result.ok) return fail("busy", 503);
+      if (!result.ok) return fail(result.reason, 503);
       const okBody: AiRouteResponse = { ok: true, text: result.text };
       return Response.json(okBody, { status: 200 });
     }

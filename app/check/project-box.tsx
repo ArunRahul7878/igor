@@ -108,6 +108,9 @@ export function CopyPromptButton({
 }
 
 function aiFallbackSentence(reason: unknown): string {
+  if (reason === "timeout") {
+    return "The AI took too long this time. Try again, or copy the prompt for your own AI.";
+  }
   if (reason === "limit") {
     return "IGOR's AI has reached its limit for now, so copy the prompt for your own AI instead.";
   }

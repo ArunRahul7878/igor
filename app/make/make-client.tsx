@@ -39,6 +39,9 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 function makeAiFallbackSentence(reason: unknown): string {
+  if (reason === "timeout") {
+    return "The AI took too long this time. Try again, or set the rules by hand below.";
+  }
   if (reason === "limit") {
     return "IGOR's AI has reached its limit for now. You can set the rules by hand below.";
   }

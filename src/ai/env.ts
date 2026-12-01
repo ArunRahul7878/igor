@@ -6,11 +6,18 @@
 
 export type AiProviderName = "gemini" | "anthropic";
 
+export type GeminiThinkingLevel = "MINIMAL" | "LOW" | "MEDIUM" | "HIGH";
+
+export type GeminiThinkingConfig =
+  | { readonly thinkingLevel: GeminiThinkingLevel }
+  | { readonly thinkingBudget: number };
+
 export interface AiEnvInput {
   readonly AI_ENABLED?: string;
   readonly AI_PROVIDER?: string;
   readonly GEMINI_API_KEY?: string;
   readonly AI_GEMINI_MODEL?: string;
+  readonly AI_GEMINI_THINKING?: string;
   readonly ANTHROPIC_API_KEY?: string;
   readonly AI_ANTHROPIC_MODEL?: string;
   readonly AI_LIMIT_PER_HOUR?: string;
@@ -30,6 +37,7 @@ export interface AiConfig {
   readonly enabled: boolean;
   readonly primary: AiProviderName;
   readonly gemini: ProviderCredentials | null;
+  readonly geminiThinking: GeminiThinkingConfig | null;
   readonly anthropic: ProviderCredentials | null;
   readonly limitPerHour: number;
   readonly dailyCap: number;
@@ -41,7 +49,7 @@ export interface AiConfig {
 
 export const DEFAULT_LIMIT_PER_HOUR = 10;
 export const DEFAULT_DAILY_CAP = 300;
-export const DEFAULT_TIMEOUT_MS = 40_000;
+export const DEFAULT_TIMEOUT_MS = 75_000;
 export const MAX_AI_BODY_BYTES = 4 * 1024 * 1024;
 export const MAX_AI_OWN_PARTS = 8;
 export const MAX_AI_PICKED_PARTS = 12;
@@ -80,6 +88,34 @@ function readCredentials(
   return { apiKey: k, model: m };
 }
 
+const GEMINI_THINKING_LEVELS = new Set<GeminiThinkingLevel>([
+  "MINIMAL",
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+]);
+
+/**
+ * Parses optional AI_GEMINI_THINKING into a Gemini `generationConfig.thinkingConfig`
+ * payload, or returns null when unset or invalid (leaving the API default untouched).
+ * Accepts either a qualitative level (`minimal`, `low`, `medium`, `high`, mapped to
+ * `thinkingLevel`) or a non-negative integer token cap (`0`, `512`, `1024`, ...,
+ * mapped to `thinkingBudget`).
+ */
+export function parseGeminiThinking(raw: string | undefined): GeminiThinkingConfig | null {
+  const trimmed = trimOrNull(raw);
+  if (trimmed === null) return null;
+  if (/^\d+$/.test(trimmed)) {
+    const budget = Number(trimmed);
+    return Number.isSafeInteger(budget) && budget >= 0 ? { thinkingBudget: budget } : null;
+  }
+  const upper = trimmed.toUpperCase() as GeminiThinkingLevel;
+  if (GEMINI_THINKING_LEVELS.has(upper)) {
+    return { thinkingLevel: upper };
+  }
+  return null;
+}
+
 /** Reads server environment variables into a typed AI configuration. */
 export function readAiConfig(env: AiEnvInput): AiConfig {
   const providerRaw = trimOrNull(env.AI_PROVIDER)?.toLowerCase();
@@ -88,6 +124,7 @@ export function readAiConfig(env: AiEnvInput): AiConfig {
     enabled: isAiEnabled(env),
     primary,
     gemini: readCredentials(env.GEMINI_API_KEY, env.AI_GEMINI_MODEL),
+    geminiThinking: parseGeminiThinking(env.AI_GEMINI_THINKING),
     anthropic: readCredentials(env.ANTHROPIC_API_KEY, env.AI_ANTHROPIC_MODEL),
     limitPerHour: parsePositiveInt(env.AI_LIMIT_PER_HOUR, DEFAULT_LIMIT_PER_HOUR),
     dailyCap: parsePositiveInt(env.AI_DAILY_CAP, DEFAULT_DAILY_CAP),
