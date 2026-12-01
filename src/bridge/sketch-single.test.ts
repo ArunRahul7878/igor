@@ -105,6 +105,15 @@ describe("singleInoFrom: the generator's two files as one .ino", () => {
     expect(l.indexOf("#define PIN_LED1_A 26  // D26")).toBeLessThan(l.indexOf("const int LED1_pin = PIN_LED1_A;"));
   });
 
+  it("names a struct before the first function, so Arduino IDE's automatic prototypes compile", () => {
+    const withStruct = ino.replace("void setup()", "int first(int a) { return a; }\nstruct IgorOut { int pin; };\nvoid drive(IgorOut* o) { (void)o; }\nvoid setup()");
+    const l = singleInoFrom({ title: "Demo", boardLine: BOARD_LINE, pinsHeader, ino: withStruct, libraries: [], pins: [] }).split("\n");
+    expect(l.filter((x) => x === "struct IgorOut;")).toHaveLength(1);
+    expect(l.indexOf("struct IgorOut;")).toBeLessThan(l.indexOf("int first(int a) { return a; }"));
+    expect(l).toContain("struct IgorOut { int pin; };");
+    expect(one).not.toMatch(/^struct \w+;$/m);
+  });
+
   it("a title cannot break out of its comment line", () => {
     const odd = singleInoFrom({ title: "Line one\nint x = 1; \\", boardLine: BOARD_LINE, pinsHeader, ino, libraries: [], pins: [] });
     expect(odd.split("\n")[0]).toBe("// Line one int x = 1;");
@@ -153,6 +162,11 @@ describe("sketchDownloadFor: the download for a plan, or one plain reason", () =
         expect(lines, `${name}: ${l}`).toContain(l);
       }
       expect(r.needsNumbers, name).toBe(/=\s*NAN\b/.test(ino));
+      // The generator's output struct is named before the first function that takes it.
+      if (ino.includes("struct IgorOut {")) {
+        expect(lines.indexOf("struct IgorOut;"), name).toBeGreaterThan(0);
+        expect(lines.indexOf("struct IgorOut;"), name).toBeLessThan(lines.findIndex((l) => /^\w[\w* ]*\s\**\w+\(.*\)\s*\{/.test(l)));
+      }
     }
     expect(outcome).toEqual({
       "blink-button": "led-on-while-the-button-is-held.ino",

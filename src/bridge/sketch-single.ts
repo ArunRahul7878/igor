@@ -151,6 +151,10 @@ export function singleInoFrom(input: SingleInoInput): string {
   while (pinLines.length > 0 && pinLines[0]!.trim() === "") pinLines.shift();
   while (pinLines.length > 0 && pinLines[pinLines.length - 1]!.trim() === "") pinLines.pop();
   const pinBlock = ["// --- pins (the same pins as the wiring sheets)", ...pinLines];
+  // Arduino IDE writes a prototype for every function and puts them above the first function. A function
+  // that takes a struct defined further down would then not compile, so each such struct is named here first.
+  const structs = [...new Set(sketch.rest.map((l) => /^struct[ \t]+([A-Za-z_]\w*)[ \t]*\{/.exec(l)?.[1]).filter((n): n is string => n !== undefined))];
+  if (structs.length > 0) pinBlock.push("", "// --- types the helper functions use, named before Arduino IDE's automatic prototypes", ...structs.map((n) => `struct ${n};`));
 
   const body = [...sketch.rest];
   let at = body.findIndex((l) => PINS_INCLUDE.test(l));
