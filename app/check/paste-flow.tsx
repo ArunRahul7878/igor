@@ -16,7 +16,11 @@ import { Report } from "./check-client";
 import { EXAMPLES } from "./examples";
 import { baseContext, useLibraryContext, withExtraOwnCards } from "./library";
 import { CopyPromptButton, ProjectBox, btnPrimary, btnSecondary } from "./project-box";
-import { replaceUnknownEntry, unknownEntryInputFor } from "./replace-unknown";
+import {
+  replaceUnknownWithRemap,
+  unknownEntryInputFor,
+} from "./replace-unknown";
+import type { UnmappedPinQuestion } from "./replace-unknown";
 import { tryOpenSheetsForPlan } from "./sheet-handoff";
 
 class AddFlowErrorBoundary extends Component<
@@ -302,6 +306,34 @@ interface ReplacementInfo {
   cardName: string;
 }
 
+function applyAllReplacements(
+  basePlan: IGORPlan,
+  replacements: Readonly<Record<string, ReplacementInfo>>,
+  manualPinMaps: Readonly<Record<string, Record<string, string>>>,
+  library: typeof baseContext.library,
+): {
+  plan: IGORPlan;
+  appliedReplacements: Array<{ ref: string; info: ReplacementInfo }>;
+  unmapped: UnmappedPinQuestion[];
+} {
+  let plan = basePlan;
+  const appliedReplacements: Array<{ ref: string; info: ReplacementInfo }> = [];
+  const unmapped: UnmappedPinQuestion[] = [];
+  for (const [ref, info] of Object.entries(replacements)) {
+    // Apply a replacement only while that Own_Card is still in the merged library (Req 9.7).
+    if (library.partCards.has(info.cardId)) {
+      const res = replaceUnknownWithRemap(plan, ref, info.cardId, {
+        library,
+        manualPinMap: manualPinMaps[ref],
+      });
+      plan = res.plan;
+      appliedReplacements.push({ ref, info });
+      unmapped.push(...res.unmapped);
+    }
+  }
+  return { plan, appliedReplacements, unmapped };
+}
+
 /**
  * Shown on /check (and inline on home if an AI answer has blockers) ONLY when blockers
  * remain after automatic fixes and default versions (FIX-ROUND-2 item 1).
@@ -320,6 +352,7 @@ export function BlockerResult({
   const libContext = useLibraryContext();
   const [picked, setPicked] = useState<string | null>(null);
   const [replacements, setReplacements] = useState<Record<string, ReplacementInfo>>({});
+  const [manualPinMaps, setManualPinMaps] = useState<Record<string, Record<string, string>>>({});
   const [sessionCards, setSessionCards] = useState<IGORPartCard[]>([]);
   const [sessionNote, setSessionNote] = useState<string | null>(null);
   const [addingRef, setAddingRef] = useState<string | null>(null);
@@ -329,28 +362,35 @@ export function BlockerResult({
     [libContext, sessionCards],
   );
 
+  const savedOwnCards = useMemo(
+    () =>
+      [...context.library.partCards.values()]
+        .map((e) => e.card)
+        .filter((c) => c.trust.origin === "user-import"),
+    [context.library],
+  );
+
   const out = useMemo(() => {
     const read = readPastedPlan(text, context.validator);
     if (!read.ok) return { kind: "unreadable", read } as const;
     try {
-      let plan = read.plan;
-      const appliedReplacements: Array<{ ref: string; info: ReplacementInfo }> = [];
-      for (const [ref, info] of Object.entries(replacements)) {
-        // Apply a replacement only while that Own_Card is still in the merged library (Req 9.7).
-        if (context.library.partCards.has(info.cardId)) {
-          plan = replaceUnknownEntry(plan, ref, info.cardId);
-          appliedReplacements.push({ ref, info });
-        }
-      }
+      const { plan, appliedReplacements, unmapped } = applyAllReplacements(
+        read.plan,
+        replacements,
+        manualPinMaps,
+        context.library,
+      );
       const { plan: withDefaults } = resolveDefaultVariants(plan, context);
       const verdict = planVerdict(withDefaults, context);
       return {
         kind: "done",
+        originalPlan: read.plan,
         rawPlan: plan,
         plan: withDefaults,
         verdict,
         picture: checkPicture(withDefaults, verdict, context),
         appliedReplacements,
+        unmapped,
       } as const;
     } catch {
       return {
@@ -358,7 +398,7 @@ export function BlockerResult({
         read: { ok: false, headline: "IGOR could not check this plan.", issues: [], more: 0 },
       } as const;
     }
-  }, [text, replacements, context]);
+  }, [text, replacements, manualPinMaps, context]);
 
   if (out.kind === "unreadable") {
     const r = out.read;
@@ -374,13 +414,133 @@ export function BlockerResult({
     );
   }
 
-  const { verdict, picture, appliedReplacements } = out;
-  const tone =
-    picture.tone === "safe"
+  const { verdict, picture, appliedReplacements, unmapped } = out;
+
+  const unmappedEndpoints = new Set(unmapped.map((q) => `${q.ref}.${q.oldPin}`));
+  const unmappedRefs = new Set(unmapped.map((q) => q.ref));
+  const unmappedProblemMessages = new Set<string>();
+  const nonUnmappedBlockers = (verdict.accepted?.result ?? verdict.check).problems.filter((p) => {
+    if (p.severity !== "blocker") return false;
+    const isUnmappedPin =
+      p.code === "ENDPOINT_UNKNOWN" &&
+      p.endpoints.length > 0 &&
+      p.endpoints.every((ep) => unmappedEndpoints.has(ep));
+    const isUnconnectedDueToUnmapped =
+      p.code === "PIN_UNCONNECTED" &&
+      p.refs.length > 0 &&
+      p.refs.every((r) => unmappedRefs.has(r));
+    if (isUnmappedPin || isUnconnectedDueToUnmapped) {
+      unmappedProblemMessages.add(p.message);
+      return false;
+    }
+    return true;
+  });
+  const onlyUnmappedRemaining = unmapped.length > 0 && nonUnmappedBlockers.length === 0;
+
+  const visibleHeadline = onlyUnmappedRemaining
+    ? unmapped.length === 1
+      ? "One quick question about your part's pins."
+      : `${unmapped.length} quick questions about your part's pins.`
+    : picture.headline;
+  const visibleOpen = onlyUnmappedRemaining
+    ? []
+    : picture.open.filter((line) => !unmappedProblemMessages.has(line));
+  const visibleStillOpen = onlyUnmappedRemaining
+    ? []
+    : picture.stillOpen.filter((line) => !unmappedProblemMessages.has(line));
+
+  const tone = onlyUnmappedRemaining
+    ? "border-[#f2b33d] bg-[#221f14] text-[#f6d48a]"
+    : picture.tone === "safe"
       ? "border-[#7fcf6a] bg-[#16221a] text-[#c9e8bf]"
       : picture.tone === "fixed"
         ? "border-[#f2b33d] bg-[#221f14] text-[#f6d48a]"
         : "border-[#e5604d] bg-[#2a1714] text-[#ffd9d2]";
+
+  const applyCardReplacement = (
+    targetRef: string,
+    card: IGORPartCard,
+    storageNote: string | null = null,
+  ) => {
+    const nextSessionCards =
+      storageNote !== null
+        ? [...sessionCards.filter((c) => c.id !== card.id), card]
+        : sessionCards;
+    if (storageNote !== null) {
+      setSessionNote(storageNote);
+      setSessionCards(nextSessionCards);
+    }
+    const nextReplacements: Record<string, ReplacementInfo> = {
+      ...replacements,
+      [targetRef]: { cardId: card.id, cardName: card.identity.name },
+    };
+    const nextManualPinMaps: Record<string, Record<string, string>> = {
+      ...manualPinMaps,
+      [targetRef]: {},
+    };
+    setReplacements(nextReplacements);
+    setManualPinMaps(nextManualPinMaps);
+    setAddingRef(null);
+
+    const nextContext = withExtraOwnCards(libContext, [
+      ...nextSessionCards.filter((c) => c.id !== card.id),
+      card,
+    ]);
+    const applied = applyAllReplacements(
+      out.originalPlan,
+      nextReplacements,
+      nextManualPinMaps,
+      nextContext.library,
+    );
+    if (applied.unmapped.length > 0) return;
+
+    const outcome = tryOpenSheetsForPlan(
+      applied.plan,
+      nextContext,
+      applied.appliedReplacements.map(({ ref, info }) => ({
+        ref,
+        cardId: info.cardId,
+        cardName: info.cardName,
+      })),
+      onNavigateToSheets,
+    );
+    if (outcome.navigated) {
+      onHandedOff();
+    }
+  };
+
+  const choosePinMapping = (targetRef: string, oldPin: string, targetPinId: string) => {
+    const nextManualPinMaps: Record<string, Record<string, string>> = {
+      ...manualPinMaps,
+      [targetRef]: {
+        ...(manualPinMaps[targetRef] ?? {}),
+        [oldPin]: targetPinId,
+      },
+    };
+    setManualPinMaps(nextManualPinMaps);
+
+    const applied = applyAllReplacements(
+      out.originalPlan,
+      replacements,
+      nextManualPinMaps,
+      context.library,
+    );
+    if (applied.unmapped.length > 0) return;
+
+    const outcome = tryOpenSheetsForPlan(
+      applied.plan,
+      context,
+      applied.appliedReplacements.map(({ ref, info }) => ({
+        ref,
+        cardId: info.cardId,
+        cardName: info.cardName,
+      })),
+      onNavigateToSheets,
+    );
+    if (outcome.navigated) {
+      onHandedOff();
+    }
+  };
 
   const replacementMarks: PictureMark[] = appliedReplacements.map(({ ref, info }) => ({
     id: `own-part:${ref}`,
@@ -425,20 +585,48 @@ export function BlockerResult({
       )}
       <div className={`rounded-lg border-2 p-3 ${tone}`} role="status">
         <p className="text-[19px] leading-snug font-bold lg:text-[22px]" data-testid="verdict-line">
-          {picture.headline}
+          {visibleHeadline}
         </p>
-        {picture.open.map((o, idx) => (
+        {visibleOpen.map((o, idx) => (
           <p key={`${o}-${idx}`} className="mt-1.5 text-[15px] leading-snug text-[#e9e6dc]">{o}</p>
         ))}
-        {picture.openMore > 0 && (
+        {!onlyUnmappedRemaining && picture.openMore > 0 && (
           <p className="mt-1.5 text-[15px] text-[#e9e6dc]">and {picture.openMore} more in the full findings.</p>
         )}
-        {picture.stillOpen.map((o) => (
+        {visibleStillOpen.map((o) => (
           <p key={o} className="mt-1.5 text-[15px] leading-snug text-[#e9e6dc]" data-testid="still-open">
             Still open: {o}
           </p>
         ))}
       </div>
+
+      {unmapped.length > 0 && (
+        <div className="space-y-3" data-testid="unmapped-pin-questions">
+          {unmapped.map((q) => (
+            <div
+              key={`${q.ref}.${q.oldPin}`}
+              className="space-y-2 rounded-lg border border-[#f2b33d]/70 bg-[#181d1b] p-3"
+              data-testid={`unmapped-pin-${q.ref}-${q.oldPin}`}
+            >
+              <p className="text-[15px] leading-snug font-semibold text-[#ebe7db]">
+                Which pin on {q.partName} ({q.ref}) matches <span className="font-mono text-[#f2b33d]">{q.oldPin}</span>?
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {q.choices.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => choosePinMapping(q.ref, q.oldPin, c.id)}
+                    className="min-h-11 rounded-lg border border-[#f2b33d] px-3 text-[14px] font-semibold text-[#ebe7db] hover:bg-[#2b2412]"
+                  >
+                    {c.label} ({c.roleLabel})
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {unknownBlockers.length > 0 && (
         <div className="space-y-3" data-testid="unknown-part-actions">
@@ -453,57 +641,36 @@ export function BlockerResult({
                 {item.label !== item.ref ? ` (${item.label})` : ""}: {item.message}
               </p>
               {addingRef !== item.ref ? (
-                <button
-                  type="button"
-                  onClick={() => setAddingRef(item.ref)}
-                  className={btnSecondary}
-                >
-                  Add this part
-                </button>
+                <div className="space-y-2">
+                  {savedOwnCards.length > 0 && (
+                    <div className="flex flex-wrap gap-2" data-testid={`saved-own-picks-${item.ref}`}>
+                      {savedOwnCards.map((card) => (
+                        <button
+                          key={card.id}
+                          type="button"
+                          onClick={() => applyCardReplacement(item.ref, card, null)}
+                          className="min-h-11 rounded-lg bg-[#f2b33d] px-3 text-[14px] font-bold text-[#1a1405] hover:bg-[#f7c560]"
+                        >
+                          Use saved part: {card.identity.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAddingRef(item.ref)}
+                    className={btnSecondary}
+                  >
+                    Add this part
+                  </button>
+                </div>
               ) : (
                 <AddFlowErrorBoundary onReset={() => setAddingRef(null)}>
                   <AddPartFlow
                     aiEnabled={aiEnabled}
                     unknown={unknownEntryInputFor(out.plan, item.ref)}
                     onCancel={() => setAddingRef(null)}
-                    onSaved={(card, storageNote) => {
-                      const nextSessionCards =
-                        storageNote !== null
-                          ? [...sessionCards.filter((c) => c.id !== card.id), card]
-                          : sessionCards;
-                      if (storageNote !== null) {
-                        setSessionNote(storageNote);
-                        setSessionCards(nextSessionCards);
-                      }
-                      const nextReplacements: Record<string, ReplacementInfo> = {
-                        ...replacements,
-                        [item.ref]: { cardId: card.id, cardName: card.identity.name },
-                      };
-                      setReplacements(nextReplacements);
-                      setAddingRef(null);
-
-                      const nextContext = withExtraOwnCards(libContext, [
-                        ...nextSessionCards.filter((c) => c.id !== card.id),
-                        card,
-                      ]);
-                      let nextRawPlan = out.rawPlan;
-                      const appliedList: Array<{ ref: string; cardId: string; cardName: string }> = [];
-                      for (const [ref, info] of Object.entries(nextReplacements)) {
-                        if (nextContext.library.partCards.has(info.cardId)) {
-                          nextRawPlan = replaceUnknownEntry(nextRawPlan, ref, info.cardId);
-                          appliedList.push({ ref, cardId: info.cardId, cardName: info.cardName });
-                        }
-                      }
-                      const outcome = tryOpenSheetsForPlan(
-                        nextRawPlan,
-                        nextContext,
-                        appliedList,
-                        onNavigateToSheets,
-                      );
-                      if (outcome.navigated) {
-                        onHandedOff();
-                      }
-                    }}
+                    onSaved={(card, storageNote) => applyCardReplacement(item.ref, card, storageNote)}
                   />
                 </AddFlowErrorBoundary>
               )}

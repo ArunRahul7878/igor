@@ -113,21 +113,127 @@ describe("check page unknown-part add flow (Task 7.4)", () => {
     expect(screen.getByTestId("mark-reason").textContent).toMatch(/pointed U1 at your saved part/i);
   });
 
-  it("reports unknown pin naming the Own_Card labels when a connection names a missing pin, leaving the connection unchanged", async () => {
+  it("remaps unknown U1 (VCC, GND, SIG) onto saved Water level sensor (+, -, S) and goes straight to /sheets/plan (FIX-ROUND-3 item 1)", async () => {
     const user = userEvent.setup();
+    const waterCard = ownparts.mapSketchToCard({
+      sketch: {
+        igor_part: "1.0",
+        name: "My water level sensor",
+        printed: ["+ - S"],
+        body_colour: "#c0392b",
+        size_mm: { w: 20, h: 60 },
+        pins: [
+          { label: "+", role: "power" },
+          { label: "-", role: "ground" },
+          { label: "S", role: "analog_out" },
+        ],
+        supply: { min_v: 3.3, max_v: 5 },
+        output_level: "follows_supply",
+        current_ma: 20,
+        i2c_address: null,
+        notes: [],
+      },
+      draftedOn: "2026-12-01",
+      takenIds: new Set(baseContext.library.partCards.keys()),
+    });
+    ownparts.saveOwnCard(waterCard, baseContext.validator);
+    notifyMyPartsChanged();
+
+    const waterPlan = {
+      igor_plan: "1.0",
+      title: "Water alarm",
+      board: "esp32-devkit-v1-30pin",
+      power: { source: "usb" },
+      wifi: false,
+      parts: [
+        {
+          ref: "U1",
+          part: "unknown",
+          name: "Water level sensor",
+          unknown: {
+            description: "Red water level sensor",
+            pins: ["VCC", "GND", "SIG"],
+          },
+        },
+        { ref: "LED1", part: "led-5mm", variant: "red", name: "Status LED" },
+        { ref: "R1", part: "resistor", value: "220R", name: "LED resistor" },
+      ],
+      connections: [
+        { from: "U1.VCC", to: "board.3V3" },
+        { from: "U1.GND", to: "board.GND" },
+        { from: "U1.SIG", to: "board.D34" },
+        { from: "board.D26", to: "R1.1" },
+        { from: "R1.2", to: "LED1.A" },
+        { from: "LED1.K", to: "board.GND" },
+      ],
+      behavior: {
+        summary: "Light the LED when water is low.",
+        rules: [
+          {
+            when: { reading: "U1.water_level", op: "lt", value: 500 },
+            then: [{ target: "LED1", action: "on" }],
+            otherwise: [{ target: "LED1", action: "off" }],
+          },
+        ],
+      },
+    };
+
+    const onNav = vi.fn();
+    render(<PasteFlow prompt={null} onNavigateToSheets={onNav} />);
+    fireEvent.change(screen.getByLabelText("The AI's answer"), {
+      target: { value: JSON.stringify(waterPlan) },
+    });
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(onNav).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: /Use saved part: My water level sensor/i }),
+    );
+    expect(onNav).toHaveBeenCalledTimes(1);
+    const saved = JSON.parse(sessionStorage.getItem("igor.guide-plan") ?? "null");
+    expect(saved.connections.slice(0, 3)).toEqual([
+      { from: "U1.+", to: "board.3V3" },
+      { from: "U1.-", to: "board.GND" },
+      { from: "U1.S", to: "board.D34" },
+    ]);
+    expect(saved.behavior.rules[0].when.reading).toBe("U1.level_mv");
+  });
+
+  it("shows one plain question naming the pin and choices when a wire end still cannot be mapped, without leaving a missing-pin blocker (FIX-ROUND-3 item 1)", async () => {
+    const user = userEvent.setup();
+    const dualSketch = JSON.stringify({
+      igor_part: "1.0",
+      name: "Dual soil module",
+      printed: ["VCC GND DO AO"],
+      body_colour: "#1f4fa3",
+      size_mm: { w: 20, h: 35 },
+      pins: [
+        { label: "VCC", role: "power" },
+        { label: "GND", role: "ground" },
+        { label: "DO", role: "digital_out" },
+        { label: "AO", role: "analog_out" },
+      ],
+      supply: { min_v: 3.3, max_v: 5 },
+      output_level: "follows_supply",
+      current_ma: 15,
+      i2c_address: null,
+      notes: [],
+    });
     const badPinPlan = {
       ...planWithOneUnknown,
       connections: [
         { from: "U1.VCC", to: "board.3V3" },
         { from: "U1.GND", to: "board.GND" },
-        { from: "U1.SIGNAL_XYZ", to: "board.D27" },
+        { from: "U1.SIG_A", to: "board.D27" },
+        { from: "U1.SIG_B", to: "board.D34" },
         { from: "board.D26", to: "R1.1" },
         { from: "R1.2", to: "LED1.A" },
         { from: "LED1.K", to: "board.GND" },
       ],
     };
 
-    render(<PasteFlow prompt={null} />);
+    const onNav = vi.fn();
+    render(<PasteFlow prompt={null} onNavigateToSheets={onNav} />);
     fireEvent.change(screen.getByLabelText("The AI's answer"), {
       target: { value: JSON.stringify(badPinPlan) },
     });
@@ -135,16 +241,29 @@ describe("check page unknown-part add flow (Task 7.4)", () => {
 
     await user.click(screen.getByRole("button", { name: "Add this part" }));
     fireEvent.change(screen.getByLabelText(/Paste the AI's part description/i), {
-      target: { value: fc51Raw },
+      target: { value: dualSketch },
     });
     await user.click(screen.getByRole("button", { name: "Save part" }));
 
-    // Still blocked with the existing unknown-pin problem naming SIGNAL_XYZ and card's pins.
-    expect(screen.queryByRole("link", { name: "Get the wiring sheets" })).toBeNull();
-    await user.click(screen.getByText(/Full findings/));
-    const findingsText = document.body.textContent ?? "";
-    expect(findingsText).toContain("SIGNAL_XYZ");
-    expect(findingsText).toMatch(/VCC.*GND.*OUT|OUT/);
+    // No missing-pin blocker shown; instead plain questions name the pins and offer choices.
+    expect(onNav).not.toHaveBeenCalled();
+    expect(screen.getByTestId("verdict-line").textContent).toMatch(/quick questions about your part's pins/i);
+    const qA = screen.getByTestId("unmapped-pin-U1-SIG_A");
+    const qB = screen.getByTestId("unmapped-pin-U1-SIG_B");
+    expect(qA.textContent).toContain("SIG_A");
+    expect(qB.textContent).toContain("SIG_B");
+    expect(within(qA).getByRole("button", { name: /DO \(digital output\)/i })).toBeTruthy();
+    expect(within(qA).getByRole("button", { name: /AO \(analog output\)/i })).toBeTruthy();
+
+    // Answering the questions resolves both pins and goes straight to /sheets/plan.
+    await user.click(within(qA).getByRole("button", { name: /DO \(digital output\)/i }));
+    expect(onNav).not.toHaveBeenCalled();
+    expect(screen.getByTestId("verdict-line").textContent).toMatch(/One quick question/i);
+    await user.click(within(screen.getByTestId("unmapped-pin-U1-SIG_B")).getByRole("button", { name: /AO \(analog output\)/i }));
+    expect(onNav).toHaveBeenCalledTimes(1);
+    const saved = JSON.parse(sessionStorage.getItem("igor.guide-plan") ?? "null");
+    expect(saved.connections[2]).toEqual({ from: "U1.DO", to: "board.D27" });
+    expect(saved.connections[3]).toEqual({ from: "U1.AO", to: "board.D34" });
   });
 
   it("brings back PART_NEEDS_IDENTIFY when the saved Own_Card is removed and the same text is checked again", async () => {
