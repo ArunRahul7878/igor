@@ -44,6 +44,7 @@ export const DEFAULT_DAILY_CAP = 300;
 export const DEFAULT_TIMEOUT_MS = 40_000;
 export const MAX_AI_BODY_BYTES = 4 * 1024 * 1024;
 export const MAX_AI_OWN_PARTS = 8;
+export const MAX_AI_PICKED_PARTS = 12;
 export const PLAN_MAX_TOKENS = 6000;
 export const PART_MAX_TOKENS = 3000;
 export const AI_TEMPERATURE = 0.2;

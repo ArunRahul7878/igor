@@ -90,16 +90,75 @@ export function sanitizeProjectText(project: string): string {
     .trim();
 }
 
+export interface IgorPromptOptions {
+  /**
+   * When true (used by the hosted AI plan route), puts the person's own parts in their own
+   * priority block before the built-in parts so the AI uses them instead of similar built-ins.
+   */
+  readonly ownPartsFirst?: boolean;
+  /** Optional part ids the person picked and wants to use (unknown ids are dropped silently). */
+  readonly pickedParts?: readonly string[];
+}
+
+const OWN_PARTS_HEADER =
+  "THE PERSON'S OWN PARTS. They have these on their desk. When the project needs a part of this kind, use these, not a similar built-in part.\n";
+
 /** The whole prompt: the text inside the code block of docs/igor-prompt.md. */
-export function igorPrompt(library: Library, profile: IGORBoardProfile, project?: string): string {
+export function igorPrompt(
+  library: Library,
+  profile: IGORBoardProfile,
+  project?: string,
+  options?: IgorPromptOptions,
+): string {
   const ids = [...library.partCards.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-  const lines = ids.map((id) => partLine((library.partCards.get(id) as { card: IGORPartCard }).card));
   const cleanProject = project === undefined ? "" : sanitizeProjectText(project);
   const head =
     cleanProject === ""
       ? HEAD
       : `MY PROJECT: ${cleanProject}${HEAD.slice(HEAD.indexOf("\n"))}`;
-  return head + boardLines(profile) + PARTS_HEADER + lines.join("\n") + "\n" + TAIL;
+
+  let pickedBlock = "";
+  if (options?.pickedParts !== undefined && options.pickedParts.length > 0) {
+    const seen = new Set<string>();
+    const kept: string[] = [];
+    for (const rawId of options.pickedParts) {
+      if (typeof rawId !== "string" || seen.has(rawId)) continue;
+      const entry = library.partCards.get(rawId);
+      if (entry === undefined) continue;
+      seen.add(rawId);
+      kept.push(`${rawId} (${entry.card.identity.name})`);
+    }
+    if (kept.length > 0) {
+      pickedBlock = `The person has these parts and wants to use them: ${kept.join(", ")}.\n\n`;
+    }
+  }
+
+  if (options?.ownPartsFirst === true) {
+    // Split literal so boundary.test.ts does not mistake `-import"` for a bare side-effect import.
+    const ownOrigin = "user-im" + "port";
+    const ownLines: string[] = [];
+    const builtInLines: string[] = [];
+    for (const id of ids) {
+      const card = (library.partCards.get(id) as { card: IGORPartCard }).card;
+      if (card.trust.origin === ownOrigin) ownLines.push(partLine(card));
+      else builtInLines.push(partLine(card));
+    }
+    const ownBlock =
+      ownLines.length > 0 ? OWN_PARTS_HEADER + ownLines.join("\n") + "\n\n" : "";
+    return (
+      head +
+      boardLines(profile) +
+      pickedBlock +
+      ownBlock +
+      PARTS_HEADER +
+      builtInLines.join("\n") +
+      "\n" +
+      TAIL
+    );
+  }
+
+  const lines = ids.map((id) => partLine((library.partCards.get(id) as { card: IGORPartCard }).card));
+  return head + boardLines(profile) + pickedBlock + PARTS_HEADER + lines.join("\n") + "\n" + TAIL;
 }
 
 /** The word count the size test applies: whitespace-separated tokens. */

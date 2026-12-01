@@ -11,6 +11,7 @@ import {
   callAiWithFallback,
   MAX_AI_BODY_BYTES,
   MAX_AI_OWN_PARTS,
+  MAX_AI_PICKED_PARTS,
   readAiConfig,
 } from "../../../src/ai";
 import type {
@@ -232,6 +233,14 @@ export function createAiRouteHandler(
         rawOwnParts = body.ownParts;
       }
 
+      let pickedParts: string[] | undefined;
+      if (body.parts !== undefined) {
+        if (!Array.isArray(body.parts) || body.parts.length > MAX_AI_PICKED_PARTS) {
+          return fail("bad_input", 400);
+        }
+        pickedParts = body.parts.filter((id): id is string => typeof id === "string");
+      }
+
       const merged = mergeLibrary(
         baseContext.library,
         filterCandidateOwnParts(rawOwnParts),
@@ -242,7 +251,10 @@ export function createAiRouteHandler(
         return fail("busy", 503);
       }
 
-      const rawPrompt = igorPrompt(merged, profile, cleanProject);
+      const rawPrompt = igorPrompt(merged, profile, cleanProject, {
+        ownPartsFirst: true,
+        pickedParts,
+      });
       const origin = expectedOrigin(req);
       const prompt = origin !== null ? fillPromptUrl(rawPrompt, origin) : rawPrompt;
 

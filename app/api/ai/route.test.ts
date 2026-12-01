@@ -440,4 +440,84 @@ describe("POST /api/ai handler (phase 4: tunable limits, error reason, cut statu
       status: "cut",
     });
   });
+
+  it("puts saved Water level sensor before built-in parts and filters optional parts (FIX-ROUND-2 item 3)", async () => {
+    let capturedPrompt = "";
+    const waterCard = mapSketchToCard({
+      sketch: {
+        igor_part: "1.0",
+        name: "Water level sensor",
+        printed: ["+ - S"],
+        body_colour: "#c0392b",
+        size_mm: { w: 20, h: 60 },
+        pins: [
+          { label: "+", role: "power" },
+          { label: "-", role: "ground" },
+          { label: "S", role: "analog_out" },
+        ],
+        supply: { min_v: 3.3, max_v: 5 },
+        output_level: "follows_supply",
+        current_ma: 20,
+        i2c_address: null,
+        notes: [],
+      },
+      draftedOn: "2026-12-01",
+      takenIds: new Set(baseContext.library.partCards.keys()),
+    });
+
+    const handler = createAiRouteHandler({
+      env: () => makeEnv(),
+      fetchImpl: geminiOkFetch("{\"ok\":1}", (p) => {
+        capturedPrompt = p;
+      }),
+      log: () => {},
+    });
+
+    const res = await handler(
+      postJson({
+        job: "plan",
+        project: "a water level checker: buzz when there is no water, LED on when it detects water",
+        ownParts: [waterCard],
+        parts: [waterCard.id, "active-buzzer", "led-5mm", "unknown-junk-id"],
+      }),
+    );
+    expect(res.status).toBe(200);
+    const ownHeaderIdx = capturedPrompt.indexOf("THE PERSON'S OWN PARTS.");
+    const builtInHeaderIdx = capturedPrompt.indexOf("PARTS  (");
+    const waterIdx = capturedPrompt.indexOf(waterCard.id, ownHeaderIdx);
+    const soilIdx = capturedPrompt.indexOf("soil-moisture-capacitive");
+    expect(ownHeaderIdx).toBeGreaterThan(-1);
+    expect(ownHeaderIdx).toBeLessThan(builtInHeaderIdx);
+    expect(waterIdx).toBeGreaterThan(ownHeaderIdx);
+    expect(waterIdx).toBeLessThan(builtInHeaderIdx);
+    expect(builtInHeaderIdx).toBeLessThan(soilIdx);
+    expect(capturedPrompt).toContain(
+      `The person has these parts and wants to use them: ${waterCard.id} (Water level sensor), active-buzzer (Active buzzer), led-5mm`,
+    );
+    expect(capturedPrompt).not.toContain("unknown-junk-id");
+
+    // Rejects >12 picked parts or non-array parts as bad_input.
+    expect(
+      (
+        await handler(
+          postJson({
+            job: "plan",
+            project: "too many parts",
+            parts: Array(13).fill("led-5mm"),
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await handler(
+          postJson({
+            job: "plan",
+            project: "bad parts type",
+            parts: "led-5mm",
+          }),
+        )
+      ).status,
+    ).toBe(400);
+  });
 });

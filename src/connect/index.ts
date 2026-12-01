@@ -20,6 +20,7 @@ export type { ToolName } from "./schema-docs";
 export { TOOLS, registeredTools } from "./registry";
 export type { ToolDef } from "./registry";
 export { MAX_PROJECT_CHARS, igorPrompt, sanitizeProjectText, wordCount } from "./igor-prompt";
+export type { IgorPromptOptions } from "./igor-prompt";
 export { hasPlanBuild } from "./planner-gate";
 export { parsePinConstants, parseRunConfigPins, pinMismatches } from "./pin-sync";
 export type { PinConstant, PinMismatch } from "./pin-sync";

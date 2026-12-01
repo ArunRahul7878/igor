@@ -10,6 +10,7 @@ export {
   isAiEnabled,
   MAX_AI_BODY_BYTES,
   MAX_AI_OWN_PARTS,
+  MAX_AI_PICKED_PARTS,
   PART_MAX_TOKENS,
   PLAN_MAX_TOKENS,
   providerOrder,

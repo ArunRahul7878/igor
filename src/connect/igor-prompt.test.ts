@@ -214,4 +214,54 @@ describe("igorPrompt with Own_Cards (spec own-parts, Task 8.2, Req 12)", () => {
     const mergedB = mergeLibrary(library, [fc51Card], validator);
     expect(igorPrompt(mergedA, profile)).toBe(igorPrompt(mergedB, profile));
   });
+
+  it("places own parts in their own priority block before built-in parts and lists picked parts (FIX-ROUND-2 item 3)", () => {
+    const waterCard = mapSketchToCard({
+      sketch: {
+        igor_part: "1.0",
+        name: "Water level sensor",
+        printed: ["+ - S"],
+        body_colour: "#c0392b",
+        size_mm: { w: 20, h: 60 },
+        pins: [
+          { label: "+", role: "power" },
+          { label: "-", role: "ground" },
+          { label: "S", role: "analog_out" },
+        ],
+        supply: { min_v: 3.3, max_v: 5 },
+        output_level: "follows_supply",
+        current_ma: 20,
+        i2c_address: null,
+        notes: ["S rises when water covers the traces."],
+      },
+      draftedOn: "2026-12-01",
+      takenIds: new Set(library.partCards.keys()),
+    });
+    const merged = mergeLibrary(library, [waterCard], validator);
+    const text = igorPrompt(
+      merged,
+      profile,
+      "a water level checker: buzz when there is no water, LED on when it detects water",
+      {
+        ownPartsFirst: true,
+        pickedParts: [waterCard.id, "active-buzzer", "led-5mm", "nonexistent-part"],
+      },
+    );
+
+    const ownIdx = text.indexOf("THE PERSON'S OWN PARTS.");
+    const builtInIdx = text.indexOf("PARTS  (");
+    const waterIdx = text.indexOf(waterCard.id, ownIdx);
+    const soilIdx = text.indexOf("soil-moisture-capacitive");
+    expect(ownIdx).toBeGreaterThan(-1);
+    expect(ownIdx).toBeLessThan(builtInIdx);
+    expect(waterIdx).toBeGreaterThan(ownIdx);
+    expect(waterIdx).toBeLessThan(builtInIdx);
+    expect(builtInIdx).toBeLessThan(soilIdx);
+
+    // Picked parts line includes valid ids (own + built-in) and drops unknown ids silently.
+    expect(text).toContain(
+      `The person has these parts and wants to use them: ${waterCard.id} (Water level sensor), active-buzzer (Active buzzer), led-5mm (LED, 5 mm (or 3 mm) through-hole).`,
+    );
+    expect(text).not.toContain("nonexistent-part");
+  });
 });
