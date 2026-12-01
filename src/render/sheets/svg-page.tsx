@@ -389,6 +389,56 @@ function renderBoldLead(line: string, isFirstOfBullet: boolean) {
   return line;
 }
 
+/** Steps down in type size for a bullet list that does not fit its box: [font size change, line height change, gap between bullets]. */
+const BULLET_FIT_STEPS: readonly (readonly [number, number, number])[] = [
+  [0, 0, 1.5],
+  [-0.8, -1.4, 1.5],
+  [-1.4, -2.4, 1.0],
+  [-2.0, -3.2, 0.8],
+];
+
+export interface BulletFit {
+  fontSize: number;
+  lineHeight: number;
+  /** Space between two bullets. */
+  gap: number;
+  /** Each item wrapped to the text width at `fontSize`. */
+  wrapped: string[][];
+  /** False when even the smallest type cannot show every line inside `height`. */
+  fits: boolean;
+}
+
+/**
+ * Picks the largest type size at which every line of a bullet list fits a box `height` tall
+ * (measured from the top of the first line to the baseline of the last). Nothing is dropped
+ * to make room: a longer list gets smaller type.
+ */
+export function fitBullets(
+  items: readonly string[],
+  textWidth: number,
+  height: number,
+  fontSize = 9.2,
+  lineHeight = 12.2,
+): BulletFit {
+  let fit: BulletFit = { fontSize, lineHeight, gap: 1.5, wrapped: [], fits: false };
+  for (const [dFont, dLine, gap] of BULLET_FIT_STEPS) {
+    const fs = Math.max(7, r1(fontSize + dFont));
+    const lh = Math.max(8.8, r1(lineHeight + dLine));
+    const wrapped = items.map((item) => wrapSansLines(item, textWidth, fs));
+    const lines = wrapped.reduce((sum, arr) => sum + arr.length, 0);
+    const used = fs + Math.max(0, lines - 1) * lh + Math.max(0, items.length - 1) * gap;
+    fit = { fontSize: fs, lineHeight: lh, gap, wrapped, fits: used <= height };
+    if (fit.fits) break;
+  }
+  return fit;
+}
+
+/** Text width and usable height of the BEFORE YOU POWER and CHECK IT WORKS boxes on a step page. */
+export const STEP_BOX_FIT = {
+  before: { textWidth: 216, height: 134 },
+  works: { textWidth: 200, height: 134 },
+} as const;
+
 function SvgBullets({
   x,
   y,
@@ -406,22 +456,16 @@ function SvgBullets({
   fontSize?: number;
   lineHeight?: number;
 }) {
-  // Automatically tighten slightly only if wrapped lines would exceed box bottom
-  let fs = fontSize;
-  let lh = lineHeight;
-  let wrapped = items.map((item) => wrapSansLines(item, w - 12, fs));
-  const totalLines = () => wrapped.reduce((s, arr) => s + arr.length, 0);
-  if (y + totalLines() * lh > maxY) {
-    fs = Math.max(8.2, fontSize - 0.8);
-    lh = Math.max(10.6, lineHeight - 1.4);
-    wrapped = items.map((item) => wrapSansLines(item, w - 12, fs));
-  }
+  // Smaller type, never fewer lines, when the list would run past the bottom of the box.
+  const fit = fitBullets(items, w - 12, maxY - y, fontSize, lineHeight);
+  const fs = fit.fontSize;
+  const lh = fit.lineHeight;
+  const wrapped = fit.wrapped;
 
   const elements: ReactElement[] = [];
   let cursorY = y + fs;
   wrapped.forEach((lines, bi) => {
     lines.forEach((ln, li) => {
-      if (cursorY > maxY) return;
       const cy = r1(cursorY);
       if (li === 0) {
         elements.push(
@@ -443,7 +487,7 @@ function SvgBullets({
       );
       cursorY += lh;
     });
-    cursorY += 1.5;
+    cursorY += fit.gap;
   });
 
   return <g>{elements}</g>;

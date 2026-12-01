@@ -10,7 +10,7 @@ import { layoutSheet } from "../../sheets/layout";
 import { sheetPack } from "../../sheets/model";
 import { variantQuestions, withVariant } from "../variant-choice";
 import { SheetPackView } from "./sheet-pack";
-import { estimateMonoWidth, formatSheetHeaderLeft, sheetPageSvgElements } from "./svg-page";
+import { STEP_BOX_FIT, estimateMonoWidth, fitBullets, formatSheetHeaderLeft, sheetPageSvgElements } from "./svg-page";
 
 const REF_PLAN = JSON.parse(
   readFileSync(resolve(__dirname, "../../../docs/briefs/sheets/reference/mpu-oled-led.igor.json"), "utf8"),
@@ -89,6 +89,37 @@ describe("standalone SVG sheet export", () => {
         expect(textOnly, `${ex.id} cannot simulate`).not.toMatch(/cannot simulate/i);
         expect(textOnly, `${ex.id} self-test`).not.toMatch(/self[- ]test/i);
         expect(textOnly, `${ex.id} ellipsis truncation`).not.toContain("…");
+      }
+    }
+  });
+
+  it("fits every BEFORE YOU POWER and CHECK IT WORKS line into its box, on paper and on screen", () => {
+    const cases = [
+      ...EXAMPLES.map((ex) => ({ id: ex.id, plan: confirmFirstVariants(ex.plan as IGORPlan) })),
+      { id: "ref", plan: REF_PLAN },
+    ];
+    for (const { id, plan } of cases) {
+      const res = sheetPack(id, plan, context);
+      expect(res.ok, id).toBe(true);
+      if (!res.ok) continue;
+      const svgs = sheetPageSvgElements(res.pack, layoutSheet(res.pack)).map((el) => renderToStaticMarkup(el));
+      for (const step of res.pack.steps) {
+        for (const [box, items] of [
+          ["before", step.before],
+          ["works", step.works],
+        ] as const) {
+          const { textWidth, height } = STEP_BOX_FIT[box];
+          const paper = fitBullets(items, textWidth, height);
+          expect(paper.fits, `${id} step ${step.number} ${box} on paper`).toBe(true);
+          // The on-screen box is measured with a margin (see StepSheet).
+          expect(fitBullets(items, textWidth - 8, height - 10).fits, `${id} step ${step.number} ${box} on screen`).toBe(true);
+          // Every wrapped line of every bullet is in the page: nothing is dropped at the bottom of a box.
+          const pageText = svgs[step.number].replace(/<tspan[^>]*>|<\/tspan>/g, "");
+          for (const line of paper.wrapped.flat()) {
+            const escaped = line.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+            expect(pageText.includes(escaped), `${id} step ${step.number} ${box}: "${line}"`).toBe(true);
+          }
+        }
       }
     }
   });

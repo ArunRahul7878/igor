@@ -8,7 +8,7 @@ import type { SheetPack, SheetStep, SheetWire } from "../../sheets/model";
 import { CopyAiButton } from "./copy-ai-button";
 import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
 import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
-import { fitAiBlock, formatSheetHeaderLeft } from "./svg-page";
+import { STEP_BOX_FIT, fitAiBlock, fitBullets, formatSheetHeaderLeft } from "./svg-page";
 import "./sheets.css";
 
 function SheetHeader({
@@ -399,6 +399,14 @@ function StepSheet({
   totalPages: number;
 }) {
   const stepWires = pack.wires.filter((w) => w.step === step.number);
+  // Same rule as the printed SVG page: smaller type, never fewer lines. The on-screen box is a little
+  // narrower and shorter than the SVG one, so it is measured with a margin.
+  const beforeFit = fitBullets(step.before, STEP_BOX_FIT.before.textWidth - 8, STEP_BOX_FIT.before.height - 10);
+  const worksFit = fitBullets(step.works, STEP_BOX_FIT.works.textWidth - 8, STEP_BOX_FIT.works.height - 10);
+  const bulletStyle = (fit: { fontSize: number; lineHeight: number }) => ({
+    fontSize: fit.fontSize,
+    lineHeight: `${fit.lineHeight}px`,
+  });
 
   return (
     <article
@@ -440,18 +448,22 @@ function StepSheet({
 
         <section className="sheet-box">
           <h3 className="sheet-box-title">BEFORE YOU POWER</h3>
-          <ul className="sheet-bullets">
+          <ul className="sheet-bullets" style={bulletStyle(beforeFit)}>
             {step.before.map((line, i) => (
-              <li key={i}>{formatRuleLine(line)}</li>
+              <li key={i} style={i > 0 ? { marginTop: beforeFit.gap } : undefined}>
+                {formatRuleLine(line)}
+              </li>
             ))}
           </ul>
         </section>
 
         <section className="sheet-box">
           <h3 className="sheet-box-title">CHECK IT WORKS</h3>
-          <ul className="sheet-bullets">
+          <ul className="sheet-bullets" style={bulletStyle(worksFit)}>
             {step.works.map((line, i) => (
-              <li key={i}>{line}</li>
+              <li key={i} style={i > 0 ? { marginTop: worksFit.gap } : undefined}>
+                {line}
+              </li>
             ))}
           </ul>
         </section>

@@ -141,9 +141,18 @@ export interface SheetWire {
   jumper: SheetJumper;
 }
 
+/** The two places a meter check touches, as netlist nodes (`board:D26`, `part:R1.1`, `rail:3V3`, `rail:5V`, `rail:GND`). */
+export interface SheetProbe {
+  expect: "beep" | "silent";
+  a: string;
+  b: string;
+}
+
 export interface SheetCheckItem {
   text: string;
   gateIds: string[];
+  /** Set on every "Beep:" and "Silent:" line, so the line can be compared with the netlist. */
+  probe?: SheetProbe;
 }
 
 export interface SheetStep {
@@ -155,7 +164,7 @@ export interface SheetStep {
   /** Short summary line under the step title, including wire range. */
   subLine: string;
   partRefs: string[];
-  /** BEFORE YOU POWER lines (USB unplugged first, required checks first). */
+  /** BEFORE YOU POWER lines: USB unplugged first, one check per line, the supply short check last. */
   before: string[];
   beforeChecks: SheetCheckItem[];
   /** CHECK IT WORKS lines: what the hardware shows; on the last step also what the loaded program should do. */
@@ -583,9 +592,28 @@ function shortProbeName(
 
 interface RawCheck {
   gateId: string;
-  kind: "continuity" | "isolation" | "label" | "other";
+  /** "supply" is a supply-to-ground short check: the sheet words those itself, for its own rails. */
+  kind: "continuity" | "isolation" | "label" | "supply" | "other";
   required: boolean;
   text: string;
+  /** Part the check is about (label checks). */
+  ref?: string;
+  /** Supply net of a "supply" check. */
+  supplyNet?: "3V3" | "5V";
+  probe?: SheetProbe;
+}
+
+/** Netlist node for a planner probe: the planner names supply nets `rail:<net>`; a rail hole is on its rail's net. */
+function probeNode(node: string | null, fallbackProbe: string): string | null {
+  if (node !== null) return node;
+  if (/3V3/i.test(fallbackProbe)) return "rail:3V3";
+  if (/5V|VIN/i.test(fallbackProbe)) return "rail:5V";
+  if (/GND|−|-/.test(fallbackProbe)) return "rail:GND";
+  return null;
+}
+
+function probeOf(expect: SheetProbe["expect"], a: string | null, b: string | null): { probe?: SheetProbe } {
+  return a !== null && b !== null ? { probe: { expect, a, b } } : {};
 }
 
 function formatPlannerUnpoweredGate(
@@ -604,6 +632,7 @@ function formatPlannerUnpoweredGate(
         gateId: g.id,
         kind: "label",
         required,
+        ref: part.ref,
         text: `Read the labels on your ${part.name}: ${pinsText}.`,
       };
     }
@@ -612,6 +641,7 @@ function formatPlannerUnpoweredGate(
         gateId: g.id,
         kind: "label",
         required,
+        ref: part.ref,
         text: `${part.name}: long leg (+) toward resistor, short leg (−) to GND.`,
       };
     }
@@ -620,6 +650,7 @@ function formatPlannerUnpoweredGate(
         gateId: g.id,
         kind: "label",
         required,
+        ref: part.ref,
         text: `${part.name}${part.valueLabel ? ` (${part.valueLabel})` : ""}: stripe marks the − leg (to GND).`,
       };
     }
@@ -628,6 +659,7 @@ function formatPlannerUnpoweredGate(
         gateId: g.id,
         kind: "label",
         required,
+        ref: part.ref,
         text: `Check your ${part.name}${part.valueLabel && !part.name.includes(part.valueLabel) ? ` (${part.valueLabel})` : ""}.`,
       };
     }
@@ -636,6 +668,7 @@ function formatPlannerUnpoweredGate(
         gateId: g.id,
         kind: "label",
         required,
+        ref: part.ref,
         text: `Check your ${part.name}: legs sit in joined pairs across the body.`,
       };
     }
@@ -644,6 +677,7 @@ function formatPlannerUnpoweredGate(
       gateId: g.id,
       kind: "label",
       required,
+      ref: part.ref,
       text: `Read the labels on your ${part.name}: ${pinsText}.`,
     };
   }
@@ -660,6 +694,7 @@ function formatPlannerUnpoweredGate(
         kind: "continuity",
         required,
         text: `Beep: board GND ↔ ${rail?.shortLabel ?? "− rail"}.`,
+        probe: { expect: "beep", a: "rail:GND", b: "rail:GND" },
       };
     }
     if (is5v) {
@@ -669,6 +704,7 @@ function formatPlannerUnpoweredGate(
         kind: "continuity",
         required,
         text: `Beep: board VIN ↔ ${rail?.shortLabel ?? "+ rail (5 V)"}.`,
+        probe: { expect: "beep", a: "rail:5V", b: "rail:5V" },
       };
     }
     if (is3v3) {
@@ -678,23 +714,14 @@ function formatPlannerUnpoweredGate(
         kind: "continuity",
         required,
         text: `Beep: board 3V3 ↔ ${rail?.shortLabel ?? "+ rail"}.`,
+        probe: { expect: "beep", a: "rail:3V3", b: "rail:3V3" },
       };
     }
   }
 
-  // Board-short isolation checks
+  // Supply-to-ground short checks: the step builder words these for the sheet's own rails.
   if (g.id.startsWith("board-short:")) {
-    const is5v = g.id.includes(":5V");
-    const posRail = railsByNet.get(is5v ? "5V" : "3V3");
-    const gndRail = railsByNet.get("GND");
-    const a = posRail !== undefined ? posRail.shortLabel : is5v ? "board VIN" : "board 3V3";
-    const b = gndRail !== undefined ? gndRail.shortLabel : "board GND";
-    return {
-      gateId: g.id,
-      kind: "isolation",
-      required,
-      text: `Silent: ${a} ↔ ${b}.`,
-    };
+    return { gateId: g.id, kind: "supply", required, text: "", supplyNet: g.id.includes(":5V") ? "5V" : "3V3" };
   }
 
   const expect = g.expect as { state?: string; min?: number; max?: number; unit?: string } | null;
@@ -706,6 +733,7 @@ function formatPlannerUnpoweredGate(
       kind: "continuity",
       required,
       text: `Beep: ${a} ↔ ${b}.`,
+      ...probeOf("beep", probeNode(g.red_node, g.red_probe), probeNode(g.black_node, g.black_probe)),
     };
   }
 
@@ -715,8 +743,10 @@ function formatPlannerUnpoweredGate(
     return {
       gateId: g.id,
       kind: "isolation",
-      required,
+      // A part card's own unpowered check (the button must be open when released) is always printed.
+      required: required || g.id.startsWith("card:"),
       text: `Silent: ${a} ↔ ${b}.`,
+      ...probeOf("silent", probeNode(g.red_node, g.red_probe), probeNode(g.black_node, g.black_probe)),
     };
   }
 
@@ -748,6 +778,7 @@ function formatRuleUnpoweredGate(
         gateId: g.id,
         kind: "label",
         required: true,
+        ref: part.ref,
         text: `Read the labels on your ${part.name}: ${part.pins.map((p) => p.label).join(" ")}.`,
       };
     }
@@ -756,6 +787,7 @@ function formatRuleUnpoweredGate(
         gateId: g.id,
         kind: "label",
         required: true,
+        ref: part.ref,
         text: `${part.name}${part.valueLabel ? ` (${part.valueLabel})` : ""}: stripe marks the − leg (to GND).`,
       };
     }
@@ -767,156 +799,101 @@ function formatRuleUnpoweredGate(
     g.id.startsWith("rail-cont:") ||
     g.id.startsWith("gnd-cont:");
   if (g.id.startsWith("board-short:")) {
-    const is5v = g.id.includes(":5V");
-    const posRail = railsByNet.get(is5v ? "5V" : "3V3");
-    const gndRail = railsByNet.get("GND");
-    return {
-      gateId: g.id,
-      kind: "isolation",
-      required: true,
-      text: `Silent: ${posRail?.shortLabel ?? (is5v ? "board VIN" : "board 3V3")} ↔ ${gndRail?.shortLabel ?? "board GND"}.`,
-    };
+    return { gateId: g.id, kind: "supply", required: true, text: "", supplyNet: g.id.includes(":5V") ? "5V" : "3V3" };
   }
   if (mode === "continuity" && expect?.state === "continuity") {
     const a = shortProbeName(resolveNode(g.check.red), g.check.red, partsByRef, railsByNet);
     const b = shortProbeName(resolveNode(g.check.black), g.check.black, partsByRef, railsByNet);
-    return { gateId: g.id, kind: "continuity", required: essential, text: `Beep: ${a} ↔ ${b}.` };
+    return {
+      gateId: g.id,
+      kind: "continuity",
+      required: essential,
+      text: `Beep: ${a} ↔ ${b}.`,
+      ...probeOf("beep", resolveNode(g.check.red), resolveNode(g.check.black)),
+    };
   }
   if (mode === "continuity" && expect?.state === "no-continuity") {
     const a = shortProbeName(resolveNode(g.check.red), g.check.red, partsByRef, railsByNet);
     const b = shortProbeName(resolveNode(g.check.black), g.check.black, partsByRef, railsByNet);
-    return { gateId: g.id, kind: "isolation", required: essential, text: `Silent: ${a} ↔ ${b}.` };
+    return {
+      gateId: g.id,
+      kind: "isolation",
+      required: essential || g.id.startsWith("card:"),
+      text: `Silent: ${a} ↔ ${b}.`,
+      ...probeOf("silent", resolveNode(g.check.red), resolveNode(g.check.black)),
+    };
   }
   return null;
 }
 
+const USB_UNPLUGGED_LINE = "USB unplugged while you move wires.";
+/** Rough number of printed lines the BEFORE YOU POWER box can spare for a reminder that is not a check. */
+const BEFORE_LINES_WITH_ROOM = 7;
+const BEFORE_CHARS_PER_LINE = 44;
+
 /**
- * Packs a step's BEFORE YOU POWER bullets:
- * 1. "USB unplugged while you move wires." first.
- * 2. Every required unpowered check MUST appear (pairing continuity checks two per bullet
- *    when needed so the box stays within four concise lines).
- * 3. Required label checks (combining passive pairs if needed to stay within four lines).
- * 4. Optional helpful filler up to four lines (e.g. unused pins reminder or rail silence check).
+ * Builds a step's BEFORE YOU POWER bullets, one instruction per bullet:
+ * 1. "USB unplugged while you move wires."
+ * 2. What to look at on each part (labels, polarity).
+ * 3. Every required "Beep:" check, then every required "Silent:" check.
+ * 4. A reminder of unused pins, only while the box has room.
+ * 5. The supply short check, always last: it is the line to do right before power.
  */
 function buildBeforeLines(
   requiredUnpowered: readonly RawCheck[],
   requiredLabels: readonly RawCheck[],
-  optionalChecks: readonly RawCheck[],
+  supplyChecks: readonly SheetCheckItem[],
   stepParts: readonly SheetPart[],
 ): SheetCheckItem[] {
-  const items: SheetCheckItem[] = [{ text: "USB unplugged while you move wires.", gateIds: [] }];
-
-  // Deduplicate by text while keeping all gateIds.
-  const dedup = (list: readonly RawCheck[]): { text: string; kind: RawCheck["kind"]; gateIds: string[] }[] => {
-    const out: { text: string; kind: RawCheck["kind"]; gateIds: string[] }[] = [];
-    for (const c of list) {
-      const existing = out.find((x) => x.text === c.text);
-      if (existing !== undefined) {
-        if (!existing.gateIds.includes(c.gateId)) existing.gateIds.push(c.gateId);
-      } else {
-        out.push({ text: c.text, kind: c.kind, gateIds: [c.gateId] });
-      }
+  const items: SheetCheckItem[] = [{ text: USB_UNPLUGGED_LINE, gateIds: [] }];
+  const add = (c: SheetCheckItem): void => {
+    const existing = items.find((x) => x.text === c.text);
+    if (existing === undefined) {
+      items.push({ ...c, gateIds: [...c.gateIds] });
+      return;
     }
-    return out;
+    for (const id of c.gateIds) if (!existing.gateIds.includes(id)) existing.gateIds.push(id);
   };
 
-  const reqUnp = dedup(requiredUnpowered);
-  const reqIso = reqUnp.filter((c) => c.kind === "isolation");
-  const reqCont = reqUnp.filter((c) => c.kind !== "isolation");
-
-  // Prefer printed-header module label checks over generic passive reminders when space is tight.
-  const reqLab = dedup(requiredLabels);
-  const moduleLabels = reqLab.filter((c) => c.text.startsWith("Read the labels"));
-  const otherLabels = reqLab.filter((c) => !c.text.startsWith("Read the labels"));
-
-  // Build label line(s): keep lead module label intact; combine extra labels when needed to stay <= 4 lines.
-  const labelItems: SheetCheckItem[] = [];
-  if (moduleLabels.length === 1) {
-    labelItems.push({ text: moduleLabels[0].text, gateIds: moduleLabels[0].gateIds });
-  } else if (moduleLabels.length > 1) {
-    labelItems.push({
-      text: moduleLabels[0].text,
-      gateIds: moduleLabels.flatMap((c) => c.gateIds),
-    });
-  } else if (otherLabels.length > 0) {
-    // Combine passive label hints (e.g. LED + resistor) into one clean line.
-    const ledPart = stepParts.find((p) => p.symbolKind === "led");
-    const resPart = stepParts.find((p) => p.symbolKind === "resistor");
-    if (ledPart !== undefined && resPart !== undefined) {
-      labelItems.push({
+  // Label lines: one per part. An LED and its series resistor share one line.
+  const ledPart = stepParts.find((p) => p.symbolKind === "led");
+  const resPart = stepParts.find((p) => p.symbolKind === "resistor");
+  const partOf = (c: RawCheck): SheetPart | undefined => stepParts.find((p) => p.ref === c.ref);
+  const resistorLabelIds = requiredLabels.filter((c) => partOf(c)?.symbolKind === "resistor").map((c) => c.gateId);
+  for (const c of requiredLabels) {
+    const part = partOf(c);
+    if (part?.symbolKind === "resistor") continue;
+    if (part?.symbolKind === "led" && ledPart !== undefined && resPart !== undefined) {
+      add({
         text: `${ledPart.name}: long leg (+) toward ${resPart.valueLabel ? `${resPart.valueLabel} ` : ""}resistor, short leg (−) to GND.`,
-        gateIds: otherLabels.flatMap((c) => c.gateIds),
+        gateIds: [c.gateId, ...resistorLabelIds],
       });
-    } else {
-      labelItems.push({
-        text: otherLabels[0].text,
-        gateIds: otherLabels.flatMap((c) => c.gateIds),
-      });
+      continue;
     }
+    add({ text: c.text, gateIds: [c.gateId] });
   }
 
-  // Pack isolation checks if multiple exist and space is tight.
-  const isoItems: SheetCheckItem[] = [];
-  if (reqIso.length <= 1 || 1 + labelItems.length + reqIso.length + Math.ceil(reqCont.length / 2) <= 4) {
-    for (const iso of reqIso) isoItems.push({ text: iso.text, gateIds: iso.gateIds });
-  } else {
-    for (let i = 0; i < reqIso.length; i += 2) {
-      const pair = reqIso.slice(i, i + 2);
-      isoItems.push({
-        text: pair.map((p) => p.text).join(" "),
-        gateIds: pair.flatMap((p) => p.gateIds),
-      });
-    }
-  }
+  const toItem = (c: RawCheck): SheetCheckItem => ({
+    text: c.text,
+    gateIds: [c.gateId],
+    ...(c.probe !== undefined ? { probe: c.probe } : {}),
+  });
+  for (const c of requiredUnpowered) if (c.kind !== "isolation") add(toItem(c));
+  for (const c of requiredUnpowered) if (c.kind === "isolation") add(toItem(c));
 
-  // Decide how many slots remain for continuity checks to fit in 4 lines total.
-  const usedBeforeCont = 1 + labelItems.length + isoItems.length;
-  const slotsForCont = Math.max(1, 4 - usedBeforeCont);
-
-  const contItems: SheetCheckItem[] = [];
-  if (reqCont.length <= slotsForCont) {
-    for (const c of reqCont) contItems.push({ text: c.text, gateIds: c.gateIds });
-  } else {
-    // Pack continuity checks evenly across remaining slots so every required check appears within 4 lines.
-    const perLine = Math.max(2, Math.ceil(reqCont.length / slotsForCont));
-    for (let i = 0; i < reqCont.length; i += perLine) {
-      const group = reqCont.slice(i, i + perLine);
-      contItems.push({
-        text: group.map((p) => p.text).join(" "),
-        gateIds: group.flatMap((p) => p.gateIds),
-      });
-    }
-  }
-
-  for (const l of labelItems) items.push(l);
-  for (const iso of isoItems) items.push(iso);
-  for (const cont of contItems) items.push(cont);
-
-  // If space remains (< 4 lines), add an unused-pins reminder for any module in this step.
-  if (items.length < 4) {
-    const unusedParts = stepParts
+  const printedLines = [...items, ...supplyChecks].reduce(
+    (sum, it) => sum + Math.max(1, Math.ceil(it.text.length / BEFORE_CHARS_PER_LINE)),
+    0,
+  );
+  if (printedLines < BEFORE_LINES_WITH_ROOM) {
+    const unused = stepParts
       .filter((p) => p.kind === "module")
       .map((p) => ({ name: p.name, pins: p.pins.filter((pin) => !pin.used).map((pin) => pin.label) }))
-      .filter((x) => x.pins.length > 0);
-    if (unusedParts.length > 0) {
-      const first = unusedParts[0];
-      items.push({
-        text: `${listWords(first.pins)} on ${first.name} stay empty.`,
-        gateIds: [],
-      });
-    }
+      .find((x) => x.pins.length > 0);
+    if (unused !== undefined) add({ text: `${listWords(unused.pins)} on ${unused.name} stay empty.`, gateIds: [] });
   }
 
-  // If space still remains (< 4 lines), add the first optional isolation check (e.g. + rail <-> - rail).
-  if (items.length < 4) {
-    const optIso = dedup(optionalChecks).find(
-      (c) => c.kind === "isolation" && !items.some((x) => x.text === c.text),
-    );
-    if (optIso !== undefined) {
-      items.push({ text: optIso.text, gateIds: optIso.gateIds });
-    }
-  }
-
+  for (const c of supplyChecks) add(c);
   return items;
 }
 
@@ -2332,6 +2309,16 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     arr.push(c);
     s0ChecksByStep.set(stepNum, arr);
   };
+  // Supply short checks the engine asks for, by step and supply net. The sheet prints its own line for
+  // each (see supplyChecksFor); these ids say which engine checks that line carries.
+  const supplyGateIds = new Map<string, { ids: string[]; required: boolean }>();
+  const noteSupplyGate = (stepNum: number, c: RawCheck): void => {
+    const key = `${stepNum}:${c.supplyNet ?? "3V3"}`;
+    const rec = supplyGateIds.get(key) ?? { ids: [], required: false };
+    if (!rec.ids.includes(c.gateId)) rec.ids.push(c.gateId);
+    rec.required = rec.required || c.required;
+    supplyGateIds.set(key, rec);
+  };
   if (planner !== null) {
     const s0 = planner.stages.find((s) => s.kind === "power");
     if (s0 !== undefined) {
@@ -2339,9 +2326,14 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       for (const st of s0.steps) {
         if (st.kind !== "gate") continue;
         const g = gateById.get(st.gate_id);
-        if (g === undefined || g.phase !== "unpowered" || g.required === false) continue;
+        if (g === undefined || g.phase !== "unpowered") continue;
         const formatted = formatPlannerUnpoweredGate(g, partsByRef, railsByNet);
         if (formatted === null) continue;
+        if (formatted.kind === "supply") {
+          noteSupplyGate(formatted.supplyNet === "5V" ? first5vStep : first3v3Step, formatted);
+          continue;
+        }
+        if (g.required === false) continue;
         const targetStep =
           g.id.includes(":5V") || g.red_node === "rail:5V"
             ? first5vStep
@@ -2356,10 +2348,50 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       if (g.phase !== "unpowered" || !g.id.startsWith("board-short:")) continue;
       const formatted = formatRuleUnpoweredGate(g, partsByRef, railsByNet);
       if (formatted === null) continue;
-      const targetStep = g.id.includes(":5V") ? first5vStep : first3v3Step;
-      addS0Check(targetStep, formatted);
+      noteSupplyGate(g.id.includes(":5V") ? first5vStep : first3v3Step, formatted);
     }
   }
+
+  /**
+   * The supply short checks of one step, printed last in BEFORE YOU POWER on every step, because
+   * every step ends with plugging in USB. They name the places of this build: a rail once its feeder
+   * wire is in, else the board pin. A supply net counts from the step that first wires something to it.
+   */
+  const supplyChecksFor = (stepNum: number): SheetCheckItem[] => {
+    const wiredBy = (net: string): boolean => wires.some((w) => w.net === net && w.step <= stepNum);
+    const place = (net: "3V3" | "5V" | "GND"): string => {
+      const rail = railsByNet.get(net);
+      if (rail !== undefined && wiredBy(net)) return rail.shortLabel;
+      return net === "3V3" ? "board 3V3" : net === "5V" ? "board VIN" : "board GND";
+    };
+    const gateOf = (net: "3V3" | "5V") => supplyGateIds.get(`${stepNum}:${net}`);
+    const inPlay = (["3V3", "5V"] as const).filter((net) => wiredBy(net) || gateOf(net)?.required === true);
+    const out: SheetCheckItem[] = [];
+    if (inPlay.length === 2) {
+      // Both supplies are on the table: a feeder wire in the wrong strip puts USB 5 V on every 3.3 V part.
+      out.push({
+        text: `Silent: ${place("3V3")} ↔ ${place("5V")}.`,
+        gateIds: [],
+        probe: { expect: "silent", a: "rail:3V3", b: "rail:5V" },
+      });
+    }
+    const nets: readonly ("3V3" | "5V")[] = inPlay.length > 0 ? inPlay : ["3V3"];
+    for (const net of nets) {
+      // A capacitor across this supply makes many meters beep for a moment while it charges.
+      const klass = net === "3V3" ? "supply-3v3" : "supply-5v";
+      const capAcross = parts.some((p) => {
+        if (p.symbolKind !== "capacitor" || p.step > stepNum) return false;
+        const klasses = p.pins.map((pin) => netByNode.get(`part:${p.ref}.${pin.id}`)?.klass);
+        return klasses.includes(klass) && klasses.includes("ground");
+      });
+      out.push({
+        text: `Silent: ${place(net)} ↔ ${place("GND")}.${capAcross ? " A short beep that stops is the capacitor filling. That is fine." : ""}`,
+        gateIds: [...(gateOf(net)?.ids ?? [])],
+        probe: { expect: "silent", a: `rail:${net}`, b: "rail:GND" },
+      });
+    }
+    return out;
+  };
 
   // Build steps (BEFORE YOU POWER + CHECK IT WORKS + sub-line)
   const cardOf: CardLookup = (ref) => resolved.parts.find((p) => p.ref === ref)?.card ?? null;
@@ -2381,7 +2413,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
 
     const requiredUnpowered: RawCheck[] = [...(s0ChecksByStep.get(st.number) ?? [])];
     const requiredLabels: RawCheck[] = [];
-    const optionalChecks: RawCheck[] = [];
 
     if (planner !== null && gateById !== null) {
       const familySet = new Set(st.familyStageIds);
@@ -2396,13 +2427,10 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
           if (g.phase !== "unpowered" && g.kind !== "label-confirm") continue;
           const formatted = formatPlannerUnpoweredGate(g, partsByRef, railsByNet);
           if (formatted === null) continue;
-          if (g.kind === "label-confirm") {
+          if (formatted.kind === "supply") noteSupplyGate(st.number, formatted);
+          else if (g.kind === "label-confirm") {
             if (formatted.required) requiredLabels.push(formatted);
-            else optionalChecks.push(formatted);
-          } else if (g.phase === "unpowered") {
-            if (formatted.required) requiredUnpowered.push(formatted);
-            else optionalChecks.push(formatted);
-          }
+          } else if (formatted.required) requiredUnpowered.push(formatted);
         }
       }
     } else if (ruleCheck !== null) {
@@ -2412,9 +2440,9 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         if (g.phase !== "unpowered" && g.check.mode !== "label-confirm") continue;
         const formatted = formatRuleUnpoweredGate(g, partsByRef, railsByNet);
         if (formatted === null) continue;
-        if (g.check.mode === "label-confirm") requiredLabels.push(formatted);
+        if (formatted.kind === "supply") noteSupplyGate(st.number, formatted);
+        else if (g.check.mode === "label-confirm") requiredLabels.push(formatted);
         else if (formatted.required) requiredUnpowered.push(formatted);
-        else optionalChecks.push(formatted);
       }
     }
 
@@ -2430,10 +2458,11 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         kind: "continuity",
         required: true,
         text,
+        probe: { expect: "beep", a: `part:${a.ref}.${a.pin}`, b: `rail:${a.tiedTo}` },
       });
     }
 
-    const beforeChecks = buildBeforeLines(requiredUnpowered, requiredLabels, optionalChecks, stepParts).map(
+    const beforeChecks = buildBeforeLines(requiredUnpowered, requiredLabels, supplyChecksFor(st.number), stepParts).map(
       (c) => ({ ...c, text: roundHumanNumbers(c.text) }),
     );
     const works = buildWorksLines({

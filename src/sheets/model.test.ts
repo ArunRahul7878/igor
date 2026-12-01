@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { EXAMPLES } from "../../app/check/examples";
 import { context } from "../../app/check/library";
 import type { IGORPlan } from "../parts";
-import { buildNetlist, checkPlan, resolvePlan } from "../rules";
+import { buildNetlist, checkPlan, netOf, resolvePlan } from "../rules";
 import { planVerdict } from "../render/plan-verdict";
 import { plannedBuild } from "../render/planner-guide";
 import { variantQuestions, withVariant } from "../render/variant-choice";
@@ -140,7 +140,10 @@ describe("sheetPack model", () => {
 
         for (const step of pack.steps) {
           expect(step.before[0]).toBe("USB unplugged while you move wires.");
-          expect(step.before.length).toBeLessThanOrEqual(4);
+          // One check per bullet. The old four-bullet cap packed up to four checks into one bullet (audit U13).
+          for (const line of step.before) {
+            expect((line.match(/Beep:|Silent:/g) ?? []).length, `${id} step ${step.number}: "${line}"`).toBeLessThanOrEqual(1);
+          }
           // One instruction per line: the old four-line cap forced two instructions into one bullet.
           expect(step.works.length).toBeGreaterThanOrEqual(2);
           expect(step.works.length).toBeLessThanOrEqual(8);
@@ -279,6 +282,112 @@ describe("sheetPack model", () => {
     // A hint written for breadboard rows or for another part version is not printed (audit U6).
     expect(lastWorks.join(" ")).not.toMatch(/quarter turn|GND row|share a row|transistor/i);
     expect(lastWorks[lastWorks.length - 1]).toMatch(/^Reads pressed all the time = both wires are on the same pair of legs/);
+  });
+
+  /** Two 3.3 V parts, two 5 V parts and a capacitor across the 5 V supply: both + rails on one sheet. */
+  const BOTH_RAILS_PLAN: IGORPlan = {
+    igor_plan: "1.0",
+    title: "Both rails",
+    board: "esp32-devkit-v1-30pin",
+    power: { source: "usb" },
+    wifi: false,
+    parts: [
+      { ref: "DS1", part: "ssd1306-oled-i2c", variant: "vcc-gnd-scl-sda", name: "OLED" },
+      { ref: "U1", part: "mpu6050-gy521", name: "IMU" },
+      { ref: "U2", part: "hc-sr04", variant: "hc-sr04-5v", name: "Sonar" },
+      { ref: "R1", part: "resistor", value: "2.2k" },
+      { ref: "R2", part: "resistor", value: "3.3k" },
+      { ref: "C1", part: "capacitor-electrolytic", variant: "470uf-25v", value: "470uF" },
+    ],
+    connections: [
+      { from: "DS1.VCC", to: "board.3V3" },
+      { from: "DS1.GND", to: "board.GND" },
+      { from: "DS1.SCL", to: "board.D22" },
+      { from: "DS1.SDA", to: "board.D21" },
+      { from: "U1.VCC", to: "board.3V3" },
+      { from: "U1.GND", to: "board.GND" },
+      { from: "U1.SCL", to: "board.D22" },
+      { from: "U1.SDA", to: "board.D21" },
+      { from: "U2.VCC", to: "board.VIN" },
+      { from: "U2.GND", to: "board.GND" },
+      { from: "board.D18", to: "U2.Trig" },
+      { from: "U2.Echo", to: "R1.1" },
+      { from: "R1.2", to: "board.D19" },
+      { from: "R1.2", to: "R2.1" },
+      { from: "R2.2", to: "board.GND" },
+      { from: "C1.+", to: "board.VIN" },
+      { from: "C1.-", to: "board.GND" },
+    ],
+    behavior: { summary: "Dual rail demo.", sample_ms: 200 },
+  };
+
+  it("prints a supply short check last before every power-up, and every Beep and Silent line agrees with the netlist", () => {
+    const SUPPLY = /^Silent: (\+ rail(?: \((?:3\.3|5) V\))?|board 3V3|board VIN) ↔ (− rail|board GND)\./;
+    for (const { id, plan } of [...ALL_CASES, { id: "both-rails", plan: BOTH_RAILS_PLAN }]) {
+      const res = sheetPack(id, plan, context);
+      expect(res.ok, res.ok ? id : `${id}: ${res.message}`).toBe(true);
+      if (!res.ok) continue;
+      const { pack } = res;
+      const resolved = resolvePlan(pack.plan, context.library).resolved!;
+      const byNode = netOf(buildNetlist(resolved));
+      const netName = (node: string): string | null =>
+        node.startsWith("rail:") ? node.slice(5) : (byNode.get(node)?.name ?? null);
+
+      for (const step of pack.steps) {
+        // Every step ends with plugging in USB, so every step ends its checks with the supply short check.
+        const lastLine = step.before[step.before.length - 1];
+        expect(lastLine, `${id} step ${step.number} last line`).toMatch(SUPPLY);
+        expect(step.works[0]).toMatch(/^Plug in USB\./);
+
+        for (const check of step.beforeChecks) {
+          const isMeterLine = /^(Beep|Silent):/.test(check.text);
+          expect(check.probe !== undefined, `${id} step ${step.number}: "${check.text}" has its two places`).toBe(isMeterLine);
+          if (check.probe === undefined) continue;
+          expect(check.text.startsWith(check.probe.expect === "beep" ? "Beep:" : "Silent:")).toBe(true);
+          const a = netName(check.probe.a);
+          const b = netName(check.probe.b);
+          expect(a, `${id}: ${check.probe.a}`).not.toBeNull();
+          expect(b, `${id}: ${check.probe.b}`).not.toBeNull();
+          if (check.probe.expect === "beep") {
+            expect(a, `${id} step ${step.number}: "${check.text}" must be one wire`).toBe(b);
+          } else {
+            expect(a, `${id} step ${step.number}: "${check.text}" must be two separate wires`).not.toBe(b);
+          }
+        }
+      }
+    }
+  });
+
+  it("names the supply check after the places of the build and warns about a capacitor across it", () => {
+    const linesOf = (id: string, plan: IGORPlan): string[][] => {
+      const res = sheetPack(id, plan, context);
+      expect(res.ok, id).toBe(true);
+      return res.ok ? res.pack.steps.map((s) => s.before) : [];
+    };
+    const example = (id: string): IGORPlan => ALL_CASES.find((c) => c.id === id)!.plan;
+
+    // 3.3 V rail from the first step on: every step repeats the check (audit W5).
+    for (const before of linesOf("plant-alarm", example("plant-alarm"))) {
+      expect(before[before.length - 1]).toBe("Silent: + rail ↔ − rail.");
+    }
+    // No + rail at all: the board pin is named, and the odd "D26 is not on 3V3" filler is gone.
+    const blink = linesOf("blink-button", example("blink-button"));
+    expect(blink[0][blink[0].length - 1]).toBe("Silent: board 3V3 ↔ − rail.");
+    expect(blink.flat().join(" ")).not.toContain("board D26 ↔ board 3V3");
+    // VIN goes on in step 2 with a single wire, so there is no 5 V rail to name.
+    const sonar = linesOf("ultrasonic-distance", example("ultrasonic-distance"));
+    expect(sonar[1][sonar[1].length - 1]).toBe("Silent: board VIN ↔ − rail.");
+    // A 470 µF capacitor sits across the 5 V rail: many meters beep for a moment while it charges (audit U12).
+    const servo = linesOf("servo-pot", example("servo-pot"));
+    expect(servo[0][servo[0].length - 1]).toBe(
+      "Silent: + rail ↔ − rail. A short beep that stops is the capacitor filling. That is fine.",
+    );
+    // Both + rails: a feeder wire in the wrong strip puts 5 V on the 3.3 V parts (audit E1).
+    const both = linesOf("both-rails", BOTH_RAILS_PLAN);
+    for (const before of both) {
+      expect(before).toContain("Silent: + rail (3.3 V) ↔ + rail (5 V).");
+      expect(before).toContain("Silent: + rail (3.3 V) ↔ − rail.");
+    }
   });
 
   it("tells the coding AI the active level of the chosen part version and what each reading means", () => {
