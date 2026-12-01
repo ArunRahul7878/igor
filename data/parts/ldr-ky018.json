@@ -1,0 +1,343 @@
+{
+  "schema_version": "1.0",
+  "id": "ldr-ky018",
+  "kind": "module",
+  "identity": {
+    "name": "Light sensor module KY-018 (LDR)",
+    "short_name": "light sensor",
+    "category": "sensor",
+    "summary": "A light-dependent resistor and a 10 kilohm resistor on a small board. Its output voltage changes with brightness. Three pins.",
+    "aliases": [
+      "KY-018",
+      "KY018",
+      "LDR module",
+      "LDR",
+      "LDR light sensor",
+      "light sensor",
+      "light sensor module",
+      "photoresistor module",
+      "photoresistor",
+      "photo resistor",
+      "light dependent resistor"
+    ],
+    "markings": [
+      {
+        "text": "S",
+        "where": "silkscreen",
+        "note": "Beside one outer pin."
+      },
+      {
+        "text": "-",
+        "where": "silkscreen",
+        "note": "Beside the other outer pin. The middle pin has no label."
+      },
+      {
+        "text": "KY-018",
+        "where": "label",
+        "note": "On the bag or kit list, not on the board."
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "LDR module with a blue knob and four pins (LM393, AO and DO)",
+        "how_to_tell": "Has a blue trimmer, a chip and pins VCC GND DO AO. A different part."
+      },
+      {
+        "name": "Bare LDR",
+        "how_to_tell": "Two legs and no board. It needs its own resistor."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "ky-018",
+      "name": "KY-018, three pins",
+      "how_to_tell": "Small board about 21 x 15 mm with a round flat LDR (zigzag line on its face) and one resistor.",
+      "default": true,
+      "pin_order": [
+        "GND",
+        "VCC",
+        "S"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "GND",
+      "label": "-",
+      "label_variants": [
+        "GND",
+        "G"
+      ],
+      "role": "ground",
+      "direction": "power"
+    },
+    {
+      "id": "VCC",
+      "label": "middle pin",
+      "label_variants": [
+        "+",
+        "VCC",
+        "5V",
+        "3V3",
+        "3.3V"
+      ],
+      "role": "power",
+      "direction": "power",
+      "notes": "Not labelled on the board."
+    },
+    {
+      "id": "S",
+      "label": "S",
+      "label_variants": [
+        "SIG",
+        "OUT",
+        "signal",
+        "AO"
+      ],
+      "role": "analog-out",
+      "direction": "out",
+      "notes": "Middle point of the resistor and the LDR."
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.3,
+      "typ_v": 3.3,
+      "max_v": 5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Listed as 3.3 to 5 V. IGOR uses 3V3 so the output cannot go above 3.3 V.",
+      "regulates_own_supply": "no"
+    },
+    "logic": {
+      "family": "none",
+      "tolerant_5v": null
+    },
+    "current_ma": {
+      "idle": null,
+      "typ": 0.33,
+      "max": 0.5,
+      "note": "Worked out from the 10 kilohm resistor: 3.3 V across it is 0.33 mA and 5 V across it is 0.5 mA, with the LDR at its lowest resistance. Not a listed figure."
+    }
+  },
+  "interface": {
+    "type": "analog",
+    "out_min_v": 0,
+    "out_max_v": 3.3,
+    "out_max_v_at_5v": null,
+    "ratiometric": true,
+    "note": "A plain two-resistor divider, so the output lies between 0 V and the supply voltage. Sources disagree on which way it moves: one maker's formula puts the LDR on the ground side (voltage falls as it gets brighter), another guide says it rises. It depends on the board; the percent calibration handles both."
+  },
+  "runtime": {
+    "driver": "adc",
+    "readings": [
+      {
+        "id": "light_mv",
+        "unit": "mV",
+        "description": "Raw output voltage. Whether it rises or falls with light depends on the board.",
+        "calibration": "none"
+      },
+      {
+        "id": "light_pct",
+        "unit": "%",
+        "description": "0 = dark, 100 = bright, after a two-point calibration.",
+        "calibration": "two-point"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 21,
+      "w": 15,
+      "h": 6
+    },
+    "note": "Three pins in a row at the edge of the board. It stands upright in the breadboard.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "GND",
+      "pins": [
+        {
+          "pin_id": "GND",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "VCC",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "S",
+          "d_column": 2,
+          "d_half": "same"
+        }
+      ]
+    }
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 3.3 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "adc-range",
+      "command": "adc_read",
+      "params": {
+        "samples": 32
+      },
+      "pass": {
+        "phases": [
+          "covered",
+          "lit"
+        ],
+        "user_confirms": true
+      },
+      "needs_user": true,
+      "prompt": "First cover the sensor with your hand. When asked, shine a phone torch on it. Did the reading change?",
+      "if_fail": [
+        {
+          "reading": "Reads 0 mV all the time",
+          "likely": "The S wire is on the wrong pin, or the middle pin has no power.",
+          "fix": "Unplug USB. Check that the middle pin goes to 3V3 and the pin marked - goes to GND."
+        },
+        {
+          "reading": "Reads about 3300 mV all the time",
+          "likely": "The S wire is on the middle pin.",
+          "fix": "Unplug USB. Move the signal wire to the pin marked S."
+        },
+        {
+          "reading": "Hardly changes",
+          "likely": "The room is already very bright or very dark.",
+          "fix": "Cover it fully with a dark cloth, then use a torch close to it."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.S}};\nint {{ref}}_dark_mv = 3000;   // from calibration\nint {{ref}}_bright_mv = 300;  // from calibration",
+      "setup": "analogSetPinAttenuation({{ref}}_pin, ADC_11db);",
+      "loop": "int mv = analogReadMilliVolts({{ref}}_pin);\nint pct = constrain(map(mv, {{ref}}_dark_mv, {{ref}}_bright_mv, 0, 100), 0, 100);\nSerial.println(pct);\ndelay(500);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "Joy-IT SensorKit: KY-018 photoresistor",
+        "url": "https://sensorkit.joy-it.net/en/sensors/ky-018",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "3.3 to 5 V, fixed resistor 10 kilohm, 21 x 15 x 6 mm. Its code works out the LDR from 10 kilohm x V / (5 V - V), which puts the measured voltage across the LDR."
+      },
+      {
+        "title": "ESPBoards: KY-018 photoresistor module",
+        "url": "https://www.espboards.dev/sensors/ky-018",
+        "kind": "tutorial",
+        "accessed": "2026-12-01",
+        "note": "3.3 to 5 V, 10 kilohm, pins listed as -, middle, S; middle pin is the supply. Says a higher voltage means more light, which disagrees with the Joy-IT formula."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Which pin is which on your board.",
+        "how": "Read the labels. Then, with nothing connected, measure resistance from S to the middle pin and from S to the pin marked -.",
+        "expect": "One of the two reads a steady 10 kilohm (the fixed resistor); the other changes when you cover the LDR. Record which.",
+        "affects": [
+          "pins",
+          "interface.note"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "direction",
+        "what": "Whether the output rises or falls with light.",
+        "how": "Module on 3V3, meter on S. Cover the LDR, then shine a torch on it.",
+        "expect": "Record both voltages. Both must be between 0 and 3.3 V.",
+        "affects": [
+          "interface",
+          "runtime.readings",
+          "code"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "resistor-value",
+        "what": "Value of the fixed resistor.",
+        "how": "Read its marking (103 is 10 kilohm) or measure it as in the pin-order check.",
+        "expect": "10 kilohm.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. Three header pins 2.54 mm apart, one column each, all in one half.",
+        "expect": "Matches physical.footprint.pins.",
+        "affects": [
+          "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the module's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Module on its own, nothing wired. Meter on resistance, then on diode. For each pair the middle pin and -, the middle pin and S, S and -: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twelve readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  },
+  "notes": [
+    "The board ADC is accurate only from 150 to 2450 mV. In very bright or very dark light the reading flattens; the percent calibration absorbs that."
+  ]
+}

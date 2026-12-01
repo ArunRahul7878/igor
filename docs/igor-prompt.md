@@ -43,6 +43,7 @@ capacitor-electrolytic — Capacitor, aluminium electrolytic, radial, polarised.
 hc-sr04 — HC-SR04 ultrasonic distance sensor. Pins: VCC Trig Echo GND. Power: VIN. Readings: distance_cm.
 hc-sr501 — HC-SR501 PIR motion sensor. Pins: VCC OUT GND. Power: VIN. Readings: triggered.
 hx711 — HX711 load-cell amplifier module. Pins: GND DT SCK VCC E+ E- A- A+ B- B+. Power: 3V3. Readings: raw weight_g. Actions: tare. Variant "sparkfun-red": pins VDD VCC DT SCK GND E+ E- A- A+ SHIELD.
+ldr-ky018 — Light sensor module KY-018 (LDR). Pins: GND VCC S. Power: 3V3. Readings: light_mv light_pct.
 led-5mm — LED, 5 mm (or 3 mm) through-hole. Pins: A K. Actions: on off blink {"count","off_ms","on_ms"}. Variants: red yellow green blue-white.
 load-cell-4wire — Load cell, 4-wire. Pins: E+ E- A+ A-.
 mpu6050-gy521 — MPU-6050 six-axis accelerometer and gyroscope, GY-521 breakout. Pins: VCC GND SCL SDA XDA XCL AD0 INT. Power: 3V3. Readings: accel_x_g accel_y_g accel_z_g gyro_x_dps gyro_y_dps gyro_z_dps temperature_c.
