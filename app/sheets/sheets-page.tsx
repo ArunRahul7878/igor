@@ -4,33 +4,62 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import type { IGORPlan } from "../../src/parts";
-import { GUIDE_PLAN_KEY, circuitKey, isExampleCircuit } from "../../src/render/build-link";
+import { buildCheckView, buildRevisionView } from "../../src/render";
+import {
+  GUIDE_PLAN_KEY,
+  SHEET_HANDOFF_KEY,
+  circuitKey,
+  isExampleCircuit,
+} from "../../src/render/build-link";
+import type { SheetHandoff } from "../../src/render/build-link";
+import { checkPicture } from "../../src/render/check-picture";
 import { planVerdict } from "../../src/render/plan-verdict";
+import { sheetStripLine } from "../../src/render/sheet-strip";
 import { SheetPackView, CopyAiButton, downloadSheetsPdf, sheetPageCount } from "../../src/render/sheets";
-import { variantQuestions, withVariant } from "../../src/render/variant-choice";
-import { checkPlan } from "../../src/rules";
+import { resolveDefaultVariants, withVariant } from "../../src/render/variant-choice";
 import { SHEET_WIDTH, layoutSheet } from "../../src/sheets/layout";
 import { sheetPack } from "../../src/sheets/model";
-import { VariantChooser } from "../check/check-client";
+import { Report, VariantChooser } from "../check/check-client";
 import { EXAMPLES } from "../check/examples";
 import { useLibraryContext } from "../check/library";
 
-/** Reads the plan handed over from /check or /make, or null; undefined before mount. */
-function useHandedPlan(): IGORPlan | null | undefined {
-  const [plan, setPlan] = useState<IGORPlan | null | undefined>(undefined);
+interface LoadedSessionPlan {
+  plan: IGORPlan | null;
+  handoff: SheetHandoff | null;
+}
+
+/** Reads the plan and optional check handoff from sessionStorage; undefined before mount. */
+function useHandedSession(): LoadedSessionPlan | undefined {
+  const [loaded, setLoaded] = useState<LoadedSessionPlan | undefined>(undefined);
   useEffect(() => {
-    let found: IGORPlan | null = null;
+    let plan: IGORPlan | null = null;
+    let handoff: SheetHandoff | null = null;
     try {
       const text = sessionStorage.getItem(GUIDE_PLAN_KEY);
-      if (text !== null) found = JSON.parse(text) as IGORPlan;
+      if (text !== null) plan = JSON.parse(text) as IGORPlan;
     } catch {
-      found = null;
+      plan = null;
+    }
+    try {
+      const raw = sessionStorage.getItem(SHEET_HANDOFF_KEY);
+      if (raw !== null) {
+        const parsed = JSON.parse(raw) as Partial<SheetHandoff>;
+        if (parsed.rawPlan !== undefined && parsed.rawPlan !== null) {
+          handoff = {
+            rawPlan: parsed.rawPlan,
+            defaultVariants: parsed.defaultVariants ?? {},
+            replacements: parsed.replacements ?? [],
+          };
+        }
+      }
+    } catch {
+      handoff = null;
     }
     // sessionStorage exists only in the browser, so the plan is read after the first render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setPlan(found);
+    setLoaded({ plan, handoff });
   }, []);
-  return plan;
+  return loaded;
 }
 
 /** Scales the 1123 px on-screen sheet to fit narrow screens (e.g. 360 px phones) without affecting print or PDF. */
@@ -43,7 +72,7 @@ export function sheetPreviewScale(availableWidth: number): number {
 /** `/sheets/<id>`: printable A4 landscape wiring sheets for an example plan or `/sheets/plan`. */
 export default function SheetsPage({ id }: { id: string }) {
   const context = useLibraryContext();
-  const handed = useHandedPlan();
+  const session = useHandedSession();
   const stageRef = useRef<HTMLElement | null>(null);
   const [scale, setScale] = useState(1);
   const example = EXAMPLES.find((e) => e.id === id);
@@ -52,39 +81,68 @@ export default function SheetsPage({ id }: { id: string }) {
     () => (rawExample === null ? null : planVerdict(rawExample, context).plan),
     [rawExample, context],
   );
+  const handed = session?.plan ?? null;
   const handedPlan: IGORPlan | null =
-    handed !== undefined &&
+    session !== undefined &&
     handed !== null &&
     (id === "plan" || (fixedExample !== null && isExampleCircuit(handed, fixedExample)))
       ? handed
       : null;
-  const basePlan: IGORPlan | null = handedPlan ?? rawExample;
+
+  // Use the pre-fix rawPlan from handoff when available for /sheets/plan so the strip knows
+  // exactly what IGOR fixed and which part versions were chosen by default.
+  const activeHandoff: SheetHandoff | null =
+    id === "plan" &&
+    handedPlan !== null &&
+    session?.handoff !== null &&
+    session?.handoff !== undefined &&
+    session.handoff.rawPlan.title === handedPlan.title &&
+    session.handoff.rawPlan.board === handedPlan.board
+      ? session.handoff
+      : null;
+
+  const basePlan: IGORPlan | null = activeHandoff?.rawPlan ?? handedPlan ?? rawExample;
 
   const [picks, setPicks] = useState<Record<string, string>>({});
+  const [changingRef, setChangingRef] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
-  const questions = useMemo(
-    () => (basePlan === null ? [] : variantQuestions(basePlan, checkPlan(basePlan, context), context.library)),
+
+  const defaultResolution = useMemo(
+    () => (basePlan === null ? null : resolveDefaultVariants(basePlan, context)),
     [basePlan, context],
   );
-  const plan: IGORPlan | null = useMemo(
-    () =>
-      basePlan === null
-        ? null
-        : Object.entries(picks).reduce(
-            (p, [ref, v]) => (questions.some((q) => q.ref === ref) ? withVariant(p, ref, v) : p),
-            basePlan,
-          ),
-    [basePlan, picks, questions],
-  );
-  const unanswered = questions.filter((q) => picks[q.ref] === undefined);
 
-  const planKey = plan === null ? "" : circuitKey(plan) + JSON.stringify(picks);
-  const ready = plan !== null && unanswered.length === 0;
+  const planWithChoices: IGORPlan | null = useMemo(() => {
+    if (defaultResolution === null) return null;
+    let next = defaultResolution.plan;
+    for (const [ref, variantId] of Object.entries(picks)) {
+      if (defaultResolution.defaults.some((d) => d.ref === ref)) {
+        next = withVariant(next, ref, variantId);
+      }
+    }
+    return next;
+  }, [defaultResolution, picks]);
+
+  const verdict = useMemo(
+    () => (planWithChoices === null ? null : planVerdict(planWithChoices, context)),
+    [planWithChoices, context],
+  );
+  const picture = useMemo(
+    () =>
+      planWithChoices === null || verdict === null
+        ? null
+        : checkPicture(planWithChoices, verdict, context),
+    [planWithChoices, verdict, context],
+  );
+
+  const finalPlan = verdict?.plan ?? null;
+  const planKey = finalPlan === null ? "" : circuitKey(finalPlan) + JSON.stringify(picks);
   const packResult = useMemo(
-    () => (ready && plan !== null ? sheetPack(id, plan, context) : null),
+    () => (finalPlan !== null ? sheetPack(id, finalPlan, context) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [id, planKey, ready, context],
+    [id, planKey, context],
   );
   const layout = useMemo(
     () => (packResult !== null && packResult.ok ? layoutSheet(packResult.pack) : null),
@@ -111,8 +169,18 @@ export default function SheetsPage({ id }: { id: string }) {
     };
   }, [hasStage]);
 
-  if (plan === null) {
-    if (id === "plan" && handed === undefined) {
+  // Keep sessionStorage[GUIDE_PLAN_KEY] synced when the user switches a version on /sheets/plan.
+  useEffect(() => {
+    if (id !== "plan" || finalPlan === null || Object.keys(picks).length === 0) return;
+    try {
+      sessionStorage.setItem(GUIDE_PLAN_KEY, JSON.stringify(finalPlan));
+    } catch {
+      // ignore storage errors
+    }
+  }, [id, finalPlan, picks]);
+
+  if (basePlan === null || planWithChoices === null || verdict === null || picture === null) {
+    if (id === "plan" && session === undefined) {
       return <p className="p-6 text-lg text-[#9ba39c]">Reading your plan…</p>;
     }
     return (
@@ -123,39 +191,10 @@ export default function SheetsPage({ id }: { id: string }) {
     );
   }
 
-  if (unanswered.length > 0) {
-    return (
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 px-4 py-6">
-        <header className="flex items-center gap-3">
-          <Link href="/" className="text-lg font-bold tracking-tight text-[#ebe7db]">
-            IGOR
-          </Link>
-          <span className="text-[#5c665f]" aria-hidden>
-            /
-          </span>
-          <h1 className="text-lg font-semibold text-[#ebe7db]">{plan.title}</h1>
-        </header>
-        <p className="text-[16px] leading-snug text-[#ebe7db]">
-          Before IGOR draws the wiring sheets, it needs to know which version of{" "}
-          {unanswered.length === 1 ? "a part" : "some parts"} you have, because the versions have
-          their pins in different places. Pick one to continue.
-        </p>
-        {unanswered.map((q) => (
-          <VariantChooser
-            key={q.ref}
-            question={q}
-            chosen={picks[q.ref]}
-            onChoose={(v) => setPicks((p) => ({ ...p, [q.ref]: v }))}
-          />
-        ))}
-      </main>
-    );
-  }
-
   if (packResult === null || !packResult.ok || layout === null) {
     return (
       <Blocked
-        title={plan.title}
+        title={planWithChoices.title}
         message={
           packResult !== null && !packResult.ok
             ? packResult.message
@@ -167,6 +206,9 @@ export default function SheetsPage({ id }: { id: string }) {
 
   const { pack } = packResult;
   const pages = sheetPageCount(pack);
+  const defaults = defaultResolution?.defaults ?? [];
+  const replacements = activeHandoff?.replacements ?? [];
+  const stripSummary = sheetStripLine(verdict, picture, replacements.length);
 
   const handleDownloadPdf = async () => {
     if (downloadingPdf) return;
@@ -234,6 +276,76 @@ export default function SheetsPage({ id }: { id: string }) {
         )}
       </header>
 
+      <section
+        aria-label="Plan check summary"
+        data-testid="sheet-check-strip"
+        className="sheet-no-print border-b border-[#2a2f34] bg-[#14181c] px-4 py-2.5 text-[#ebe7db]"
+      >
+        <div className="mx-auto flex max-w-6xl flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-[#d6d2c4]" data-testid="sheet-strip-summary">
+              {stripSummary}
+            </p>
+            <button
+              type="button"
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((open) => !open)}
+              className="cursor-pointer text-sm font-semibold text-[#f2b33d] underline underline-offset-4 hover:text-[#f7c560]"
+            >
+              {detailsOpen ? "Hide details" : "Show details"}
+            </button>
+          </div>
+
+          {defaults.map((d) => {
+            const currentId = picks[d.ref] ?? d.variantId;
+            const currentChoice =
+              d.question.choices.find((c) => c.id === currentId) ?? d.question.choices[0];
+            const currentName = currentChoice?.name ?? d.variantName;
+            const isChanging = changingRef === d.ref;
+            return (
+              <div
+                key={d.ref}
+                data-testid={`default-variant-${d.ref}`}
+                className="space-y-2 border-t border-[#23282d] pt-2 text-sm text-[#c9c5b9]"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span>
+                    <strong className="font-semibold text-[#ebe7db]">{d.partLabel}:</strong>{" "}
+                    {currentName}. Not what you have?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setChangingRef(isChanging ? null : d.ref)}
+                    className="cursor-pointer rounded border border-[#f2b33d]/60 px-2.5 py-0.5 text-xs font-bold text-[#f2b33d] hover:bg-[#2a2414]"
+                  >
+                    {isChanging ? "Cancel" : "Change"}
+                  </button>
+                </div>
+                {isChanging && (
+                  <VariantChooser
+                    question={d.question}
+                    chosen={currentId}
+                    onChoose={(variantId) => {
+                      setPicks((prev) => ({ ...prev, [d.ref]: variantId }));
+                      setChangingRef(null);
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
+
+          {detailsOpen && (
+            <SheetDetailsDrawer
+              plan={planWithChoices}
+              verdict={verdict}
+              replacements={replacements}
+              context={context}
+            />
+          )}
+        </div>
+      </section>
+
       <main
         ref={stageRef}
         className="sheets-stage flex-1 overflow-x-hidden"
@@ -242,6 +354,58 @@ export default function SheetsPage({ id }: { id: string }) {
       >
         <SheetPackView pack={pack} layout={layout} />
       </main>
+    </div>
+  );
+}
+
+function SheetDetailsDrawer({
+  plan,
+  verdict,
+  replacements,
+  context,
+}: {
+  plan: IGORPlan;
+  verdict: ReturnType<typeof planVerdict>;
+  replacements: Array<{ ref: string; cardId: string; cardName: string }>;
+  context: ReturnType<typeof useLibraryContext>;
+}) {
+  const before = buildCheckView(plan, verdict.check, context.library);
+  const revision =
+    verdict.accepted === null
+      ? null
+      : buildRevisionView(verdict.check, verdict.accepted, context.library);
+  const replacementLines = replacements.map(
+    ({ ref, cardId, cardName }) =>
+      `Replaced unknown part ${ref} with your saved part ${cardName} (${cardId}).`,
+  );
+
+  return (
+    <div
+      data-testid="sheet-details-panel"
+      className="mt-1 space-y-5 rounded-lg border border-[#2a322e] bg-[#151a18] p-4"
+    >
+      <div>
+        <p className="mb-2 text-sm font-semibold text-[#9ba39c]">
+          The plan as checked: {before.title}
+        </p>
+        <Report view={before} />
+      </div>
+      {(revision !== null || replacementLines.length > 0) && (
+        <div className="border-t border-[#2a322e] pt-4">
+          <p className="text-base font-semibold text-[#ebe7db]">
+            What IGOR changed{revision !== null ? ` (revision ${revision.rev})` : ""}
+          </p>
+          <ul className="mt-1 mb-3 list-disc space-y-1 pl-5 text-[15px] text-[#d9d5c9]">
+            {replacementLines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+            {revision?.changes.map((c, i) => (
+              <li key={i}>{c}</li>
+            ))}
+          </ul>
+          {revision !== null && <Report view={revision.after} />}
+        </div>
+      )}
     </div>
   );
 }

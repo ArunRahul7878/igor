@@ -83,11 +83,13 @@ describe("own-parts end-to-end flow: FC-51 from photo sketch to wiring sheets (T
     const user = userEvent.setup();
 
     // 1. Open /check and paste the ir-led plan fixture containing an Unknown_Entry.
-    const { unmount } = render(<PasteFlow prompt={null} />);
+    const onNav = vi.fn();
+    const { unmount } = render(<PasteFlow prompt={null} onNavigateToSheets={onNav} />);
     fireEvent.change(screen.getByLabelText("The AI's answer"), {
       target: { value: PLAN_RAW },
     });
     await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(onNav).not.toHaveBeenCalled();
 
     // 2. See the PART_NEEDS_IDENTIFY blocker with "Add this part".
     const u1Card = screen.getByTestId("unknown-part-U1");
@@ -109,17 +111,9 @@ describe("own-parts end-to-end flow: FC-51 from photo sketch to wiring sheets (T
     expect(preview.textContent).toContain("your part, not hand-checked");
     expect(screen.getByText("Check every label against your real part.")).toBeTruthy();
 
-    // 5. Save the part and verify the plan re-checks clean with no blocker.
+    // 5. Save the part: with no blockers left, IGOR hands off straight to /sheets/plan.
     await user.click(screen.getByRole("button", { name: "Save part" }));
-    expect(screen.queryByTestId("unknown-part-U1")).toBeNull();
-    expect(screen.getByTestId("mark-reason").textContent).toMatch(/pointed U1 at your saved part/i);
-
-    // 6. Click "Get the wiring sheets" to hand the checked plan to /sheets/plan.
-    const sheetsLink = screen.getByRole("link", { name: "Get the wiring sheets" });
-    expect(sheetsLink.getAttribute("href")).toBe("/sheets/plan");
-    // Prevent jsdom navigation warning while still firing the onClick handoff into sessionStorage.
-    sheetsLink.addEventListener("click", (e) => e.preventDefault());
-    await user.click(sheetsLink);
+    expect(onNav).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(GUIDE_PLAN_KEY)).not.toBeNull();
 
     // 7. Open /sheets/plan and verify the sensor (U1), LED (LED1), and resistor (R1) are drawn.

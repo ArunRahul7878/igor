@@ -59,7 +59,8 @@ describe("/check hosted AI flow (phase 2)", () => {
     globalThis.fetch = fetchSpy as unknown as typeof fetch;
     const user = userEvent.setup();
 
-    render(<PasteFlow prompt={prompt} aiEnabled={true} />);
+    const onNav = vi.fn();
+    render(<PasteFlow prompt={prompt} aiEnabled={true} onNavigateToSheets={onNav} />);
     await user.type(
       screen.getByLabelText(/What do you want to build/i),
       "A button that lights up an LED",
@@ -93,8 +94,8 @@ describe("/check hosted AI flow (phase 2)", () => {
       }),
     );
 
-    await waitFor(() => expect(screen.getByTestId("verdict-line")).toBeTruthy());
-    expect(screen.getByRole("link", { name: "Get the wiring sheets" })).toBeTruthy();
+    await waitFor(() => expect(onNav).toHaveBeenCalledTimes(1));
+    expect(sessionStorage.getItem("igor.guide-plan")).not.toBeNull();
   });
 
   it("on AI failure: shows one plain sentence and keeps the copy-prompt fallback working", async () => {

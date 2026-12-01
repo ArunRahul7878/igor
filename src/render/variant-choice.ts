@@ -27,6 +27,18 @@ export interface VariantQuestion {
   choices: VariantChoice[];
 }
 
+export interface DefaultVariantChoice {
+  ref: string;
+  /** Short part label without leading ref (for example "Buzzer" or "Display"). */
+  partLabel: string;
+  /** Variant id selected automatically by IGOR. */
+  variantId: string;
+  /** Display name of the selected variant. */
+  variantName: string;
+  /** Full question with every variant option so the user can switch it. */
+  question: VariantQuestion;
+}
+
 type Loose = Record<string, unknown>;
 const asRecord = (v: unknown): Loose | null =>
   typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Loose) : null;
@@ -94,4 +106,36 @@ export function chooseVariant(
   const next = withVariant(plan, ref, variantId);
   const result = checkPlan(next, context);
   return { plan: next, result, view: buildCheckView(next, result, context.library) };
+}
+
+/**
+ * Fills in a safe default variant for every VARIANT_UNCONFIRMED part so good plans
+ * can proceed straight to the sheets without stopping on a chooser screen.
+ * Records every part where IGOR picked a default so the sheets strip can offer "Change".
+ */
+export function resolveDefaultVariants(
+  plan: IGORPlan,
+  context: RuleContext,
+): { plan: IGORPlan; defaults: DefaultVariantChoice[] } {
+  const questions = variantQuestions(plan, checkPlan(plan, context), context.library);
+  if (questions.length === 0) return { plan, defaults: [] };
+
+  let next = plan;
+  const defaults: DefaultVariantChoice[] = [];
+  for (const q of questions) {
+    const entry = next.parts.find((p) => p.ref === q.ref);
+    const card = entry === undefined ? undefined : context.library.partCards.get(entry.part)?.card;
+    const variants = card?.variants ?? [];
+    const chosen = variants.find((v) => v.default === true) ?? variants[0];
+    if (chosen === undefined) continue;
+    next = withVariant(next, q.ref, chosen.id);
+    defaults.push({
+      ref: q.ref,
+      partLabel: q.label.replace(/^[A-Z]+\d+\s+(?=\S)/, ""),
+      variantId: chosen.id,
+      variantName: chosen.name,
+      question: q,
+    });
+  }
+  return { plan: next, defaults };
 }

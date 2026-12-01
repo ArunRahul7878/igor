@@ -3,7 +3,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { isAiEnabled } from "../../src/ai";
-import PasteFlow from "./paste-flow";
+import CheckPageClient from "./check-page-client";
 import { loadIgorPrompt } from "../start/prompt-source";
 
 const plexSans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-plex-sans" });
@@ -19,7 +19,7 @@ const prompt = loadIgorPrompt();
 
 async function CheckFlow() {
   await connection();
-  return <PasteFlow prompt={prompt} aiEnabled={isAiEnabled(process.env)} />;
+  return <CheckPageClient prompt={prompt} aiEnabled={isAiEnabled(process.env)} />;
 }
 
 export default function CheckPage() {

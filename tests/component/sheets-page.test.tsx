@@ -180,14 +180,21 @@ describe("wiring sheets page (/sheets/[id])", () => {
     expect(dlSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("asks the variant question first on weather-station, then renders the sheets once picked", () => {
+  it("renders weather-station immediately with its default version and lets the user Change it from the strip", () => {
     const { container } = render(<SheetsPage id="weather-station" />);
-    expect(container.querySelector('[data-sheet="overview"]')).toBeNull();
-    expect(document.body.textContent).toMatch(/which version/i);
+    expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
+    expect(container.querySelector('[data-sheet="wire-list"]')).toBeTruthy();
 
-    const choice = screen.getByRole("radio", { name: /GND first/i });
+    const strip = screen.getByTestId("sheet-check-strip");
+    expect(strip.className).toContain("sheet-no-print");
+    const row = screen.getByTestId("default-variant-DS1");
+    expect(row.textContent).toMatch(/Not what you have\?/);
+
+    fireEvent.click(within(row).getByRole("button", { name: "Change" }));
+    const choice = within(row).getByRole("radio", { name: /VCC first/i });
     fireEvent.click(choice);
 
+    expect(screen.getByTestId("default-variant-DS1").textContent).toMatch(/VCC first/i);
     expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
     expect(container.querySelector('[data-sheet="wire-list"]')).toBeTruthy();
   });
