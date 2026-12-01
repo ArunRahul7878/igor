@@ -131,6 +131,42 @@ describe("starter plans: real checkPlan findings", () => {
   });
 });
 
+describe("parts-pack plans: real checkPlan findings", () => {
+  it("motion-alarm: the PIR output goes through a divider, so only the tight margin and the buzzer note remain", () => {
+    const r = run("motion-alarm");
+    // An imported card's output is taken as the 5 V rail (4.3 to 5.25 V), so the divider is safe and its margin is the known tight one.
+    expect(findings(r)).toEqual(["info:BUZZER_ACTIVE_LOW:BZ1", "info:MARGIN_TIGHT:R1,R2,U1"]);
+    expect(r.buildable).toBe(true);
+  });
+
+  it("motion-alarm without its divider: OUT straight on a pin is a blocker, and the fix is the divider", () => {
+    const plan = load("motion-alarm.igor.json") as {
+      parts: { ref: string }[];
+      connections: { from: string; to: string }[];
+    };
+    plan.parts = plan.parts.filter((p) => p.ref !== "R1" && p.ref !== "R2");
+    plan.connections = plan.connections.filter((c) => !/^R[12]\./.test(c.from) && !/^R[12]\./.test(c.to));
+    plan.connections.push({ from: "U1.OUT", to: "board.D27" });
+    const r = checkPlan(plan, { library, validator });
+    expect(findings(r)).toEqual(["blocker:LEVEL_5V_ON_3V3:U1", "info:BUZZER_ACTIVE_LOW:BZ1"]);
+    expect(r.problems[0].fix?.summary).toBe("Add a 2k2 and 3k3 divider between U1 OUT and D27.");
+    expect(r.buildable).toBe(false);
+  });
+
+  it("water-level-alarm: buildable; the 3.3 V minimum against a 3.2 V rail is a warning, the ADC range a note", () => {
+    const r = run("water-level-alarm");
+    // The card lists 3.3 to 5 V and no regulator, so the 3V3 pin's 3.2 V minimum raises the warning.
+    expect(findings(r)).toEqual(["warning:SUPPLY_MARGINAL:U1", "info:ADC_CLIPPING:U1", "info:BUZZER_ACTIVE_LOW:BZ1"]);
+    expect(r.buildable).toBe(true);
+  });
+
+  it("night-light: buildable, with the same supply warning and ADC note for the light sensor", () => {
+    const r = run("night-light");
+    expect(findings(r)).toEqual(["warning:SUPPLY_MARGINAL:U1", "info:ADC_CLIPPING:U1"]);
+    expect(r.buildable).toBe(true);
+  });
+});
+
 describe("nominal bulk capacitor", () => {
   it("a 470uF capacitor across the servo satisfies the 470 uF recommendation", () => {
     const plan = load("servo-pot.igor.json") as {
