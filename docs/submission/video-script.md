@@ -1,5 +1,7 @@
 # IGOR demo video: shot-by-shot script
 
+> **Written 29 Nov 2026 and not updated since.** It describes the wire-by-wire guided build as the main flow. The main flow is now one sentence to wiring sheets (see the root `README.md`). Revise before filming.
+
 Target length: `[CHECK: length limit in the hackathon rules]`. The timings below add up to about 2 min 50 s. If the limit is shorter, cut in this order: shot 9 (board link), shot 8b (hardware fix), then shorten shot 10.
 
 Voice-over is Arun's, first person, plain. **[HW]** marks a shot that needs the real board, breadboards and meter on Arun's desk. Everything else is a screen recording of the live site: https://igor-arun-rahuls-projects.vercel.app (Chrome, desktop, window about 1280 × 900, browser zoom 100 %).
