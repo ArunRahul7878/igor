@@ -53,6 +53,7 @@ rain-sensor-fc37 — Rain sensor FC-37 with YL-38 board. Pins: VCC GND DO AO. Po
 resistor — Resistor, through-hole, 1/4 W. Pins: 1 2. Must have "value", for example "220R", "4.7k" or "100uF".
 sg90 — SG90 micro servo (9 g). Pins: GND VCC SIG. Power: VIN. Actions: set_angle {"deg"} release.
 soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC AOUT. Power: 3V3. Readings: moisture_mv moisture_pct.
+sound-sensor-lm393 — Sound sensor module, 3-pin (LM393). Pins: OUT GND VCC. Power: 3V3. Readings: loud.
 ssd1306-oled-i2c — SSD1306 OLED display, 0.96 inch, 128x64, I2C. Pins: GND VCC SCL SDA. Power: 3V3. Actions: show clear. Use it in "display".
 ttp223-touch — TTP223 touch sensor module. Pins: SIG VCC GND. Power: 3V3. Readings: touched.
 water-level-sensor — Water level sensor. Pins: S VCC GND. Power: 3V3. Readings: level_mv level_pct.
