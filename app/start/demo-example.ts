@@ -5,7 +5,7 @@
  */
 export const DEMO_EXAMPLE_ID = "ultrasonic-no-divider";
 
-/** Where "See IGOR catch a 5 V mistake" goes: the example's wiring sheets, with the strip saying what IGOR fixed. */
+/** Where "See IGOR fix an AI's wiring mistake" goes: the example's wiring sheets, with the strip saying what IGOR fixed. */
 export const DEMO_SHEETS_HREF = `/sheets/${DEMO_EXAMPLE_ID}`;
 
 /** What a person could have typed to get this example. The only line in the home panel no checker wrote. */

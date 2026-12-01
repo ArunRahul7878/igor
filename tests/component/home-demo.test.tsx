@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The home page's one-click proof ("See IGOR catch a 5 V mistake") and the words in its
+ * The home page's one-click proof ("See IGOR fix an AI's wiring mistake") and the words in its
  * "what IGOR does" panel: both rest on the real check of one example plan, so these tests run
  * the real rules on it.
  */
@@ -26,7 +26,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-describe("the example behind See IGOR catch a 5 V mistake", () => {
+describe("the example behind See IGOR fix an AI's wiring mistake", () => {
   it("exists, and is the plan where a 5 V sensor's Echo pin goes straight to a 3.3 V board pin", () => {
     expect(DEMO_EXAMPLE_ID).toBe("ultrasonic-no-divider");
     expect(DEMO_SHEETS_HREF).toBe("/sheets/ultrasonic-no-divider");

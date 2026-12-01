@@ -28,7 +28,7 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
     // Copy the prompt stays the main button, with the one-click example next to it.
     const actions = screen.getByTestId("main-actions");
     expect(within(actions).getByRole("button", { name: "Copy the prompt for my AI" })).toBeTruthy();
-    expect(within(actions).getByRole("link", { name: "See IGOR catch a 5 V mistake" })).toBeTruthy();
+    expect(within(actions).getByRole("link", { name: "See IGOR fix an AI's wiring mistake" })).toBeTruthy();
 
     const waysIn = screen.getByRole("navigation", { name: "Ways in" });
     const links = Array.from(waysIn.querySelectorAll("a"));
@@ -48,13 +48,13 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
     const { unmount } = render(<HomeClient prompt={prompt} aiEnabled={true} />);
     let actions = screen.getByTestId("main-actions");
     expect(within(actions).getByRole("button", { name: "Make my plan" })).toBeTruthy();
-    let proof = within(actions).getByRole("link", { name: "See IGOR catch a 5 V mistake" });
+    let proof = within(actions).getByRole("link", { name: "See IGOR fix an AI's wiring mistake" });
     expect(proof.getAttribute("href")).toBe("/sheets/ultrasonic-no-divider");
     unmount();
 
     render(<HomeClient prompt={prompt} aiEnabled={false} />);
     actions = screen.getByTestId("main-actions");
-    proof = within(actions).getByRole("link", { name: "See IGOR catch a 5 V mistake" });
+    proof = within(actions).getByRole("link", { name: "See IGOR fix an AI's wiring mistake" });
     expect(proof.getAttribute("href")).toBe("/sheets/ultrasonic-no-divider");
     // A plain link to a page that exists for that example: no typing, no AI call.
     expect(EXAMPLES.some((e) => `/sheets/${e.id}` === proof.getAttribute("href"))).toBe(true);
@@ -86,7 +86,7 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
     );
     expect(outsideFooter.map((el) => el.textContent)).toEqual([
       "Make my plan",
-      "See IGOR catch a 5 V mistake",
+      "See IGOR fix an AI's wiring mistake",
       "I already have an AI's answer",
       "Pick from parts",
       "More examples",
