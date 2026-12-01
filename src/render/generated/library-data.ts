@@ -16,6 +16,7 @@ import parts_load_cell_4wire from "../../../data/parts/load-cell-4wire.json";
 import parts_mpu6050_gy521 from "../../../data/parts/mpu6050-gy521.json";
 import parts_potentiometer_10k from "../../../data/parts/potentiometer-10k.json";
 import parts_push_button from "../../../data/parts/push-button.json";
+import parts_rain_sensor_fc37 from "../../../data/parts/rain-sensor-fc37.json";
 import parts_resistor from "../../../data/parts/resistor.json";
 import parts_sg90 from "../../../data/parts/sg90.json";
 import parts_soil_moisture_capacitive from "../../../data/parts/soil-moisture-capacitive.json";
@@ -45,6 +46,7 @@ export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "mpu6050-gy521.json", json: parts_mpu6050_gy521 },
   { fileName: "potentiometer-10k.json", json: parts_potentiometer_10k },
   { fileName: "push-button.json", json: parts_push_button },
+  { fileName: "rain-sensor-fc37.json", json: parts_rain_sensor_fc37 },
   { fileName: "resistor.json", json: parts_resistor },
   { fileName: "sg90.json", json: parts_sg90 },
   { fileName: "soil-moisture-capacitive.json", json: parts_soil_moisture_capacitive },

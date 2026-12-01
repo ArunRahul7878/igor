@@ -1,0 +1,346 @@
+{
+  "schema_version": "1.0",
+  "id": "rain-sensor-fc37",
+  "kind": "module",
+  "identity": {
+    "name": "Rain sensor FC-37 with YL-38 board",
+    "short_name": "rain sensor",
+    "category": "sensor",
+    "summary": "A pad with bare tracks and a small comparator board. The analog output AO falls as the pad gets wetter. IGOR reads AO and leaves the digital pin DO unconnected.",
+    "aliases": [
+      "rain sensor",
+      "raindrop sensor",
+      "rain drop sensor",
+      "raindrops module",
+      "rain sensor module",
+      "FC-37",
+      "FC37",
+      "YL-83",
+      "YL-38",
+      "rain detector"
+    ],
+    "markings": [
+      {
+        "text": "FC-37",
+        "where": "silkscreen",
+        "note": "On the pad. Some pads carry another code such as YL-83."
+      },
+      {
+        "text": "VCC GND DO AO",
+        "where": "silkscreen",
+        "note": "On the small board. Your board may print them in another order."
+      },
+      {
+        "text": "LM393",
+        "where": "chip"
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Soil moisture fork with the same small board (YL-69 or FC-28)",
+        "how_to_tell": "A two-legged fork in place of the flat pad. The small board is the same."
+      },
+      {
+        "name": "Water level sensor",
+        "how_to_tell": "One red board with strips and three pins S + -, and no separate small board."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "yl-38-4pin",
+      "name": "Pad with YL-38 board, four pins",
+      "how_to_tell": "Small board with a blue knob, an 8-pin chip, two lights, four pins on one end and two pins on the other end for the pad.",
+      "default": true,
+      "pin_order": [
+        "VCC",
+        "GND",
+        "DO",
+        "AO"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "label_variants": [
+        "+",
+        "5V",
+        "3V3"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "label_variants": [
+        "-",
+        "G"
+      ],
+      "role": "ground",
+      "direction": "power"
+    },
+    {
+      "id": "DO",
+      "label": "DO",
+      "label_variants": [
+        "D0",
+        "DOUT",
+        "digital"
+      ],
+      "role": "digital-out",
+      "direction": "out",
+      "required": false,
+      "notes": "Goes low when the pad is wetter than the level set on the knob. IGOR reads AO, so leave this pin unconnected."
+    },
+    {
+      "id": "AO",
+      "label": "AO",
+      "label_variants": [
+        "A0",
+        "AOUT",
+        "analog",
+        "SIG",
+        "OUT"
+      ],
+      "role": "analog-out",
+      "direction": "out",
+      "notes": "Close to the supply voltage when the pad is dry. Falls as the pad gets wetter."
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.3,
+      "typ_v": 3.3,
+      "max_v": 5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "The guide gives 3.3 to 5 V for the board. The comparator chip itself is rated from 2 V. IGOR uses 3V3 so the outputs cannot go above 3.3 V.",
+      "regulates_own_supply": "no"
+    },
+    "logic": {
+      "family": "follows-supply",
+      "input_high_min_v": null,
+      "input_low_max_v": null,
+      "output_high_max_v": null,
+      "tolerant_5v": null,
+      "note": "DO is an open-collector comparator output with its pull-up on the board, so it swings to the supply voltage."
+    },
+    "current_ma": {
+      "idle": null,
+      "typ": 8,
+      "max": 8,
+      "note": "The guide gives about 8 mA with both lights on. No other figure is in the sources, so it is used for both."
+    }
+  },
+  "interface": {
+    "type": "analog",
+    "out_min_v": 0,
+    "out_max_v": 3.3,
+    "out_max_v_at_5v": null,
+    "ratiometric": true,
+    "note": "AO is a divider between a resistor on the board and the pad, so it lies between 0 V and the supply voltage. The more water on the pad, the lower the voltage."
+  },
+  "runtime": {
+    "driver": "adc",
+    "readings": [
+      {
+        "id": "rain_mv",
+        "unit": "mV",
+        "description": "Raw output voltage. Higher is drier.",
+        "calibration": "none"
+      },
+      {
+        "id": "rain_pct",
+        "unit": "%",
+        "description": "0 = dry pad, 100 = pad covered in water, after a two-point calibration.",
+        "calibration": "two-point"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "flying-leads",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": null,
+    "note": "The pad joins the two-pin end of the small board with the two-wire lead supplied, either way round. Three female-to-male jumper wires go from VCC, GND and AO to the breadboard. Keep the small board dry.",
+    "footprint": null
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 3.3 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "adc-range",
+      "command": "adc_read",
+      "params": {
+        "samples": 32
+      },
+      "pass": {
+        "phases": [
+          "dry",
+          "wet"
+        ],
+        "user_confirms": true
+      },
+      "needs_user": true,
+      "prompt": "First leave the pad dry. When asked, put a few drops of water on the pad. Did the reading go down?",
+      "if_fail": [
+        {
+          "reading": "Reads 0 mV all the time",
+          "likely": "The AO wire is on the wrong pin, or the board has no power.",
+          "fix": "Unplug USB and check the wires against the step. The power light on the small board should be lit."
+        },
+        {
+          "reading": "No change with water on the pad",
+          "likely": "The pad is not plugged into the small board, or the signal wire is on DO.",
+          "fix": "Push the two-wire lead on at both ends. Check the signal wire is on AO."
+        },
+        {
+          "reading": "Above 3.3 V on the meter",
+          "likely": "The board is on VIN.",
+          "fix": "Unplug USB now. Move the VCC wire to 3V3."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.AO}};\nint {{ref}}_dry_mv = 3000;  // from calibration\nint {{ref}}_wet_mv = 1000;  // from calibration",
+      "setup": "analogSetPinAttenuation({{ref}}_pin, ADC_11db);",
+      "loop": "int mv = analogReadMilliVolts({{ref}}_pin);\nint pct = constrain(map(mv, {{ref}}_dry_mv, {{ref}}_wet_mv, 0, 100), 0, 100);\nSerial.println(pct);\ndelay(1000);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "Last Minute Engineers: How rain sensor works",
+        "url": "https://lastminuteengineers.com/rain-sensor-arduino-tutorial/",
+        "kind": "tutorial",
+        "accessed": "2026-12-01",
+        "note": "Sensing pad and LM393 comparator module, 3.3 to 5 V, pins AO, DO, VCC, GND. AO falls with more water, DO goes low above the threshold. About 8 mA with both lights on. Advises powering it only while reading."
+      },
+      {
+        "title": "Texas Instruments LM393 dual comparator datasheet",
+        "url": "https://www.ti.com/lit/ds/symlink/lm393.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-12-01",
+        "note": "Open-collector output, supply 2 to 30 V (absolute maximum 36 V), supply current 0.45 mA typical and 1 mA maximum at 5 V, low output 0.4 V maximum at 4 mA."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Printed order of the four pins on the small board.",
+        "how": "Read the board beside the pins.",
+        "expect": "VCC GND DO AO, or the same four labels in another order. Go by the labels, never by position.",
+        "affects": [
+          "pins",
+          "variants"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "output-dry-wet",
+        "what": "AO on 3V3 with the pad dry and with water on it.",
+        "how": "Board on 3V3. Meter red on AO, black on GND. Read it dry, then with a few drops of water across the tracks.",
+        "expect": "Close to 3.3 V dry, lower when wet. Record both.",
+        "affects": [
+          "interface",
+          "checks.self_test.pass",
+          "code"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "output-at-5v",
+        "what": "AO and DO when powered from VIN.",
+        "how": "Board alone on VIN, AO and DO not connected to the board. Measure AO and DO with the pad dry.",
+        "expect": "Close to the VIN voltage: more than a board pin can take. This is why IGOR powers it from 3V3.",
+        "affects": [
+          "interface.out_max_v_at_5v",
+          "electrical.logic"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current",
+        "what": "Supply current.",
+        "how": "Meter in series with VCC on the mA range, pad wet so both lights are on.",
+        "expect": "About 8 mA.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "works-at-3v2",
+        "what": "It still works when the 3V3 pin sags to 3.2 V.",
+        "how": "Run the self-test with the other parts of your build powered.",
+        "expect": "The reading still falls with water on the pad.",
+        "affects": [
+          "electrical.supply.min_v"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the small board's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Small board on its own, nothing wired. Meter on resistance, then on diode. For each pair VCC and GND, VCC and AO, AO and GND, VCC and DO, DO and GND: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twenty readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  },
+  "notes": [
+    "The bare tracks corrode while the pad is wet and powered. Guides switch its power on only for each reading. IGOR keeps it powered, so dry the pad after use.",
+    "The board ADC is accurate only from 150 to 2450 mV. A dry pad reads near the top of the range and clips; the percent calibration absorbs that."
+  ]
+}

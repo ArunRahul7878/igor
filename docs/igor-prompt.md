@@ -48,6 +48,7 @@ load-cell-4wire — Load cell, 4-wire. Pins: E+ E- A+ A-.
 mpu6050-gy521 — MPU-6050 six-axis accelerometer and gyroscope, GY-521 breakout. Pins: VCC GND SCL SDA XDA XCL AD0 INT. Power: 3V3. Readings: accel_x_g accel_y_g accel_z_g gyro_x_dps gyro_y_dps gyro_z_dps temperature_c.
 potentiometer-10k — Potentiometer, 10 kilohm linear (B10K), three terminals. Pins: 1 2 3. Readings: position_mv position_pct.
 push-button — Push button (tactile switch, 6 mm). Pins: A B. Readings: pressed.
+rain-sensor-fc37 — Rain sensor FC-37 with YL-38 board. Pins: VCC GND DO AO. Power: 3V3. Readings: rain_mv rain_pct.
 resistor — Resistor, through-hole, 1/4 W. Pins: 1 2. Must have "value", for example "220R", "4.7k" or "100uF".
 sg90 — SG90 micro servo (9 g). Pins: GND VCC SIG. Power: VIN. Actions: set_angle {"deg"} release.
 soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC AOUT. Power: 3V3. Readings: moisture_mv moisture_pct.
