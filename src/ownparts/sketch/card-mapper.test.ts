@@ -298,6 +298,16 @@ describe("mapSketchToCard", () => {
       ],
     });
 
+    // The off level is written before pinMode (and again after, for ESP32 cores that ignore the first write),
+    // so a part that is on at LOW does not switch on at power-up.
+    expect((relay.code?.snippet as { setup: string }).setup.split("\n")).toEqual(["digitalWrite({{ref}}_pin, LOW);", "pinMode({{ref}}_pin, OUTPUT);", "digitalWrite({{ref}}_pin, LOW);"]);
+    const lowTrigger = mapSketchToCard({
+      sketch: { ...relaySketch, name: "Low trigger relay board", pins: [relaySketch.pins[0]!, relaySketch.pins[1]!, { label: "IN", role: "digital_in", idle: "high" }] },
+      draftedOn: DRAFTED_ON,
+    });
+    checkCard(lowTrigger);
+    expect((lowTrigger.code?.snippet as { setup: string }).setup.split("\n")).toEqual(["digitalWrite({{ref}}_pin, HIGH);", "pinMode({{ref}}_pin, OUTPUT);", "digitalWrite({{ref}}_pin, HIGH);"]);
+
     // Row 4: I2C or two signal pins -> driver none
     const twoSigSketch: PartSketch = {
       igor_part: "1.0",

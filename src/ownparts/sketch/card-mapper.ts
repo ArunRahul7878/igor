@@ -227,7 +227,9 @@ function deriveOwnRuntimeAndCode(
         library: null,
         snippet: {
           globals: `const int {{ref}}_pin = {{pin.${sig.id}}};`,
-          setup: `pinMode({{ref}}_pin, OUTPUT);\ndigitalWrite({{ref}}_pin, ${idleToken});`,
+          // The off level before and after pinMode: before, so a part that is on at LOW does not switch on at power-up;
+          // after, because ESP32 cores 3.x and later ignore a write to a pin that is not an output yet.
+          setup: `digitalWrite({{ref}}_pin, ${idleToken});\npinMode({{ref}}_pin, OUTPUT);\ndigitalWrite({{ref}}_pin, ${idleToken});`,
           loop: `digitalWrite({{ref}}_pin, ${activeToken});\ndelay(500);\ndigitalWrite({{ref}}_pin, ${idleToken});\ndelay(500);`,
         },
       },
