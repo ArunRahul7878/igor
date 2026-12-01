@@ -63,8 +63,14 @@ function buildWireGraph(pack: SheetPack): (a: string, b: string) => boolean {
   return (a, b) => find(a) === find(b);
 }
 
+/** The ninth example file. It is not on /check, so it is read from disk. */
+const SERVO_POT_VIN = JSON.parse(
+  readFileSync(resolve(__dirname, "../../data/plans/examples/servo-pot-vin.igor.json"), "utf8"),
+) as IGORPlan;
+
 const ALL_CASES: { id: string; plan: IGORPlan }[] = [
   ...EXAMPLES.map((e) => ({ id: e.id, plan: confirmFirstVariants(e.plan as IGORPlan) })),
+  { id: "servo-pot-vin", plan: SERVO_POT_VIN },
   { id: "ref-mpu-oled-led", plan: REF_PLAN },
 ];
 
@@ -407,6 +413,26 @@ describe("sheetPack model", () => {
     const blink = sheetPack("blink-button", ALL_CASES.find((c) => c.id === "blink-button")!.plan, context);
     expect(blink.ok).toBe(true);
     if (blink.ok) expect(blink.pack.steps.flatMap((s) => s.before).join(" ")).not.toMatch(/sits between them|Measure them/);
+  });
+
+  it("checks the capacitor's polarity before power and treats a backwards capacitor as a hazard (audit W3)", () => {
+    for (const id of ["servo-pot", "servo-pot-vin"]) {
+      const res = sheetPack(id, ALL_CASES.find((c) => c.id === id)!.plan, context);
+      expect(res.ok, id).toBe(true);
+      if (!res.ok) continue;
+      const step = res.pack.steps[0];
+      expect(step.before, id).toContain(
+        "470 µF capacitor: the leg beside the stripe is −. Stripe leg to GND, the other leg to the + rail. Backwards it can overheat and burst.",
+      );
+      expect(step.works, id).toContain("Capacitor warm or bulging = it is backwards: unplug at once.");
+      expect(step.works, id).toContain("Board restarts when the servo moves = capacitor missing or USB port weak.");
+      const all = [...step.before, ...step.works].join(" ");
+      // A backwards capacitor is not listed as a cause of resets to find after power.
+      expect(all, id).not.toMatch(/missing or the wrong way round/);
+      // IGOR's diode-test check does not show a capacitor's polarity, so it is not printed.
+      expect(all, id).not.toMatch(/diode|a reading that conducts/i);
+      expect(step.before.join(" "), id).not.toMatch(/Beep: [^.]*(long leg|stripe)[^.]*↔[^.]*(long leg|stripe)/);
+    }
   });
 
   it("tells the coding AI the active level of the chosen part version and what each reading means", () => {

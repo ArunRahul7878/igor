@@ -725,6 +725,9 @@ function formatPlannerUnpoweredGate(
     return { gateId: g.id, kind: "supply", required, text: "", supplyNet: g.id.includes(":5V") ? "5V" : "3V3" };
   }
 
+  // A diode-test reading does not show which way round a capacitor is, so those checks are never printed.
+  if (g.kind === "diode") return null;
+
   const expect = g.expect as { state?: string; min?: number; max?: number; unit?: string } | null;
   if (g.kind === "continuity" || expect?.state === "continuity") {
     const a = shortProbeName(g.red_node, g.red_probe, partsByRef, railsByNet);
@@ -946,6 +949,39 @@ function dividerChecks(
   }
   return { label, checks };
 }
+
+/** A capacitor with a + leg and a stripe leg: fitted backwards across a supply it can heat and burst. */
+function isPolarisedCapacitor(part: SheetPart): boolean {
+  return part.symbolKind === "capacitor" && part.pins.some((p) => p.role === "anode") && part.pins.some((p) => p.role === "cathode");
+}
+
+/**
+ * The polarity line for a capacitor, printed before power: it is the one part in a beginner's build
+ * that can hurt when it is the wrong way round, so it is not left to a hint after power-up.
+ */
+function capacitorPolarityLine(
+  part: SheetPart,
+  netByNode: ReadonlyMap<string, Net>,
+  railsByNet: ReadonlyMap<string, SheetRail>,
+): string {
+  const placeOf = (role: string): string | null => {
+    const pin = part.pins.find((p) => p.role === role);
+    const net = pin !== undefined ? netByNode.get(`part:${part.ref}.${pin.id}`) : undefined;
+    if (net === undefined) return null;
+    if (net.klass === "ground") return "GND";
+    const supply = net.klass === "supply-3v3" ? "3V3" : net.klass === "supply-5v" ? "5V" : null;
+    if (supply === null) return null;
+    const rail = railsByNet.get(supply);
+    return rail !== undefined ? `the ${rail.shortLabel}` : supply === "5V" ? "board VIN" : "board 3V3";
+  };
+  const minus = placeOf("cathode");
+  const plus = placeOf("anode");
+  const where =
+    minus !== null && plus !== null ? ` Stripe leg to ${minus}, the other leg to ${plus}.` : minus !== null ? ` Stripe leg to ${minus}.` : "";
+  return `${part.valueLabel !== undefined ? `${part.valueLabel} ` : ""}capacitor: the leg beside the stripe is −.${where} Backwards it can overheat and burst.`;
+}
+
+const CAPACITOR_BACKWARDS_LINE = "Capacitor warm or bulging = it is backwards: unplug at once.";
 
 const USB_UNPLUGGED_LINE = "USB unplugged while you move wires.";
 /** Rough number of printed lines the BEFORE YOU POWER box can spare for a reminder that is not a check. */
@@ -1190,6 +1226,8 @@ interface HintContext {
   stepWireCount: number;
   /** Board pin label on the part's signal wire, if it has one. */
   signalBoardPin: string | null;
+  /** True when the build has a capacitor across this part's supply. */
+  capacitorOnSupply: boolean;
 }
 
 /**
@@ -1216,8 +1254,13 @@ function failureHint(part: SheetPart, card: IGORPartCard | null, ctx: HintContex
   if (card.identity.category === "display") {
     return "Nothing on the screen = SDA and SCL swapped, or a loose wire.";
   }
+  if (card.interface.type === "pwm-in" && ctx.capacitorOnSupply) {
+    // The card's hint lists a backwards capacitor as a cause of resets. A backwards capacitor is a hazard,
+    // not a nuisance: it has its own line before power and its own line at power-up.
+    return `Board restarts when the ${part.name} moves = capacitor missing or USB port weak.`;
+  }
   const entries = card.checks.self_test?.if_fail ?? [];
-  const usable = entries.find((e) => !/\brows?\b|breadboard|quarter turn/i.test(`${e.reading} ${e.likely}`));
+  const usable = entries.find((e) => !/\brows?\b|breadboard|quarter turn|capacitor/i.test(`${e.reading} ${e.likely}`));
   if (usable === undefined) return null;
   const reading = stripTrailingStop(usable.reading).replace(/^Silent$/i, "No beep");
   return `${reading} = ${usable.likely}`;
@@ -1231,6 +1274,8 @@ interface WorksContext {
   stepWires: readonly SheetWire[];
   cardOf: CardLookup;
   nameOf: NameLookup;
+  /** True when the build has a capacitor across the supply this part is on. */
+  capacitorOnSupplyOf: (ref: string) => boolean;
   /** Every I2C part of the build with the address its wiring gives it. */
   i2cAddresses: readonly { ref: string; cardId: string; address: string; tied: boolean }[];
 }
@@ -1241,6 +1286,8 @@ function buildWorksLines(ctx: WorksContext): string[] {
     const seen = visibleWithoutProgram(ctx.cardOf(p.ref), p.name);
     if (seen !== null) lines.push(seen);
   }
+
+  if (ctx.stepParts.some(isPolarisedCapacitor)) lines.push(CAPACITOR_BACKWARDS_LINE);
 
   const ownPartWithoutTest = ctx.stepParts.some((p) => {
     const card = ctx.cardOf(p.ref);
@@ -1276,6 +1323,7 @@ function buildWorksLines(ctx: WorksContext): string[] {
     const hint = failureHint(p, ctx.cardOf(p.ref), {
       stepWireCount: ctx.stepWires.length,
       signalBoardPin: boardEnd !== null && boardEnd.kind === "board" && signalWire?.net.startsWith("board:") ? boardEnd.label : null,
+      capacitorOnSupply: ctx.capacitorOnSupplyOf(p.ref),
     });
     if (hint !== null) {
       lines.push(hint);
@@ -2525,6 +2573,16 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       : [];
   });
   const dividers = findDividers(parts, netByNode);
+  const supplyKlassesOf = (p: SheetPart): Net["klass"][] =>
+    p.pins
+      .map((pin) => netByNode.get(`part:${p.ref}.${pin.id}`)?.klass)
+      .filter((k): k is Net["klass"] => k === "supply-3v3" || k === "supply-5v");
+  const capacitorOnSupplyOf = (ref: string): boolean => {
+    const part = partsByRef.get(ref);
+    if (part === undefined) return false;
+    const mine = supplyKlassesOf(part);
+    return parts.some((c) => isPolarisedCapacitor(c) && supplyKlassesOf(c).some((k) => mine.includes(k)));
+  };
   const gateById = planner !== null ? new Map(planner.gates.map((g) => [g.id, g] as const)) : null;
   const steps: SheetStep[] = stageInfos.map((st, idx) => {
     const isLast = idx === stageInfos.length - 1;
@@ -2568,6 +2626,21 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       }
     }
 
+    // Every polarised capacitor of the step gets its polarity line, whatever the engine marked required.
+    for (const p of stepParts) {
+      if (!isPolarisedCapacitor(p)) continue;
+      for (let i = requiredLabels.length - 1; i >= 0; i--) {
+        if (requiredLabels[i].ref === p.ref) requiredLabels.splice(i, 1);
+      }
+      requiredLabels.push({
+        gateId: `label-confirm:${p.ref}`,
+        kind: "label",
+        required: true,
+        text: capacitorPolarityLine(p, netByNode, railsByNet),
+        ref: p.ref,
+      });
+    }
+
     // A divider (IGOR's own fix when a 5 V output meets a 3.3 V pin) is proven before power.
     for (const d of dividers) {
       if (Math.max(d.top.step, d.bottom.step) !== st.number) continue;
@@ -2607,6 +2680,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       stepWires,
       cardOf,
       nameOf,
+      capacitorOnSupplyOf,
       i2cAddresses,
     }).map((line) => roundHumanNumbers(line));
 
