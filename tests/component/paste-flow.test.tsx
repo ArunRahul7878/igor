@@ -129,9 +129,10 @@ describe("paste door", () => {
     expect(screen.queryByRole("img", { name: /fixed build/ })).toBeNull();
   });
 
-  it("offers only examples the bench can set out, so no chip leads to a dead end", () => {
+  it("offers only examples the bench can set out, with the three newest examples first, so no chip leads to a dead end", () => {
     render(<PasteFlow prompt={prompt} />);
     const chips = within(screen.getByRole("heading", { name: /Try an example answer/ }).parentElement!).getAllByRole("button").map((b) => b.textContent);
+    expect(chips.slice(0, 3)).toEqual(["Motion alarm", "Water level alarm", "Night light"]);
     expect(chips).toContain("Ultrasonic, no divider");
     expect(chips).not.toContain("Kitchen scale");
     expect(chips).not.toContain("Servo on a knob");

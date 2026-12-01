@@ -38,7 +38,16 @@ describe("buildLink", () => {
       const v = planVerdict(ex.plan as IGORPlan, context);
       return v.open === 0 && buildLink(v.plan, guideFor).ready;
     }).map((ex) => ex.id);
-    expect(built).toEqual(["plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider", "blink-button", "dual-mpu6050"]);
+    expect(built).toEqual([
+      "motion-alarm",
+      "water-level-alarm",
+      "night-light",
+      "plant-alarm",
+      "ultrasonic-distance",
+      "ultrasonic-no-divider",
+      "blink-button",
+      "dual-mpu6050",
+    ]);
     const blinkPlan = planVerdict(EXAMPLES.find((e) => e.id === "blink-button")!.plan as IGORPlan, context).plan;
     expect(buildLink(blinkPlan, guideFor)).toEqual({ ready: true, href: "/build/blink-button", guideId: "blink-button", handOver: true });
     // A plan that is no example builds at /build/plan.

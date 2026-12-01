@@ -62,6 +62,21 @@ describe("/make own parts group and hosted AI box (FIX-ROUND-2 item 5)", () => {
     expect(within(ownGroup).getByRole("link", { name: /Add a part/i }).getAttribute("href")).toBe("/parts");
     expect(within(builtInGroup).getByText("IGOR's parts")).toBeTruthy();
     expect(within(builtInGroup).getByRole("button", { name: "Add LED" })).toBeTruthy();
+
+    // All 8 built-in parts from the parts pack appear under "IGOR's parts" with readable names.
+    for (const label of [
+      "motion sensor",
+      "rain sensor",
+      "water sensor",
+      "light sensor",
+      "touch sensor",
+      "sound sensor",
+      "vibration sensor",
+      "relay",
+    ]) {
+      expect(within(builtInGroup).getByRole("button", { name: `Add ${label}` })).toBeTruthy();
+      expect(within(ownGroup).queryByRole("button", { name: `Add ${label}` })).toBeNull();
+    }
   });
 
   it("with AI on: leads What should it do? with text box, sends picked parts to /api/ai, goes to /sheets/plan, and keeps rules closed below", async () => {

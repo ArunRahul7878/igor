@@ -52,16 +52,19 @@ const files = readdirSync(DIR)
   .sort();
 
 describe("every example plan loads and resolves", () => {
-  it("the folder holds the three originals and the four starter plans", () => {
+  it("the folder holds the original, starter, and parts-pack example plans", () => {
     expect(files).toEqual(
       expect.arrayContaining([
         "blink-button.igor.json",
         "dual-mpu6050.igor.json",
         "loadcell-scale.igor.json",
+        "motion-alarm.igor.json",
+        "night-light.igor.json",
         "plant-alarm.igor.json",
         "servo-pot.igor.json",
         "servo-pot-vin.igor.json",
         "ultrasonic-distance.igor.json",
+        "water-level-alarm.igor.json",
         "weather-station.igor.json",
       ]),
     );
