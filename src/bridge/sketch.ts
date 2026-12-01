@@ -70,10 +70,21 @@ export function planFileStem(plan: IGORPlan): string {
 
 type Cond = { reading?: string; op?: string; value?: number; for_ms?: number; all?: Cond[]; any?: Cond[] };
 type Cmd = { target: string; action: string; params?: Record<string, unknown> };
-/** One reading the sketch can take: the C expression (float, NaN when unknown), the raw millivolts behind a calibrated one, and the decimals to print. */
-type Read = { expr: string; rawMv: string | null; decimals: number };
+/**
+ * One reading the sketch can take: the C expression (float, NaN when unknown) and the decimals to print.
+ * `adjust`: the rule's number is the plan's guess for this part (an analog voltage), so it gets a name the person can find.
+ * `calibration`: a reading that stays unknown until the person types in measured numbers, written only when a rule uses it.
+ */
+type Read = {
+  expr: string;
+  rawMv: string | null;
+  decimals: number;
+  adjust: boolean;
+  calibration: { base: string; globals: string[]; notice: string } | null;
+};
 
 const OPS: Record<string, string> = { lt: "<", le: "<=", gt: ">", ge: ">=", eq: "==", ne: "!=" };
+const OP_WORDS: Record<string, string> = { lt: "is below", le: "is at or below", gt: "is above", ge: "is at or above", eq: "equals", ne: "is not" };
 
 /** A C float literal, or null when the value is not a finite number. */
 const num = (v: unknown): string | null => {
@@ -122,7 +133,6 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
   const libraryNames: string[] = [];
   const globals: string[] = [];
   const setups: string[] = [];
-  const notices: string[] = [];
   const reads = new Map<string, Read>(); // "REF.reading" -> how to take it
   const outputs = new Map<string, { activeHigh: boolean; pin: string; name: string }>();
   /** The one I2C bus of the sketch: the first part's pin constants and their GPIOs. */
@@ -242,19 +252,28 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
     for (const r of card.runtime.readings) {
       const key = `${entry.ref}.${r.id}`;
       if (card.runtime.driver === "digital-in" && sig !== null && (iface.active_level === "high" || iface.active_level === "low")) {
-        reads.set(key, { expr: `(digitalRead(${sig}) == ${iface.active_level === "low" ? "LOW" : "HIGH"} ? 1.0f : 0.0f)`, rawMv: null, decimals: 0 });
+        reads.set(key, { expr: `(digitalRead(${sig}) == ${iface.active_level === "low" ? "LOW" : "HIGH"} ? 1.0f : 0.0f)`, rawMv: null, decimals: 0, adjust: false, calibration: null });
       } else if (card.runtime.driver === "adc" && sig !== null && r.id.endsWith("_mv")) {
-        reads.set(key, { expr: `(float)analogReadMilliVolts(${sig})`, rawMv: null, decimals: 0 });
+        reads.set(key, { expr: `(float)analogReadMilliVolts(${sig})`, rawMv: null, decimals: 0, adjust: true, calibration: null });
       } else if (card.runtime.driver === "adc" && sig !== null && r.calibration === "two-point") {
         const base = `${entry.ref}_${r.id}`;
-        globals.push(
-          `// ${key} needs your own two-point calibration. Open the Serial Monitor (${SKETCH_BAUD} baud) and read raw_mv at two known points`,
-          `// (for example lowest and highest). ${base}_raw_lo and ${base}_raw_hi are those two raw_mv values; ${base}_out_lo and ${base}_out_hi`,
-          `// are the ${r.id} values they stand for (for example 0 and 100). Replace each NAN. Until then the reading is unknown and its rules keep their outputs off.`,
-        );
-        globals.push(`float ${base}_raw_lo = NAN, ${base}_raw_hi = NAN, ${base}_out_lo = NAN, ${base}_out_hi = NAN;`, "");
-        reads.set(key, { expr: `igor_map(igor_raw_${base}, ${base}_raw_lo, ${base}_raw_hi, ${base}_out_lo, ${base}_out_hi)`, rawMv: `(float)analogReadMilliVolts(${sig})`, decimals: 1 });
-        notices.push(`  if (isnan(${base}_raw_lo) || isnan(${base}_raw_hi) || isnan(${base}_out_lo) || isnan(${base}_out_hi)) Serial.println("${key} is not calibrated yet: its rules keep their outputs off. See the comment at ${base}_raw_lo in the sketch.");`);
+        reads.set(key, {
+          expr: `igor_map(igor_raw_${base}, ${base}_raw_lo, ${base}_raw_hi, ${base}_out_lo, ${base}_out_hi)`,
+          rawMv: `(float)analogReadMilliVolts(${sig})`,
+          decimals: 1,
+          adjust: true,
+          calibration: {
+            base,
+            globals: [
+              `// ${key} needs your own two-point calibration. Open the Serial Monitor (${SKETCH_BAUD} baud) and read raw_mv at two known points`,
+              `// (for example lowest and highest). ${base}_raw_lo and ${base}_raw_hi are those two raw_mv values; ${base}_out_lo and ${base}_out_hi`,
+              `// are the ${r.id} values they stand for (for example 0 and 100). Replace each NAN. Until then the reading is unknown and its rules keep their outputs off.`,
+              `float ${base}_raw_lo = NAN, ${base}_raw_hi = NAN, ${base}_out_lo = NAN, ${base}_out_hi = NAN;`,
+              "",
+            ],
+            notice: `  if (isnan(${base}_raw_lo) || isnan(${base}_raw_hi) || isnan(${base}_out_lo) || isnan(${base}_out_hi)) Serial.println("${key} is not calibrated yet: its rules keep their outputs off. See the comment at ${base}_raw_lo in the sketch.");`,
+          },
+        });
       }
     }
   }
@@ -264,6 +283,8 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
   const leafState: string[] = [];
   /** Readings the rules use, in the order they first appear: each is taken once per sample. */
   const used: string[] = [];
+  /** The rules' numbers a person will want to change: an analog threshold is the plan's guess for this part. */
+  const adjustable: { name: string; line: string; reading: string }[] = [];
   const varOf = (key: string): string => `igor_v_${key.replace(".", "_")}`;
   let leaves = 0;
   const unsupportedRead = (c: Cond, ruleIndex: number): null => {
@@ -285,13 +306,19 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
     if (!used.includes(c.reading!)) used.push(c.reading!);
     const expr = varOf(c.reading!);
     const k = leaves++;
+    let limit = value;
+    if (read.adjust) {
+      const stem = `RULE${ruleIndex + 1}_${c.reading!.replace(".", "_")}`;
+      limit = adjustable.some((a) => a.name === stem) ? `${stem}_${k + 1}` : stem;
+      adjustable.push({ name: limit, reading: c.reading!, line: `float ${limit} = ${value};  // rule ${ruleIndex + 1} acts when ${c.reading} ${OP_WORDS[c.op!]} this` });
+    }
     if (c.for_ms !== undefined) {
       const held = whole(c.for_ms, 0, Number.MAX_SAFE_INTEGER);
       if (held === null) return unsupportedRead(c, ruleIndex);
       leafState.push(`unsigned long igor_since_${k} = 0;`);
-      return `igor_held(igor_cmp(${expr}, ${value}, IGOR_${c.op!.toUpperCase()}), &igor_since_${k}, ${held}UL)`;
+      return `igor_held(igor_cmp(${expr}, ${limit}, IGOR_${c.op!.toUpperCase()}), &igor_since_${k}, ${held}UL)`;
     }
-    return `igor_cmp(${expr}, ${value}, IGOR_${c.op!.toUpperCase()})`;
+    return `igor_cmp(${expr}, ${limit}, IGOR_${c.op!.toUpperCase()})`;
   };
   const actCode = (cmd: Cmd, ruleIndex: number): string | null => {
     const out = outputs.get(cmd.target);
@@ -368,6 +395,30 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
     if (read.rawMv !== null) printed.push(`Serial.print(" raw_mv="); Serial.print(${raw}, 0);`);
   }
   for (const [ref] of outList) printed.push(`Serial.print("${printed.length > 0 ? " " : ""}${ref}="); Serial.print(igor_drive(&igor_out_${ref}) ? "on" : "off");`);
+  // What the person must set before the sketch is right for their own part: said at the top, and where the numbers are.
+  const calibrated = used.map((key) => ({ key, cal: reads.get(key)!.calibration })).filter((x): x is { key: string; cal: NonNullable<Read["calibration"]> } => x.cal !== null);
+  const topNotes: string[] = [
+    ...calibrated.map(
+      ({ key, cal }) =>
+        `// To calibrate: ${key} is unknown, and its rules keep their outputs off, until you replace the four NAN at ${cal.base}_raw_lo with numbers you measure. Watch raw_mv on the Serial Monitor at two known points; the comment there says which number goes where.`,
+    ),
+    ...adjustable.map(
+      (a) => `// To adjust: ${a.name} (search for it) is the plan's starting value, not a measurement of your part. Watch ${a.reading} on the Serial Monitor and set the number for your part.`,
+    ),
+  ];
+  const numbers: string[] = [
+    ...calibrated.flatMap(({ cal }) => cal.globals),
+    ...(adjustable.length > 0
+      ? [
+          "// --- numbers to adjust. Each is the plan's starting value, not a measurement of your part. Open the Serial Monitor",
+          `// (${SKETCH_BAUD} baud), watch the reading in both states (for example sensor dry and sensor in water) and put a number`,
+          "// between the two here. If the project acts the wrong way round, swap IGOR_LT and IGOR_GT in that rule in loop().",
+          ...adjustable.map((a) => a.line),
+          "",
+        ]
+      : []),
+  ];
+  const notices = calibrated.map(({ cal }) => cal.notice);
   const statusLines = printed.length > 0 ? ["    // one line per sample for the Serial Monitor: the readings the rules use, then each output", ...printed.map((l) => `    ${l}`), "    Serial.println();"] : [];
 
   const ino: string[] = [
@@ -377,6 +428,7 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
     "// Pins come from igor_pins.h, the same pins as the drawing. The parts' demo loops are replaced by the plan's rules.",
     `// Libraries to install first (Arduino IDE, Library Manager): ${libraryNames.length > 0 ? libraryNames.join(", ") : "none"}.`,
     `// Serial Monitor: ${SKETCH_BAUD} baud. Each sample prints one line: the readings the rules use, then the state of each output.`,
+    ...topNotes,
     "#include <Arduino.h>",
     ...(outList.length > 0 ? ["#include <driver/gpio.h>"] : []),
     ...(bus !== null ? ["#include <Wire.h>"] : []),
@@ -387,6 +439,7 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
     "struct IgorOut { int pin; bool activeHigh; int mode; unsigned long on_ms, off_ms, count, started, muted_until; };",
     "",
     ...globals,
+    ...numbers,
     "// --- run-mode helpers (the IGOR firmware's rule semantics, C-08: an unknown reading keeps a rule's outputs off)",
     "enum { IGOR_LT, IGOR_LE, IGOR_GT, IGOR_GE, IGOR_EQ, IGOR_NE };",
     "int igor_cmp(float v, float x, int op) {",

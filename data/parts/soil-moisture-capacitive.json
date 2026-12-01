@@ -226,9 +226,9 @@
   "code": {
     "library": null,
     "snippet": {
-      "globals": "const int {{ref}}_pin = {{pin.AOUT}};\nint {{ref}}_air_mv = 2500;   // from calibration\nint {{ref}}_water_mv = 1200; // from calibration",
+      "globals": "const int {{ref}}_pin = {{pin.AOUT}};",
       "setup": "analogSetPinAttenuation({{ref}}_pin, ADC_11db);",
-      "loop": "int mv = analogReadMilliVolts({{ref}}_pin);\nint pct = constrain(map(mv, {{ref}}_air_mv, {{ref}}_water_mv, 0, 100), 0, 100);\nSerial.println(pct);\ndelay(1000);"
+      "loop": "const int air_mv = 2500;  // measure with your own part\nconst int water_mv = 1200;  // measure with your own part\nint mv = analogReadMilliVolts({{ref}}_pin);\nint pct = constrain(map(mv, air_mv, water_mv, 0, 100), 0, 100);\nSerial.print(mv);\nSerial.print(\" mV  \");\nSerial.print(pct);\nSerial.println(\" %\");\ndelay(1000);"
     }
   },
   "trust": {

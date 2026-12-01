@@ -198,9 +198,28 @@ describe("sketchDownloadFor: the download for a plan, or one plain reason", () =
     const withLib = sketchDownloadFor(plan, guide, lib, profile);
     expect(withLib.ok).toBe(true);
     if (!withLib.ok) return;
-    expect(sketchIncludes(withLib.text)).toEqual(["Arduino.h", "Bounce2.h"]);
+    // driver/gpio.h comes with the ESP32 board package: included, never listed as a library to install.
+    expect(sketchIncludes(withLib.text)).toEqual(["Arduino.h", "driver/gpio.h", "Bounce2.h"]);
+    expect(withLib.text).not.toMatch(/library that has driver\/gpio\.h/);
     expect(withLib.text).toContain("//   - Bounce2 (for Bounce2.h). It also needs: Some Helper.");
     expect(withLib.libraries).toEqual(["Bounce2", "Some Helper"]);
+  });
+
+  it("keeps what the generator tells the person to do: the Serial Monitor speed and the number to adjust", () => {
+    const { plan, guide } = get("night-light");
+    const r = sketchDownloadFor(plan, guide, library, profile);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const top = r.text.slice(0, r.text.indexOf("#include"));
+    expect(top).toContain("// Serial Monitor: 115200 baud. Each sample prints one line: the readings the rules use, then the state of each output.");
+    expect(top).toContain("// To adjust: RULE1_U1_light_mv (search for it) is the plan's starting value, not a measurement of your part.");
+    // The example reads a voltage, so nothing waits for a measurement.
+    expect(r.needsNumbers).toBe(false);
+    expect(top).not.toContain("Before it works");
+    // The struct is defined above the first function; the forward declaration above it does no harm.
+    const lines = r.text.split("\n");
+    expect(lines.indexOf("struct IgorOut;")).toBeGreaterThan(-1);
+    expect(lines.findIndex((l) => l.startsWith("struct IgorOut {"))).toBeLessThan(lines.findIndex((l) => l.startsWith("int igor_cmp(")));
   });
 
   it("a card with code: null gives no file and a plain reason that names the part", () => {

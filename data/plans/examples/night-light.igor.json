@@ -20,11 +20,11 @@
     { "from": "LED1.K", "to": "board.GND" }
   ],
   "behavior": {
-    "summary": "When the light level stays under 30 % for two seconds, turn the LED on. Otherwise turn it off.",
+    "summary": "When the light sensor reads over 2200 mV (dark, on a board whose voltage rises as it gets darker) for two seconds, turn the LED on. Otherwise turn it off. 2200 mV is a starting value: adjust it, and swap over and under if your board works the other way.",
     "sample_ms": 500,
     "rules": [
       {
-        "when": { "reading": "U1.light_pct", "op": "lt", "value": 30, "for_ms": 2000 },
+        "when": { "reading": "U1.light_mv", "op": "gt", "value": 2200, "for_ms": 2000 },
         "then": [{ "target": "LED1", "action": "on" }],
         "otherwise": [{ "target": "LED1", "action": "off" }]
       }

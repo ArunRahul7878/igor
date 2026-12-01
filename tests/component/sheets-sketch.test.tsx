@@ -51,14 +51,31 @@ describe("wiring sheets page: Download the sketch", () => {
     }
   });
 
-  it("says so when the sketch waits for the person's own measurements", () => {
-    render(<SheetsPage id="water-level-alarm" />);
+  it("says so when the sketch waits for the person's own measurements, and never for an example", () => {
+    // Every example reads a voltage or a switch: its sketch works as downloaded.
+    for (const id of ["water-level-alarm", "plant-alarm", "night-light", "blink-button", "motion-alarm"]) {
+      render(<SheetsPage id={id} />);
+      expect(screen.getByRole("button", { name: "Download the sketch" }), id).toBeTruthy();
+      expect(screen.queryByTestId("sheet-sketch-note"), id).toBeNull();
+      cleanup();
+    }
+    // A pasted plan that uses a percent reading: the reading is unknown until its two calibration points are typed in.
+    const example = EXAMPLES.find((e) => e.id === "water-level-alarm")!.plan as { title: string; behavior: { rules: { when: object }[] } };
+    const plan = structuredClone(example);
+    plan.title = "Water alarm in percent";
+    plan.behavior.rules[0]!.when = { reading: "U1.level_pct", op: "lt", value: 10, for_ms: 5000 };
+    sessionStorage.setItem(GUIDE_PLAN_KEY, JSON.stringify(plan));
+    const dl = vi.spyOn(downloadSketchMod, "downloadSketchFile").mockImplementation(() => {});
+    render(<SheetsPage id="plan" />);
     expect(screen.getByTestId("sheet-sketch-note").textContent).toBe(
       "The sketch has numbers you must measure and type in before it works. Open it and search for NAN.",
     );
-    cleanup();
-    render(<SheetsPage id="blink-button" />);
-    expect(screen.queryByTestId("sheet-sketch-note")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Download the sketch" }));
+    const text = dl.mock.calls[0]![1];
+    // The top of the file says which numbers, and that the Serial line shows the raw millivolts to measure with.
+    expect(text).toContain("// Before it works: this sketch has numbers you must measure and type in. Search for NAN.");
+    expect(text).toMatch(/\/\/ To calibrate: U1\.level_pct is unknown, .* replace the four NAN at U1_level_pct_raw_lo .* Watch raw_mv on the Serial Monitor/);
+    expect(text).toContain('Serial.print(" raw_mv="); Serial.print(igor_raw_U1_level_pct, 0);');
   });
 
   it("shows no button and one quiet line when IGOR cannot write the sketch", () => {

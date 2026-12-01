@@ -245,9 +245,9 @@
   "code": {
     "library": null,
     "snippet": {
-      "globals": "const int {{ref}}_pin = {{pin.S}};\nint {{ref}}_dark_mv = 3000;   // from calibration\nint {{ref}}_bright_mv = 300;  // from calibration",
+      "globals": "const int {{ref}}_pin = {{pin.S}};",
       "setup": "analogSetPinAttenuation({{ref}}_pin, ADC_11db);",
-      "loop": "int mv = analogReadMilliVolts({{ref}}_pin);\nint pct = constrain(map(mv, {{ref}}_dark_mv, {{ref}}_bright_mv, 0, 100), 0, 100);\nSerial.println(pct);\ndelay(500);"
+      "loop": "const int dark_mv = 3000;  // measure with your own part\nconst int bright_mv = 300;  // measure with your own part\nint mv = analogReadMilliVolts({{ref}}_pin);\nint pct = constrain(map(mv, dark_mv, bright_mv, 0, 100), 0, 100);\nSerial.print(mv);\nSerial.print(\" mV  \");\nSerial.print(pct);\nSerial.println(\" %\");\ndelay(500);"
     }
   },
   "trust": {

@@ -165,12 +165,50 @@ describe("sketchFor", () => {
       expect(count(ino, "digitalRead(PIN_SW1_A)")).toBe(1);
       expect(ino).toContain("int s = igor_cmp(igor_v_SW1_pressed, 1, IGOR_EQ);");
     });
-    it("night-light: a reading with two-point calibration also prints its raw millivolts, and setup says it is not calibrated", () => {
+  });
+
+  describe("numbers the person sets for their own part", () => {
+    it("every example sketch works as downloaded: no NAN to fill in, and nothing about a calibration", () => {
+      for (const { name, plan, guide } of buildableExamples()) {
+        const r = sketchFor(plan, guide, library, profile);
+        if (!r.ok) continue;
+        const ino = r.files[Object.keys(r.files).find((f) => f.endsWith(".ino"))!]!;
+        expect(ino, name).not.toMatch(/= NAN\b|To calibrate|not calibrated/);
+      }
+    });
+    it("night-light: the voltage threshold is a named number near the top, said to be the plan's starting value", () => {
       const ino = exampleIno("night-light");
+      expect(ino).toContain("float RULE1_U1_light_mv = 2200;  // rule 1 acts when U1.light_mv is above this");
+      expect(ino).toContain("int s = igor_held(igor_cmp(igor_v_U1_light_mv, RULE1_U1_light_mv, IGOR_GT), &igor_since_0, 2000UL);");
+      const top = ino.slice(0, ino.indexOf("#include"));
+      expect(top).toContain("// To adjust: RULE1_U1_light_mv (search for it) is the plan's starting value, not a measurement of your part. Watch U1.light_mv on the Serial Monitor and set the number for your part.");
+      expect(ino).toContain("If the project acts the wrong way round, swap IGOR_LT and IGOR_GT in that rule in loop().");
+      expect(ino).toContain('Serial.print("U1.light_mv="); Serial.print(igor_v_U1_light_mv, 0);');
+      // A switch is not a number to adjust.
+      expect(exampleIno("blink-button")).not.toMatch(/To adjust|RULE1_/);
+    });
+    it("two thresholds on one reading in one rule get two names", () => {
+      const { plan, guide } = get("night-light");
+      (plan.behavior!.rules as unknown as { when: unknown }[])[0]!.when = { all: [{ reading: "U1.light_mv", op: "gt", value: 500 }, { reading: "U1.light_mv", op: "lt", value: 2500.5 }] };
+      const ino = inoOf(plan, guide);
+      expect(ino).toContain("float RULE1_U1_light_mv = 500;  // rule 1 acts when U1.light_mv is above this");
+      expect(ino).toContain("float RULE1_U1_light_mv_2 = 2500.5f;  // rule 1 acts when U1.light_mv is below this");
+      expect(ino).toContain("int s = igor_and(igor_cmp(igor_v_U1_light_mv, RULE1_U1_light_mv, IGOR_GT), igor_cmp(igor_v_U1_light_mv, RULE1_U1_light_mv_2, IGOR_LT));");
+      expect(count(ino, "analogReadMilliVolts(PIN_U1_S)")).toBe(1);
+    });
+    it("a plan that keeps a percent reading: the top says which numbers to measure, every sample prints the raw millivolts, setup says it is not calibrated", () => {
+      const { plan, guide } = get("night-light");
+      (plan.behavior!.rules as unknown as { when: unknown }[])[0]!.when = { reading: "U1.light_pct", op: "lt", value: 30, for_ms: 2000 };
+      const ino = inoOf(plan, guide);
+      const top = ino.slice(0, ino.indexOf("#include"));
+      expect(top).toContain("// To calibrate: U1.light_pct is unknown, and its rules keep their outputs off, until you replace the four NAN at U1_light_pct_raw_lo with numbers you measure. Watch raw_mv on the Serial Monitor at two known points; the comment there says which number goes where.");
+      expect(ino).toContain("float U1_light_pct_raw_lo = NAN, U1_light_pct_raw_hi = NAN, U1_light_pct_out_lo = NAN, U1_light_pct_out_hi = NAN;");
       expect(ino).toContain("float igor_raw_U1_light_pct = (float)analogReadMilliVolts(PIN_U1_S);");
       expect(ino).toContain("float igor_v_U1_light_pct = igor_map(igor_raw_U1_light_pct, U1_light_pct_raw_lo, U1_light_pct_raw_hi, U1_light_pct_out_lo, U1_light_pct_out_hi);");
       expect(ino).toContain('Serial.print(" raw_mv="); Serial.print(igor_raw_U1_light_pct, 0);');
       expect(setupOf(ino).some((l) => l.startsWith("if (isnan(U1_light_pct_raw_lo)") && l.includes("U1.light_pct is not calibrated yet"))).toBe(true);
+      // An unknown reading keeps the rule's outputs off (C-08).
+      expect(ino).toContain("if (s < 0) { igor_out_LED1.mode = 0; }  // unknown reading: outputs off");
     });
   });
 
@@ -239,7 +277,8 @@ describe("sketchFor", () => {
       expect(r.files["igor_pins.h"]).toContain("#define PIN_U1_S 34  // D34");
       const ino = r.files["water-level-checker.ino"]!;
       expect(ino).toContain("float igor_v_U1_level_mv = (float)analogReadMilliVolts(PIN_U1_S);");
-      expect(ino).toContain("int s = igor_cmp(igor_v_U1_level_mv, 1000, IGOR_GT);");
+      expect(ino).toContain("float RULE1_U1_level_mv = 1000;  // rule 1 acts when U1.level_mv is above this");
+      expect(ino).toContain("int s = igor_cmp(igor_v_U1_level_mv, RULE1_U1_level_mv, IGOR_GT);");
       expect(ino).not.toMatch(/analogRead\(/);
       expect(ino).not.toMatch(/pinMode\((U1_pin|PIN_U1_S)/);
       expect(ino).toContain('Serial.print("U1.level_mv="); Serial.print(igor_v_U1_level_mv, 0);');

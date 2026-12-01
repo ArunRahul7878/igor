@@ -1,6 +1,7 @@
 /**
  * Generates the Arduino sketch (src/bridge/sketch.ts) for every example plan and for
- * one own-part plan, plus each part card's own demo (its globals, setup and loop as
+ * one own-part plan, in both shapes (the two files, and the one-file download of
+ * src/bridge/sketch-single.ts), plus each part card's own demo (its globals, setup and loop as
  * the card gives them), then syntax-checks each with g++ against the small stub headers
  * in scripts/sketch-stubs/. A fast guard against a card snippet or a generator change
  * that no longer compiles. It is NOT the ESP32 compiler: the stubs only declare the
@@ -9,7 +10,8 @@
  *
  * Usage:
  *   npm run check:sketches                     generate + stub check (skipped with a message when g++ is missing)
- *   npm run check:sketches -- --out <dir>      also write <dir>/<stem>/<stem>.ino and igor_pins.h, ready for
+ *   npm run check:sketches -- --out <dir>      also write <dir>/<stem>/<stem>.ino and igor_pins.h (the one-file
+ *                                              downloads under <dir>/one-file/<stem>/), ready for
  *                                              `arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 <dir>/<stem>`
  *
  * Plans are prepared the way the guided build does (app/build/build-page.tsx): the
@@ -21,6 +23,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { context } from "../app/check/library";
 import { sketchFor } from "../src/bridge";
+import { sketchDownloadFor } from "../src/bridge/sketch-single";
 import { checkSketch, mapSketchToCard, mergeLibrary, readPastedSketch } from "../src/ownparts";
 import type { PartSketch } from "../src/ownparts";
 import type { IGORPlan } from "../src/parts";
@@ -39,7 +42,7 @@ export interface SketchTarget {
 }
 
 export type GeneratedSketch =
-  | { name: string; ok: true; stem: string; files: Record<string, string> }
+  | { name: string; ok: true; stem: string; files: Record<string, string>; folder?: string }
   | { name: string; ok: false; reason: string };
 
 /** The own-part plan: a 3-pin analog water level sensor described by a Part Sketch, a low-trigger buzzer module and an LED. */
@@ -113,15 +116,32 @@ export function exampleTargets(): SketchTarget[] {
     .map((f) => ({ name: f.replace(/\.igor\.json$/, ""), plan: JSON.parse(readFileSync(join(EXAMPLES_DIR, f), "utf8")) as IGORPlan, context }));
 }
 
-/** The sketch for one plan, prepared the way the guided build prepares it. */
-export function generate(target: SketchTarget): GeneratedSketch {
+/** The sketches for one plan, prepared the way the guided build prepares it: the two files, then the one-file download. */
+export function generate(target: SketchTarget): GeneratedSketch[] {
+  const two = generateTwoFiles(target);
+  if (!two.ok) return [two];
   const { name, context: ctx } = target;
+  const fixed = preparedPlan(target);
+  const built = planBuild(fixed, ctx);
+  const profile = ctx.library.boardProfiles.get(fixed.board)!.board;
+  const one = sketchDownloadFor(fixed, built.ok ? built.guide : null, ctx.library, profile);
+  if (!one.ok) return [two, { name: `${name} (one file)`, ok: false, reason: `no download: ${one.reason}` }];
+  const stem = one.fileName.replace(/\.ino$/, "");
+  return [two, { name: `${name} (one file)`, ok: true, stem, files: { [one.fileName]: one.text }, folder: join("one-file", stem) }];
+}
+
+function preparedPlan(target: SketchTarget): IGORPlan {
   const plan = structuredClone(target.plan);
   for (const p of plan.parts) {
-    const card = ctx.library.partCards.get(p.part)?.card;
+    const card = target.context.library.partCards.get(p.part)?.card;
     if (p.variant === undefined && (card?.variants?.length ?? 0) > 1) p.variant = card?.variants?.find((v) => v.default === true)?.id;
   }
-  const fixed = planVerdict(plan, ctx).plan;
+  return planVerdict(plan, target.context).plan;
+}
+
+function generateTwoFiles(target: SketchTarget): GeneratedSketch {
+  const { name, context: ctx } = target;
+  const fixed = preparedPlan(target);
   const built = planBuild(fixed, ctx);
   if (!built.ok) return { name, ok: false, reason: `no build guide (${built.codes.join(", ")})` };
   const profile = ctx.library.boardProfiles.get(fixed.board)?.board;
@@ -225,14 +245,14 @@ function main(): void {
 
   let failed = 0;
   let written = 0;
-  const all = [...[...exampleTargets(), ownPartTarget()].map((t) => generate(t)), ...cardDemos()];
+  const all = [...[...exampleTargets(), ownPartTarget()].flatMap((t) => generate(t)), ...cardDemos()];
   for (const g of all) {
     if (!g.ok) {
       // A plan the export refuses is not a failure of this check: it writes no files (fail closed).
       console.log(`  --    ${g.name}: ${g.reason}`);
       continue;
     }
-    const dir = join(outDir, g.stem);
+    const dir = join(outDir, g.folder ?? g.stem);
     mkdirSync(dir, { recursive: true });
     for (const [file, text] of Object.entries(g.files)) writeFileSync(join(dir, file), text, "utf8");
     written += 1;

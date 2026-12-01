@@ -34,7 +34,7 @@ const ARDUINO_BOARD_CHOICE: Readonly<Record<string, string>> = {
 };
 
 /** Headers that come with the ESP32 board package: nothing to install for them. */
-const BUILT_IN_HEADERS: ReadonlySet<string> = new Set(["Arduino.h", "Wire.h", "SPI.h", "math.h", "WiFi.h", "EEPROM.h", "Preferences.h"]);
+const BUILT_IN_HEADERS: ReadonlySet<string> = new Set(["Arduino.h", "Wire.h", "SPI.h", "math.h", "WiFi.h", "EEPROM.h", "Preferences.h", "driver/gpio.h"]);
 
 /** A library the sketch includes, as the person finds it in Arduino IDE's Library Manager. */
 export interface SketchLibraryNote {
@@ -119,6 +119,8 @@ export function singleInoFrom(input: SingleInoInput): string {
   const kept = [...sketch.comments, ...header.comments]
     .filter((l) => /plan_hash:|Unverified cards/.test(l))
     .filter((l, i, all) => all.indexOf(l) === i);
+  // So is what the generator tells the person to do: the Serial Monitor speed, and each number to adjust or measure.
+  const howTo = sketch.comments.filter((l) => /^\/\/ (Serial Monitor|To adjust|To calibrate):/.test(l));
 
   const top: string[] = [`// ${commentSafe(input.title)}`, "//", `// ${commentSafe(input.boardLine)}`, "//"];
   if (input.libraries.length === 0) {
@@ -144,6 +146,7 @@ export function singleInoFrom(input: SingleInoInput): string {
   top.push("//", `// ${SKETCH_NOT_COMPILED_LINE}`, "// If Arduino IDE shows an error, give the error and the plan text to your coding AI.");
   // A reading that needs the person's own measurements stays unknown until they are typed in, and its outputs stay off.
   if (hasUnfilledNumbers(input.ino)) top.push("//", `// ${SKETCH_FILL_IN_LINE}`);
+  if (howTo.length > 0) top.push("//", ...howTo);
   if (kept.length > 0) top.push("//", ...kept);
   top.push("");
 

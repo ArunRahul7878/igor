@@ -583,9 +583,11 @@ describe("sheetPack model", () => {
     expect(buzzerLine).toContain("I/O=GPIO25");
     expect(buzzerLine).toContain("active LOW: write LOW to beep, HIGH for silent; write HIGH first in setup()");
     // Command parameters are kept (audit U11).
-    expect(ai).toContain("BZ1 beep (200 ms on, 1800 ms off, repeat until told off) when U1.moisture_pct < 30 for 10s");
+    expect(ai).toContain("BZ1 beep (200 ms on, 1800 ms off, repeat until told off) when U1.moisture_mv > 2000 for 10s");
     expect(ai).toContain("BZ1 mute for 600 s when SW1.pressed = 1.");
-    expect(ai).toContain("U1.moisture_pct (%): 0 = dry air, 100 = in water, after a two-point calibration.");
+    // The example reads the sensor's voltage, which needs no calibration, so the reading line says which way it moves.
+    expect(ai).toContain("U1.moisture_mv (mV): Raw output voltage. Higher is drier.");
+    expect(ai).not.toContain("two-point calibration");
 
     const scale = sheetPack("loadcell-scale", ALL_CASES.find((c) => c.id === "loadcell-scale")!.plan, context);
     expect(scale.ok).toBe(true);
