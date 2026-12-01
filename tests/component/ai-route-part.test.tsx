@@ -127,9 +127,10 @@ describe("AddPartFlow hosted AI photo path (phase 3)", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("shows the AI's decline reason strictly as plain text when photos lack labels or supply", async () => {
+  it("shows the AI's decline reason with the Item 4 heading strictly as plain text, trims long replies, and keeps the pasted-answer path unchanged (FIX-ROUND-3 item 4)", async () => {
     const declineText =
-      "I cannot see the printed supply voltage on this module (<img src=x onerror=alert(1)>).";
+      'I cannot see the printed supply voltage on this module (<img src=x onerror=alert(1)><a href="https://evil.example">link</a>). ' +
+      "B".repeat(650);
     globalThis.fetch = vi.fn(async () =>
       new Response(JSON.stringify({ ok: true, text: declineText }), {
         status: 200,
@@ -146,6 +147,8 @@ describe("AddPartFlow hosted AI photo path (phase 3)", () => {
       />,
     );
 
+    const noteInput = screen.getByLabelText(/Optional note/i) as HTMLInputElement;
+    await user.type(noteInput, "3-pin mystery sensor");
     await user.upload(
       screen.getByLabelText(/Take or choose photos/i) as HTMLInputElement,
       makePhotoFile("blurry.jpg"),
@@ -153,8 +156,25 @@ describe("AddPartFlow hosted AI photo path (phase 3)", () => {
     await user.click(screen.getByRole("button", { name: "Read my photos" }));
 
     await waitFor(() => expect(screen.getByTestId("ai-part-decline")).toBeTruthy());
-    expect(screen.getByTestId("ai-part-decline").textContent).toContain(declineText);
+    const box = screen.getByTestId("ai-part-decline");
+    expect(box.textContent).toContain("The AI could not describe this part. It said:");
+    expect(box.textContent).toContain(
+      "Change your description and try again, or copy the prompt for your own AI.",
+    );
+    const shownText = screen.getByTestId("ai-part-decline-text").textContent ?? "";
+    expect(shownText.startsWith("I cannot see the printed supply voltage")).toBe(true);
+    expect(shownText.endsWith("…")).toBe(true);
+    expect(shownText.length).toBe(601);
     expect(container.querySelector("img")).toBeNull();
+    expect(box.querySelector("a")).toBeNull();
+    expect(noteInput.value).toBe("3-pin mystery sensor");
+
+    // Manual paste path keeps its present message rather than the AI refusal heading.
+    const pasteBox = screen.getByLabelText(/Paste the AI's part description/i);
+    await user.clear(pasteBox);
+    await user.type(pasteBox, "just plain chat text");
+    expect(screen.queryByTestId("ai-part-decline")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toMatch(/found no part description/i);
   });
 
   it("shows a plain fallback sentence on busy and keeps the copy-prompt path available", async () => {

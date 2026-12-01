@@ -145,7 +145,8 @@ describe("/check hosted AI flow (phase 2)", () => {
   });
 
   it("renders model output strictly as text, never as HTML markup", async () => {
-    const rawHtmlPayload = "<img src=x onerror=alert(1)><script>window.__xss=1</script>";
+    const rawHtmlPayload =
+      "<img src=x onerror=alert(1)><script>window.__xss=1</script><a href=\"https://evil.example\">click</a> https://example.com";
     globalThis.fetch = vi.fn(async () =>
       new Response(JSON.stringify({ ok: true, text: rawHtmlPayload }), {
         status: 200,
@@ -158,11 +159,51 @@ describe("/check hosted AI flow (phase 2)", () => {
     await user.type(screen.getByLabelText(/What do you want to build/i), "An LED blinker");
     await user.click(screen.getByRole("button", { name: "Make my plan" }));
 
-    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("ai-plan-refusal")).toBeTruthy());
+    const refusal = screen.getByTestId("ai-plan-refusal");
+    expect(refusal.textContent).toContain("The AI did not write a plan. It said:");
+    expect(refusal.textContent).toContain(rawHtmlPayload);
+    expect(refusal.textContent).toContain(
+      "Change your description and try again, or copy the prompt for your own AI.",
+    );
     expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toBe(
       rawHtmlPayload,
     );
     expect(container.querySelector("img")).toBeNull();
     expect(container.querySelector("script")).toBeNull();
+    expect(refusal.querySelector("a")).toBeNull();
+  });
+
+  it("shows the AI's safety refusal as plain text, trims long answers to 600 chars with ellipsis, and keeps the typed sentence (FIX-ROUND-3 item 4)", async () => {
+    const longRefusal =
+      "I cannot write a wiring plan for 240 V AC mains voltage because touching mains can kill. " +
+      "A".repeat(700);
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: true, text: longRefusal }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={prompt} aiEnabled={true} />);
+    const ideaBox = screen.getByLabelText(/What do you want to build/i) as HTMLTextAreaElement;
+    await user.type(ideaBox, "Switch a 240 V kettle with an ESP32");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+
+    await waitFor(() => expect(screen.getByTestId("ai-plan-refusal")).toBeTruthy());
+    expect(screen.getByTestId("ai-plan-refusal").textContent).toContain(
+      "The AI did not write a plan. It said:",
+    );
+    const shownText = screen.getByTestId("ai-plan-refusal-text").textContent ?? "";
+    expect(shownText.endsWith("…")).toBe(true);
+    expect(shownText.length).toBe(601);
+    expect(shownText.startsWith("I cannot write a wiring plan for 240 V AC mains voltage")).toBe(
+      true,
+    );
+    expect(screen.getByTestId("ai-plan-refusal").textContent).toContain(
+      "Change your description and try again, or copy the prompt for your own AI.",
+    );
+    expect(ideaBox.value).toBe("Switch a 240 V kettle with an ESP32");
   });
 });

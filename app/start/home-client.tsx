@@ -9,6 +9,7 @@ import { HomeReel } from "../../src/render/home-reel-view";
 import { readPastedPlan } from "../../src/render/plan-verdict";
 import type { IGORPlan } from "../../src/parts";
 import { AiProgress } from "../check/ai-progress";
+import { AiRefusalBox } from "../check/ai-refusal";
 import { EXAMPLES } from "../check/examples";
 import { baseContext, useLibraryContext } from "../check/library";
 import { BlockerResult } from "../check/paste-flow";
@@ -49,7 +50,9 @@ export default function HomeClient({
 }) {
   const context = useLibraryContext();
   const [blockedText, setBlockedText] = useState<string | null>(null);
-  const [answerError, setAnswerError] = useState<string | null>(null);
+  const [answerError, setAnswerError] = useState<
+    { kind: "error"; message: string } | { kind: "refusal"; text: string } | null
+  >(null);
   const [openingSheets, setOpeningSheets] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
 
@@ -58,7 +61,11 @@ export default function HomeClient({
     const read = readPastedPlan(answer, context.validator);
     if (!read.ok) {
       setBlockedText(null);
-      setAnswerError(read.headline);
+      if (read.headline.startsWith("IGOR could not find a plan") && answer.trim() !== "") {
+        setAnswerError({ kind: "refusal", text: answer });
+      } else {
+        setAnswerError({ kind: "error", message: read.headline });
+      }
       return false;
     }
     const outcome = tryOpenSheetsForPlan(read.plan, context, [], onNavigateToSheets);
@@ -161,12 +168,15 @@ export default function HomeClient({
             onBeforeAiRequest={() => setAnswerError(null)}
             onAiAnswer={handleAiAnswer}
           />
-          {answerError !== null && (
+          {answerError !== null && answerError.kind === "refusal" && (
+            <AiRefusalBox kind="plan" text={answerError.text} testId="ai-plan-refusal" />
+          )}
+          {answerError !== null && answerError.kind === "error" && (
             <p
               role="alert"
               className="rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3 text-[14px] leading-snug text-[#ffd9d2]"
             >
-              {answerError}
+              {answerError.message}
             </p>
           )}
           <nav aria-label="Ways in" className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] text-[#d6d2c4]">

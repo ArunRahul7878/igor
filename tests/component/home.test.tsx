@@ -60,6 +60,32 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
     expect(sessionStorage.getItem(GUIDE_PLAN_KEY)).not.toBeNull();
   });
 
+  it("with AI on: shows the AI's refusal text on a no-JSON answer and keeps the typed sentence (FIX-ROUND-3 item 4)", async () => {
+    const refusalText = "I cannot design a 24 V motor circuit because IGOR caps external supply at 12 V.";
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: true, text: refusalText }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const user = userEvent.setup();
+    render(<HomeClient prompt={prompt} aiEnabled={true} />);
+
+    const box = screen.getByLabelText("What do you want to build?") as HTMLTextAreaElement;
+    await user.type(box, "Run a 24 V workshop motor");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+
+    await waitFor(() => expect(screen.getByTestId("ai-plan-refusal")).toBeTruthy());
+    const alert = screen.getByTestId("ai-plan-refusal");
+    expect(alert.textContent).toContain("The AI did not write a plan. It said:");
+    expect(alert.textContent).toContain(refusalText);
+    expect(alert.textContent).toContain(
+      "Change your description and try again, or copy the prompt for your own AI.",
+    );
+    expect(box.value).toBe("Run a 24 V workshop motor");
+  });
+
   it("keeps the 30-second demo as a small link and has no jargon on the page", () => {
     render(<HomeClient prompt={prompt} aiEnabled={false} />);
     expect(screen.getByRole("link", { name: "Watch the 30-second demo" }).getAttribute("href")).toBe("/build/preview?demo=judge");

@@ -21,6 +21,7 @@ import type { UnknownEntryInput } from "../../src/ownparts";
 import { baseContext, notifyMyPartsChanged, useLibraryContext } from "../check/library";
 import { AiProgress } from "../check/ai-progress";
 import type { AiProgressStage } from "../check/ai-progress";
+import { AiRefusalBox } from "../check/ai-refusal";
 import { PartBlock } from "./part-block";
 import { MAX_PART_PHOTOS, shrinkPhotoFile } from "./shrink-image";
 
@@ -244,7 +245,7 @@ export function AddPartFlow({
         if (draftedOn === undefined) setDateStamp(todayIsoDate());
         setPasted(answer);
         const read = readPastedSketch(answer, context.validator);
-        if (!read.ok && answer.trim() !== "") {
+        if (!read.ok && answer.trim() !== "" && !answer.trim().startsWith("{")) {
           setAiDecline(answer.trim());
         }
         return;
@@ -387,6 +388,9 @@ export function AddPartFlow({
               {photoError}
             </p>
           )}
+          {aiDecline !== null && (
+            <AiRefusalBox kind="part" text={aiDecline} testId="ai-part-decline" />
+          )}
           <p className="text-[13px] text-[#9ba39c]" data-testid="ai-part-privacy">
             Read my photos sends your photos to IGOR&apos;s server and an AI service. Nothing is stored.
           </p>
@@ -454,18 +458,7 @@ export function AddPartFlow({
         </li>
       </ol>
 
-      {aiDecline !== null && (
-        <div
-          className="space-y-1 rounded-lg border border-[#f2b33d] bg-[#221f14] p-3 text-[14px] leading-snug text-[#f6d48a]"
-          role="status"
-          data-testid="ai-part-decline"
-        >
-          <p className="font-semibold">What the AI answered:</p>
-          <p className="whitespace-pre-wrap text-[#ebe7db]">{aiDecline}</p>
-        </div>
-      )}
-
-      {evaluated.kind === "error" && (
+      {aiDecline === null && evaluated.kind === "error" && (
         <div
           className="rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3 text-[15px] leading-snug text-[#ffd9d2]"
           role="alert"

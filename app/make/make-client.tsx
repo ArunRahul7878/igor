@@ -16,6 +16,7 @@ import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
 import { readPastedPlan } from "../../src/render/plan-verdict";
 import { AiProgress } from "../check/ai-progress";
 import type { AiProgressStage } from "../check/ai-progress";
+import { AiRefusalBox } from "../check/ai-refusal";
 import { baseContext, useLibraryContext } from "../check/library";
 import { tryOpenSheetsForPlan } from "../check/sheet-handoff";
 import { Adds, BuildBar } from "./result";
@@ -75,6 +76,7 @@ export default function MakeClient({
   const [aiStage, setAiStage] = useState<AiProgressStage | null>(null);
   const [aiStartedAt, setAiStartedAt] = useState<number>(0);
   const [aiFallback, setAiFallback] = useState<string | null>(null);
+  const [aiRefusal, setAiRefusal] = useState<string | null>(null);
 
   const library = context.library;
 
@@ -133,6 +135,7 @@ export default function MakeClient({
     }
     setAiIdeaError(null);
     setAiFallback(null);
+    setAiRefusal(null);
     setAiStartedAt(Date.now());
     setAiStage("asking");
 
@@ -168,9 +171,13 @@ export default function MakeClient({
         const read = readPastedPlan(answer, context.validator);
         if (!read.ok) {
           setAiStage(null);
-          setAiFallback(
-            "IGOR could not read a valid plan from that answer. Try again or set the rules by hand below.",
-          );
+          if (read.headline.startsWith("IGOR could not find a plan") && answer.trim() !== "") {
+            setAiRefusal(answer);
+          } else {
+            setAiFallback(
+              "IGOR could not read a valid plan from that answer. Try again or set the rules by hand below.",
+            );
+          }
           return;
         }
         const outcome = tryOpenSheetsForPlan(read.plan, context, [], onNavigateToSheets);
@@ -287,6 +294,7 @@ export default function MakeClient({
                     setAiIdea(e.target.value.slice(0, MAX_PROJECT_CHARS));
                     if (aiIdeaError !== null) setAiIdeaError(null);
                     if (aiFallback !== null) setAiFallback(null);
+                    if (aiRefusal !== null) setAiRefusal(null);
                   }}
                   rows={2}
                   placeholder="buzz when there is no water, light the LED when there is"
@@ -312,6 +320,9 @@ export default function MakeClient({
                     startedAt={aiStartedAt}
                     testId="make-ai-waiting"
                   />
+                )}
+                {aiRefusal !== null && (
+                  <AiRefusalBox kind="plan" text={aiRefusal} testId="ai-plan-refusal" />
                 )}
                 {aiFallback !== null && (
                   <p

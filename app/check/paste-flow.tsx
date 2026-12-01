@@ -12,6 +12,7 @@ import { planVerdict, readPastedPlan } from "../../src/render/plan-verdict";
 import { resolveDefaultVariants, variantQuestions, withVariant } from "../../src/render/variant-choice";
 import { AddPartFlow } from "../parts/add-flow";
 import { AiProgress } from "./ai-progress";
+import { AiRefusalBox } from "./ai-refusal";
 import { Report } from "./check-client";
 import { EXAMPLES } from "./examples";
 import { baseContext, useLibraryContext, withExtraOwnCards } from "./library";
@@ -114,7 +115,11 @@ export default function PasteFlow({
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [openingSheets, setOpeningSheets] = useState(false);
-  const [problem, setProblem] = useState<{ words: string; chat: boolean } | null>(null);
+  const [problem, setProblem] = useState<
+    | { kind: "paste"; words: string; chat: boolean }
+    | { kind: "ai-refusal"; text: string }
+    | null
+  >(null);
   // Only examples the bench can set out are offered (decided by the planner, not by a list of ids).
   const examples = useMemo(() => EXAMPLES.filter((ex) => benchCanSetOut(ex.plan)), []);
 
@@ -128,7 +133,7 @@ export default function PasteFlow({
    * a plan with zero blockers after automatic fixes and default versions goes straight
    * to /sheets/plan; a plan with remaining blockers stays here to show only the blockers.
    */
-  const submit = (t: string, startedAt?: number): boolean => {
+  const submit = (t: string, startedAt?: number, fromAiRoute = false): boolean => {
     const read = readPastedPlan(t, context.validator);
     if (read.ok) {
       setProblem(null);
@@ -144,8 +149,13 @@ export default function PasteFlow({
       return false;
     }
     if (read.headline.startsWith("IGOR could not find a plan")) {
+      if (fromAiRoute && t.trim() !== "") {
+        setProblem({ kind: "ai-refusal", text: t });
+        return false;
+      }
       const chat = looksLikeChatAnswer(t);
       setProblem({
+        kind: "paste",
         chat,
         words: chat
           ? "This looks like a normal chat answer. Ask the AI again with the IGOR prompt so IGOR can read it."
@@ -153,7 +163,11 @@ export default function PasteFlow({
       });
       return false;
     }
-    setProblem({ chat: false, words: `${read.headline} ${read.issues[0] ?? ""}`.trim() });
+    setProblem({
+      kind: "paste",
+      chat: false,
+      words: `${read.headline} ${read.issues[0] ?? ""}`.trim(),
+    });
     return false;
   };
 
@@ -238,9 +252,12 @@ export default function PasteFlow({
             onBeforeAiRequest={() => setProblem(null)}
             onAiAnswer={(answer, startedAt) => {
               setText(answer);
-              return submit(answer, startedAt);
+              return submit(answer, startedAt, true);
             }}
           />
+          {problem !== null && problem.kind === "ai-refusal" && (
+            <AiRefusalBox kind="plan" text={problem.text} testId="ai-plan-refusal" />
+          )}
           <p className="text-[16px] leading-snug text-[#ebe7db]"><span className="mr-2 font-bold text-[#f2b33d]">2</span>Paste its answer here.</p>
           <label htmlFor="paste-plan" className="sr-only">The AI&apos;s answer</label>
           <textarea
@@ -255,7 +272,7 @@ export default function PasteFlow({
             placeholder="Paste the whole answer here. IGOR finds the plan in it."
             className="w-full rounded-lg border border-[#2a3033] bg-[#0b0d0e] p-3 font-mono text-[13px] text-[#ebe7db] placeholder:font-sans placeholder:text-[#6f7872] lg:min-h-48"
           />
-          {problem !== null && (
+          {problem !== null && problem.kind === "paste" && (
             <div className="space-y-2 rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3" role="alert">
               <p className="text-[15px] leading-snug text-[#ffd9d2]">{problem.words}</p>
               {problem.chat && (
