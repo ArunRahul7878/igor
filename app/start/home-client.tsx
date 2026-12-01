@@ -192,7 +192,7 @@ export default function HomeClient({
                   data-testid="demo-proof"
                   className="flex min-h-12 w-full items-center justify-center rounded-lg border-2 border-[#f2b33d] px-4 text-center text-[15px] leading-tight font-bold text-[#f2b33d] hover:bg-[#2b2412] sm:min-h-14 sm:w-auto sm:shrink-0 sm:whitespace-nowrap"
                 >
-                  See IGOR fix an AI's wiring mistake
+                  See IGOR fix an AI&apos;s wiring mistake
                 </Link>
               }
               onBeforeAiRequest={() => setAnswerError(null)}
