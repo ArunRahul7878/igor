@@ -119,7 +119,7 @@ export default function SheetsPage({ id }: { id: string }) {
     let next = defaultResolution.plan;
     for (const [ref, variantId] of Object.entries(picks)) {
       if (defaultResolution.defaults.some((d) => d.ref === ref)) {
-        next = withVariant(next, ref, variantId);
+        next = withVariant(next, ref, variantId, context.library);
       }
     }
     return next;

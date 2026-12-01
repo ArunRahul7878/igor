@@ -118,7 +118,7 @@ export function looksLikeChatAnswer(text: string): boolean {
 function benchCanSetOut(plan: unknown): boolean {
   try {
     let p = plan as IGORPlan;
-    for (const q of variantQuestions(p, checkPlan(p, baseContext), baseContext.library)) if (q.choices[0] !== undefined) p = withVariant(p, q.ref, q.choices[0].id);
+    for (const q of variantQuestions(p, checkPlan(p, baseContext), baseContext.library)) if (q.choices[0] !== undefined) p = withVariant(p, q.ref, q.choices[0].id, baseContext.library);
     return checkPicture(p, planVerdict(p, baseContext), baseContext).build.state === "ready";
   } catch {
     return false;
