@@ -279,6 +279,11 @@ function OverviewSheet({
             <li>
               <strong>F–M / F–F / M–M</strong> = the jumper wire to use.
             </li>
+            {pack.wires.some((w) => w.jumper === "solder") && (
+              <li>
+                <strong>solder</strong> = no jumper fits that wire: solder or screw it.
+              </li>
+            )}
           </ul>
         </section>
 

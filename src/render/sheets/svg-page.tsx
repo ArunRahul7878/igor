@@ -367,6 +367,7 @@ const LEAD_BOLD_PREFIXES = [
   "Yellow",
   "F–M / F–F / M–M",
   "F–M / F–F",
+  "solder",
   "Nothing goes to VIN.",
   "VIN:",
   "USB unplugged",
@@ -515,6 +516,9 @@ function OverviewSvgPage({
       : []),
     "Yellow on step pages = the ends you wire in that step.",
     "F–M / F–F / M–M = the jumper wire to use.",
+    ...(pack.wires.some((w) => w.jumper === "solder")
+      ? ["solder = no jumper fits that wire: solder or screw it."]
+      : []),
   ];
   const legendItems = pack.colourLegend.slice(0, 16);
   const twoColLegend = legendItems.length > 8;

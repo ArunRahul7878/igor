@@ -35,7 +35,12 @@ import { deRef, plannedBuild } from "../render/planner-guide";
 // Public types
 // ---------------------------------------------------------------------------
 
-export type SheetJumper = "F–M" | "F–F" | "M–M";
+/**
+ * The jumper wire that fits both ends of a wire: F is a socket end (goes on a pin or a leg), M is a pin end
+ * (goes into a breadboard hole or a socket). "solder" means no jumper fits: an end is a bare wire that has
+ * to be soldered or screwed.
+ */
+export type SheetJumper = "F–M" | "F–F" | "M–M" | "solder";
 export type SheetPartKind = "module" | "symbol";
 export type SheetPlacement = "top" | "bottom";
 export type SheetSymbolKind = "resistor" | "led" | "capacitor" | "button" | "buzzer";
@@ -192,7 +197,7 @@ export interface SheetPack {
   wires: SheetWire[];
   steps: SheetStep[];
   colourLegend: SheetColourLegendItem[];
-  jumperCounts: { fm: number; ff: number; mm?: number };
+  jumperCounts: { fm: number; ff: number; mm?: number; solder?: number };
   /** Page 1 PARTS NEEDED list: board, grouped parts with qty + value/variant, breadboard, jumper counts. */
   partsNeeded: string[];
   rules: string[];
@@ -983,6 +988,9 @@ function capacitorPolarityLine(
 
 const CAPACITOR_BACKWARDS_LINE = "Capacitor warm or bulging = it is backwards: unplug at once.";
 
+/** Characters that fit on the one line under a step title. */
+const SUB_LINE_MAX_CHARS = 185;
+
 const USB_UNPLUGGED_LINE = "USB unplugged while you move wires.";
 /** Rough number of printed lines the BEFORE YOU POWER box can spare for a reminder that is not a check. */
 const BEFORE_LINES_WITH_ROOM = 7;
@@ -1735,6 +1743,28 @@ function aiTextLines(
 }
 
 // ---------------------------------------------------------------------------
+// Jumper types
+// ---------------------------------------------------------------------------
+
+/**
+ * What a wire end plugs onto:
+ * - "header": a pin of the board or of a module's pin header. Takes a socket (F).
+ * - "hole": a breadboard rail or column hole. Takes a pin (M).
+ * - "socket": a part whose lead ends in a socket (a servo). Takes a pin (M).
+ * - "leg": a bare leg (LED, resistor, button, capacitor, knob). A socket (F) is pushed onto it.
+ * - "lead": a lead supplied with the part, with socket ends or bare ends that take pins. Takes a pin (M).
+ * - "bare-wire": a thin loose wire (a load cell). No jumper fits: solder or screw it.
+ */
+type EndFit = "header" | "hole" | "socket" | "leg" | "lead" | "bare-wire";
+
+function jumperFor(a: EndFit, b: EndFit): SheetJumper {
+  if (a === "bare-wire" || b === "bare-wire") return "solder";
+  const gender = (e: EndFit): "F" | "M" => (e === "header" || e === "leg" ? "F" : "M");
+  const pair = [gender(a), gender(b)].sort().join("");
+  return pair === "FF" ? "F–F" : pair === "MM" ? "M–M" : "F–M";
+}
+
+// ---------------------------------------------------------------------------
 // Main entry: sheetPack
 // ---------------------------------------------------------------------------
 
@@ -2190,7 +2220,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     to: string;
     fromEnd: SheetEndpoint;
     toEnd: SheetEndpoint;
-    jumper: SheetJumper;
   }
 
   const drafts: DraftWire[] = [];
@@ -2238,7 +2267,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       to: rail.shortLabel,
       fromEnd: { kind: "board", side: bp.side, label: bp.label },
       toEnd: { kind: "rail", railId: rail.id },
-      jumper: "F–M",
     });
     for (const pm of pms) {
       const part = partsByRef.get(pm.ref)!;
@@ -2254,7 +2282,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         to: rail.shortLabel,
         fromEnd: { kind: "part", ref: pm.ref, pinId: pm.pinId },
         toEnd: { kind: "rail", railId: rail.id },
-        jumper: "F–M",
       });
     }
   };
@@ -2290,7 +2317,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         to: bLabel,
         fromEnd: { kind: "part", ref: pm.ref, pinId: pm.pinId },
         toEnd: { kind: "board", side: bp.side, label: bp.label },
-        jumper: "F–F",
       });
     } else {
       drafts.push({
@@ -2304,7 +2330,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         to: pLabel,
         fromEnd: { kind: "board", side: bp.side, label: bp.label },
         toEnd: { kind: "part", ref: pm.ref, pinId: pm.pinId },
-        jumper: "F–F",
       });
     }
   };
@@ -2341,7 +2366,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         to: col.label,
         fromEnd: { kind: "board", side: pc.boardPin.side, label: pc.boardPin.label },
         toEnd: { kind: "column", columnId: col.id, role: "board", slot: 0 },
-        jumper: "F–M",
       });
     }
     // Sort part pins by step then part order so slots are deterministic.
@@ -2364,7 +2388,6 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         to: col.label,
         fromEnd: { kind: "part", ref: pm.ref, pinId: pm.pinId },
         toEnd: { kind: "column", columnId: col.id, role: "part", slot },
-        jumper: "F–M",
       });
     });
   }
@@ -2404,10 +2427,33 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
         to: formatPartPinLabel(pSecond, second.pinId),
         fromEnd: { kind: "part", ref: first.ref, pinId: first.pinId },
         toEnd: { kind: "part", ref: second.ref, pinId: second.pinId },
-        jumper: "F–F",
       });
     }
   }
+
+  // What each end of a wire is, read from the part card, so the jumper type fits the real connector.
+  const endFitOf = (end: SheetEndpoint): EndFit => {
+    if (end.kind === "board") return "header";
+    if (end.kind === "rail" || end.kind === "column") return "hole";
+    const rp = resolved.parts.find((p) => p.ref === end.ref);
+    const card = rp?.card ?? null;
+    if (card === null) return "header";
+    // A part version with its own pin list is a different physical thing from the base card (the 3-pin
+    // buzzer module against the bare two-leg buzzer): it has header pins.
+    const version = variantOfPart(card, rp?.entry.variant);
+    if (version?.pins !== undefined) return "header";
+    switch (card.physical.connector) {
+      case "female-socket":
+        return "socket";
+      case "legs":
+        return "leg";
+      case "wire-leads":
+        // A lead that comes with the part ends in sockets (or bare ends that take pins); loose bridge wires do not.
+        return card.physical.mount === "flying-leads" ? "lead" : "bare-wire";
+      default:
+        return "header";
+    }
+  };
 
   // Sort drafts in build order and number 1..N
   drafts.sort(
@@ -2429,7 +2475,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     to: d.to,
     fromEnd: d.fromEnd,
     toEnd: d.toEnd,
-    jumper: d.jumper,
+    jumper: jumperFor(endFitOf(d.fromEnd), endFitOf(d.toEnd)),
   }));
 
   // Build boardPins list (top row = right header, bottom row = left header)
@@ -2703,6 +2749,23 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       subParts.push(`Connects ${st.title}.`);
     }
     if (wireRange !== "") subParts.push(wireRange);
+    // One line on how to make the ends that no jumper simply plugs onto. The parts stay loose on the
+    // table as drawn, so a legged part gets a socket end pushed onto each leg.
+    const partEnds = stepWires.flatMap((w) => [w.fromEnd, w.toEnd].filter((e) => e.kind === "part"));
+    const endsOf = (fit: EndFit): string[] => [
+      ...new Set(partEnds.filter((e) => endFitOf(e) === fit).map((e) => (e.kind === "part" ? nameOf(e.ref) : ""))),
+    ];
+    const holdLines: string[] = [];
+    if (endsOf("leg").length > 0) holdLines.push("Push the F ends firmly onto the bare legs and keep the legs apart.");
+    for (const name of endsOf("lead")) holdLines.push(`If the ${name} lead has bare ends, fit pins first.`);
+    for (const name of endsOf("bare-wire")) {
+      holdLines.push(`${cap(theName(name))} wires: solder or screw them on. No jumper fits.`);
+    }
+    // The line under the step title is one printed line. What does not fit there goes to the top of the checks.
+    for (const line of holdLines) {
+      if ([...subParts, line].join(" ").length <= SUB_LINE_MAX_CHARS) subParts.push(line);
+      else beforeChecks.splice(1, 0, { text: line, gateIds: [] });
+    }
 
     return {
       number: st.number,
@@ -2780,6 +2843,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   const fm = wires.filter((w) => w.jumper === "F–M").length;
   const ff = wires.filter((w) => w.jumper === "F–F").length;
   const mm = wires.filter((w) => w.jumper === "M–M").length;
+  const solder = wires.filter((w) => w.jumper === "solder").length;
 
   // PARTS NEEDED box (page 1): board, every part grouped by quantity + value/variant, breadboard, jumpers.
   const boardNeededName = board.identity.name.replace(/\s*\(\d+-pin\)\s*$/i, "").trim();
@@ -2841,6 +2905,9 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   if (mm > 0) jumperBits.push(`${mm} M–M`);
   if (jumperBits.length > 0) {
     partsNeeded.push(`Jumpers: ${jumperBits.join(", ")}`);
+  }
+  if (solder > 0) {
+    partsNeeded.push(`${solder} ${solder === 1 ? "wire" : "wires"} to solder or screw (no jumper)`);
   }
 
   // Rules box (page 1)
@@ -2904,7 +2971,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       wires,
       steps,
       colourLegend,
-      jumperCounts: mm > 0 ? { fm, ff, mm } : { fm, ff },
+      jumperCounts: { fm, ff, ...(mm > 0 ? { mm } : {}), ...(solder > 0 ? { solder } : {}) },
       partsNeeded,
       rules: rules.map(roundHumanNumbers),
       neverRules: neverRules.map(roundHumanNumbers),

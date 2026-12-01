@@ -128,14 +128,18 @@ describe("sheetPack model", () => {
           expect(w.step).toBeGreaterThanOrEqual(1);
           expect(w.step).toBeLessThanOrEqual(pack.steps.length);
           if (idx > 0) expect(w.step).toBeGreaterThanOrEqual(pack.wires[idx - 1].step);
-          const touchesBreadboard =
-            w.fromEnd.kind === "rail" ||
-            w.fromEnd.kind === "column" ||
-            w.toEnd.kind === "rail" ||
-            w.toEnd.kind === "column";
-          expect(w.jumper).toBe(touchesBreadboard ? "F–M" : "F–F");
+          // The type used to be "F–M when an end is a breadboard hole, F–F otherwise", whatever was on the
+          // part's end. It now follows the connector on each end (audit W2); the ends this test can judge
+          // without a part card are the board's header pins (F) and breadboard holes (M).
+          const kinds = [w.fromEnd.kind, w.toEnd.kind];
+          const holes = kinds.filter((k) => k === "rail" || k === "column").length;
+          const boardPins = kinds.filter((k) => k === "board").length;
+          if (holes === 1 && boardPins === 1) expect(w.jumper).toBe("F–M");
+          if (holes === 1) expect(["F–M", "M–M", "solder"]).toContain(w.jumper);
+          if (boardPins === 1 && holes === 0) expect(["F–F", "F–M", "solder"]).toContain(w.jumper);
         });
-        expect(pack.jumperCounts.fm + pack.jumperCounts.ff).toBe(pack.wires.length);
+        const counts = pack.jumperCounts;
+        expect(counts.fm + counts.ff + (counts.mm ?? 0) + (counts.solder ?? 0)).toBe(pack.wires.length);
       });
 
       it("includes every required unpowered check of each step in that step", () => {
@@ -433,6 +437,62 @@ describe("sheetPack model", () => {
       expect(all, id).not.toMatch(/diode|a reading that conducts/i);
       expect(step.before.join(" "), id).not.toMatch(/Beep: [^.]*(long leg|stripe)[^.]*↔[^.]*(long leg|stripe)/);
     }
+  });
+
+  it("gives each wire the jumper that fits the connector on both of its ends (audit W2)", () => {
+    const packOf = (id: string): SheetPack => {
+      const res = sheetPack(id, ALL_CASES.find((c) => c.id === id)!.plan, context);
+      if (!res.ok) throw new Error(`${id}: ${res.message}`);
+      return res.pack;
+    };
+    const jumperOf = (pack: SheetPack, n: number): string => pack.wires[n - 1].jumper;
+
+    // The SG90 lead ends in a 3-way socket: a pin end goes into it. Legs take a socket end.
+    for (const id of ["servo-pot", "servo-pot-vin"]) {
+      const servo = packOf(id);
+      expect(servo.wires.map((w) => `${w.from} → ${w.to}`).slice(2, 7), id).toEqual([
+        "Board D18 → servo orange",
+        "Board D34 → knob wiper",
+        "Board 3V3 → knob term 3",
+        "servo brown → − rail",
+        "servo red → + rail",
+      ]);
+      expect(servo.wires.map((w) => w.jumper), id).toEqual([
+        "F–M", "F–M", "F–M", "F–F", "F–F", "M–M", "M–M", "F–M", "F–M", "F–F",
+      ]);
+      expect(servo.partsNeeded, id).toContain("Jumpers: 5 F–M, 3 F–F, 2 M–M");
+      expect(servo.jumperCounts, id).toEqual({ fm: 5, ff: 3, mm: 2 });
+      expect(servo.steps[0].subLine, id).toContain("Push the F ends firmly onto the bare legs and keep the legs apart.");
+    }
+
+    // A load cell has thin bare wires: no jumper fits them.
+    const scale = packOf("loadcell-scale");
+    for (const n of [11, 12, 13, 14]) {
+      expect(scale.wires[n - 1].to).toMatch(/^load cell /);
+      expect(jumperOf(scale, n)).toBe("solder");
+    }
+    expect(scale.wires.slice(0, 10).map((w) => w.jumper)).toEqual([
+      "F–M", "F–M", "F–F", "F–F", "F–M", "F–M", "F–F", "F–F", "F–M", "F–M",
+    ]);
+    expect(scale.partsNeeded).toContain("Jumpers: 6 F–M, 4 F–F");
+    expect(scale.partsNeeded).toContain("4 wires to solder or screw (no jumper)");
+    expect(scale.jumperCounts).toEqual({ fm: 6, ff: 4, solder: 4 });
+    expect(scale.steps[1].subLine).toContain("The load cell wires: solder or screw them on. No jumper fits.");
+
+    // The soil sensor comes with a lead whose ends are sockets, or bare ends that need pins.
+    const plant = packOf("plant-alarm");
+    expect(plant.wires[10].to).toBe("soil sensor AOUT");
+    expect(jumperOf(plant, 11)).toBe("F–M");
+    expect(jumperOf(plant, 12)).toBe("M–M");
+    expect(jumperOf(plant, 13)).toBe("M–M");
+    // The 3-pin buzzer module has header pins although the bare buzzer on the same card has legs.
+    expect(plant.wires.slice(0, 10).map((w) => w.jumper)).toEqual([
+      "F–M", "F–M", "F–F", "F–M", "F–M", "F–F", "F–F", "F–M", "F–F", "F–M",
+    ]);
+    expect(plant.partsNeeded).toContain("Jumpers: 7 F–M, 4 F–F, 2 M–M");
+    expect(plant.steps[3].subLine).toContain("If the soil sensor lead has bare ends, fit pins first.");
+    expect(plant.steps[0].subLine).not.toContain("bare legs");
+    expect(plant.steps[1].subLine).toContain("Push the F ends firmly onto the bare legs and keep the legs apart.");
   });
 
   it("tells the coding AI the active level of the chosen part version and what each reading means", () => {
