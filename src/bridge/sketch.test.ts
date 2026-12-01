@@ -69,6 +69,7 @@ describe("sketchFor", () => {
       "plant-alarm": "ok",
       "ultrasonic-distance": "SKETCH_RULE_UNSUPPORTED",
       "ultrasonic-no-divider": "SKETCH_RULE_UNSUPPORTED",
+      "water-level-alarm": "ok",
       "weather-station": "SKETCH_RULE_UNSUPPORTED",
     });
   });
