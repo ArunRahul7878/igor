@@ -349,3 +349,19 @@ Rules decide, the AI only reads. A Part_Sketch is data from an AI and from a pho
 When the server enables the optional hosted AI route (`AI_ENABLED=1`), the add-a-part flow (`/parts` and inline from a blocker on `/check`) offers a "Take or choose photos" control (one to three images). The browser shrinks each photo to at most 1,600 px on the long side and about 1 MB as JPEG, then POSTs `{ "job": "part", "images": [...], "note": string }` to `/api/ai`. The server sends the existing part prompt and images to the configured provider; the answer goes through the same `Sketch_Reader`, `Sketch_Checker`, `Part_Block` preview, and `Save` path, and any decline or text from the AI is rendered strictly as text. Photos are never stored on the server or in the browser.
 
 With `AI_ENABLED` unset or set to anything other than `1`, Requirements 14.1 and 14.2 (no network request, no file upload control, no photo image element) remain strictly in force and their tests stay unchanged.
+
+## Amendment 3 (1 Dec 2026): written by Claude as director after an audit of the sheets, not by Kiro
+
+### What CHECK IT WORKS says about an own part (replaces the wording rule of Requirement 11.3)
+
+Requirement 11.3 told the Sheets to state that "IGOR's board cannot test this part by itself". An audit of the printed sheets (1 Dec 2026) found that line out of date and misleading: since Amendment 1 a single-signal Own_Card has a `runtime.driver`, so the board can read or switch it; "IGOR's board" is the person's own board; and the one check a person with a meter can do on the part, which IGOR's rules already ask for, was not printed. No page of the app runs a per-part test on the person's board, so the Sheets do not ask for one for any part. Kiro's original text of Requirement 11 above is kept as written; where it and this amendment differ, this amendment is the rule.
+
+#### Acceptance Criteria
+
+1. WHEN a plan uses an Own_Card whose `runtime.driver` is not `"none"`, THE Sheets SHALL NOT state that IGOR's board, or IGOR, cannot test the part.
+2. WHEN a plan uses an Own_Card with an output pin wired to a board pin, THE Sheets SHALL list that signal wire as the last wire of the part's step, after the part's power and ground wires, and SHALL tell the person in the BEFORE YOU POWER panel to leave that wire out, naming it by its wire number.
+3. WHEN a plan uses an Own_Card with an output pin wired to a board pin, THE CHECK IT WORKS panel of its step SHALL print the meter reading that IGOR's rules require before that wire is fitted (meter on DC volts, red on the output pin, black on board GND, with the voltage range from that rule), then the line that fits the wire, then a line to repeat the Silent checks.
+4. WHEN a plan uses an Own_Card whose `runtime.driver` is `"none"`, THE CHECK IT WORKS panel of its step SHALL state that IGOR has no ready-made test for the part and that the person's own program tests it, and SHALL point to the plan text for a coding AI.
+5. WHEN a plan uses an Own_Card that is a digital sensor and its Part_Sketch did not state the idle level of its output, THE CHECK IT WORKS panel of the last step SHALL print "If it works the wrong way round, tell your coding AI the sensor is active-low.", and THE text for a coding AI SHALL say that the active level is not known and has to be tested.
+6. WHEN a plan uses an Own_Card whose Part_Sketch stated the idle level of its output, THE text for a coding AI SHALL state the active level and the idle level of that pin.
+7. THE Sheets SHALL NOT tell the person to run a self-test, for an Own_Card or for any other part, and SHALL NOT claim a self-test pass (Requirement 11.6 stays in force). Requirement 11.4 stays in force as written.

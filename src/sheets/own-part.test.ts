@@ -100,17 +100,218 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     }
   });
 
-  it("states in CHECK IT WORKS that IGOR's board cannot test this part by itself, points to coding-AI text, and claims no self-test pass (11.3, 11.6)", () => {
+  it("measures the Own_Card's output before its signal wire goes on, points to the coding-AI text, and claims no self-test pass (11.3 as amended, 11.6)", () => {
     const res = sheetPack("fc51-test", fc51Plan, context);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
 
     const u1Step = res.pack.steps.find((s) => s.partRefs.includes("U1"));
     expect(u1Step).toBeDefined();
+    const stepWires = res.pack.wires.filter((w) => w.step === u1Step!.number);
+    // Power and ground first; the signal wire is the last wire of the step.
+    expect(stepWires.map((w) => `${w.from} → ${w.to}`)).toEqual([
+      "Board 3V3 → IR obstacle sensor VCC",
+      "IR obstacle sensor GND → − rail",
+      "Board D27 → IR obstacle sensor OUT",
+    ]);
+    const signalWire = stepWires[stepWires.length - 1].number;
+    expect(u1Step!.before[1]).toBe(`Leave wire ${signalWire} out for now: Board D27 → IR obstacle sensor OUT.`);
+    expect(u1Step!.works).toEqual([
+      "Plug in USB. The board's power light stays on and nothing gets warm.",
+      "Meter on DC volts: red on IR obstacle sensor OUT, black on board GND. It must read 0 to 3.4 V.",
+      `Unplug USB. If the reading was right, fit wire ${signalWire}: Board D27 → IR obstacle sensor OUT.`,
+      "Do the Silent checks again, then plug in USB.",
+      "Load your program: give the plan text on the last page to your coding AI.",
+    ]);
     const worksText = u1Step!.works.join(" ");
-    expect(worksText).toMatch(/cannot test this part by itself/i);
+    // Amendment 3: a single-signal own part has a driver, so the board can read it. The old line was false.
+    expect(worksText).not.toMatch(/cannot test this part by itself/i);
     expect(worksText).toMatch(/coding AI/i);
     expect(worksText).not.toMatch(/run the self-test|passes the self-test/i);
+    // The sketch states the idle level, so there is nothing to warn about.
+    expect(worksText).not.toMatch(/wrong way round/);
+  });
+
+  it("says plainly that IGOR has no test for an Own_Card without a driver, and warns when a sensor's level is not known (11.3 as amended)", () => {
+    // Two signal pins: the Card_Mapper gives such a part no driver.
+    const twoSignalCard = mapSketchToCard({
+      sketch: {
+        ...fc51Sketch,
+        name: "Sound sensor",
+        printed: ["AO G + DO"],
+        pins: [
+          { label: "AO", role: "analog_out" },
+          { label: "G", role: "ground" },
+          { label: "+", role: "power" },
+          { label: "DO", role: "digital_out" },
+        ],
+        notes: [],
+      } as unknown as PartSketch,
+      draftedOn: "2026-12-01",
+      takenIds: new Set(baseLibrary.partCards.keys()),
+    });
+    expect(twoSignalCard.runtime.driver).toBe("none");
+    const pinId = (label: string): string => twoSignalCard.pins.find((p) => p.label === label)!.id;
+    const twoSignalPlan: IGORPlan = {
+      ...fc51Plan,
+      parts: [{ ref: "U1", part: twoSignalCard.id, name: "Sound sensor" }, fc51Plan.parts[1], fc51Plan.parts[2]],
+      connections: [
+        { from: `U1.${pinId("+")}`, to: "board.3V3" },
+        { from: `U1.${pinId("G")}`, to: "board.GND" },
+        { from: `U1.${pinId("DO")}`, to: "board.D27" },
+        { from: `U1.${pinId("AO")}`, to: "board.D34" },
+        ...fc51Plan.connections.slice(3),
+      ],
+    };
+    const ctx = { library: mergeLibrary(baseLibrary, [twoSignalCard], validator), validator };
+    const res = sheetPack("sound-test", twoSignalPlan, ctx);
+    expect(res.ok, res.ok ? "" : res.message).toBe(true);
+    if (!res.ok) return;
+    const step = res.pack.steps.find((s) => s.partRefs.includes("U1"))!;
+    expect(step.works).toContain("IGOR has no ready-made test for this part. Your own program tests it.");
+    expect(step.works.join(" ")).not.toMatch(/IGOR's board|self-test/i);
+    // Both outputs are measured before their wires go on, and both wires come after power and ground.
+    expect(step.works.filter((l) => l.startsWith("Meter on DC volts: red on sound sensor "))).toHaveLength(2);
+    const stepWires = res.pack.wires.filter((w) => w.step === step.number);
+    expect(stepWires.slice(-2).map((w) => w.net).sort()).toEqual(["board:D27", "board:D34"]);
+
+    // A single digital output with no idle level in the sketch: the card says "high" by default.
+    const unknownCard = mapSketchToCard({
+      sketch: {
+        ...fc51Sketch,
+        name: "Mystery sensor",
+        pins: fc51Sketch.pins.map((p) => ({ label: p.label, role: p.role })),
+        notes: [],
+      } as unknown as PartSketch,
+      draftedOn: "2026-12-01",
+      takenIds: new Set(baseLibrary.partCards.keys()),
+    });
+    const unknownRes = sheetPack(
+      "mystery-test",
+      { ...fc51Plan, parts: [{ ref: "U1", part: unknownCard.id, name: "Mystery sensor" }, fc51Plan.parts[1], fc51Plan.parts[2]] },
+      { library: mergeLibrary(baseLibrary, [unknownCard], validator), validator },
+    );
+    expect(unknownRes.ok).toBe(true);
+    if (!unknownRes.ok) return;
+    const lastWorks = unknownRes.pack.steps[unknownRes.pack.steps.length - 1].works;
+    expect(lastWorks).toContain("If it works the wrong way round, tell your coding AI the sensor is active-low.");
+  });
+
+  it("builds the water level checker with an own analog sensor and a low-trigger buzzer module, every line true", () => {
+    const waterCard = mapSketchToCard({
+      sketch: {
+        igor_part: "1.0",
+        name: "Water level sensor",
+        printed: ["S + -"],
+        body_colour: "#9b2c2c",
+        size_mm: { w: 62, h: 20 },
+        pins: [
+          { label: "S", role: "analog_out" },
+          { label: "+", role: "power" },
+          { label: "-", role: "ground" },
+        ],
+        supply: { min_v: 3.3, max_v: 5 },
+        output_level: "follows_supply",
+        current_ma: 20,
+        i2c_address: null,
+        notes: ["S gives a higher voltage the more of the striped area is under water."],
+      } as unknown as PartSketch,
+      draftedOn: "2026-12-01",
+      takenIds: new Set(baseLibrary.partCards.keys()),
+    });
+    expect(waterCard.runtime.driver).toBe("adc");
+    const pinId = (label: string): string => waterCard.pins.find((p) => p.label === label)!.id;
+    const waterPlan = {
+      igor_plan: "1.0",
+      title: "Water level checker",
+      board: "esp32-devkit-v1-30pin",
+      power: { source: "usb" },
+      wifi: false,
+      parts: [
+        { ref: "U1", part: waterCard.id, name: "Water level sensor" },
+        { ref: "BZ1", part: "active-buzzer", variant: "module-low-trigger", name: "Buzzer" },
+        { ref: "LED1", part: "led-5mm", variant: "red", name: "Water LED" },
+        { ref: "R1", part: "resistor", value: "220R", name: "LED resistor" },
+      ],
+      connections: [
+        { from: `U1.${pinId("+")}`, to: "board.3V3" },
+        { from: `U1.${pinId("-")}`, to: "board.GND" },
+        { from: `U1.${pinId("S")}`, to: "board.D34" },
+        { from: "BZ1.VCC", to: "board.3V3" },
+        { from: "BZ1.GND", to: "board.GND" },
+        { from: "board.D25", to: "BZ1.IO" },
+        { from: "board.D26", to: "R1.1" },
+        { from: "R1.2", to: "LED1.A" },
+        { from: "LED1.K", to: "board.GND" },
+      ],
+      behavior: {
+        summary: "Buzz when there is no water. Turn the LED on when water is detected.",
+        sample_ms: 500,
+        rules: [
+          {
+            when: { reading: "U1.level_mv", op: "gt", value: 1000 },
+            then: [
+              { target: "LED1", action: "on" },
+              { target: "BZ1", action: "off" },
+            ],
+            otherwise: [
+              { target: "LED1", action: "off" },
+              { target: "BZ1", action: "on" },
+            ],
+          },
+        ],
+      },
+    } as unknown as IGORPlan;
+    const res = sheetPack("water", waterPlan, { library: mergeLibrary(baseLibrary, [waterCard], validator), validator });
+    expect(res.ok, res.ok ? "" : res.message).toBe(true);
+    if (!res.ok) return;
+    const { pack } = res;
+    expect(pack.steps.map((s) => s.title)).toEqual(["Buzzer", "LED + resistor", "Water level sensor"]);
+
+    // Every step: no test that cannot be run, and the supply check last before power.
+    for (const step of pack.steps) {
+      expect(step.works[0]).toBe("Plug in USB. The board's power light stays on and nothing gets warm.");
+      expect(step.before[step.before.length - 1]).toBe("Silent: + rail ↔ − rail.");
+      expect([...step.before, ...step.works].join(" ")).not.toMatch(/self-test|cannot test|IGOR's board/i);
+    }
+    expect(pack.steps[0].works).toEqual([
+      "Plug in USB. The board's power light stays on and nothing gets warm.",
+      "Unplug USB before the next step.",
+    ]);
+    // Step 3: power and ground, the reading, then the signal wire.
+    const sensorWires = pack.wires.filter((w) => w.step === 3).map((w) => `${w.number}. ${w.from} → ${w.to}`);
+    expect(sensorWires).toEqual([
+      '9. water level sensor pin "+" → + rail',
+      '10. water level sensor pin "−" → − rail',
+      "11. Board D34 → water level sensor S",
+    ]);
+    expect(pack.steps[2].before).toEqual([
+      "USB unplugged while you move wires.",
+      "Leave wire 11 out for now: Board D34 → water level sensor S.",
+      "Read the labels on your water level sensor: pins marked S, + and −.",
+      'Beep: water level sensor pin "−" ↔ board GND.',
+      "Silent: board D34 ↔ board 3V3.",
+      "Silent: + rail ↔ − rail.",
+    ]);
+    expect(pack.steps[2].works).toEqual([
+      "Plug in USB. The board's power light stays on and nothing gets warm.",
+      "Meter on DC volts: red on water level sensor S, black on board GND. It must read 0 to 3.4 V.",
+      "Unplug USB. If the reading was right, fit wire 11: Board D34 → water level sensor S.",
+      "Do the Silent checks again, then plug in USB.",
+      "Load your program: give the plan text on the last page to your coding AI.",
+      "LED on and buzzer off when the water level sensor level is above 1000 mV. Otherwise LED off and buzzer on.",
+    ]);
+
+    // The text for the coding AI: without the active level the checker would buzz while there is water.
+    const ai = pack.aiText.split("\n");
+    expect(ai.find((l) => l.startsWith("BZ1 "))).toBe(
+      "BZ1 buzzer (3-pin module, low-level trigger): 3.3V · I/O=GPIO25, active LOW: write LOW to beep, HIGH for silent; write HIGH first in setup()",
+    );
+    expect(ai.find((l) => l.startsWith("U1 "))).toContain("S=GPIO34 analog");
+    expect(ai).toContain("  U1 note from its part sketch: S gives a higher voltage the more of the striped area is under water.");
+    expect(ai).toContain("Behaviour: Buzz when there is no water. Turn the LED on when water is detected.");
+    expect(ai).toContain("  LED1 on, BZ1 off when U1.level_mv > 1000, else LED1 off, BZ1 on.");
+    expect(ai).toContain("  U1.level_mv (mV): Voltage on S, in millivolts.");
   });
 
   it("names the Own_Card in the coding-AI text as the person's own with pin labels, not hand-checked, and no firmware self-test (11.4)", () => {

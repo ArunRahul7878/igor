@@ -131,9 +131,16 @@ describe("own-parts end-to-end flow: FC-51 from photo sketch to wiring sheets (T
     expect(overviewText).toContain("your part, not hand-checked");
     expect(overviewText).toContain("220 Ω");
 
-    // Step page for U1 also carries the honest own-part wording and coding-AI pointer.
+    // Step page for U1 carries the honest own-part wording and coding-AI pointer. The FC-51 has a driver
+    // (Amendment 1), so "IGOR's board cannot test this part by itself" was false; Amendment 3 replaces it
+    // with the reading to take before the signal wire goes on.
     const fullText = container.textContent ?? "";
-    expect(fullText).toMatch(/IGOR's board cannot test this part by itself/i);
+    expect(fullText).not.toMatch(/cannot test this part by itself/i);
+    expect(fullText).toContain("Leave wire 7 out for now: Board D27 → IR obstacle sensor OUT.");
+    expect(fullText).toContain(
+      "Meter on DC volts: red on IR obstacle sensor OUT, black on board GND. It must read 0 to 3.4 V.",
+    );
+    expect(fullText).toContain("Load your program: give the plan text on the last page to your coding AI.");
     expect(fullText).toMatch(/your own part, not hand-checked, no firmware self-test/i);
 
     // 8. Zero network requests across the entire flow (no external origins, no /api/ai/*).

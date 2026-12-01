@@ -1347,6 +1347,10 @@ interface WorksContext {
   capacitorOnSupplyOf: (ref: string) => boolean;
   /** Every I2C part of the build with the address its wiring gives it. */
   i2cAddresses: readonly { ref: string; cardId: string; address: string; tied: boolean }[];
+  /** Outputs of this step's own parts to measure before their signal wire goes on, with that wire. */
+  outputChecks: readonly { place: string; min: number; max: number; wire: SheetWire | undefined }[];
+  /** True when the build has an own digital sensor whose active level the part sketch did not state. */
+  ownSensorLevelUnknown: boolean;
 }
 
 function buildWorksLines(ctx: WorksContext): string[] {
@@ -1358,20 +1362,33 @@ function buildWorksLines(ctx: WorksContext): string[] {
 
   if (ctx.stepParts.some(isPolarisedCapacitor)) lines.push(CAPACITOR_BACKWARDS_LINE);
 
-  const ownPartWithoutTest = ctx.stepParts.some((p) => {
+  // An own part with a driver is read or switched by the person's program like any other part. What the
+  // meter can prove first is that its output is safe for the board pin, before that wire is fitted.
+  for (const c of ctx.outputChecks) {
+    lines.push(`Meter on DC volts: red on ${c.place}, black on board GND. It must read ${c.min} to ${c.max} V.`);
+    if (c.wire !== undefined) {
+      lines.push(`Unplug USB. If the reading was right, fit wire ${c.wire.number}: ${c.wire.from} → ${c.wire.to}.`);
+    } else {
+      lines.push("Unplug USB.");
+    }
+  }
+  const refitted = ctx.outputChecks.length > 0;
+  // An own part without a driver (several signal pins, or I2C): IGOR knows its pins and nothing else.
+  const ownPartWithoutDriver = ctx.stepParts.some((p) => {
     const card = ctx.cardOf(p.ref);
-    return card !== null && card.trust.origin === "user-import" && card.checks.self_test === null;
+    return card !== null && card.trust.origin === "user-import" && card.runtime.driver === "none";
   });
-  if (ownPartWithoutTest) {
-    lines.push("IGOR's board cannot test this part by itself.");
-    if (!ctx.isLastStep) lines.push("Use the plan text for a coding AI on the last page to test it.");
+  if (ownPartWithoutDriver) {
+    lines.push("IGOR has no ready-made test for this part. Your own program tests it.");
+    if (!ctx.isLastStep) lines.push("The plan text for your coding AI is on the last page.");
   }
 
   if (!ctx.isLastStep) {
-    lines.push(UNPLUG_LINE);
+    lines.push(refitted ? "Do the Silent checks again before the next step." : UNPLUG_LINE);
     return lines;
   }
 
+  if (refitted) lines.push("Do the Silent checks again, then plug in USB.");
   lines.push(LOAD_PROGRAM_LINE);
   lines.push(...behaviourOutcomeLines(ctx.plan, ctx.cardOf, ctx.nameOf));
   // Where a wire sets an I2C address, say which address each of those parts ends up at.
@@ -1380,6 +1397,9 @@ function buildWorksLines(ctx: WorksContext): string[] {
   if (addressed.length > 0) {
     const bits = addressed.map((a, i) => `${ctx.nameOf(a.ref)}${i === 0 ? " at address" : " at"} ${a.address}`);
     lines.push(`Your program finds ${listWords(bits)}.`);
+  }
+  if (ctx.ownSensorLevelUnknown) {
+    lines.push("If it works the wrong way round, tell your coding AI the sensor is active-low.");
   }
   for (const p of ctx.stepParts) {
     const signalWire = ctx.stepWires.find(
@@ -1801,6 +1821,15 @@ function aiTextLines(
   }
 
   return lines;
+}
+
+/** An own part's output that is measured, powered, before its signal wire is fitted. */
+interface OwnOutputCheck {
+  ref: string;
+  pinId: string;
+  boardLabel: string;
+  min: number;
+  max: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -2270,7 +2299,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   // Generate draft wires (before final build-order sorting and numbering)
   interface DraftWire {
     step: number;
-    /** Sort bucket inside a step: 0 = board->rail, 1 = board->column, 2 = board->part (non-GND), 3 = part wires / chains. */
+    /** Sort bucket inside a step: 0 = board->rail, 1 = board->column, 2 = board->part (non-GND), 3 = part wires / chains, 4 = GND returns, 5 = a signal wire held back until its part's output is measured. */
     bucket: number;
     /** Secondary order inside bucket. */
     orderA: number;
@@ -2282,6 +2311,23 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     fromEnd: SheetEndpoint;
     toEnd: SheetEndpoint;
   }
+
+  // An own part's output is measured before its signal wire goes on: IGOR has not verified the card, and an
+  // output above 3.3 V must not reach a board pin. The engine has that check (and a sub-stage for "the last
+  // wire"); here it is read back so the sheet can put that wire last in its step and print the reading.
+  const outputChecks: OwnOutputCheck[] = [];
+  const noteOutputCheck = (id: string, expect: unknown): void => {
+    const m = /^imported-out-v:([^.:]+)\.(.+):([^:]+)$/.exec(id);
+    const range = expect as { min?: number; max?: number; unit?: string } | null | undefined;
+    if (m === null || range?.min === undefined || range.max === undefined) return;
+    const card = resolved.parts.find((p) => p.ref === m[1])?.card;
+    if (card?.trust.origin !== "user-import" || outputChecks.some((c) => c.ref === m[1] && c.pinId === m[2])) return;
+    outputChecks.push({ ref: m[1], pinId: m[2], boardLabel: m[3], min: range.min, max: range.max });
+  };
+  if (planner !== null) for (const g of planner.gates) noteOutputCheck(g.id, g.expect);
+  else if (ruleCheck !== null) for (const g of ruleCheck.gates) noteOutputCheck(g.id, g.check.expect);
+  const heldBack = (pm: { ref: string; pinId: string }): boolean =>
+    outputChecks.some((c) => c.ref === pm.ref && c.pinId === pm.pinId);
 
   const drafts: DraftWire[] = [];
   const usedBoardKeys = new Set<string>(); // `${side}:${label}`
@@ -2382,7 +2428,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     } else {
       drafts.push({
         step: part.step,
-        bucket: 2,
+        bucket: heldBack(pm) ? 5 : 2, // a held-back signal wire is the last wire of its step
         orderA: partRank.get(pm.ref) ?? 99,
         orderB: pinRank(pm.ref, pm.pinId),
         net: netName,
@@ -2440,7 +2486,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       const part = partsByRef.get(pm.ref)!;
       drafts.push({
         step: part.step,
-        bucket: 3,
+        bucket: heldBack(pm) ? 5 : 3,
         orderA: partRank.get(pm.ref) ?? 99,
         orderB: pinRank(pm.ref, pm.pinId),
         net: pc.net.name,
@@ -2679,6 +2725,18 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       ? [{ ref: p.ref, cardId: card.id, address: addr.address, pin: addr.pin, tiedTo: addr.tiedTo, tied: addr.tiedTo !== null }]
       : [];
   });
+  const heldBackWireOf = (c: OwnOutputCheck): SheetWire | undefined =>
+    wires.find((w) =>
+      [w.fromEnd, w.toEnd].some((e) => e.kind === "part" && e.ref === c.ref && e.pinId === c.pinId) && w.net.startsWith("board:"),
+    );
+  // "high" is what an own card says both when the part sketch stated it and when the sketch said nothing.
+  const ownSensorLevelUnknown = resolved.parts.some(
+    (p) =>
+      p.card !== null &&
+      p.card.trust.origin === "user-import" &&
+      p.card.runtime.driver === "digital-in" &&
+      (effectiveInterface(p.card, p.variantId) as { active_level?: string }).active_level !== "low",
+  );
   const dividers = findDividers(parts, netByNode);
   const supplyKlassesOf = (p: SheetPart): Net["klass"][] =>
     p.pins
@@ -2808,6 +2866,16 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
     const beforeChecks = buildBeforeLines(requiredUnpowered, requiredLabels, supplyChecksFor(st.number), stepParts).map(
       (c) => ({ ...c, text: roundHumanNumbers(c.text) }),
     );
+    // The held-back signal wire of an own part: say so first, before the person plugs everything in.
+    const stepOutputChecks = outputChecks.filter((c) => st.partRefs.includes(c.ref));
+    for (const c of stepOutputChecks) {
+      const wire = heldBackWireOf(c);
+      if (wire === undefined) continue;
+      beforeChecks.splice(1, 0, {
+        text: `Leave wire ${wire.number} out for now: ${wire.from} → ${wire.to}.`,
+        gateIds: [`imported-out-v:${c.ref}.${c.pinId}:${c.boardLabel}`],
+      });
+    }
     const works = buildWorksLines({
       isLastStep: isLast,
       board,
@@ -2818,6 +2886,13 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       nameOf,
       capacitorOnSupplyOf,
       i2cAddresses,
+      outputChecks: stepOutputChecks.map((c) => ({
+        place: shortProbeName(`part:${c.ref}.${c.pinId}`, "", partsByRef, railsByNet),
+        min: c.min,
+        max: c.max,
+        wire: heldBackWireOf(c),
+      })),
+      ownSensorLevelUnknown,
     }).map((line) => roundHumanNumbers(line));
 
     // Step sub-line: mention rails/columns introduced in this step + wire range.
