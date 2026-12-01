@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The home page's one-click proof ("See IGOR catch a 5 V mistake") rests on the real check of
- * one example plan, so these tests run the real rules on it.
+ * The home page's one-click proof ("See IGOR catch a 5 V mistake") and the words in its
+ * "what IGOR does" panel: both rest on the real check of one example plan, so these tests run
+ * the real rules on it.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
@@ -9,11 +10,13 @@ import { EXAMPLES } from "../../app/check/examples";
 import { baseContext } from "../../app/check/library";
 import SheetsPage from "../../app/sheets/sheets-page";
 import { DEMO_EXAMPLE_ID, DEMO_SHEETS_HREF } from "../../app/start/demo-example";
+import { buildHomeDemo } from "../../app/start/home-demo";
 import type { IGORPlan } from "../../src/parts";
 import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
 import { checkPicture } from "../../src/render/check-picture";
 import { planVerdict } from "../../src/render/plan-verdict";
 import { sheetStripLine } from "../../src/render/sheet-strip";
+import { sheetPack } from "../../src/sheets/model";
 
 const example = EXAMPLES.find((e) => e.id === DEMO_EXAMPLE_ID);
 const raw = example?.plan as IGORPlan;
@@ -88,5 +91,46 @@ describe("the example behind See IGOR catch a 5 V mistake", () => {
     render(<SheetsPage id="weather-station" />);
     expect(screen.queryByTestId("default-variant-DS1")).toBeNull();
     expect(document.querySelector('[data-sheet="overview"]')).toBeTruthy();
+  });
+});
+
+describe("the words in the home panel come from the checker, not from prose", () => {
+  const built = buildHomeDemo(baseContext);
+
+  it("builds for the example", () => {
+    expect(built).not.toBeNull();
+    expect(built?.demo.exampleId).toBe(DEMO_EXAMPLE_ID);
+    expect(built?.demo.sheetsHref).toBe(DEMO_SHEETS_HREF);
+  });
+
+  it("the mistake is the plan's own wire and the rule's own name; the fix is the fix's own sentence", () => {
+    const verdict = planVerdict(raw, baseContext);
+    const picture = checkPicture(raw, verdict, baseContext);
+    expect(built?.demo.mistake.wire).toBe("U1.Echo → board.D19");
+    expect(built?.demo.mistake.title).toBe("A 5 V signal goes to a 3.3 V pin");
+    expect(built?.demo.fix.what).toBe(picture.marks[0].what);
+    expect(built?.demo.fix.chip).toBe("Added: 2 resistors");
+    expect(picture.headline).toContain(built?.demo.mistake.title.slice(2) ?? "?");
+  });
+
+  it("the plan text lines are lines of the example's own plan text for a coding AI", () => {
+    const packed = sheetPack(DEMO_EXAMPLE_ID, planVerdict(raw, baseContext).plan, baseContext);
+    if (!packed.ok) throw new Error(packed.message);
+    const all = packed.pack.aiText.split("\n");
+    const lines = built?.demo.planText ?? [];
+    expect(lines.length).toBeGreaterThanOrEqual(2);
+    expect(lines.length).toBeLessThanOrEqual(3);
+    for (const line of lines) expect(all).toContain(line);
+    // One of them is the sensor line, which carries the fix.
+    expect(lines.some((l) => /divider/.test(l))).toBe(true);
+  });
+
+  it("the sheet shown is the step that wires in what IGOR added", () => {
+    expect(built?.demo.sheet).toEqual({ page: 3, pages: 4, stepTitle: "HC-SR04 + level divider" });
+  });
+
+  it("gives no panel for an example IGOR does not fix (no made-up story)", () => {
+    expect(buildHomeDemo(baseContext, "plant-alarm")).toBeNull();
+    expect(buildHomeDemo(baseContext, "no-such-example")).toBeNull();
   });
 });

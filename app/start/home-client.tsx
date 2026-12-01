@@ -2,37 +2,17 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { checkPlan } from "../../src/rules";
-import { BLINK_BUTTON_GUIDE } from "../../src/render/fixtures/blink-button-guide";
-import { buildReel } from "../../src/render/home-reel";
-import { HomeReel } from "../../src/render/home-reel-view";
+import type { ReactNode } from "react";
 import { readPastedPlan } from "../../src/render/plan-verdict";
-import type { IGORPlan } from "../../src/parts";
 import { AiProgress } from "../check/ai-progress";
 import { AiRefusalBox } from "../check/ai-refusal";
-import { EXAMPLES } from "../check/examples";
-import { baseContext, useLibraryContext } from "../check/library";
+import { useLibraryContext } from "../check/library";
 import { BlockerResult } from "../check/paste-flow";
 import { CopyPromptButton, ProjectBox, btnPrimary } from "../check/project-box";
 import { tryOpenSheetsForPlan } from "../check/sheet-handoff";
 import { DEMO_SHEETS_HREF } from "./demo-example";
 
 const REPO_URL = "https://github.com/ArunRahul7878/igor";
-
-const REEL_FRAME = { w: 400, h: 230 };
-const guide = BLINK_BUTTON_GUIDE;
-const profileEntry = baseContext.library.boardProfiles.get(guide.plan.board);
-const aiBlinkPlan = (EXAMPLES.find((e) => e.id === "blink-button")?.plan ?? null) as IGORPlan | null;
-const reel =
-  profileEntry === undefined
-    ? null
-    : buildReel(
-        guide,
-        profileEntry.board,
-        { guide, profile: profileEntry.board, library: baseContext.library, ruleGates: checkPlan(guide.plan, baseContext).gates },
-        aiBlinkPlan,
-        REEL_FRAME.w / REEL_FRAME.h,
-      );
 
 /** The three quiet ways in under the box, on one line. Everything else lives in the footer. */
 const QUIET_LINKS: readonly { href: string; label: string }[] = [
@@ -47,10 +27,13 @@ export default function HomeClient({
   prompt = null,
   aiEnabled = false,
   onNavigateToSheets,
+  demoPanel,
 }: {
   prompt?: string | null;
   aiEnabled?: boolean;
   onNavigateToSheets?: () => void;
+  /** The looping "what IGOR does" panel: to the right of the box on a laptop, under it on a phone. */
+  demoPanel?: ReactNode;
 }) {
   const context = useLibraryContext();
   const [project, setProject] = useState("");
@@ -216,11 +199,7 @@ export default function HomeClient({
           </div>
         </div>
 
-        {reel !== null && profileEntry !== undefined && (
-          <div className="min-w-0 lg:pt-1.5">
-            <HomeReel guide={guide} profile={profileEntry.board} library={baseContext.library} reel={reel} frame={REEL_FRAME} dots={false} />
-          </div>
-        )}
+        {demoPanel !== undefined && demoPanel !== null && <div className="min-w-0 lg:pt-1.5">{demoPanel}</div>}
       </div>
 
       <footer className="mt-auto flex flex-wrap items-center gap-x-5 border-t border-[#1f2523] pt-2 text-[13px] text-[#8b948d]">

@@ -21,7 +21,6 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
   it("with AI off: leads with the shared What do you want to build? box, Copy the prompt for my AI, and three quiet links", () => {
     render(<HomeClient prompt={prompt} aiEnabled={false} />);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/IGOR checks it, fixes it/);
-    expect(screen.getByRole("img", { name: /Breadboard drawing/ })).toBeTruthy();
     expect(screen.getByLabelText("What do you want to build?")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Make my plan" })).toBeNull();
     // Copy the prompt stays the main button, with the one-click example next to it.
@@ -98,6 +97,11 @@ describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
     await user.click(screen.getByRole("button", { name: "Copy the prompt for my own AI" }));
     expect(screen.getByTestId("project-error").textContent).toBe("Say what you want to build first.");
     expect(document.activeElement).toBe(screen.getByLabelText("What do you want to build?"));
+  });
+
+  it("shows the demo panel it is given beside the box", () => {
+    render(<HomeClient prompt={prompt} aiEnabled={false} demoPanel={<p data-testid="panel-slot">panel</p>} />);
+    expect(screen.getByTestId("panel-slot")).toBeTruthy();
   });
 
   it("with AI on: shows Make my plan and goes straight to /sheets/plan on a valid answer", async () => {

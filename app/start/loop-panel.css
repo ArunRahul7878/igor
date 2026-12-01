@@ -1,0 +1,61 @@
+/* The home page's "what IGOR does" panel: the typed sentence, its caret, and the small sheet picture. */
+
+@keyframes loop-char-in {
+  to {
+    opacity: 1;
+  }
+}
+
+/* The caret is the right edge of the newest letter; it stays, blinking, on the last one. */
+@keyframes loop-char-caret {
+  from,
+  to {
+    box-shadow: 2px 0 0 #f2b33d;
+  }
+}
+
+@keyframes loop-caret-blink {
+  0%,
+  49% {
+    box-shadow: 2px 0 0 #f2b33d;
+  }
+  50%,
+  100% {
+    box-shadow: none;
+  }
+}
+
+/* Each letter appears in turn while the frame is the one on show. */
+.loop-typed[data-typing="true"] .loop-char {
+  --d: calc(var(--i) * 26ms + 300ms);
+  opacity: 0;
+  animation:
+    loop-char-in 1ms linear forwards,
+    loop-char-caret 60ms linear;
+  animation-delay: var(--d), var(--d);
+}
+
+.loop-typed[data-typing="true"] .loop-char:last-child {
+  animation:
+    loop-char-in 1ms linear forwards,
+    loop-caret-blink 900ms linear infinite;
+  animation-delay: var(--d), var(--d);
+}
+
+/* The sheet is the app's own 1123 x 794 SVG page, scaled down to fit its frame. */
+.loop-sheet > svg {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loop-typed .loop-char {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+}
