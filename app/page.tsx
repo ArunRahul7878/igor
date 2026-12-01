@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
-import HomeClient from "./start/home-client";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { isAiEnabled } from "../src/ai";
+import HomePageClient from "./start/home-page-client";
+import { loadIgorPrompt } from "./start/prompt-source";
 
 const plexSans = IBM_Plex_Sans({
   subsets: ["latin"],
@@ -16,8 +20,15 @@ const plexMono = IBM_Plex_Mono({
 export const metadata: Metadata = {
   title: "IGOR: check AI wiring before it damages your board",
   description:
-    "IGOR checks AI-written ESP32 wiring plans against real part data, then guides the build one wire at a time with a meter check before power.",
+    "IGOR checks AI-written ESP32 wiring plans against real part data, then draws printable wiring sheets and guides the build before power.",
 };
+
+const prompt = loadIgorPrompt();
+
+async function HomeContent() {
+  await connection();
+  return <HomePageClient prompt={prompt} aiEnabled={isAiEnabled(process.env)} />;
+}
 
 export default function Home() {
   return (
@@ -25,7 +36,9 @@ export default function Home() {
       className={`${plexSans.variable} ${plexMono.variable} flex flex-1 flex-col`}
       style={{ fontFamily: "var(--font-plex-sans), system-ui, sans-serif" }}
     >
-      <HomeClient />
+      <Suspense fallback={<main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 px-4 pt-3 pb-6 lg:max-w-6xl lg:px-8 lg:pt-8" />}>
+        <HomeContent />
+      </Suspense>
     </div>
   );
 }

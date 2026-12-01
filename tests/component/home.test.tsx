@@ -1,23 +1,67 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { EXAMPLES } from "../../app/check/examples";
 import HomeClient from "../../app/start/home-client";
+import { loadIgorPrompt } from "../../app/start/prompt-source";
+import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
 
-afterEach(cleanup);
+const prompt = loadIgorPrompt();
+const originalFetch = globalThis.fetch;
 
-describe("home page", () => {
-  it("a short promise, one moving picture, and exactly three doors that end on the workbench or its way in", () => {
-    render(<HomeClient />);
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/IGOR checks it, fixes it, then lets you build it on screen/);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  globalThis.fetch = originalFetch;
+  vi.restoreAllMocks();
+});
+
+describe("home page (FIX-ROUND-2 item 8: one front door)", () => {
+  it("with AI off: leads with the shared What do you want to build? box, Copy the prompt for my AI, and three quiet links", () => {
+    render(<HomeClient prompt={prompt} aiEnabled={false} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/IGOR checks it, fixes it/);
     expect(screen.getByRole("img", { name: /Breadboard drawing/ })).toBeTruthy();
-    const doors = screen.getByRole("navigation", { name: "Ways in" });
-    const links = Array.from(doors.querySelectorAll("a"));
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/check", "/make", "/sheets/plant-alarm"]);
-    expect(links.map((a) => a.querySelector("span span")?.textContent)).toEqual(["Paste an AI plan", "Start from my parts", "See an example"]);
+    expect(screen.getByLabelText("What do you want to build?")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Make my plan" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy the prompt for my AI" })).toBeTruthy();
+
+    const waysIn = screen.getByRole("navigation", { name: "Ways in" });
+    const links = Array.from(waysIn.querySelectorAll("a"));
+    expect(links.map((a) => a.textContent)).toEqual([
+      "I already have an AI's answer",
+      "Pick from parts",
+      "See an example",
+    ]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual([
+      "/check#paste-plan",
+      "/make",
+      "/check#ex",
+    ]);
+  });
+
+  it("with AI on: shows Make my plan and goes straight to /sheets/plan on a valid answer", async () => {
+    const safePlan = (EXAMPLES.find((e) => e.id === "blink-button") ?? EXAMPLES[0]).plan;
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: true, text: JSON.stringify(safePlan) }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ) as unknown as typeof fetch;
+
+    const onNav = vi.fn();
+    const user = userEvent.setup();
+    render(<HomeClient prompt={prompt} aiEnabled={true} onNavigateToSheets={onNav} />);
+
+    await user.type(screen.getByLabelText("What do you want to build?"), "A button that lights an LED");
+    await user.click(screen.getByRole("button", { name: "Make my plan" }));
+
+    await waitFor(() => expect(onNav).toHaveBeenCalledTimes(1));
+    expect(sessionStorage.getItem(GUIDE_PLAN_KEY)).not.toBeNull();
   });
 
   it("keeps the 30-second demo as a small link and has no jargon on the page", () => {
-    render(<HomeClient />);
+    render(<HomeClient prompt={prompt} aiEnabled={false} />);
     expect(screen.getByRole("link", { name: "Watch the 30-second demo" }).getAttribute("href")).toBe("/build/preview?demo=judge");
     expect(document.body.textContent).not.toMatch(/\b(fault|net|gate)s?\b/i);
   });

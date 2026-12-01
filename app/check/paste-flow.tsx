@@ -4,27 +4,20 @@ import Link from "next/link";
 import { Component, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { checkPlan } from "../../src/rules";
-import { MAX_AI_OWN_PARTS } from "../../src/ai/env";
-import { MAX_PROJECT_CHARS, igorPrompt, sanitizeProjectText } from "../../src/connect/igor-prompt";
-import { loadMyParts } from "../../src/ownparts";
 import type { IGORPartCard, IGORPlan } from "../../src/parts";
 import { buildCheckView, buildRevisionView } from "../../src/render";
 import { checkPicture } from "../../src/render/check-picture";
 import type { PictureMark } from "../../src/render/check-picture";
-import { fillPromptUrl } from "../../src/render/igor-prompt";
 import { planVerdict, readPastedPlan } from "../../src/render/plan-verdict";
 import { resolveDefaultVariants, variantQuestions, withVariant } from "../../src/render/variant-choice";
 import { AddPartFlow } from "../parts/add-flow";
 import { AiProgress } from "./ai-progress";
-import type { AiProgressStage } from "./ai-progress";
 import { Report } from "./check-client";
 import { EXAMPLES } from "./examples";
 import { baseContext, useLibraryContext, withExtraOwnCards } from "./library";
+import { CopyPromptButton, ProjectBox, btnPrimary, btnSecondary } from "./project-box";
 import { replaceUnknownEntry, unknownEntryInputFor } from "./replace-unknown";
 import { tryOpenSheetsForPlan } from "./sheet-handoff";
-
-const btnPrimary = "flex min-h-14 w-full items-center justify-center rounded-lg bg-[#f2b33d] px-5 text-lg font-bold text-[#1a1405]";
-const btnSecondary = "flex min-h-12 w-full items-center justify-center rounded-lg border-2 border-[#f2b33d] px-5 text-base font-bold text-[#f2b33d]";
 
 class AddFlowErrorBoundary extends Component<
   { children: ReactNode; onReset: () => void },
@@ -67,31 +60,6 @@ class AddFlowErrorBoundary extends Component<
   }
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText !== undefined) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // fall through to the old way
-  }
-  try {
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(ta);
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
 function Top({ right }: { right?: React.ReactNode }) {
   return (
     <header className="flex items-center justify-between gap-3">
@@ -125,74 +93,6 @@ function benchCanSetOut(plan: unknown): boolean {
   }
 }
 
-function applyProjectLine(prompt: string, project: string): string {
-  const clean = sanitizeProjectText(project);
-  if (clean === "") return prompt;
-  if (prompt.startsWith("MY PROJECT:")) {
-    const nl = prompt.indexOf("\n");
-    return nl === -1 ? `MY PROJECT: ${clean}` : `MY PROJECT: ${clean}${prompt.slice(nl)}`;
-  }
-  return prompt;
-}
-
-function CopyPrompt({
-  prompt,
-  project,
-  onEmptyProject,
-  label = "Copy the prompt for my AI",
-  className,
-}: {
-  prompt: string | null;
-  project: string;
-  onEmptyProject: () => void;
-  label?: string;
-  className: string;
-}) {
-  const context = useLibraryContext();
-  const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
-  const effectivePrompt = useMemo(() => {
-    const hasOwn = [...context.library.partCards.values()].some(
-      (e) => e.card.trust.origin === "user-import",
-    );
-    if (!hasOwn) return prompt === null ? null : applyProjectLine(prompt, project);
-    const profile = context.library.boardProfiles.get("esp32-devkit-v1-30pin")?.board;
-    if (profile === undefined) return prompt === null ? null : applyProjectLine(prompt, project);
-    return igorPrompt(context.library, profile, project);
-  }, [context.library, prompt, project]);
-  if (effectivePrompt === null) return null;
-  return (
-    <button
-      type="button"
-      onClick={async () => {
-        if (sanitizeProjectText(project) === "") {
-          setCopied("idle");
-          onEmptyProject();
-          return;
-        }
-        setCopied(
-          (await copyText(fillPromptUrl(effectivePrompt, window.location.origin))) ? "copied" : "failed",
-        );
-      }}
-      className={className}
-    >
-      {copied === "copied" ? "Copied. Paste it into your AI chat" : copied === "failed" ? "Copy did not work. Try again" : label}
-    </button>
-  );
-}
-
-function aiFallbackSentence(reason: unknown): string {
-  if (reason === "limit") {
-    return "IGOR's AI has reached its limit for now, so copy the prompt for your own AI instead.";
-  }
-  if (reason === "off") {
-    return "IGOR's AI is turned off right now, so copy the prompt for your own AI instead.";
-  }
-  if (reason === "bad_input") {
-    return "IGOR could not send that sentence, so shorten it or copy the prompt for your own AI instead.";
-  }
-  return "IGOR's AI is busy right now, so copy the prompt for your own AI instead.";
-}
-
 export default function PasteFlow({
   prompt,
   aiEnabled = false,
@@ -206,9 +106,7 @@ export default function PasteFlow({
   const [project, setProject] = useState("");
   const [projectError, setProjectError] = useState<string | null>(null);
   const projectRef = useRef<HTMLTextAreaElement | null>(null);
-  const [aiStage, setAiStage] = useState<AiProgressStage | null>(null);
   const [aiStartedAt, setAiStartedAt] = useState<number>(0);
-  const [aiFallback, setAiFallback] = useState<string | null>(null);
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [openingSheets, setOpeningSheets] = useState(false);
@@ -226,14 +124,14 @@ export default function PasteFlow({
    * a plan with zero blockers after automatic fixes and default versions goes straight
    * to /sheets/plan; a plan with remaining blockers stays here to show only the blockers.
    */
-  const submit = (t: string): boolean => {
+  const submit = (t: string, startedAt?: number): boolean => {
     const read = readPastedPlan(t, context.validator);
     if (read.ok) {
       setProblem(null);
       const outcome = tryOpenSheetsForPlan(read.plan, context, [], onNavigateToSheets);
       if (outcome.navigated) {
         setSubmitted(null);
-        setAiStartedAt((prev) => (prev > 0 ? prev : Date.now()));
+        setAiStartedAt(startedAt ?? Date.now());
         setOpeningSheets(true);
         return true;
       }
@@ -255,55 +153,6 @@ export default function PasteFlow({
     return false;
   };
 
-  const askAiForPlan = async () => {
-    if (sanitizeProjectText(project) === "") {
-      requireProject();
-      return;
-    }
-    setProjectError(null);
-    setAiFallback(null);
-    setProblem(null);
-    const started = Date.now();
-    setAiStartedAt(started);
-    setAiStage("asking");
-    try {
-      const ownParts = loadMyParts(baseContext.validator).cards.slice(0, MAX_AI_OWN_PARTS);
-      const res = await fetch("/api/ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ job: "plan", project, ownParts }),
-      });
-      let data: unknown = null;
-      try {
-        data = await res.json();
-      } catch {
-        data = null;
-      }
-      if (
-        res.ok &&
-        data !== null &&
-        typeof data === "object" &&
-        (data as { ok?: unknown }).ok === true &&
-        typeof (data as { text?: unknown }).text === "string"
-      ) {
-        const answer = (data as { text: string }).text;
-        setText(answer);
-        setAiStage("checking");
-        await new Promise((r) => setTimeout(r, 0));
-        const navigated = submit(answer);
-        setAiStage(navigated ? "drawing" : null);
-        return;
-      }
-      const reason =
-        data !== null && typeof data === "object" ? (data as { reason?: unknown }).reason : undefined;
-      setAiStage(null);
-      setAiFallback(aiFallbackSentence(reason));
-    } catch {
-      setAiStage(null);
-      setAiFallback(aiFallbackSentence("busy"));
-    }
-  };
-
   if (openingSheets) {
     return (
       <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-3 pb-8 lg:max-w-3xl lg:px-8 lg:pt-6">
@@ -311,10 +160,7 @@ export default function PasteFlow({
           right={
             <button
               type="button"
-              onClick={() => {
-                setOpeningSheets(false);
-                setAiStage(null);
-              }}
+              onClick={() => setOpeningSheets(false)}
               className="min-h-10 text-[15px] text-[#9ba39c] underline underline-offset-4"
             >
               Paste another plan
@@ -360,6 +206,7 @@ export default function PasteFlow({
           onNavigateToSheets={onNavigateToSheets}
           onHandedOff={() => {
             setSubmitted(null);
+            setAiStartedAt(Date.now());
             setOpeningSheets(true);
           }}
         />
@@ -375,64 +222,21 @@ export default function PasteFlow({
       <h1 className="text-2xl font-semibold tracking-tight text-[#ebe7db] lg:text-4xl">Paste the AI&apos;s plan</h1>
       <div className="grid gap-x-10 gap-y-3 lg:grid-cols-2 lg:items-start">
         <div className="flex flex-col gap-3">
-          <div className="space-y-2">
-            <label htmlFor="project-idea" className="block text-[16px] leading-snug text-[#ebe7db]">
-              <span className="mr-2 font-bold text-[#f2b33d]">1</span>What do you want to build?
-            </label>
-            <textarea
-              ref={projectRef}
-              id="project-idea"
-              value={project}
-              maxLength={MAX_PROJECT_CHARS}
-              onChange={(e) => {
-                setProject(e.target.value.slice(0, MAX_PROJECT_CHARS));
-                if (projectError !== null) setProjectError(null);
-                if (aiFallback !== null) setAiFallback(null);
-              }}
-              rows={2}
-              placeholder="A plant alarm that beeps when the soil is dry"
-              className="w-full rounded-lg border border-[#2a3033] bg-[#0b0d0e] p-3 text-[15px] text-[#ebe7db] placeholder:text-[#6f7872]"
-            />
-            {projectError !== null && (
-              <p role="alert" data-testid="project-error" className="text-[14px] font-semibold text-[#ffd9d2]">
-                {projectError}
-              </p>
-            )}
-            {aiEnabled && (
-              <button
-                type="button"
-                disabled={aiStage !== null}
-                onClick={askAiForPlan}
-                className={`${btnPrimary} disabled:cursor-wait disabled:opacity-75`}
-              >
-                Make my plan
-              </button>
-            )}
-            {aiStage !== null && (
-              <AiProgress
-                job="plan"
-                stage={aiStage}
-                startedAt={aiStartedAt}
-                testId="ai-waiting"
-              />
-            )}
-            {aiFallback !== null && (
-              <p
-                role="alert"
-                data-testid="ai-fallback"
-                className="rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3 text-[15px] leading-snug text-[#ffd9d2]"
-              >
-                {aiFallback}
-              </p>
-            )}
-            <CopyPrompt
-              prompt={prompt}
-              project={project}
-              onEmptyProject={requireProject}
-              label={copyLabel}
-              className={btnSecondary}
-            />
-          </div>
+          <ProjectBox
+            prompt={prompt}
+            aiEnabled={aiEnabled}
+            project={project}
+            onProjectChange={setProject}
+            projectError={projectError}
+            onProjectErrorChange={setProjectError}
+            projectRef={projectRef}
+            stepNumber="1"
+            onBeforeAiRequest={() => setProblem(null)}
+            onAiAnswer={(answer, startedAt) => {
+              setText(answer);
+              return submit(answer, startedAt);
+            }}
+          />
           <p className="text-[16px] leading-snug text-[#ebe7db]"><span className="mr-2 font-bold text-[#f2b33d]">2</span>Paste its answer here.</p>
           <label htmlFor="paste-plan" className="sr-only">The AI&apos;s answer</label>
           <textarea
@@ -451,7 +255,7 @@ export default function PasteFlow({
             <div className="space-y-2 rounded-lg border-2 border-[#e5604d] bg-[#2a1714] p-3" role="alert">
               <p className="text-[15px] leading-snug text-[#ffd9d2]">{problem.words}</p>
               {problem.chat && (
-                <CopyPrompt
+                <CopyPromptButton
                   prompt={prompt}
                   project={project}
                   onEmptyProject={requireProject}
@@ -499,11 +303,10 @@ interface ReplacementInfo {
 }
 
 /**
- * Shown on /check ONLY when blockers remain after automatic fixes and default versions
- * (FIX-ROUND-2 item 1). Lists the blockers and what the person can do about each —
- * never shows the breadboard preview.
+ * Shown on /check (and inline on home if an AI answer has blockers) ONLY when blockers
+ * remain after automatic fixes and default versions (FIX-ROUND-2 item 1).
  */
-function BlockerResult({
+export function BlockerResult({
   text,
   aiEnabled = false,
   onNavigateToSheets,
@@ -679,7 +482,6 @@ function BlockerResult({
                       setReplacements(nextReplacements);
                       setAddingRef(null);
 
-                      // Re-evaluate immediately with the saved card; if every blocker is now gone, go straight to /sheets/plan.
                       const nextContext = withExtraOwnCards(libContext, [
                         ...nextSessionCards.filter((c) => c.id !== card.id),
                         card,
