@@ -26,6 +26,7 @@ import {
   resistorBandHexes,
   wireHex,
 } from "./palette";
+import { fitLabelInBox } from "../fit-label";
 
 function pointsToPath(pts: readonly Point[]): string {
   if (pts.length === 0) return "";
@@ -244,6 +245,94 @@ function renderBreadboard(strips: readonly LayoutRailStrip[], columns: readonly 
   );
 }
 
+const MODULE_PAD_X = 6;
+const BADGE_PAD_X = 4;
+const BADGE_PAD_Y = 2;
+
+export interface ModuleLabelLayout {
+  title: { lines: string[]; fontSize: number; lineHeight: number; startY: number; maxLineWidth: number };
+  subtitle: {
+    lines: string[];
+    fontSize: number;
+    lineHeight: number;
+    startY: number;
+    maxLineWidth: number;
+    pillX: number;
+    pillY: number;
+    pillW: number;
+    pillH: number;
+    isOwnBadge: boolean;
+  } | null;
+}
+
+/** Computes fitted 1-or-2-line module title and padded subtitle/badge strictly inside mod.box. */
+export function layoutModuleLabels(mod: LayoutModule): ModuleLabelLayout {
+  const { x, y, w, h } = mod.box;
+  const cx = x + w / 2;
+  const pinsOnTop = mod.pinSide === "top";
+  const innerW = Math.max(24, w - MODULE_PAD_X * 2);
+  const bodyTop = pinsOnTop ? y + 22 : y + 4;
+  const bodyBottom = pinsOnTop ? y + h - 4 : y + h - 22;
+  const bodyH = Math.max(18, bodyBottom - bodyTop);
+  const hasSub = mod.subtitle.trim().length > 0;
+  const isOwnBadge = /not hand-checked/i.test(mod.subtitle);
+
+  const titleMaxH = hasSub ? Math.max(12, bodyH * 0.56) : bodyH - 2;
+  const titleFit = fitLabelInBox(mod.name, innerW, titleMaxH, {
+    maxFontSize: w < 96 ? 10 : 11.2,
+    minFontSize: 6.4,
+    bold: true,
+    allowWrap: true,
+    lineHeightRatio: 1.15,
+  });
+
+  if (!hasSub) {
+    const titleBlockH = titleFit.lines.length * titleFit.lineHeight;
+    const startY = bodyTop + (bodyH - titleBlockH) / 2 + titleFit.fontSize * 0.85;
+    return {
+      title: { ...titleFit, startY },
+      subtitle: null,
+    };
+  }
+
+  const subPadX = isOwnBadge ? BADGE_PAD_X : 0;
+  const subPadY = isOwnBadge ? BADGE_PAD_Y : 0;
+  const subMaxW = Math.max(20, innerW - subPadX * 2);
+  const subMaxH = Math.max(10, bodyH - titleFit.lines.length * titleFit.lineHeight - 3 - subPadY * 2);
+  const subFit = fitLabelInBox(mod.subtitle, subMaxW, subMaxH, {
+    maxFontSize: 7.4,
+    minFontSize: 5.4,
+    bold: false,
+    allowWrap: true,
+    lineHeightRatio: 1.15,
+  });
+
+  const titleBlockH = titleFit.lines.length * titleFit.lineHeight;
+  const subTextH = subFit.lines.length * subFit.lineHeight;
+  const pillH = subTextH + subPadY * 2;
+  const pillW = Math.min(innerW, subFit.maxLineWidth + subPadX * 2);
+  const gap = Math.max(2, Math.min(4, (bodyH - titleBlockH - pillH) * 0.35));
+  const totalH = titleBlockH + gap + pillH;
+  const topY = bodyTop + Math.max(0, (bodyH - totalH) / 2);
+
+  const titleStartY = topY + titleFit.fontSize * 0.85;
+  const pillY = topY + titleBlockH + gap;
+  const subStartY = pillY + subPadY + subFit.fontSize * 0.85;
+
+  return {
+    title: { ...titleFit, startY: titleStartY },
+    subtitle: {
+      ...subFit,
+      startY: subStartY,
+      pillX: cx - pillW / 2,
+      pillY,
+      pillW,
+      pillH,
+      isOwnBadge,
+    },
+  };
+}
+
 function renderModule(mod: LayoutModule) {
   const { x, y, w, h } = mod.box;
   const cx = x + w / 2;
@@ -251,11 +340,22 @@ function renderModule(mod: LayoutModule) {
   const pinsOnTop = mod.pinSide === "top";
   const screenH = pinsOnTop ? Math.max(24, h - 32) : 30;
   const screenY = pinsOnTop ? y + 25 : y + 8;
+  const screenInnerW = Math.max(20, w - 28);
+  const screenTitleFit = mod.screen
+    ? fitLabelInBox(mod.name, screenInnerW, screenH - 4, {
+        maxFontSize: 10,
+        minFontSize: 6.2,
+        bold: true,
+        allowWrap: true,
+        lineHeightRatio: 1.15,
+      })
+    : null;
+  const labelLayout = mod.screen ? null : layoutModuleLabels(mod);
 
   return (
     <g key={mod.ref} data-module={mod.ref}>
       <rect x={x} y={y} width={w} height={h} rx={7} fill={mod.bodyColor} />
-      {mod.screen ? (
+      {mod.screen && screenTitleFit !== null ? (
         <>
           <rect
             x={x + 10}
@@ -269,14 +369,22 @@ function renderModule(mod: LayoutModule) {
           />
           <text
             x={cx}
-            y={screenY + screenH / 2 + 4}
+            y={
+              screenY +
+              (screenH - screenTitleFit.lines.length * screenTitleFit.lineHeight) / 2 +
+              screenTitleFit.fontSize * 0.85
+            }
             fontFamily={SHEET_FONT_SANS}
-            fontSize={10}
+            fontSize={screenTitleFit.fontSize}
             fontWeight={700}
             fill="#9fd3ff"
             textAnchor="middle"
           >
-            {mod.name}
+            {screenTitleFit.lines.map((ln, idx) => (
+              <tspan key={idx} x={cx} dy={idx === 0 ? 0 : screenTitleFit.lineHeight}>
+                {ln}
+              </tspan>
+            ))}
           </text>
           {mod.subtitle.length > 0 && (
             <text
@@ -292,34 +400,59 @@ function renderModule(mod: LayoutModule) {
             </text>
           )}
         </>
-      ) : (
+      ) : labelLayout !== null ? (
         <>
           <text
             x={cx}
-            y={pinsOnTop ? (mod.subtitle.length > 0 ? y + h - 22 : y + h - 16) : y + 22}
+            y={labelLayout.title.startY}
             fontFamily={SHEET_FONT_SANS}
-            fontSize={w < 96 ? 10 : 11.5}
+            fontSize={labelLayout.title.fontSize}
             fontWeight={700}
             fill="#ffffff"
             textAnchor="middle"
+            data-module-title={mod.ref}
           >
-            {mod.name}
+            {labelLayout.title.lines.map((ln, idx) => (
+              <tspan key={idx} x={cx} dy={idx === 0 ? 0 : labelLayout.title.lineHeight}>
+                {idx < labelLayout.title.lines.length - 1 ? `${ln} ` : ln}
+              </tspan>
+            ))}
           </text>
-          {mod.subtitle.length > 0 && (
-            <text
-              x={cx}
-              y={pinsOnTop ? y + h - 10 : y + 34}
-              fontFamily={SHEET_FONT_SANS}
-              fontSize={7.6}
-              fontWeight={400}
-              fill="#dbe6ff"
-              textAnchor="middle"
-            >
-              {mod.subtitle}
-            </text>
+          {labelLayout.subtitle !== null && (
+            <g data-module-badge={mod.ref}>
+              {labelLayout.subtitle.isOwnBadge && (
+                <rect
+                  x={labelLayout.subtitle.pillX}
+                  y={labelLayout.subtitle.pillY}
+                  width={labelLayout.subtitle.pillW}
+                  height={labelLayout.subtitle.pillH}
+                  rx={3}
+                  fill="#0b1526"
+                  fillOpacity={0.38}
+                  stroke="#dbe6ff"
+                  strokeOpacity={0.45}
+                  strokeWidth={0.6}
+                />
+              )}
+              <text
+                x={cx}
+                y={labelLayout.subtitle.startY}
+                fontFamily={SHEET_FONT_SANS}
+                fontSize={labelLayout.subtitle.fontSize}
+                fontWeight={400}
+                fill="#dbe6ff"
+                textAnchor="middle"
+              >
+                {labelLayout.subtitle.lines.map((ln, idx) => (
+                  <tspan key={idx} x={cx} dy={idx === 0 ? 0 : labelLayout.subtitle!.lineHeight}>
+                    {idx < labelLayout.subtitle!.lines.length - 1 ? `${ln} ` : ln}
+                  </tspan>
+                ))}
+              </text>
+            </g>
           )}
         </>
-      )}
+      ) : null}
 
       {mod.pins.map((pin) => (
         <g key={`${mod.ref}-${pin.id}`}>

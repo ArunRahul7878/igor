@@ -31,6 +31,7 @@ import {
 } from "./geometry";
 import type { BreadboardId, Box, Point } from "./geometry";
 import { BAND_HEX, resistorBands } from "./resistor-bands";
+import { fitLabelInBox } from "../fit-label";
 import { FamilyBody, PinTags, bodyCorners, familyOf, frameOnBoard, variantOf } from "./part-drawings";
 import { exitPoint, labelSpot, nearestOnPath, routeWire } from "./routing";
 import type { Lanes } from "./routing";
@@ -540,6 +541,16 @@ function GenericPart({ part, library, name, current, layer }: { part: PartPlacem
   const inward = -outward;
   const nameX = vertical ? box.x + (outward > 0 ? box.w - 3.5 : 3.5) : box.x + box.w / 2;
   const nameY = vertical ? box.y + box.h / 2 : box.y + (outward > 0 ? box.h - 3.5 : 3.5);
+  const maxSpan = Math.max(18, (vertical ? box.h : box.w) - 4);
+  const fittedGeneric = fitLabelInBox(name, maxSpan, 12, {
+    maxFontSize: 4.4,
+    minFontSize: 2.4,
+    bold: true,
+    allowWrap: true,
+    lineHeightRatio: 1.15,
+  });
+  const tagW = fittedGeneric.maxLineWidth + 3;
+  const tagH = fittedGeneric.lines.length * fittedGeneric.lineHeight + 2.4;
   return (
     <g>
       {tags.map((t, i) =>
@@ -550,7 +561,20 @@ function GenericPart({ part, library, name, current, layer }: { part: PartPlacem
         ),
       )}
       <g transform={vertical ? `rotate(-90 ${nameX} ${nameY})` : undefined}>
-        <Tag x={nameX} y={nameY} text={name} anchor="middle" size={4.4} />
+        <rect x={nameX - tagW / 2} y={nameY - tagH / 2} width={tagW} height={tagH} rx={1.6} fill="#13263b" opacity={0.92} />
+        <text
+          x={nameX}
+          y={nameY - (fittedGeneric.lines.length * fittedGeneric.lineHeight) / 2 + fittedGeneric.fontSize * 0.85}
+          className="gp-pin"
+          textAnchor="middle"
+          style={{ fontSize: fittedGeneric.fontSize }}
+        >
+          {fittedGeneric.lines.map((ln, idx) => (
+            <tspan key={idx} x={nameX} dy={idx === 0 ? 0 : fittedGeneric.lineHeight}>
+              {idx < fittedGeneric.lines.length - 1 ? `${ln} ` : ln}
+            </tspan>
+          ))}
+        </text>
       </g>
     </g>
   );
