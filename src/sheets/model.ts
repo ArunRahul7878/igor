@@ -22,6 +22,7 @@ import type {
   Pin,
   Variant,
 } from "../parts";
+import { effectiveInterface } from "../bridge/run-config";
 import { SIGNAL_PALETTE, groupModules, shortName, wordsFor } from "../planner";
 import type { Words } from "../planner";
 import { buildNetlist, checkPlan, netOf, resolvePlan } from "../rules";
@@ -1132,6 +1133,8 @@ interface WorksContext {
   stepWires: readonly SheetWire[];
   cardOf: CardLookup;
   nameOf: NameLookup;
+  /** Every I2C part of the build with the address its wiring gives it. */
+  i2cAddresses: readonly { ref: string; cardId: string; address: string; tied: boolean }[];
 }
 
 function buildWorksLines(ctx: WorksContext): string[] {
@@ -1157,6 +1160,13 @@ function buildWorksLines(ctx: WorksContext): string[] {
 
   lines.push(LOAD_PROGRAM_LINE);
   lines.push(...behaviourOutcomeLines(ctx.plan, ctx.cardOf, ctx.nameOf));
+  // Where a wire sets an I2C address, say which address each of those parts ends up at.
+  const tiedCards = new Set(ctx.i2cAddresses.filter((a) => a.tied).map((a) => a.cardId));
+  const addressed = ctx.i2cAddresses.filter((a) => tiedCards.has(a.cardId));
+  if (addressed.length > 0) {
+    const bits = addressed.map((a, i) => `${ctx.nameOf(a.ref)}${i === 0 ? " at address" : " at"} ${a.address}`);
+    lines.push(`Your program finds ${listWords(bits)}.`);
+  }
   for (const p of ctx.stepParts) {
     const signalWire = ctx.stepWires.find(
       (w) =>
@@ -1178,8 +1188,19 @@ function buildWorksLines(ctx: WorksContext): string[] {
 }
 
 // ---------------------------------------------------------------------------
-// FOR YOUR CODING AI text block (under 12 lines)
+// FOR YOUR CODING AI text block
+//
+// A coding AI writes the firmware from this text alone, so it carries every
+// fact the code depends on: pins, I2C addresses, active levels of the chosen
+// part version, what each reading means, and every behaviour rule with its
+// parameters. Nothing is cut: when the text grows too long for the page, part
+// descriptions are shortened and the behaviour is kept whole.
 // ---------------------------------------------------------------------------
+
+/** Text that still fits the last page; above this the part descriptions are shortened. */
+const AI_TEXT_MAX_PRINTED_LINES = 30;
+/** Characters of the monospace block that fit on one printed line. */
+const AI_TEXT_CHARS_PER_LINE = 88;
 
 const OP_SYMBOL: Readonly<Record<string, string>> = {
   lt: "<",
@@ -1202,9 +1223,108 @@ function formatCondition(cond: unknown): string {
   return "";
 }
 
-function formatCommands(cmds: readonly { target: string; action: string }[] | undefined): string {
+/** Command parameters for the coding AI. Every parameter the plan gives is kept. */
+function aiParamText(params: unknown): string {
+  if (typeof params !== "object" || params === null) return "";
+  const p = { ...(params as Record<string, unknown>) };
+  const bits: string[] = [];
+  const take = (key: string): number => {
+    const v = p[key] as number;
+    delete p[key];
+    return v;
+  };
+  if (typeof p.on_ms === "number") bits.push(`${take("on_ms")} ms on`);
+  if (typeof p.off_ms === "number") bits.push(`${take("off_ms")} ms off`);
+  if (typeof p.count === "number") {
+    const n = take("count");
+    bits.push(n === 0 ? "repeat until told off" : `${n} times`);
+  }
+  if (typeof p.for_s === "number") bits.push(`for ${take("for_s")} s`);
+  if (typeof p.deg === "number") bits.push(`to ${take("deg")} deg`);
+  for (const [k, v] of Object.entries(p)) bits.push(`${k}=${String(v)}`);
+  return bits.join(", ");
+}
+
+function formatCommands(cmds: readonly { target: string; action: string; params?: unknown }[] | undefined): string {
   if (cmds === undefined || cmds.length === 0) return "";
-  return cmds.map((c) => `${c.target} ${c.action}`).join(", ");
+  return cmds
+    .map((c) => {
+      const params = aiParamText(c.params);
+      const tail = params === "" ? "" : /^(for|to) /.test(params) ? ` ${params}` : ` (${params})`;
+      return `${c.target} ${c.action}${tail}`;
+    })
+    .join(", ");
+}
+
+/** Every `<ref>.<reading>` a behaviour condition or display line uses, in first-use order. */
+function readingsUsed(beh: NonNullable<IGORPlan["behavior"]>): string[] {
+  const out: string[] = [];
+  const add = (r: string) => {
+    if (!out.includes(r)) out.push(r);
+  };
+  const walk = (cond: unknown): void => {
+    if (typeof cond !== "object" || cond === null) return;
+    const c = cond as { reading?: string; all?: unknown[]; any?: unknown[] };
+    if (typeof c.reading === "string") add(c.reading);
+    for (const x of c.all ?? []) walk(x);
+    for (const x of c.any ?? []) walk(x);
+  };
+  for (const r of beh.rules ?? []) walk(r.when);
+  for (const d of beh.display ?? []) {
+    for (const line of d.lines) {
+      for (const m of line.matchAll(/\{([^}:]+)(?::[^}]*)?\}/g)) add(m[1]);
+    }
+  }
+  return out;
+}
+
+/** The I2C address a part answers at in this build: the wire on its address pin decides. */
+function i2cAddressInBuild(
+  ref: string,
+  card: IGORPartCard,
+  netByNode: ReadonlyMap<string, Net>,
+): { address: string; pin: string | null; tiedTo: "3V3" | "GND" | null } | null {
+  const iface = card.interface;
+  if (iface.type !== "i2c") return null;
+  if (iface.address_pin !== undefined) {
+    const apNet = netByNode.get(`part:${ref}.${iface.address_pin.pin}`);
+    if (apNet?.klass === "supply-3v3") return { address: iface.address_pin.high, pin: iface.address_pin.pin, tiedTo: "3V3" };
+    if (apNet?.klass === "ground") return { address: iface.address_pin.low, pin: iface.address_pin.pin, tiedTo: "GND" };
+  }
+  return { address: iface.default_address, pin: null, tiedTo: null };
+}
+
+/**
+ * What the code must know about a part's signal level, for the chosen part version.
+ * Empty when the level does not matter to the code.
+ */
+function activeLevelText(part: ResolvedPart, signalLabel: string): string {
+  const card = part.card;
+  if (card === null) return "";
+  const iface = effectiveInterface(card, part.variantId) as { type?: string; load_kind?: string; active_level?: string };
+  const own = card.trust.origin === "user-import";
+  const driver = card.runtime.driver;
+  if (iface.type === "load") {
+    const [on, off] = iface.load_kind === "buzzer" ? ["to beep", "for silent"] : ["to switch it on", "for off"];
+    if (iface.active_level === "low") return `, active LOW: write LOW ${on}, HIGH ${off}; write HIGH first in setup()`;
+    return `, active HIGH: write HIGH ${on}, LOW ${off}`;
+  }
+  if (!own || iface.type !== "digital") return "";
+  if (driver === "digital-in") {
+    // An own card says "low" only when the part sketch stated that the pin idles high. "high" is also the
+    // value the card gets when the sketch said nothing, so it is not printed as a known fact.
+    if (iface.active_level === "low") return `, ${signalLabel} is LOW when active (idle HIGH)`;
+    return ", active level not known: test it (IGOR assumes HIGH when active)";
+  }
+  if (driver === "digital-out") {
+    if (iface.active_level === "low") return ", active LOW: write LOW to switch it on, HIGH for off; write HIGH first in setup()";
+    return ", active level not known: test it (IGOR assumes HIGH switches it on)";
+  }
+  return "";
+}
+
+function aiPrintedLineCount(lines: readonly string[]): number {
+  return lines.reduce((sum, l) => sum + Math.max(1, Math.ceil(l.length / AI_TEXT_CHARS_PER_LINE)), 0);
 }
 
 function buildAiText(
@@ -1215,6 +1335,21 @@ function buildAiText(
   board: IGORBoardProfile,
   uses5V: boolean,
 ): string {
+  const full = aiTextLines(plan, resolved, parts, netByNode, board, uses5V, false);
+  if (aiPrintedLineCount(full) <= AI_TEXT_MAX_PRINTED_LINES) return full.join("\n");
+  // Too long for the page: shorten the part descriptions. The behaviour lines are never shortened.
+  return aiTextLines(plan, resolved, parts, netByNode, board, uses5V, true).join("\n");
+}
+
+function aiTextLines(
+  plan: IGORPlan,
+  resolved: ResolvedPlan,
+  parts: readonly SheetPart[],
+  netByNode: ReadonlyMap<string, Net>,
+  board: IGORBoardProfile,
+  uses5V: boolean,
+  short: boolean,
+): string[] {
   const gpioByLabel = new Map<string, string>();
   for (const p of board.pins) {
     if (p.gpio !== null) gpioByLabel.set(p.label, `GPIO${p.gpio}`);
@@ -1248,6 +1383,16 @@ function buildAiText(
 
   const resolvedByRef = new Map(resolved.parts.map((p) => [p.ref, p] as const));
   const handledRefs = new Set<string>();
+  const ownSuffixOf = (rp: ResolvedPart | undefined, p: SheetPart): string =>
+    rp?.card?.trust.origin === "user-import"
+      ? ` (your own part, not hand-checked, no firmware self-test; pins ${p.pins.map((x) => x.label).join(" ")})`
+      : "";
+  /** What the person wrote about their own part: the only description of what it senses. */
+  const ownNoteLine = (rp: ResolvedPart | undefined, p: SheetPart): string | null => {
+    if (short || rp?.card?.trust.origin !== "user-import") return null;
+    const said = (rp.card.notes ?? []).filter((n) => !/^Body colour:/i.test(n.trim()) && n.trim() !== "");
+    return said.length > 0 ? `  ${p.ref} note from its part sketch: ${said.join(" ")}` : null;
+  };
 
   // 1. I2C bus section
   const i2cParts = parts.filter((p) => resolvedByRef.get(p.ref)?.card?.interface.type === "i2c");
@@ -1265,32 +1410,16 @@ function buildAiText(
     for (const ip of i2cParts) {
       handledRefs.add(ip.ref);
       const rp = resolvedByRef.get(ip.ref)!;
-      const iface = rp.card!.interface;
-      let addrNote = "";
-      if (iface.type === "i2c") {
-        let addr = iface.default_address;
-        let pinReason = "";
-        if (iface.address_pin !== undefined) {
-          const apNet = netByNode.get(`part:${ip.ref}.${iface.address_pin.pin}`);
-          if (apNet?.klass === "supply-3v3") {
-            addr = iface.address_pin.high;
-            pinReason = ` (${iface.address_pin.pin}=3V3)`;
-          } else if (apNet?.klass === "ground") {
-            addr = iface.address_pin.low;
-            pinReason = ` (${iface.address_pin.pin}=GND)`;
-          }
-        }
-        addrNote = `addr ${addr}${pinReason}`;
-      }
+      const addr = i2cAddressInBuild(ip.ref, rp.card!, netByNode);
+      const addrNote =
+        addr === null ? "" : `addr ${addr.address}${addr.tiedTo !== null ? ` (${addr.pin}=${addr.tiedTo})` : ""}`;
       const headerNote =
-        (rp.card?.variants?.length ?? 0) > 1
+        !short && (rp.card?.variants?.length ?? 0) > 1
           ? `  header ${ip.pins.map((x) => x.label).join(" ")}`
           : "";
-      const ownNote =
-        rp.card?.trust.origin === "user-import"
-          ? ` (your own part, not hand-checked, no firmware self-test; pins ${ip.pins.map((x) => x.label).join(" ")})`
-          : "";
-      lines.push(`  ${ip.ref} ${ip.name}  ${addrNote}${headerNote}${ownNote}`.trimEnd());
+      lines.push(`  ${ip.ref} ${ip.name}  ${addrNote}${headerNote}${ownSuffixOf(rp, ip)}`.trimEnd());
+      const note = ownNoteLine(rp, ip);
+      if (note !== null) lines.push(note);
     }
   }
 
@@ -1317,7 +1446,7 @@ function buildAiText(
     const colour = p.variant ?? "red";
     const toGnd = cathodeNet?.klass === "ground" ? "cathode - to GND" : `cathode - to ${boardPinOnNet(cathodeNet) ?? "?"}`;
     const through = viaRes !== null ? ` through ${viaRes}` : "";
-    lines.push(`${p.ref} ${colour} LED, active high on ${gpio ?? "?"}${through} (anode +, ${toGnd})`);
+    lines.push(`${p.ref} ${colour} LED, active high on ${gpio ?? "?"}${through}${short ? "" : ` (anode +, ${toGnd})`}`);
     handledRefs.add(p.ref);
   }
 
@@ -1350,10 +1479,13 @@ function buildAiText(
       .map((pin) => netByNode.get(`part:${p.ref}.${pin.id}`))
       .find((n) => n?.klass === "supply-3v3" || n?.klass === "supply-5v");
     const railText = railNet?.klass === "supply-5v" ? "VIN(5V)" : railNet?.klass === "supply-3v3" ? "3.3V" : null;
+    const isOwn = rp?.card?.trust.origin === "user-import";
 
     const sigs: string[] = [];
+    let signalLabel = "";
     for (const pin of p.pins) {
       if (!pin.used || pin.role === "power" || pin.role === "ground") continue;
+      if (signalLabel === "") signalLabel = pin.label;
       const direct = pinTarget(p.ref, pin.id);
       // Detect two-resistor voltage divider on a signal output (e.g. HC-SR04 Echo).
       const net = netByNode.get(`part:${p.ref}.${pin.id}`);
@@ -1382,16 +1514,16 @@ function buildAiText(
           continue;
         }
       }
-      if (direct !== null) sigs.push(`${pin.label}=${direct}`);
+      if (direct !== null) sigs.push(`${pin.label}=${direct}${isOwn && pin.role === "analog-out" ? " analog" : ""}`);
     }
-    const activeLow =
-      rp?.card?.interface.type === "load" && rp.card.interface.active_level === "low" ? ", active low" : "";
+    // The chosen version decides how the code drives the part, so it is named when it changes the interface.
+    const chosen = rp?.card?.variants?.find((v) => v.id === rp.variantId);
+    const versionNote = chosen !== undefined && (chosen as { interface?: unknown }).interface !== undefined ? ` (${chosen.name})` : "";
+    const level = rp !== undefined ? activeLevelText(rp, signalLabel) : "";
     const meta = [railText, sigs.join(" ")].filter(Boolean).join(" · ");
-    const ownSuffix =
-      rp?.card?.trust.origin === "user-import"
-        ? ` (your own part, not hand-checked, no firmware self-test; pins ${p.pins.map((x) => x.label).join(" ")})`
-        : "";
-    lines.push(`${p.ref} ${p.name}${activeLow}${meta ? `: ${meta}` : ""}${ownSuffix}`);
+    lines.push(`${p.ref} ${p.name}${versionNote}${meta ? `: ${meta}` : ""}${level}${ownSuffixOf(rp, p)}`);
+    const note = ownNoteLine(rp, p);
+    if (note !== null) lines.push(note);
   }
 
   // Any remaining standalone resistors
@@ -1403,13 +1535,15 @@ function buildAiText(
   }
 
   // 4. Unused pins + pins never to use on one line
-  const unusedNotes = parts
-    .filter((p) => p.kind === "module")
-    .map((p) => {
-      const u = p.pins.filter((x) => !x.used).map((x) => x.label);
-      return u.length > 0 ? `Unused on ${p.ref}: ${u.join(" ")}.` : null;
-    })
-    .filter((x): x is string => x !== null);
+  const unusedNotes = short
+    ? []
+    : parts
+        .filter((p) => p.kind === "module")
+        .map((p) => {
+          const u = p.pins.filter((x) => !x.used).map((x) => x.label);
+          return u.length > 0 ? `Unused on ${p.ref}: ${u.join(" ")}.` : null;
+        })
+        .filter((x): x is string => x !== null);
   const neverBoardPins = [
     ...new Set(board.pins.filter((bp) => bp.class === "never").map((bp) => bp.label)),
   ];
@@ -1419,30 +1553,39 @@ function buildAiText(
   }
   if (unusedNotes.length > 0) lines.push(unusedNotes.join("  "));
 
-  // 5. Behaviour rules
+  // 5. Behaviour: the plan's own sentence, the sample rate, then every display line and every rule in full.
   const beh = plan.behavior;
   if (beh !== undefined) {
-    const sample = beh.sample_ms !== undefined ? `sample every ${beh.sample_ms} ms` : null;
+    const summary = beh.summary.trim().replace(/\s+/g, " ");
     const hasDisplay = (beh.display?.length ?? 0) > 0;
     const hasRules = (beh.rules?.length ?? 0) > 0;
-    if (hasDisplay || hasRules) {
-      lines.push(`Behaviour: ${sample ?? beh.summary}`);
-      for (const d of beh.display ?? []) {
-        const cleaned = d.lines.map((l) => l.replace(/\{[^}]+\}/g, (m) => m.slice(1, -1).split(":")[0])).join(" / ");
-        lines.push(`  ${d.target} lines: ${cleaned}`);
-      }
-      for (const r of beh.rules ?? []) {
-        const when = formatCondition(r.when);
-        const thenText = formatCommands(r.then);
-        const elseText = formatCommands(r.otherwise);
-        lines.push(`  ${thenText} when ${when}${elseText ? `, else ${elseText}` : ""}.`);
-      }
-    } else if (beh.summary.trim() !== "") {
-      lines.push(`Behaviour: ${sample ? `${sample}; ` : ""}${beh.summary.trim()}`);
+    if (summary !== "" || hasDisplay || hasRules || beh.sample_ms !== undefined) {
+      lines.push(summary !== "" ? `Behaviour: ${summary}` : "Behaviour:");
+    }
+    if (beh.sample_ms !== undefined) lines.push(`  sample every ${beh.sample_ms} ms`);
+    for (const d of beh.display ?? []) {
+      const cleaned = d.lines.map((l) => l.replace(/\{[^}]+\}/g, (m) => m.slice(1, -1).split(":")[0])).join(" / ");
+      lines.push(`  ${d.target} lines: ${cleaned}`);
+    }
+    for (const r of beh.rules ?? []) {
+      const when = formatCondition(r.when);
+      const thenText = formatCommands(r.then);
+      const elseText = formatCommands(r.otherwise);
+      lines.push(`  ${thenText} when ${when}${elseText ? `, else ${elseText}` : ""}.`);
+    }
+    // What each reading in those lines means, from the part's card.
+    for (const used of readingsUsed(beh)) {
+      const dot = used.indexOf(".");
+      if (dot < 0) continue;
+      const reading = resolvedByRef
+        .get(used.slice(0, dot))
+        ?.card?.runtime.readings.find((x) => x.id === used.slice(dot + 1));
+      if (reading === undefined) continue;
+      lines.push(`  ${used} (${reading.unit}): ${reading.description}`);
     }
   }
 
-  return lines.slice(0, 11).join("\n");
+  return lines;
 }
 
 // ---------------------------------------------------------------------------
@@ -2221,6 +2364,13 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
   // Build steps (BEFORE YOU POWER + CHECK IT WORKS + sub-line)
   const cardOf: CardLookup = (ref) => resolved.parts.find((p) => p.ref === ref)?.card ?? null;
   const nameOf: NameLookup = (ref) => partsByRef.get(ref)?.name ?? ref;
+  const i2cAddresses = parts.flatMap((p) => {
+    const card = cardOf(p.ref);
+    const addr = card !== null ? i2cAddressInBuild(p.ref, card, netByNode) : null;
+    return card !== null && addr !== null
+      ? [{ ref: p.ref, cardId: card.id, address: addr.address, pin: addr.pin, tiedTo: addr.tiedTo, tied: addr.tiedTo !== null }]
+      : [];
+  });
   const gateById = planner !== null ? new Map(planner.gates.map((g) => [g.id, g] as const)) : null;
   const steps: SheetStep[] = stageInfos.map((st, idx) => {
     const isLast = idx === stageInfos.length - 1;
@@ -2268,6 +2418,21 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       }
     }
 
+    // A wire that sets an I2C address is one of IGOR's own fixes when two parts clash, so it is always checked.
+    for (const a of i2cAddresses) {
+      if (!a.tied || a.pin === null || !st.partRefs.includes(a.ref)) continue;
+      const part = partsByRef.get(a.ref);
+      const pinLabel = part?.pins.find((x) => x.id === a.pin)?.label ?? a.pin;
+      const text = `Beep: ${part?.name ?? a.ref} ${pinLabel} ↔ board ${a.tiedTo}.`;
+      if (requiredUnpowered.some((c) => c.text === text)) continue;
+      requiredUnpowered.push({
+        gateId: a.tiedTo === "GND" ? `gnd-cont:${a.ref}.${a.pin}:GND` : `rail-cont:${a.ref}.${a.pin}:3V3`,
+        kind: "continuity",
+        required: true,
+        text,
+      });
+    }
+
     const beforeChecks = buildBeforeLines(requiredUnpowered, requiredLabels, optionalChecks, stepParts).map(
       (c) => ({ ...c, text: roundHumanNumbers(c.text) }),
     );
@@ -2279,6 +2444,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       stepWires,
       cardOf,
       nameOf,
+      i2cAddresses,
     }).map((line) => roundHumanNumbers(line));
 
     // Step sub-line: mention rails/columns introduced in this step + wire range.

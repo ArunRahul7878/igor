@@ -103,7 +103,9 @@ describe("wiring sheets page (/sheets/[id])", () => {
     expect(copied).toContain("GPIO21");
     expect(copied).toContain("GPIO22");
     expect(copied).toContain("0x68");
-    expect(copied.split("\n").length).toBeLessThanOrEqual(12);
+    // The block is no longer cut to 12 lines: a cut dropped the behaviour rules, which are its last lines.
+    expect(copied).toContain("LED1 on when U1.accel_z_g > 1.5, else LED1 off.");
+    expect(copied).toContain("sample every 200 ms");
     expect(copyBtn.textContent).toBe("Copied");
   });
 

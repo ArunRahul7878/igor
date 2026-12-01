@@ -187,15 +187,37 @@ describe("sheetPack model", () => {
         }
       });
 
-      it("produces concise plain-word copy and a coding-AI block under 12 lines", () => {
+      it("produces concise plain-word copy and a coding-AI block that loses no behaviour line", () => {
         const res = sheetPack(id, plan, context);
         expect(res.ok).toBe(true);
         if (!res.ok) return;
         const { pack } = res;
 
+        // The block used to be cut at 11 lines, and the behaviour rules were its last lines (audit E3).
+        // It is now as long as the plan needs; what is pinned is that nothing of the behaviour is lost.
         const aiLines = pack.aiText.split("\n");
         expect(aiLines.length).toBeGreaterThanOrEqual(2);
-        expect(aiLines.length).toBeLessThan(12);
+        const beh = pack.plan.behavior;
+        if (beh !== undefined) {
+          expect(pack.aiText, "summary").toContain(`Behaviour: ${beh.summary.trim()}`);
+          if (beh.sample_ms !== undefined) expect(pack.aiText).toContain(`sample every ${beh.sample_ms} ms`);
+          const ruleLines = aiLines.filter((l) => / when /.test(l) && l.startsWith("  "));
+          expect(ruleLines.length, "one line per rule").toBe(beh.rules?.length ?? 0);
+          (beh.rules ?? []).forEach((rule, i) => {
+            const line = ruleLines[i];
+            for (const cmd of [...rule.then, ...(rule.otherwise ?? [])]) {
+              expect(line, `rule ${i + 1} command`).toContain(`${cmd.target} ${cmd.action}`);
+              for (const value of Object.values((cmd.params ?? {}) as Record<string, unknown>)) {
+                if (value !== 0) expect(line, `rule ${i + 1} parameter ${String(value)}`).toContain(String(value));
+              }
+            }
+            const firstReading = JSON.stringify(rule.when).match(/"reading":"([^"]+)"/)?.[1];
+            if (firstReading !== undefined) expect(line, `rule ${i + 1} condition`).toContain(firstReading);
+          });
+          for (const d of beh.display ?? []) {
+            expect(aiLines.some((l) => l.startsWith(`  ${d.target} lines: `)), `display ${d.target}`).toBe(true);
+          }
+        }
 
         const allText = [
           pack.verdictLine,
@@ -257,6 +279,74 @@ describe("sheetPack model", () => {
     // A hint written for breadboard rows or for another part version is not printed (audit U6).
     expect(lastWorks.join(" ")).not.toMatch(/quarter turn|GND row|share a row|transistor/i);
     expect(lastWorks[lastWorks.length - 1]).toMatch(/^Reads pressed all the time = both wires are on the same pair of legs/);
+  });
+
+  it("tells the coding AI the active level of the chosen part version and what each reading means", () => {
+    const plant = sheetPack("plant-alarm", ALL_CASES.find((c) => c.id === "plant-alarm")!.plan, context);
+    expect(plant.ok).toBe(true);
+    if (!plant.ok) return;
+    const ai = plant.pack.aiText;
+    // The plan uses the 3-pin low-level-trigger module: its card version overrides the base card's "high".
+    const buzzerLine = ai.split("\n").find((l) => l.startsWith("BZ1 "));
+    expect(buzzerLine).toBeDefined();
+    expect(buzzerLine).toContain("low-level trigger");
+    expect(buzzerLine).toContain("I/O=GPIO25");
+    expect(buzzerLine).toContain("active LOW: write LOW to beep, HIGH for silent; write HIGH first in setup()");
+    // Command parameters are kept (audit U11).
+    expect(ai).toContain("BZ1 beep (200 ms on, 1800 ms off, repeat until told off) when U1.moisture_pct < 30 for 10s");
+    expect(ai).toContain("BZ1 mute for 600 s when SW1.pressed = 1.");
+    expect(ai).toContain("U1.moisture_pct (%): 0 = dry air, 100 = in water, after a two-point calibration.");
+
+    const scale = sheetPack("loadcell-scale", ALL_CASES.find((c) => c.id === "loadcell-scale")!.plan, context);
+    expect(scale.ok).toBe(true);
+    if (!scale.ok) return;
+    expect(scale.pack.aiText).toContain("Tare with no load before use.");
+    expect(scale.pack.aiText).toContain("U1.weight_g (g): Weight after tare and scale calibration.");
+  });
+
+  it("checks the wire that sets an I2C address and says where each sensor then answers (audit U10)", () => {
+    const res = sheetPack("dual-mpu6050", ALL_CASES.find((c) => c.id === "dual-mpu6050")!.plan, context);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const step2 = res.pack.steps[1];
+    expect(step2.before.join(" ")).toContain("Beep: Sensor B AD0 ↔ board 3V3.");
+    expect(step2.works).toContain("Your program finds Sensor A at address 0x68 and Sensor B at 0x69.");
+    expect(res.pack.aiText).toContain("U2 Sensor B  addr 0x69 (AD0=3V3)");
+  });
+
+  it("never drops a behaviour rule from the coding-AI text, however long the plan is", () => {
+    const base = ALL_CASES.find((c) => c.id === "plant-alarm")!.plan;
+    const rules = Array.from({ length: 8 }, (_, i) => ({
+      when: { reading: "U1.moisture_pct", op: "lt" as const, value: 10 + i, for_ms: 1000 * (i + 1) },
+      then: [
+        { target: "LED1", action: "blink", params: { on_ms: 100 + i, off_ms: 900 + i, count: 0 } },
+        { target: "BZ1", action: "beep", params: { on_ms: 200 + i, off_ms: 1800 + i, count: 3 } },
+        { target: "LED1", action: "blink", params: { on_ms: 300 + i, off_ms: 700 + i, count: 5 } },
+      ],
+      otherwise: [
+        { target: "LED1", action: "off" },
+        { target: "BZ1", action: "mute", params: { for_s: 60 + i } },
+        { target: "LED1", action: "blink", params: { on_ms: 400 + i, off_ms: 600 + i, count: 2 } },
+      ],
+    }));
+    const longPlan = { ...base, behavior: { ...base.behavior!, rules } } as unknown as IGORPlan;
+    const res = sheetPack("plant-alarm-long", longPlan, context);
+    expect(res.ok, res.ok ? "" : res.message).toBe(true);
+    if (!res.ok) return;
+    const lines = res.pack.aiText.split("\n");
+    const ruleLines = lines.filter((l) => l.startsWith("  ") && / when /.test(l));
+    expect(ruleLines).toHaveLength(8);
+    rules.forEach((rule, i) => {
+      expect(ruleLines[i]).toContain(`U1.moisture_pct < ${10 + i} for ${i + 1}s`);
+      expect(ruleLines[i]).toContain(`LED1 blink (${100 + i} ms on, ${900 + i} ms off, repeat until told off)`);
+      expect(ruleLines[i]).toContain(`BZ1 beep (${200 + i} ms on, ${1800 + i} ms off, 3 times)`);
+      expect(ruleLines[i]).toContain(`BZ1 mute for ${60 + i} s`);
+    });
+    // The room came from the part descriptions, not from the behaviour.
+    expect(res.pack.aiText).toContain("LED1 red LED, active high on GPIO26 through 220R");
+    expect(res.pack.aiText).not.toContain("(anode +");
+    expect(res.pack.aiText).toContain("active LOW: write LOW to beep");
+    expect(lines[lines.length - 1].startsWith("  ")).toBe(true);
   });
 
   it("matches the reference plan structure (16 wires, 13 F–M, 3 F–F, 3 steps, 2 columns, 2 rails)", () => {

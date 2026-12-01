@@ -128,6 +128,37 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     expect(ai.split("\n").length).toBeLessThanOrEqual(12);
   });
 
+  it("tells the coding AI the output level of an own digital part when the sketch gives it, and says so when it does not", () => {
+    const res = sheetPack("fc51-test", fc51Plan, context);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    // The FC-51 sketch says OUT idles high, so the card's active level is low.
+    expect(res.pack.aiText).toContain("OUT=GPIO27, OUT is LOW when active (idle HIGH)");
+    expect(res.pack.aiText).toContain("U1 note from its part sketch: OUT goes low when something is in front of the sensor.");
+
+    // The same part with no idle level in its sketch: the card then says "high" by default, which is not a known fact.
+    const unknownCard = mapSketchToCard({
+      sketch: {
+        ...fc51Sketch,
+        name: "Mystery sensor",
+        pins: fc51Sketch.pins.map((p) => ({ label: p.label, role: p.role })),
+        notes: [],
+      } as unknown as PartSketch,
+      draftedOn: "2026-12-01",
+      takenIds: new Set(baseLibrary.partCards.keys()),
+    });
+    const unknownCtx = { library: mergeLibrary(baseLibrary, [unknownCard], validator), validator };
+    const unknownPlan: IGORPlan = {
+      ...fc51Plan,
+      parts: [{ ref: "U1", part: unknownCard.id, name: "Mystery sensor" }, fc51Plan.parts[1], fc51Plan.parts[2]],
+    };
+    const unknownRes = sheetPack("mystery-test", unknownPlan, unknownCtx);
+    expect(unknownRes.ok, unknownRes.ok ? "" : unknownRes.message).toBe(true);
+    if (!unknownRes.ok) return;
+    expect(unknownRes.pack.aiText).toContain("active level not known: test it");
+    expect(unknownRes.pack.aiText).not.toMatch(/LOW when active|HIGH when active \(idle/);
+  });
+
   it("keeps the labels-confirm line in BEFORE YOU POWER for the Own_Card (11.5)", () => {
     const res = sheetPack("fc51-test", fc51Plan, context);
     expect(res.ok).toBe(true);

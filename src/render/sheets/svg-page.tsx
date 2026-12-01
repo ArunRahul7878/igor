@@ -155,6 +155,40 @@ export function wrapMonoLines(text: string, maxWidth: number, fontSize: number):
   return out;
 }
 
+/** Type sizes for the coding-AI block, largest first. The first one that leaves room for the NEVER box is used. */
+const AI_BLOCK_SIZES: readonly { fontSize: number; pitch: number }[] = [
+  { fontSize: 8.4, pitch: 14 },
+  { fontSize: 7.6, pitch: 12.4 },
+  { fontSize: 6.8, pitch: 11 },
+  { fontSize: 6.2, pitch: 10 },
+];
+const AI_BLOCK_TOP = 96;
+const AI_BLOCK_TEXT_WIDTH = 452;
+
+function neverBoxNeed(neverRules: readonly string[]): number {
+  const wrapped = neverRules.reduce((sum, item) => sum + wrapSansLines(item, 460, 9.6).length, 0);
+  return Math.max(114, 34 + wrapped * 14.5 + neverRules.length * 1.5 + 10);
+}
+
+/**
+ * Wraps the coding-AI text for the last page at the largest type size that still leaves the NEVER box
+ * its full height. The text is never cut: a longer plan gets smaller type, not fewer lines.
+ */
+export function fitAiBlock(
+  aiText: string,
+  neverRules: readonly string[],
+): { fontSize: number; pitch: number; lines: string[] } {
+  const room = SHEET_HEIGHT - 24 - AI_BLOCK_TOP - 16 - neverBoxNeed(neverRules) - 58 - 16;
+  const raw = aiText.split("\n");
+  let last = { ...AI_BLOCK_SIZES[0], lines: raw };
+  for (const size of AI_BLOCK_SIZES) {
+    const lines = raw.flatMap((ln) => wrapMonoLines(ln, AI_BLOCK_TEXT_WIDTH, size.fontSize));
+    last = { ...size, lines };
+    if (lines.length * size.pitch <= room) break;
+  }
+  return last;
+}
+
 function paginateWireList(wires: readonly SheetWire[]): SheetWire[][] {
   if (wires.length <= 22) return [[...wires]];
   const pages: SheetWire[][] = [];
@@ -700,18 +734,12 @@ function WireListSvgPage({
   const rowStep = wires.length > 18 ? 23 : 25.5;
   const aiX = 596;
   const rawAiLines = pack.aiText.split("\n");
-  const wrappedAiLines = rawAiLines.flatMap((ln) => wrapMonoLines(ln, 452, 8.4));
-  const aiCodeH = wrappedAiLines.length * 14 + 16;
+  const aiFit = fitAiBlock(pack.aiText, pack.neverRules);
+  const wrappedAiLines = aiFit.lines;
+  const aiCodeH = wrappedAiLines.length * aiFit.pitch + 16;
   const aiBoxH = Math.max(150, 58 + aiCodeH);
-  const neverY = 96 + aiBoxH + 16;
-  const neverWrappedLines = pack.neverRules.reduce(
-    (sum, item) => sum + wrapSansLines(item, 460, 9.6).length,
-    0,
-  );
-  const neverH = Math.min(
-    SHEET_HEIGHT - 24 - neverY,
-    Math.max(114, 34 + neverWrappedLines * 14.5 + pack.neverRules.length * 1.5 + 10),
-  );
+  const neverY = AI_BLOCK_TOP + aiBoxH + 16;
+  const neverH = Math.min(SHEET_HEIGHT - 24 - neverY, neverBoxNeed(pack.neverRules));
 
   return (
     <svg
@@ -862,9 +890,9 @@ function WireListSvgPage({
                 <text
                   key={idx}
                   x={aiX + 22}
-                  y={160 + idx * 14}
+                  y={r1(146 + aiFit.pitch + idx * aiFit.pitch)}
                   fontFamily={SHEET_FONT_MONO}
-                  fontSize={8.4}
+                  fontSize={aiFit.fontSize}
                   fontWeight={500}
                   fill={SHEET_INK}
                   xmlSpace="preserve"

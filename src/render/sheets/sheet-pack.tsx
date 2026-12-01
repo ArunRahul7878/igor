@@ -8,7 +8,7 @@ import type { SheetPack, SheetStep, SheetWire } from "../../sheets/model";
 import { CopyAiButton } from "./copy-ai-button";
 import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
 import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
-import { formatSheetHeaderLeft } from "./svg-page";
+import { fitAiBlock, formatSheetHeaderLeft } from "./svg-page";
 import "./sheets.css";
 
 function SheetHeader({
@@ -478,6 +478,7 @@ function WireListSheet({
   aiAction?: ReactNode;
 }) {
   const aiLines = pack.aiText.split("\n").length;
+  const aiFit = fitAiBlock(pack.aiText, pack.neverRules);
   const compactRows = wires.length > 18;
 
   return (
@@ -639,9 +640,9 @@ function WireListSheet({
                   backgroundColor: "#f6f7f9",
                   border: "1px solid #e1e4ea",
                   fontFamily: SHEET_FONT_MONO,
-                  fontSize: 8.4,
+                  fontSize: aiFit.fontSize,
                   fontWeight: 500,
-                  lineHeight: "13.8px",
+                  lineHeight: `${aiFit.pitch - 0.2}px`,
                   color: SHEET_INK,
                   whiteSpace: "pre-wrap",
                   wordBreak: "break-word",
