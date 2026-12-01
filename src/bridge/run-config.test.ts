@@ -29,12 +29,12 @@ function withPin(label: string, edit: (p: IGORBoardProfile["pins"][number]) => v
 }
 
 /** Example plans whose cards carry every value the board needs. */
-const COMPLETE = ["blink-button", "dual-mpu6050", "plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider", "weather-station"];
+const COMPLETE = ["blink-button", "dual-mpu6050", "motion-alarm", "plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider", "weather-station"];
 
 describe("runConfigFor", () => {
   it("every buildable example plan is either a config or names the card gap", () => {
     const names = buildableExamples().map((e) => e.name);
-    expect(names).toEqual(["blink-button", "dual-mpu6050", "plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider", "weather-station"]);
+    expect(names).toEqual(["blink-button", "dual-mpu6050", "motion-alarm", "plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider", "weather-station"]);
     for (const { name, plan, guide } of buildableExamples()) {
       const r = runConfigFor(plan, guide, library, profile);
       if (COMPLETE.includes(name)) expect(r.ok, name).toBe(true);
