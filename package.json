@@ -21,7 +21,8 @@
     "firmware:repro": "tsx scripts/firmware-repro.ts",
     "mcp:stdio": "tsx scripts/mcp-stdio.ts",
     "generate:prompt": "tsx scripts/gen-igor-prompt.ts",
-    "generate:part-prompt": "tsx scripts/gen-part-prompt.ts"
+    "generate:part-prompt": "tsx scripts/gen-part-prompt.ts",
+    "check:sketches": "tsx scripts/check-sketches.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
