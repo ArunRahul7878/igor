@@ -41,6 +41,7 @@ active-buzzer — Active buzzer. Pins: POS NEG. Power: 3V3. Actions: on off beep
 bme280 — BME280 temperature, humidity and pressure sensor module. Pins: VCC GND SCL SDA CSB SDO. Power: 3V3. Readings: temperature_c humidity_pct pressure_hpa. Variant "gy-4pin-5v": pins VCC GND SCL SDA.
 capacitor-electrolytic — Capacitor, aluminium electrolytic, radial, polarised. Pins: + -. Must have "value", for example "220R", "4.7k" or "100uF".
 hc-sr04 — HC-SR04 ultrasonic distance sensor. Pins: VCC Trig Echo GND. Power: VIN. Readings: distance_cm.
+hc-sr501 — HC-SR501 PIR motion sensor. Pins: VCC OUT GND. Power: VIN. Readings: triggered.
 hx711 — HX711 load-cell amplifier module. Pins: GND DT SCK VCC E+ E- A- A+ B- B+. Power: 3V3. Readings: raw weight_g. Actions: tare. Variant "sparkfun-red": pins VDD VCC DT SCK GND E+ E- A- A+ SHIELD.
 led-5mm — LED, 5 mm (or 3 mm) through-hole. Pins: A K. Actions: on off blink {"count","off_ms","on_ms"}. Variants: red yellow green blue-white.
 load-cell-4wire — Load cell, 4-wire. Pins: E+ E- A+ A-.

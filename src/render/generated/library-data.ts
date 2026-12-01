@@ -9,6 +9,7 @@ import parts_active_buzzer from "../../../data/parts/active-buzzer.json";
 import parts_bme280 from "../../../data/parts/bme280.json";
 import parts_capacitor_electrolytic from "../../../data/parts/capacitor-electrolytic.json";
 import parts_hc_sr04 from "../../../data/parts/hc-sr04.json";
+import parts_hc_sr501 from "../../../data/parts/hc-sr501.json";
 import parts_hx711 from "../../../data/parts/hx711.json";
 import parts_led_5mm from "../../../data/parts/led-5mm.json";
 import parts_load_cell_4wire from "../../../data/parts/load-cell-4wire.json";
@@ -37,6 +38,7 @@ export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "bme280.json", json: parts_bme280 },
   { fileName: "capacitor-electrolytic.json", json: parts_capacitor_electrolytic },
   { fileName: "hc-sr04.json", json: parts_hc_sr04 },
+  { fileName: "hc-sr501.json", json: parts_hc_sr501 },
   { fileName: "hx711.json", json: parts_hx711 },
   { fileName: "led-5mm.json", json: parts_led_5mm },
   { fileName: "load-cell-4wire.json", json: parts_load_cell_4wire },
