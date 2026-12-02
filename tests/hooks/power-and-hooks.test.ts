@@ -16,7 +16,7 @@ describe("what .kiro/ holds", () => {
   });
 
   it("keeps hooks to the repo command hooks", () => {
-    expect(ls(".kiro/hooks")).toEqual(["part-prompt-on-save.json", "test-firmware-contract-on-save.json", "test-rules-on-save.json", "validate-data-on-save.json"]);
+    expect(ls(".kiro/hooks")).toEqual(["part-prompt-on-save.json", "test-firmware-contract-on-save.json", "test-rules-on-save.json", "validate-data-on-save.json", "validate-part-card-on-save.json"]);
   });
 
   it("keeps settings to mcp.json, and the steering folder as it was", () => {

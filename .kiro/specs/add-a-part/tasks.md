@@ -8,28 +8,28 @@ Limits for every task: no change under `src/rules/`, `src/planner/` or `firmware
 
 ## Tasks
 
-- [ ] 1. Steering guide `.kiro/steering/add-a-part.md`
+- [x] 1. Steering guide `.kiro/steering/add-a-part.md`
   - [x] 1.1 Write the guide from the schema and the existing cards
     - Front matter `inclusion: manual`, at most 149 lines.
     - Cover: which schema applies; one line per top-level field; trust rules from `parts-library.md` (nothing verified without `verified_by`, only a person verifies, datasheet or vendor link required); how pins, supply range and logic levels are written (`null` for unknown); the driver table from the design (readings, actions, sketch export, board run config for each of the eleven drivers); the checks to run, including `npm run check:sketches`; a card that needs a new command or driver is a protocol change.
     - Point to `sw-420-vibration.json` and `hc-sr501.json` as worked examples by file name.
     - _Requirements: 1.1 to 1.10_
-  - [-] 1.2 Test the guide in `tests/fixtures/add-a-part-kit.test.ts`
+  - [x] 1.2 Test the guide in `tests/fixtures/add-a-part-kit.test.ts`
     - Example tests: front matter, line count under 150, every `runtime.driver` enum value in the schema appears in the guide, every `npm run <script>` it names exists in `package.json`, every file path it names exists, every schema property it names in backticks exists in `part-card.schema.json` or `common.schema.json`.
     - Update the expected `.kiro/steering` listing in `tests/hooks/power-and-hooks.test.ts` to include `add-a-part.md`.
     - _Requirements: 1.1, 1.2, 1.7, 1.8, 1.10_
 
-- [ ] 2. Hook `.kiro/hooks/validate-part-card-on-save.json`
-  - [~] 2.1 Write the hook in the current format
+- [x] 2. Hook `.kiro/hooks/validate-part-card-on-save.json`
+  - [x] 2.1 Write the hook in the current format
     - Trigger `PostFileSave`, matcher for `data/parts/<name>.json` with either separator, one `command` action: `npm run validate:data`, then the card tests, then `npm run check:sketches`, joined by `&&`, as in the design.
     - Run each test file named in the command once and put each in the right config (`vitest.fast.config.mts` or `vitest.property.config.mts`). Drop any file that does not exist.
     - _Requirements: 2.1, 2.2, 2.3, 2.5_
-  - [~] 2.2 Extend the tests in `tests/hooks/`
+  - [x] 2.2 Extend the tests in `tests/hooks/`
     - In `hook-format.test.ts` add a case to the `cases` table: yes-paths `data/parts/led-5mm.json`; no-paths `data/parts/sub/x.json`, `data/parts/notes.md`, `data/plans/examples/a.igor.json`, `src/parts/index.ts`; commands `npm run validate:data` and `npm run check:sketches`. Add an order check (validate, then tests, then sketches) and update the expected file list to five hooks.
     - In `power-and-hooks.test.ts` update the `.kiro/hooks` listing to five files.
     - Note: the existing `validate-data-on-save` case lists `data/parts/led-5mm.json` style paths too; leave it as it is.
     - _Requirements: 2.4, 2.6, 2.7_
-  - [ ]* 2.3 Write property test AP7 for the matcher
+  - [-]* 2.3 Write property test AP7 for the matcher
     - In `tests/property/add-a-part.property.test.ts` (created here): build paths from a prefix, a separator (`/` or `\`) and a name with fast-check; the matcher accepts exactly when the prefix is `data/parts`, the name has no separator and ends in `.json`.
     - **Property 7: The hook matches only card files**
     - **Validates: Requirements 2.3, 2.4**
