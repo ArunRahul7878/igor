@@ -977,3 +977,275 @@ Written by a Claude agent (not Kiro). Documentation only; no code, test, spec or
 - Checked while writing: the one-file sketches of `blink-button`, `motion-alarm`, `night-light`, `plant-alarm`, `water-level-alarm` and the own-part water level plan, and the two-file sketch of `dual-mpu6050`, each compile with arduino-cli 1.3.1 and ESP32 core 4.0.0 for `esp32:esp32:esp32doit-devkit-v1`. `tools/list` returns the same 8 tools over `/api/mcp` and over `npm run mcp:stdio`. Nothing was run on a board.
 - Gap in this log, not filled here: there is no entry for ai-route FIX-ROUND-2 and FIX-ROUND-3 (`f7c89d8` to `924efec`, `3067e49` to `7cadb8f`), or the 13 commits by Claude agents from `1758b3a` to `020332a` (the sketch download, the sketch compile fixes and the home page demo). The write-ups take those from the commit messages and the briefs in `docs/briefs/ai-route/`.
 - Found and left alone: `npm run lint` exits 1 on this branch's parent, one error at `app/start/home-client.tsx:195` (an unescaped apostrophe in the demo button's text, since `020332a`). The second paragraph of the "gate-keeper, part 2" entry above names `.github/workflows/ci.yml`; no such file is in the repository's history.
+
+## Wed 2 Dec 2026 — spec mcp-sheets: the `get_sheets` MCP tool
+
+**Kiro features used:** requirements-first feature spec (`.kiro/specs/mcp-sheets/`: requirements, design with correctness properties S1 to S5, tasks), spec format validation, task status updates through the task tools. Analyze Requirements was not run: the owner was away and asked for no review stops. The spec was written and built in this one session on branch `kiro-work`, pushed to `ai-route`.
+
+**What was written:**
+- A ninth MCP tool, `get_sheets`. Input is a plan or an `example_id`. It returns text and JSON only: the verdict line and what IGOR fixed, the part versions chosen and why, each step with its numbered wires (from, to, colour, jumper type), the before-you-power and check-it-works lines, the plan text for a coding AI, the one-file Arduino sketch or the plain reason there is none, and the sheets URL. A refused plan returns the refusal, a plan with a blocker returns `buildable: false` and the problems; neither returns sheets, a sketch or a URL.
+- `src/connect/` still imports only parts, rules and planner (its boundary test is unchanged). So the handler (`src/connect/tools/get-sheets.ts`) reaches the sheet pipeline through a `SheetsProvider` carried on the optional `ConnectContext.sheets`. The provider is `app/api/mcp/sheets-adapter.ts`, wired in `app/api/mcp/load-library.ts`. It runs the same steps as `app/sheets/sheets-page.tsx` (`resolveDefaultVariants`, `planVerdict`, `sheetPack`) and copies the result field for field. No layout, rule or sketch code was duplicated. `src/rules` and `src/planner` were not changed.
+- Two schema files in `data/schemas/mcp/`, the registry entry, handler unit tests, adapter tests, and the property tests S1 to S5 in `tests/property/s1-*` to `s5-*`.
+- The Power skill (`power/breadboard-verified/skills/igor-workflow/SKILL.md`) now says: after `check_plan`, `apply_fixes` and `check_plan` again, call `get_sheets` and use its wires, checks, plan text and sketch instead of writing your own. `README.md`, `docs/connect.md`, `docs/HOW_KIRO_WAS_USED.md` and `docs/DEVPOST_WRITEUP.md` now say 9 tools and list `get_sheets`. In `docs/HOW_KIRO_WAS_USED.md` the sentence "Checked on 1 December: `tools/list` returns the same 8 tools" and the "17 schema files" count were left as they were: the first is a dated check that was not repeated, the second is outside the tool count.
+
+**What the property tests caught:** one real counterexample. The existing property `c2-deterministic-transport-parity` (Property 3), run with a `get_sheets` case added to `tests/property/arbitraries/mcp-inputs.ts`, failed. Seed `-1223668102`, shrunk 18 times. Shrunk input: one HC-SR501 `SW4` with `SW4.OUT` on `board.EN`, plus a wire `board.D22` to `board.D15` that no part touches. The wire went into a column net that has a board pin and no part pin; `firstStepOf([])` in `src/sheets/model.ts` is `Math.min()` of nothing, which is `Infinity`. The wire carried `step: Infinity`, which JSON turns into `null`, and the result no longer matched its output schema (the sheets page would have shown the same wire with that step). Fix: `firstStepOf` returns step 1 for an empty list, like the other fallbacks in that function. The property was not changed. Regression test: `tests/fixtures/counterexamples/sheets-board-only-net-step.test.ts` (fails without the fix, passes with it). After that, S1 to S5 and the adapter tests passed (14 tests, 500 runs each, 532 s). The first run of S1 to S5 timed out at the 60 s test limit, since each run does the whole sheet pipeline; the five files now set a 1,200,000 ms timeout on their `describe`. No property or generator was weakened. Not found by a property: the rules accept a wire between two board pins (D22 to D15) with no blocker. That is `src/rules` territory and was not touched; it is for a person to decide.
+
+**Gate:** `validate:data`, `typecheck`, `lint` (4 existing warnings, 0 errors) and `build` passed before each push. `test:fast` was run once on the whole change for groups 1 to 4, and again for group 5. Three tests fail on this machine and are not from this work: `src/render/screens.test.ts` ("holds on generated plans") times out at 60 s, and two hook tests (`tests/hooks/hook-format.test.ts`, `tests/hooks/power-and-hooks.test.ts`) fail because of the untracked folder `.kiro/hooks-paused/` in the working copy. In the group 5 run `app/api/ai/route.test.ts` also timed out once under load and passed when run alone. The commits of groups 1 and 2 on `ai-route` fail `src/connect/registry.test.ts` and the route tests until group 3, because the tool list in `schema-docs.ts` lands before the tool itself.
+
+**How long:** about 3 h 20 min from the first spec commit (13:40, +05:30) to this entry (about 17:00), including four full `test:fast` runs of about 5 to 7 minutes each and the property run of about 9 minutes.
+
+**Live proof: the igor MCP server was NOT connected in this session.** No `igor` tools were available to call, so this did not go through MCP. Instead `scripts/prove-get-sheets.ts` loads the same dependencies as the route (`loadDeps`) and calls the tool handlers from the registry (`TOOLS`), the ones the MCP server registers, with no transport in between. It calls `check_plan`, then `get_sheets`, with a night light plan (an LDR light sensor module KY-018, an LED and a 220 Ω resistor on an ESP32 DevKit V1). The plan is the `night-light` example circuit, so the sheets URL comes back as `/sheets/night-light`; a plan that is not an example gets `url: null` and a reason. The arguments and results below are the script's own output, unedited.
+
+#### Call: `check_plan`
+
+Arguments:
+
+```json
+{"plan":{"igor_plan":"1.0","title":"Night light","description":"A red LED that comes on when the room gets dark.","board":"esp32-devkit-v1-30pin","power":{"source":"usb"},"wifi":false,"parts":[{"ref":"U1","part":"ldr-ky018","variant":"ky-018","name":"Light sensor"},{"ref":"LED1","part":"led-5mm","variant":"red","name":"Night light LED"},{"ref":"R1","part":"resistor","value":"220R","name":"LED resistor"}],"connections":[{"from":"U1.VCC","to":"board.3V3"},{"from":"U1.GND","to":"board.GND"},{"from":"U1.S","to":"board.D34"},{"from":"board.D26","to":"R1.1"},{"from":"R1.2","to":"LED1.A"},{"from":"LED1.K","to":"board.GND"}],"behavior":{"summary":"When the light sensor reads over 2200 mV for two seconds, turn the LED on. Otherwise turn it off.","sample_ms":500,"rules":[{"when":{"reading":"U1.light_mv","op":"gt","value":2200,"for_ms":2000},"then":[{"target":"LED1","action":"on"}],"otherwise":[{"target":"LED1","action":"off"}]}]},"source":{"kind":"human"}}}
+```
+
+Result:
+
+```json
+{
+  "igor_version": "0.1.0",
+  "data_hash": "fa203a10f859bfc7500f6a73e7f53d7c88e0bc3751273bf0a8b616bd53aac85d",
+  "unverified": [
+    {
+      "ref": "LED1",
+      "fact": "Part LED1 uses card \"led-5mm\", which no person has verified against the datasheet (imported)."
+    },
+    {
+      "ref": "R1",
+      "fact": "Part R1 uses card \"resistor\", which no person has verified against the datasheet (imported)."
+    },
+    {
+      "ref": "U1",
+      "fact": "Part U1 uses card \"ldr-ky018\", which no person has verified against the datasheet (imported)."
+    }
+  ],
+  "result": {
+    "buildable": true,
+    "problems": [
+      {
+        "code": "ADC_CLIPPING",
+        "severity": "info",
+        "refs": [
+          "U1"
+        ],
+        "endpoints": [
+          "U1.S",
+          "board.D34"
+        ],
+        "message": "U1 can swing from 0 V to 3.4 V, but the board only reads 0.15 to 2.45 V well. Readings near the ends will flatten.",
+        "reason": "Output interval [0, 3.4] V extends outside the usable ADC range [0.15, 2.45] V.",
+        "rule": "analog",
+        "fix": null
+      }
+    ],
+    "codes": [
+      "ADC_CLIPPING"
+    ],
+    "constraints": [
+      {
+        "id": "analog:range:U1.S",
+        "kind": "safety",
+        "ref": "U1",
+        "worst": 3.4,
+        "limit": 3.4,
+        "margin": 0,
+        "corner": {
+          "out_v": 3.4
+        }
+      },
+      {
+        "id": "budget:resistor-power:R1",
+        "kind": "safety",
+        "ref": "R1",
+        "worst": 0.527512,
+        "limit": 1,
+        "margin": 0.472488,
+        "corner": {
+          "v_v": 5.25,
+          "r_ohm": 209
+        }
+      },
+      {
+        "id": "loads:led-current-max:LED1",
+        "kind": "safety",
+        "ref": "LED1",
+        "worst": 8.612441,
+        "limit": 12,
+        "margin": 3.387559,
+        "corner": {
+          "src_v": 3.4,
+          "sink_v": 0,
+          "vf_v": 1.6,
+          "r_ohm": 209
+        }
+      },
+      {
+        "id": "loads:led-current-min:LED1",
+        "kind": "function",
+        "ref": "LED1",
+        "worst": 1.471861,
+        "limit": 1,
+        "margin": 0.471861,
+        "corner": {
+          "src_v": 2.64,
+          "sink_v": 0,
+          "vf_v": 2.3,
+          "r_ohm": 231
+        }
+      }
+    ]
+  }
+}
+```
+
+#### Call: `get_sheets`
+
+Arguments:
+
+```json
+{"plan":{"igor_plan":"1.0","title":"Night light","description":"A red LED that comes on when the room gets dark.","board":"esp32-devkit-v1-30pin","power":{"source":"usb"},"wifi":false,"parts":[{"ref":"U1","part":"ldr-ky018","variant":"ky-018","name":"Light sensor"},{"ref":"LED1","part":"led-5mm","variant":"red","name":"Night light LED"},{"ref":"R1","part":"resistor","value":"220R","name":"LED resistor"}],"connections":[{"from":"U1.VCC","to":"board.3V3"},{"from":"U1.GND","to":"board.GND"},{"from":"U1.S","to":"board.D34"},{"from":"board.D26","to":"R1.1"},{"from":"R1.2","to":"LED1.A"},{"from":"LED1.K","to":"board.GND"}],"behavior":{"summary":"When the light sensor reads over 2200 mV for two seconds, turn the LED on. Otherwise turn it off.","sample_ms":500,"rules":[{"when":{"reading":"U1.light_mv","op":"gt","value":2200,"for_ms":2000},"then":[{"target":"LED1","action":"on"}],"otherwise":[{"target":"LED1","action":"off"}]}]},"source":{"kind":"human"}}}
+```
+
+Result:
+
+```json
+{
+  "igor_version": "0.1.0",
+  "data_hash": "fa203a10f859bfc7500f6a73e7f53d7c88e0bc3751273bf0a8b616bd53aac85d",
+  "unverified": [
+    {
+      "ref": "LED1",
+      "fact": "Part LED1 uses card \"led-5mm\", which no person has verified against the datasheet (imported)."
+    },
+    {
+      "ref": "R1",
+      "fact": "Part R1 uses card \"resistor\", which no person has verified against the datasheet (imported)."
+    },
+    {
+      "ref": "U1",
+      "fact": "Part U1 uses card \"ldr-ky018\", which no person has verified against the datasheet (imported)."
+    }
+  ],
+  "result": {
+    "kind": "ok",
+    "verdict": "IGOR found nothing dangerous",
+    "strip_line": "IGOR checked this plan · safe as written · 1 note",
+    "fixes": [],
+    "part_versions": [],
+    "steps": [
+      {
+        "number": 1,
+        "title": "LED + resistor",
+        "before": [
+          "USB unplugged while you move wires.",
+          "LED: long leg (+) toward 220 Ω resistor, short leg (−) to GND.",
+          "Beep: board GND ↔ − rail.",
+          "Beep: resistor either leg ↔ board D26.",
+          "Silent: board 3V3 ↔ − rail."
+        ],
+        "works": [
+          "Plug in USB. The board's power light stays on and nothing gets warm.",
+          "Unplug USB before the next step."
+        ]
+      },
+      {
+        "number": 2,
+        "title": "Light sensor",
+        "before": [
+          "USB unplugged while you move wires.",
+          "Read the labels on your light sensor: pins marked −, middle pin and S.",
+          "Beep: light sensor middle pin ↔ board 3V3.",
+          "Beep: light sensor S ↔ board D34.",
+          "Silent: board 3V3 ↔ − rail."
+        ],
+        "works": [
+          "Plug in USB. The board's power light stays on and nothing gets warm.",
+          "Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.",
+          "LED on when the light sensor light is above 2200 mV for 2 s. Otherwise LED off.",
+          "Reads 0 mV all the time = The S wire is on the wrong pin, or the middle pin has no power."
+        ]
+      }
+    ],
+    "wires": [
+      {
+        "number": 1,
+        "step": 1,
+        "from": "Board GND (by VIN)",
+        "to": "− rail",
+        "colour": "black",
+        "jumper": "F–M",
+        "net": "GND"
+      },
+      {
+        "number": 2,
+        "step": 1,
+        "from": "Board D26",
+        "to": "resistor, either leg",
+        "colour": "white",
+        "jumper": "F–F",
+        "net": "board:D26"
+      },
+      {
+        "number": 3,
+        "step": 1,
+        "from": "resistor, other leg",
+        "to": "LED long leg (+)",
+        "colour": "green",
+        "jumper": "F–F",
+        "net": "part:LED1.A"
+      },
+      {
+        "number": 4,
+        "step": 1,
+        "from": "LED short leg (−)",
+        "to": "− rail",
+        "colour": "black",
+        "jumper": "F–M",
+        "net": "GND"
+      },
+      {
+        "number": 5,
+        "step": 2,
+        "from": "Board 3V3",
+        "to": "light sensor middle pin",
+        "colour": "orange",
+        "jumper": "F–F",
+        "net": "3V3"
+      },
+      {
+        "number": 6,
+        "step": 2,
+        "from": "Board D34",
+        "to": "light sensor S",
+        "colour": "purple",
+        "jumper": "F–F",
+        "net": "board:D34"
+      },
+      {
+        "number": 7,
+        "step": 2,
+        "from": "light sensor pin \"−\"",
+        "to": "− rail",
+        "colour": "black",
+        "jumper": "F–M",
+        "net": "GND"
+      }
+    ],
+    "ai_text": "IGOR checked plan · ESP32 DevKit V1 (30-pin) · USB power · no Wi-Fi\nLED1 red LED, active high on GPIO26 through 220R (anode +, cathode - to GND)\nU1 light sensor: 3.3V · S=GPIO34\nNever use: EN TX0 RX0 VIN.\nBehaviour: When the light sensor reads over 2200 mV for two seconds, turn the LED on. Otherwise turn it off.\n  sample every 500 ms\n  LED1 on when U1.light_mv > 2200 for 2s, else LED1 off.\n  U1.light_mv (mV): Raw output voltage. Whether it rises or falls with light depends on the board.",
+    "sketch": {
+      "ok": true,
+      "file_name": "night-light.ino",
+      "text": "// Night light\n//\n// Board: ESP32 DevKit V1 (30-pin). In Arduino IDE choose: DOIT ESP32 DEVKIT V1.\n//\n// Libraries to install: none.\n//\n// Pins (the same pins as the wiring sheets):\n//   - D34 (GPIO 34) = PIN_U1_S: Light sensor module KY-018 (LDR), pin S\n//   - D26 (GPIO 26) = PIN_LED1_A: LED, 5 mm (or 3 mm) through-hole, pin long leg (+)\n//\n// Written by IGOR from your checked plan. IGOR has not compiled it.\n// If Arduino IDE shows an error, give the error and the plan text to your coding AI.\n//\n// Serial Monitor: 115200 baud. Each sample prints one line: the readings the rules use, then the state of each output.\n// To adjust: RULE1_U1_light_mv (search for it) is the plan's starting value, not a measurement of your part. Watch U1.light_mv on the Serial Monitor and set the number for your part.\n//\n// plan_hash: sha256:ccf000a7fe88ac63584a2732b880276a5f233a5ff68ab89c3d1b85c8d0328a90\n// Unverified cards (their data is a draft; check each part by hand): ldr-ky018, led-5mm, resistor\n\n#include <Arduino.h>\n#include <driver/gpio.h>\n// --- pins (the same pins as the wiring sheets)\n#define PIN_U1_S 34  // D34\n#define PIN_LED1_A 26  // D26\n\n// --- types the helper functions use, named before Arduino IDE's automatic prototypes\nstruct IgorOut;\n\n// One output of the plan. Declared before any function, so the prototypes the Arduino IDE adds can name it.\nstruct IgorOut { int pin; bool activeHigh; int mode; unsigned long on_ms, off_ms, count, started, muted_until; };\n\n// U1: Light sensor module KY-018 (LDR) (card ldr-ky018)\nconst int U1_pin = PIN_U1_S;\n\n// LED1: LED, 5 mm (or 3 mm) through-hole (card led-5mm)\nconst int LED1_pin = PIN_LED1_A;\n\n// --- numbers to adjust. Each is the plan's starting value, not a measurement of your part. Open the Serial Monitor\n// (115200 baud), watch the reading in both states (for example sensor dry and sensor in water) and put a number\n// between the two here. If the project acts the wrong way round, swap IGOR_LT and IGOR_GT in that rule in loop().\nfloat RULE1_U1_light_mv = 2200;  // rule 1 acts when U1.light_mv is above this\n\n// --- run-mode helpers (the IGOR firmware's rule semantics, C-08: an unknown reading keeps a rule's outputs off)\nenum { IGOR_LT, IGOR_LE, IGOR_GT, IGOR_GE, IGOR_EQ, IGOR_NE };\nint igor_cmp(float v, float x, int op) {\n  if (isnan(v)) return -1;\n  switch (op) { case IGOR_LT: return v < x; case IGOR_LE: return v <= x; case IGOR_GT: return v > x; case IGOR_GE: return v >= x; case IGOR_EQ: return v == x; default: return v != x; }\n}\nint igor_and(int a, int b) { return (a == 0 || b == 0) ? 0 : ((a < 0 || b < 0) ? -1 : 1); }\nint igor_or(int a, int b) { return (a == 1 || b == 1) ? 1 : ((a < 0 || b < 0) ? -1 : 0); }\nint igor_held(int s, unsigned long* since, unsigned long ms) {\n  if (s != 1) { *since = 0; return s; }\n  if (*since == 0) *since = millis() | 1;\n  return millis() - *since >= ms ? 1 : 0;\n}\nfloat igor_map(float raw, float rlo, float rhi, float olo, float ohi) {\n  if (isnan(rlo) || isnan(rhi) || isnan(olo) || isnan(ohi) || rhi == rlo) return NAN;\n  return olo + (raw - rlo) * (ohi - olo) / (rhi - rlo);\n}\n// The inactive level goes into the pin's output register before the pin becomes an output, so a part that is on\n// at LOW (a low-trigger buzzer or relay board) stays off at power-up. digitalWrite() cannot do this on its own:\n// the ESP32 Arduino core (3.x and later) ignores it on a pin that is not an output yet.\nvoid igor_out_begin(struct IgorOut* o) {\n  gpio_set_level((gpio_num_t)o->pin, o->activeHigh ? 0 : 1);\n  pinMode(o->pin, OUTPUT);\n  digitalWrite(o->pin, o->activeHigh ? LOW : HIGH);\n}\nvoid igor_pattern(struct IgorOut* o, unsigned long on_ms, unsigned long off_ms, unsigned long count) { o->mode = 2; o->on_ms = on_ms; o->off_ms = off_ms; o->count = count; o->started = millis(); }\n// Writes the pin from the output's mode (0 off, 1 on, 2 pattern, timed with millis(), never delay()). True while it is on.\nbool igor_drive(struct IgorOut* o) {\n  bool on = o->mode == 1;\n  if (o->mode == 2) {\n    unsigned long period = o->on_ms + o->off_ms, t = millis() - o->started;\n    on = period > 0 && (o->count == 0 || t / period < o->count) && (t % period) < o->on_ms;\n  }\n  if (o->muted_until != 0 && (long)(millis() - o->muted_until) < 0) on = false;\n  digitalWrite(o->pin, on == o->activeHigh ? HIGH : LOW);\n  return on;\n}\nIgorOut igor_out_LED1 = { PIN_LED1_A, true, 0, 0, 0, 0, 0, 0 };  // LED, 5 mm (or 3 mm) through-hole\nunsigned long igor_since_0 = 0;\nint igor_rule_state[1] = { -2 };\nconst unsigned long IGOR_SAMPLE_MS = 500;\nunsigned long igor_last_sample = 0;\n\nvoid setup() {\n  igor_out_begin(&igor_out_LED1);  // outputs off first, before anything else\n  Serial.begin(115200);\n  // U1\n  analogSetPinAttenuation(U1_pin, ADC_11db);\n  // LED1\n  pinMode(LED1_pin, OUTPUT);\n}\n\nvoid loop() {\n  if (igor_last_sample == 0 || millis() - igor_last_sample >= IGOR_SAMPLE_MS) {\n    igor_last_sample = millis() | 1;\n    float igor_v_U1_light_mv = (float)analogReadMilliVolts(PIN_U1_S);\n    { // rule 1\n      int s = igor_held(igor_cmp(igor_v_U1_light_mv, RULE1_U1_light_mv, IGOR_GT), &igor_since_0, 2000UL);\n      if (s != igor_rule_state[0]) {\n        igor_rule_state[0] = s;\n        if (s < 0) { igor_out_LED1.mode = 0; }  // unknown reading: outputs off\n        else if (s == 1) { igor_out_LED1.mode = 1; }\n        else { igor_out_LED1.mode = 0; }\n      }\n    }\n    // one line per sample for the Serial Monitor: the readings the rules use, then each output\n    Serial.print(\"U1.light_mv=\"); Serial.print(igor_v_U1_light_mv, 0);\n    Serial.print(\" LED1=\"); Serial.print(igor_drive(&igor_out_LED1) ? \"on\" : \"off\");\n    Serial.println();\n  }\n  igor_drive(&igor_out_LED1);\n}\n",
+      "needs_numbers": false
+    },
+    "sheets": {
+      "url": "/sheets/night-light"
+    }
+  }
+}
+```

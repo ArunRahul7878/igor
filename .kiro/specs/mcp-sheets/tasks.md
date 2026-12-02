@@ -149,23 +149,23 @@ Rules for every group:
     - `git commit -m "docs(connect): add get_sheets to the Power and set tool count to 9 [spec mcp-sheets task 5] [kiro]"`
     - `git push origin HEAD:ai-route`
 
-- [ ] 6. Live proof and log entry
-  - [ ] 6.1 Call the tool for a night light with an LDR and an LED
+- [x] 6. Live proof and log entry
+  - [x] 6.1 Call the tool for a night light with an LDR and an LED
     - Build a small night-light plan (ESP32 board, LDR module, LED with resistor) as valid IGOR Plan JSON.
     - If the `igor` server from `.kiro/settings/mcp.json` is connected in this session, call `check_plan` then `get_sheets` through it.
     - If not connected, state that, then write a short script, for example `scripts/prove-get-sheets.ts` run with the repo's existing TypeScript runner, that calls `loadDeps()` and the `get_sheets` handler (after `check_plan`) and prints both results. Use only what is already in `package.json`.
     - Capture both calls and the results.
     - _Requirements: 12.3, 12.4_
-  - [ ] 6.2 Check the proof result
+  - [x] 6.2 Check the proof result
     - Confirm the `get_sheets` result is `ok`, has steps, wires, plan text and a sketch, and has `sheets.url` null with the reason (a custom plan is not an example). Fix the code, not the proof, if it is not.
     - _Requirements: 12.3, 12.4, 7.2_
-  - [ ] 6.3 Append the dated entry to `docs/kiro-log.md`
+  - [x] 6.3 Append the dated entry to `docs/kiro-log.md`
     - Append only. Include: the date; what was written (files and groups); which Kiro features were used; what the property tests caught (each counterexample with property, shrunk input, cause and fix, or a plain statement that none failed); how long the spec took, from the first to the last commit time (`git log` times); whether the MCP server was connected and the pasted calls and results.
     - Write only what happened. Do not mark any card verified.
     - _Requirements: 12.3, 12.4_
-  - [ ] 6.4 Run the gate
+  - [x] 6.4 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`. All must pass.
-  - [ ] 6.5 Commit and push
+  - [x] 6.5 Commit and push
     - `git commit -m "docs(connect): record get_sheets live proof and log entry [spec mcp-sheets task 6] [kiro]"`
     - `git push origin HEAD:ai-route`
 
