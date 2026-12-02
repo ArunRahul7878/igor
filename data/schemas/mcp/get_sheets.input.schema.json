@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/get_sheets.input.schema.json",
+  "title": "get_sheets input",
+  "description": "Exactly one of: an IGOR plan, or the id of an example plan.",
+  "type": "object",
+  "properties": {
+    "plan": {
+      "$ref": "../igor-plan.schema.json"
+    },
+    "example_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "oneOf": [
+    { "required": ["plan"], "not": { "required": ["example_id"] } },
+    { "required": ["example_id"], "not": { "required": ["plan"] } }
+  ],
+  "additionalProperties": false
+}

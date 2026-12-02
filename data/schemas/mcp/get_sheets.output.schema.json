@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nozzleandvernier.com/igor/schemas/mcp/get_sheets.output.schema.json",
+  "title": "get_sheets output",
+  "type": "object",
+  "properties": {
+    "igor_version": { "type": "string" },
+    "data_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "unverified": {
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/unverifiedEntry" }
+    },
+    "result": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "ok" },
+            "verdict": { "type": "string" },
+            "strip_line": { "type": "string" },
+            "fixes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "chip": { "type": "string" },
+                  "what": { "type": "string" },
+                  "why": { "type": ["string", "null"] }
+                },
+                "required": ["chip", "what", "why"],
+                "additionalProperties": false
+              }
+            },
+            "part_versions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "ref": { "type": "string" },
+                  "part_label": { "type": "string" },
+                  "variant_id": { "type": "string" },
+                  "variant_name": { "type": "string" },
+                  "reason": { "type": "string" }
+                },
+                "required": ["ref", "part_label", "variant_id", "variant_name", "reason"],
+                "additionalProperties": false
+              }
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "number": { "type": "integer", "minimum": 1 },
+                  "title": { "type": "string" },
+                  "before": { "type": "array", "items": { "type": "string" } },
+                  "works": { "type": "array", "items": { "type": "string" } }
+                },
+                "required": ["number", "title", "before", "works"],
+                "additionalProperties": false
+              }
+            },
+            "wires": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "number": { "type": "integer", "minimum": 1 },
+                  "step": { "type": "integer", "minimum": 1 },
+                  "from": { "type": "string" },
+                  "to": { "type": "string" },
+                  "colour": { "type": "string" },
+                  "jumper": { "enum": ["F–M", "F–F", "M–M", "solder"] },
+                  "net": { "type": "string" }
+                },
+                "required": ["number", "step", "from", "to", "colour", "jumper", "net"],
+                "additionalProperties": false
+              }
+            },
+            "ai_text": { "type": "string" },
+            "sketch": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": { "const": true },
+                    "file_name": { "type": "string" },
+                    "text": { "type": "string" },
+                    "needs_numbers": { "type": "boolean" }
+                  },
+                  "required": ["ok", "file_name", "text", "needs_numbers"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "ok": { "const": false },
+                    "reason": { "type": "string" }
+                  },
+                  "required": ["ok", "reason"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "sheets": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": { "url": { "type": "string", "pattern": "^/sheets/" } },
+                  "required": ["url"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": { "url": { "type": "null" }, "reason": { "type": "string" } },
+                  "required": ["url", "reason"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": ["kind", "verdict", "strip_line", "fixes", "part_versions", "steps", "wires", "ai_text", "sketch", "sheets"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "blocked" },
+            "buildable": { "const": false },
+            "problems": {
+              "type": "array",
+              "items": { "$ref": "common.schema.json#/$defs/problem" }
+            }
+          },
+          "required": ["kind", "buildable", "problems"],
+          "additionalProperties": false
+        },
+        { "$ref": "common.schema.json#/$defs/refusal" },
+        { "$ref": "common.schema.json#/$defs/schemaErrorResult" },
+        { "$ref": "common.schema.json#/$defs/errorResult" }
+      ]
+    }
+  },
+  "required": ["igor_version", "data_hash", "unverified", "result"],
+  "additionalProperties": false
+}
