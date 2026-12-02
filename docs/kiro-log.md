@@ -1332,3 +1332,59 @@ The orchestrator first marked tasks by editing tasks.md through the shell instea
 - `plugin.json` has no skill list, so the skill is registered only by its place in `skills/`.
 - Gate: `validate:data` (37 files, 0 errors), `typecheck`, `lint` (the same 4 existing warnings) and `build` passed. In the full `npm run test:fast` run, `src/render/screens.test.ts` ("holds on generated plans") timed out again (1 failed, 2146 passed); run alone it passed in 22 s. No test or timeout was changed.
 - The skill has not been seen running in a Kiro with the Power installed.
+
+### Task group 4 (cards)
+**Tilt card `data/parts/tilt-switch-sw520d.json` (task 4.1)**
+- The subagent saw no hook output when it saved the card. `npm run validate:data` passed with 0 errors on the first run.
+- The TI LM393 PDF could not be fetched ("Unsupported content type: application/pdf"). The card cites the TI product page and uses 3.3 V as `min_v` from the vendor pages.
+- Two vendor pages disagree on pin order (VCC GND D0 against GND VCC DO). That is a hand check (`pin-order`).
+- Gaps found in the guide `.kiro/steering/add-a-part.md`: no advice for datasheets that are only PDFs, none for sources that disagree, and none for a pin `id` that differs from its `label` (`DO` and `D0`).
+- MCP call: the orchestrator ran the igor tool `validate_part_card` on this card. It returned `passed: true`, no issues, and the note "This is a draft card supplied by the caller. No person has verified it, whatever the checks say." Caveat: in the arguments as the orchestrator's session showed them, every `null`-valued field was missing, including required ones such as `electrical.supply.abs_max_v` and `electrical.logic.tolerant_5v`. So that MCP result does not prove the file on disk validates.
+
+**Flame card `data/parts/flame-sensor-ky026.json` (task 4.2)**
+- Sources fetched and read: ShillehTek KY-026 manual, Arduino Modules KY-026 page, The Geek Pub KY-026 wiki. All are vendor pages. The LM393 datasheet was not opened; no figure is taken from it.
+- No hook output was seen when the file was written. `npm run validate:data` passed with 0 errors (39 files) on the first run.
+- Sources disagree twice. Pin order: A0 G + D0 (ShillehTek) against G + D0 A0 (Arduino Modules). Flame level: D0 high on flame (ShillehTek, Geek Pub) against active-low on most boards (Arduino Modules). The card uses A0 G + D0 and `active_level: high`, and both are hand checks (`pin-order`, `idle-level`). Supply upper limit also differs (5 V against 5.5 V); the lower figure, 5 V, is used. Current: "about 15 mA" is written as `max`; idle and typ are `null`. Output type is not stated by any source, so push-pull is a draft value, noted in `interface.note` and covered by the idle-level hand check.
+- Pin ids differ from labels: ids `A0`, `GND`, `VCC`, `DO` for printed `A0`, `G`, `+`, `D0`. A0 has role `nc`, `required: false` and a note. No `safety: true` hand check: no source gave a reason. The rule check of a plan that leaves A0 unwired has not been run yet (task 4.3).
+- Trust block: imported, verified false, `verified_by` and `verified_on` null, origin ai-draft, builds_passed 0, seven hand checks all `done: false`, `result: null` (pin order, idle level, sensitivity knob, current, works on 3V3, footprint holes, unpowered pin readings).
+
+**Handler cross-check (server side `validatePartCardTool`, `src/connect/tools/validate-part-card.ts`)**
+Run from a scratch file in the temp folder (`%TEMP%\igor-xcheck\run.ts`, outside the repo) with `npx tsx`, on the cards as they are on disk, with the repo's real library and board profile. `data_hash` fa203a10...aac85d in all four.
+- Tilt card on disk: `{"passed":true,"schema_issues":[],"integrity_issues":[]}`, unverified note for `tilt-switch-sw520d`.
+- Flame card on disk: `{"passed":true,"schema_issues":[],"integrity_issues":[]}`, unverified note for `flame-sensor-ky026`.
+- Tilt card with `electrical.supply.abs_max_v` deleted: `passed: false`; schema issues `/electrical/supply` `oneOf` "must match exactly one schema in oneOf", `/electrical/supply` `required` "must have required property 'abs_max_v'", `/electrical/supply` `type` "must be null".
+- Tilt card with `electrical.logic.tolerant_5v` deleted: `passed: false`; schema issue `/electrical/logic` `required` "must have required property 'tolerant_5v'".
+So the handler does flag missing required fields. The files on disk pass. Why the MCP call passed with the nulls missing from the arguments as shown is not explained: the handler rejects that input, so either the session's view of the arguments was incomplete or the live server differs from this source. Not investigated further.
+- Nothing committed. Group 4 is committed after 4.5.
+
+**MCP check of the flame card (added after 4.3)**
+- The orchestrator called igor MCP `validate_part_card` on `flame-sensor-ky026`. The result was `{"igor_version":"0.1.0","data_hash":"fa203a10...c85d","unverified":[{"id":"flame-sensor-ky026","fact":"This is a draft card supplied by the caller. No person has verified it, whatever the checks say."}],"result":{"passed":true,"schema_issues":[],"integrity_issues":[]}}`.
+- The same caveat applies as for the tilt card: null-valued fields did not appear in the arguments as the orchestrator's session shows them, so the handler cross-check on the file on disk is what shows the exact file passes.
+
+**MCP `data_hash` did not change (added after 4.3)**
+- The server's `data_hash` stayed `fa203a10...c85d` after both cards were added. That suggests the running server loaded the library before the new cards existed. Whether `check_plan` through MCP can see the new part is checked in group 5.
+
+**Rule check of the example plan and a flame plan (task 4.3)**
+- Added `data/plans/examples/tilt-light.igor.json` (U1 `tilt-switch-sw520d` variant `three-pin`, VCC to `board.3V3`, GND to `board.GND`, DO to `board.D27`; LED1 red through R1 `220R` on `board.D26`; rule `U1.tilted` eq 1 turns LED1 on, otherwise off; `sample_ms` 100; `source.kind` `starter`). `npm run validate:data` passed, 0 errors, 40 files.
+- Checked with `checkPlan` and `planVerdict` (what `/check` calls, with the repo's real library) from a scratch script, `%TEMP%\igor-tilt-check.ts`, outside the repo, run with `npx tsx`.
+- Tilt plan: `buildable: true`, no blocker. One warning, `SUPPLY_MARGINAL` on U1: the 3V3 rail can drop to 3.2 V and the card's supply minimum is 3.3 V. Verdict tone `safe`. The 3.3 V minimum is the lowest figure the vendor pages give; the `works-on-3v3` hand check covers it. It is a warning, so the card was not changed.
+- Flame plan (not saved in the repo; U1 `flame-sensor-ky026` with A0 left unwired, VCC to 3V3, GND to GND, D0 to `board.D27`, LED1 through R1 `220R` on `board.D26`): the first run was refused. One blocker, `DATA_MISSING` on U1, rule `budget`: "KY-026 flame sensor module has no electrical.current_ma.typ value on its card". The card had `typ: null` and `max: 15`. Fixed on the card, not in the rules: `electrical.current_ma.typ` is now 15, equal to the sources' maximum, with a note saying it is deliberately high and that the `current` hand check replaces it. Hand checks are untouched and still open. After the change the flame plan is `buildable: true`, no blocker, the same `SUPPLY_MARGINAL` warning, verdict `safe`.
+- The rules do not ask for a wire on A0. No problem of any kind named A0 in either run (`role: nc`, `required: false` works as intended).
+- `src/rules`, `src/planner`, `firmware/`, `data/schemas` and `app/check/examples.ts` were not changed. Nothing committed.
+
+**Generated data, sketches and count tests (task 4.4)**
+- `npm run generate:library` rewrote `src/render/generated/library-data.ts` (two imports and two `PARTS_DOCS` entries added). `npm run generate:prompt` rewrote `docs/igor-prompt.md` (one PARTS line per new card added). `npm run generate:part-prompt` reported `docs/part-prompt.md` up to date; that file lists no cards, so nothing was expected to change. `git diff` shows only those added lines; no other card's output changed.
+- `npm run check:sketches`: g++ is not installed, so the stub syntax check was skipped and the sketches were generated only. `tilt-light` (multi-file and one-file), `card tilt-switch-sw520d` and `card flame-sensor-ky026` were all made.
+- The four test files the spec named (`tests/contract/example-plans.test.ts`, `tests/contract/library-index.test.ts`, `tests/contract/rules-example-plans.test.ts`, `tests/fixtures/real-data.test.ts`) passed without change. `npm run test:fast` failed three tests that pin the list of example plans; each now includes `tilt-light`, with the outcome the run showed:
+  - `src/bridge/run-config.test.ts`: `tilt-light` added to the expected names and to `COMPLETE` (it gets a run config).
+  - `src/bridge/sketch-single.test.ts`: `"tilt-light": "tilt-light.ino"`.
+  - `src/bridge/sketch.test.ts`: `"tilt-light": "ok"`.
+  Run together after the edit, the three files passed (44 tests).
+- Load-only failures in the same full run, not changed: `src/render/screens.test.ts` "holds on generated plans" timed out at 60 s (passed alone in 19.5 s), and the forks worker for `tests/component/install-panel.test.tsx` failed to start in time (6 tests passed alone). No timeout was changed.
+- Handler cross-check repeated on the flame card after the 4.3 change, from `%TEMP%\igor-xcheck\flame-after-4-3.ts` (outside the repo) with `npx tsx`. The card on disk has `current_ma` `{"idle":null,"typ":15,"max":15,...}`. Result: `{"passed":true,"schema_issues":[],"integrity_issues":[]}`, unverified note for `flame-sensor-ky026`, `igor_version` `0.0.0-test` (the test fixture's), `data_hash` `1af28956...cfb4f38`. The hash differs from the `fa203a10...` of the first cross-check; the fixture library now includes the two new cards through the regenerated `library-data.ts`, which is the likely reason. Not investigated further.
+- Nothing committed.
+
+**Example tests and group close (task 4.5)**
+- Added to `tests/fixtures/add-a-part-kit.test.ts`: for each new card, schema validation, imported and unverified, a datasheet or vendor-page source, every hand check open with no result, `wait_edge` as self-test command and in `FIRMWARE_COMMANDS`, non-empty pin labels; for `tilt-light`, plan schema validation and library-only parts. 20 tests in the file pass.
+- Gate: `validate:data` 0 errors (40 files), `typecheck` clean, `lint` 0 errors (4 existing warnings), `build` ok. `test:fast` failed two tests only by timeout (60 s) under full load: `src/render/screens.test.ts` "holds on generated plans" and `tests/component/workbench-play.test.tsx` "the controls come first...". Both passed when run alone. No test or timeout was changed.
+- Across all card saves in this session, no hook output was seen by any subagent, so the hook is not confirmed as firing.

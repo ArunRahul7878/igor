@@ -8,6 +8,7 @@ import type { NamedDocument } from "../../parts";
 import parts_active_buzzer from "../../../data/parts/active-buzzer.json";
 import parts_bme280 from "../../../data/parts/bme280.json";
 import parts_capacitor_electrolytic from "../../../data/parts/capacitor-electrolytic.json";
+import parts_flame_sensor_ky026 from "../../../data/parts/flame-sensor-ky026.json";
 import parts_hc_sr04 from "../../../data/parts/hc-sr04.json";
 import parts_hc_sr501 from "../../../data/parts/hc-sr501.json";
 import parts_hx711 from "../../../data/parts/hx711.json";
@@ -25,6 +26,7 @@ import parts_soil_moisture_capacitive from "../../../data/parts/soil-moisture-ca
 import parts_sound_sensor_lm393 from "../../../data/parts/sound-sensor-lm393.json";
 import parts_ssd1306_oled_i2c from "../../../data/parts/ssd1306-oled-i2c.json";
 import parts_sw_420_vibration from "../../../data/parts/sw-420-vibration.json";
+import parts_tilt_switch_sw520d from "../../../data/parts/tilt-switch-sw520d.json";
 import parts_ttp223_touch from "../../../data/parts/ttp223-touch.json";
 import parts_water_level_sensor from "../../../data/parts/water-level-sensor.json";
 
@@ -44,6 +46,7 @@ export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "active-buzzer.json", json: parts_active_buzzer },
   { fileName: "bme280.json", json: parts_bme280 },
   { fileName: "capacitor-electrolytic.json", json: parts_capacitor_electrolytic },
+  { fileName: "flame-sensor-ky026.json", json: parts_flame_sensor_ky026 },
   { fileName: "hc-sr04.json", json: parts_hc_sr04 },
   { fileName: "hc-sr501.json", json: parts_hc_sr501 },
   { fileName: "hx711.json", json: parts_hx711 },
@@ -61,6 +64,7 @@ export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "sound-sensor-lm393.json", json: parts_sound_sensor_lm393 },
   { fileName: "ssd1306-oled-i2c.json", json: parts_ssd1306_oled_i2c },
   { fileName: "sw-420-vibration.json", json: parts_sw_420_vibration },
+  { fileName: "tilt-switch-sw520d.json", json: parts_tilt_switch_sw520d },
   { fileName: "ttp223-touch.json", json: parts_ttp223_touch },
   { fileName: "water-level-sensor.json", json: parts_water_level_sensor },
 ];

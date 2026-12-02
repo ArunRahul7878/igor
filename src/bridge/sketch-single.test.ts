@@ -175,6 +175,7 @@ describe("sketchDownloadFor: the download for a plan, or one plain reason", () =
       "motion-alarm": "motion-alarm.ino",
       "night-light": "night-light.ino",
       "plant-alarm": "plant-alarm.ino",
+      "tilt-light": "tilt-light.ino",
       "ultrasonic-distance": "SKETCH_RULE_UNSUPPORTED",
       "ultrasonic-no-divider": "SKETCH_RULE_UNSUPPORTED",
       "water-level-alarm": "water-level-alarm.ino",

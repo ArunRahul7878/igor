@@ -1,0 +1,380 @@
+{
+  "schema_version": "1.0",
+  "id": "flame-sensor-ky026",
+  "kind": "module",
+  "identity": {
+    "name": "KY-026 flame sensor module",
+    "short_name": "flame sensor",
+    "category": "sensor",
+    "summary": "An infrared flame sensor on a small board. A photodiode sees the infrared light of a flame and a comparator turns it into a yes or no signal on D0. A knob sets how strong the light must be. A0 gives a raw analog level and is not used by IGOR.",
+    "aliases": [
+      "KY-026",
+      "KY026",
+      "HW-491",
+      "flame sensor",
+      "flame sensor module",
+      "flame detector",
+      "fire sensor",
+      "fire sensor module",
+      "IR flame sensor",
+      "infrared flame sensor",
+      "flame IR sensor"
+    ],
+    "markings": [
+      {
+        "text": "LM393",
+        "where": "chip"
+      },
+      {
+        "text": "A0 G + D0",
+        "where": "silkscreen"
+      },
+      {
+        "text": "HW-491",
+        "where": "silkscreen",
+        "note": "Some clones print this instead of KY-026."
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "KY-026 clones with another pin order",
+        "how_to_tell": "One vendor page lists the pins as G, +, D0, A0. Read the printed labels next to the pins and trust them over any list."
+      },
+      {
+        "name": "Other infrared sensor modules (obstacle sensors, IR receivers)",
+        "how_to_tell": "A flame sensor has a dark 5 mm photodiode on the front and a blue knob. An obstacle sensor has a clear LED and a dark LED side by side."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "four-pin-a0-g-vcc-d0",
+      "name": "Four pins A0 G + D0",
+      "how_to_tell": "Small board about 32 to 36 mm by 14 to 15 mm with a dark 5 mm photodiode on the front, a blue knob, an 8-pin chip, two lights and four pins labelled A0, G, + and D0.",
+      "default": true,
+      "pin_order": [
+        "A0",
+        "GND",
+        "VCC",
+        "DO"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "A0",
+      "label": "A0",
+      "label_variants": [
+        "AO",
+        "AOUT"
+      ],
+      "role": "nc",
+      "direction": "out",
+      "required": false,
+      "notes": "Analog output of the raw infrared level. IGOR does not use it: leave this pin unwired. Do not connect it to a board pin that is not meant for analog input."
+    },
+    {
+      "id": "GND",
+      "label": "G",
+      "label_variants": [
+        "GND",
+        "-"
+      ],
+      "role": "ground",
+      "direction": "power"
+    },
+    {
+      "id": "VCC",
+      "label": "+",
+      "label_variants": [
+        "VCC",
+        "3V3",
+        "5V"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "DO",
+      "label": "D0",
+      "label_variants": [
+        "DO",
+        "OUT",
+        "DOUT"
+      ],
+      "role": "digital-out",
+      "direction": "out",
+      "notes": "Goes high when infrared above the knob setting is seen, according to two vendor pages. A third says most boards work the other way round (low on flame). Check the second light and run the idle level hand check."
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.3,
+      "typ_v": 3.3,
+      "max_v": 5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Two vendor pages list 3.3 to 5 V and one lists 3.3 to 5.5 V; the lower upper figure is used. No absolute maximum is given. IGOR uses 3V3 so D0 stays at 3.3 V.",
+      "regulates_own_supply": "no"
+    },
+    "logic": {
+      "family": "follows-supply",
+      "input_high_min_v": null,
+      "input_low_max_v": null,
+      "output_high_max_v": null,
+      "tolerant_5v": null,
+      "note": "One vendor page says A0 and D0 can never swing higher than the supply, so powered from 3V3 they stay at 3.3 V. Powered from 5 V, D0 goes to about 5 V, which an ESP32 pin does not tolerate."
+    },
+    "current_ma": {
+      "idle": null,
+      "typ": 15,
+      "max": 15,
+      "note": "Two vendor pages give a maximum current of about 15 mA. No source gives an idle or typical figure, so the typical value is set equal to that maximum. This is deliberately high so the supply budget check stays on the safe side; the current hand check replaces it with a measurement."
+    }
+  },
+  "interface": {
+    "type": "digital",
+    "output_type": "push-pull",
+    "active_level": "high",
+    "needs_pullup": false,
+    "note": "Sources disagree on which level means flame: two say high, one says low on most boards. High is used here and the idle level hand check settles it. Output type is not stated by any source, so push-pull is a draft value and the unpowered pin readings should confirm it. A steady infrared source such as sunlight or a halogen lamp can also trigger D0."
+  },
+  "runtime": {
+    "driver": "digital-in",
+    "readings": [
+      {
+        "id": "flame",
+        "unit": "bool",
+        "description": "1 while the sensor sees infrared above the knob setting, 0 otherwise.",
+        "calibration": "none"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 36,
+      "w": 15,
+      "h": 14
+    },
+    "note": "Four pins in a row on one edge of the board. Body size is the 36 by 15 by 14 mm figure from one vendor page; another gives 32 by 14. Point the photodiode at the place to watch.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "A0",
+      "pins": [
+        {
+          "pin_id": "A0",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "GND",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "VCC",
+          "d_column": 2,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "DO",
+          "d_column": 3,
+          "d_half": "same"
+        }
+      ]
+    }
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 3.3 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "digital-edge-prompt",
+      "command": "wait_edge",
+      "params": {
+        "edge": "rising",
+        "glitch_us": 0,
+        "pull": "none",
+        "timeout_ms": 10000
+      },
+      "pass": {
+        "edge_seen": true,
+        "idle_level": 0
+      },
+      "needs_user": true,
+      "prompt": "Hold a lit lighter or candle about 30 cm in front of the sensor, with the dark photodiode facing it. Keep clear of anything that burns.",
+      "if_fail": [
+        {
+          "reading": "Pin already high with no flame",
+          "likely": "The knob is set too sensitive, a lamp or sunlight is in front of the sensor, or this board works the other way round.",
+          "fix": "Turn the knob until the second light on the board goes out with no flame. Point the sensor away from windows and lamps. If it never goes out, watch the second light with a flame and see which way it changes."
+        },
+        {
+          "reading": "Nothing happens with a flame",
+          "likely": "The D0 wire is on the wrong board pin, the flame is too far away or too small, or the knob is set too low.",
+          "fix": "Move the flame to about 30 cm in front of the photodiode and turn the knob a little towards more sensitive. If the second light changes, check the D0 wire against the step."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.DO}};",
+      "setup": "pinMode({{ref}}_pin, INPUT);",
+      "loop": "if (digitalRead({{ref}}_pin) == HIGH) {\n  Serial.println(\"flame\");\n}\ndelay(100);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Kiro, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "ShillehTek: KY-026 flame sensor manual",
+        "url": "https://shillehtek.com/blogs/shillehtek-product-manuals/flame-sensor-ky-026-arduino-esp32-raspberry-pi-manual",
+        "kind": "vendor-page",
+        "accessed": "2026-12-03",
+        "note": "Pins A0, G, +, D0. LM393, blue trimmer, two lights. 3.3 to 5 V, maximum current about 15 mA, 760 to 1100 nm, about 60 degrees. D0 sits low normally and goes high on flame. Outputs cannot swing higher than the supply. Board about 36 x 15 mm. Says the analog reading moves up or down with flame depending on the board revision."
+      },
+      {
+        "title": "Arduino Modules: KY-026 flame sensor module (also HW-491)",
+        "url": "https://arduinomodules.info/ky-026-flame-sensor-module/",
+        "kind": "vendor-page",
+        "accessed": "2026-12-03",
+        "note": "Lists the pins as G, +, D0, A0 and says labels and order vary between clones. 3.3 to 5.5 V, LM393, YG1006 phototransistor, 3296W trimmer. Says D0 is active-low on most boards (high at rest, low on flame), the opposite of the other two pages. Board 36 x 15 x 14 mm."
+      },
+      {
+        "title": "The Geek Pub: Sensor Wiki KY-026 flame IR sensor",
+        "url": "https://www.thegeekpub.com/wiki/sensor-wiki-ky-026-flame-ir-sensor/",
+        "kind": "vendor-page",
+        "accessed": "2026-12-03",
+        "note": "Four pins GND, Vcc+, AO, DO. LM393, 3.3 to 5 V, maximum current 15 mA. After detecting a flame the digital out becomes high. Board 32 x 14 mm. Its own table is headed KY-012 in one place."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Printed labels and order of the four pins.",
+        "how": "Read the board beside the pins. One page lists A0, G, +, D0 and another G, +, D0, A0, and clones vary.",
+        "expect": "A0 G + D0.",
+        "affects": [
+          "pins",
+          "variants",
+          "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "idle-level",
+        "what": "D0 rests low with no flame and goes high when a flame is seen.",
+        "how": "Board on 3V3. Meter red on D0, black on G. Read it with no flame in view, then with a lit lighter about 30 cm from the photodiode.",
+        "expect": "Near 0 V with no flame. Towards 3.3 V with a flame. If it is the other way round, the card's active level must change.",
+        "affects": [
+          "interface.active_level",
+          "interface.output_type",
+          "electrical.logic"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "sensitivity-knob",
+        "what": "The blue knob sets a clear switching point.",
+        "how": "Board on 3V3 in a room with no direct sun. Turn the knob until the second light just goes out with no flame, then bring a flame to about 30 cm and watch the light come on.",
+        "expect": "The second light and D0 change together at a distance you can repeat.",
+        "affects": [
+          "runtime.readings",
+          "checks.self_test"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current",
+        "what": "Supply current on 3V3 with no flame and with a flame.",
+        "how": "Meter in series with the + pin on the mA range.",
+        "expect": "About 15 mA or less. Record both readings.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "works-on-3v3",
+        "what": "It works from the board's 3V3 pin.",
+        "how": "Run the self-test with the other parts of your build powered.",
+        "expect": "D0 changes with a flame. No source gives a chip limit for the lower supply, so 3.3 V is the lowest figure used.",
+        "affects": [
+          "electrical.supply.min_v"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the A0 pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. Four header pins 2.54 mm apart in the printed order, one column each, all in one half.",
+        "expect": "Matches physical.footprint.pins.",
+        "affects": [
+          "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the module's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Module on its own, nothing wired. Meter on resistance, then on diode. For each pair among + and G, + and D0, D0 and G, + and A0, A0 and G: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all ten readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

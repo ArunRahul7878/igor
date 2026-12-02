@@ -40,6 +40,7 @@ PARTS  (use the exact id and the exact pin names)
 active-buzzer — Active buzzer. Pins: POS NEG. Power: 3V3. Actions: on off beep {"count","off_ms","on_ms"} mute {"for_s"}. Variant "module-low-trigger": pins VCC IO GND.
 bme280 — BME280 temperature, humidity and pressure sensor module. Pins: VCC GND SCL SDA CSB SDO. Power: 3V3. Readings: temperature_c humidity_pct pressure_hpa. Variant "gy-4pin-5v": pins VCC GND SCL SDA.
 capacitor-electrolytic — Capacitor, aluminium electrolytic, radial, polarised. Pins: + -. Must have "value", for example "220R", "4.7k" or "100uF".
+flame-sensor-ky026 — KY-026 flame sensor module. Pins: A0 GND VCC DO. Power: 3V3. Readings: flame.
 hc-sr04 — HC-SR04 ultrasonic distance sensor. Pins: VCC Trig Echo GND. Power: VIN. Readings: distance_cm.
 hc-sr501 — HC-SR501 PIR motion sensor. Pins: VCC OUT GND. Power: VIN. Readings: triggered.
 hx711 — HX711 load-cell amplifier module. Pins: GND DT SCK VCC E+ E- A- A+ B- B+. Power: 3V3. Readings: raw weight_g. Actions: tare. Variant "sparkfun-red": pins VDD VCC DT SCK GND E+ E- A- A+ SHIELD.
@@ -57,6 +58,7 @@ soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC
 sound-sensor-lm393 — Sound sensor module, 3-pin (LM393). Pins: OUT GND VCC. Power: 3V3. Readings: loud.
 ssd1306-oled-i2c — SSD1306 OLED display, 0.96 inch, 128x64, I2C. Pins: GND VCC SCL SDA. Power: 3V3. Actions: show clear. Use it in "display".
 sw-420-vibration — SW-420 vibration sensor module. Pins: VCC GND DO. Power: 3V3. Readings: shaking.
+tilt-switch-sw520d — SW-520D tilt switch module. Pins: VCC GND DO. Power: 3V3. Readings: tilted.
 ttp223-touch — TTP223 touch sensor module. Pins: SIG VCC GND. Power: 3V3. Readings: touched.
 water-level-sensor — Water level sensor. Pins: S VCC GND. Power: 3V3. Readings: level_mv level_pct.
 END PARTS

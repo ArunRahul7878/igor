@@ -91,6 +91,7 @@ describe("sketchFor", () => {
       "motion-alarm": "ok",
       "night-light": "ok",
       "plant-alarm": "ok",
+      "tilt-light": "ok",
       "ultrasonic-distance": "SKETCH_RULE_UNSUPPORTED",
       "ultrasonic-no-divider": "SKETCH_RULE_UNSUPPORTED",
       "water-level-alarm": "ok",
