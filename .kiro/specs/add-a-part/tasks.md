@@ -44,7 +44,7 @@ Limits for every task: no change under `src/rules/`, `src/planner/` or `firmware
     - Change the "exactly the expected files" list to include `skills/add-a-part/SKILL.md`. Leave every existing check as it is, including the secret scan.
     - _Requirements: 3.8, 3.9_
 
-- [ ] 4. Proof: two cards and one example plan
+- [x] 4. Proof: two cards and one example plan
   - [x] 4.1 Read the sources and write `data/parts/tilt-switch-sw520d.json`
     - Open the SW-520D datasheet or vendor page and the LM393 datasheet (`https://www.ti.com/lit/ds/symlink/lm393.pdf`, already used by `sw-420-vibration`). Take every number and pin name from what is read; write `null` and a hand check where no source gives a value.
     - Follow `sw-420-vibration.json` for shape: `variants`, three pins as printed, supply from the LM393 limits with `recommended_rail` `3V3`, `logic.family` `follows-supply`, interface `digital` with `output_type` and `active_level` as the sources state, driver `digital-in`, reading `tilted`, footprint marked `ai-draft`, a supply-short meter check, a `wait_edge` self-test, a `code.snippet`, and aliases including `SW-520D`, `tilt switch` and `ball tilt sensor`.
@@ -63,12 +63,12 @@ Limits for every task: no change under `src/rules/`, `src/planner/` or `firmware
     - Run `npm run check:sketches` and confirm the Tilt_Plan, `card tilt-switch-sw520d` and `card flame-sensor-ky026` appear and pass (or are generated, if g++ is missing, and say so in the log).
     - Update tests that pin the card or example count, one at a time, after counting the directory: look first in `tests/contract/example-plans.test.ts`, `tests/contract/library-index.test.ts`, `tests/contract/rules-example-plans.test.ts` and `tests/fixtures/real-data.test.ts`. Do not touch `app/check/examples.ts`.
     - _Requirements: 4.11, 5.9_
-  - [-] 4.5 Example tests for the new files in `tests/fixtures/add-a-part-kit.test.ts`
+  - [x] 4.5 Example tests for the new files in `tests/fixtures/add-a-part-kit.test.ts`
     - Each new card: validates, `verified` false, `verified_by` null, level `imported`, at least one `datasheet` or `vendor-page` source, every hand check `done: false` with `result: null`, `self_test.command` is `wait_edge` and is in the firmware `caps`, every pin label non-empty. The Tilt_Plan validates and uses only parts in the library.
     - _Requirements: 4.1 to 4.9_
 
 - [ ] 5. Properties, full gate and counts
-  - [~] 5.1 Write property tests AP1 to AP4 in `tests/property/add-a-part.property.test.ts`
+  - [x] 5.1 Write property tests AP1 to AP4 in `tests/property/add-a-part.property.test.ts`
     - AP1: loop over every file in `data/parts/`, validate, and compare `trust.verified` with a plain-code oracle of the trust rule.
     - AP2: fast-check edits a real card's trust block (flip `verified`, blank or fill `verified_by`, change `level`, tick or untick hand checks); the schema accepts it exactly when the oracle does.
     - AP3: every card survives `JSON.parse(JSON.stringify(card))` deep-equal and is present in `PARTS_DOCS`.
@@ -78,7 +78,7 @@ Limits for every task: no change under `src/rules/`, `src/planner/` or `firmware
     - **Property 3: Card round trip**
     - **Property 4: An unverified card is never cheaper**
     - **Validates: Requirements 4.3, 5.1, 5.2, 5.3, 5.4 (P11, P12)**
-  - [~] 5.2 Write property tests AP5 and AP6 against the real rules and SimFirmware
+  - [x] 5.2 Write property tests AP5 and AP6 against the real rules and SimFirmware
     - Take the legal pins from the board profile (`class` safe or caution, role `digital-in`, not D26) as in `allowedBoardPins` in `tests/helpers/own-part-plan.ts`. For each chosen pin: rewire the Tilt_Plan, run `planVerdict` and `checkPlan`, assert no blocker; `sheetPack` returns `ok`; `sketchFor` returns `ok` and its pin constants equal the plan's GPIO numbers.
     - AP6: `connectedRig({ world: emptyWorld() })`, `putOnBoard` returns `{ status: "running" }`, `sim.currentMode` is `run`, `config_get` echoed pins equal `run.expected.pins` (sorted as in `put-on-board.property.test.ts`), and every echoed GPIO is a used pin on `pack.boardPins`.
     - Add a fixed-example test with D27 for the plan as written.
@@ -86,7 +86,7 @@ Limits for every task: no change under `src/rules/`, `src/planner/` or `firmware
     - **Property 5: The example plan holds on any legal pin**
     - **Property 6: Put it on my board reaches run mode with the sheets' pins**
     - **Validates: Requirements 4.9, 5.5, 5.7, 5.8 (P3, P8, P14)**
-  - [~] 5.3 Run the full gate
+  - [-] 5.3 Run the full gate
     - `npm ci` is not needed; run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. Fix failures in the new files and in count-pinning tests only. If a property finds a counterexample, keep the shrunk input in `tests/fixtures/counterexamples/` and write it up in `docs/kiro-log.md`; do not weaken the property.
     - Confirm `git diff --stat` shows no change under `src/rules/`, `src/planner/` or `firmware/`, and no change to `package.json` dependencies.
     - _Requirements: 5.6, 5.9, 6.1 to 6.4_
