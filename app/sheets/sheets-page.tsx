@@ -31,9 +31,11 @@ import {
 } from "../../src/render/variant-choice";
 import { SHEET_WIDTH, layoutSheet } from "../../src/sheets/layout";
 import { sheetPack } from "../../src/sheets/model";
+import { runPlanFor } from "../../src/bridge/run-plan";
 import { Report, VariantChooser } from "../check/check-client";
 import { EXAMPLES } from "../check/examples";
 import { useLibraryContext } from "../check/library";
+import BoardStrip from "./board-strip";
 
 interface LoadedSessionPlan {
   plan: IGORPlan | null;
@@ -166,6 +168,8 @@ export default function SheetsPage({ id }: { id: string }) {
   );
 
   const finalPlan = verdict?.plan ?? null;
+  // The same plan the sheets draw, after IGOR's accepted fixes: the board gets the pins the drawing shows.
+  const boardRun = useMemo(() => (finalPlan === null ? null : runPlanFor(finalPlan, context)), [finalPlan, context]);
   const planKey = finalPlan === null ? "" : circuitKey(finalPlan) + JSON.stringify(picks);
   const packResult = useMemo(
     () => (finalPlan !== null ? sheetPack(id, finalPlan, context) : null),
@@ -379,6 +383,8 @@ export default function SheetsPage({ id }: { id: string }) {
               {sketchFallbackLine(sketch.reason)}
             </p>
           )}
+          {boardRun !== null && <BoardStrip run={boardRun} />}
+
           {sketch.ok && sketch.needsNumbers && (
             <p className="text-sm text-[#9ba39c]" data-testid="sheet-sketch-note">
               The sketch has numbers you must measure and type in before it works. Open it and search for NAN.

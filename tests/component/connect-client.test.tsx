@@ -54,10 +54,21 @@ describe("/connect builds its settings from the chosen plan (spec firmware-and-b
     const pa = connectPlanFor("plant-alarm");
     expect(pa.ok && [pa.light?.label, pa.button?.label]).toEqual(["D26", "D27"]);
   });
-  it("choosing a blocked plan shows its problems as sentences", async () => {
+  it("LED + button builds from the plan after IGOR's accepted fixes: no blocker, the buttons are enabled", async () => {
     const user = userEvent.setup();
     render(<ConnectClient />);
     await user.selectOptions(screen.getByRole("combobox"), "blink-button");
-    expect(screen.getByRole("list", { name: "Plan problems" }).textContent).toMatch(/resistor/);
+    expect(screen.queryByRole("list", { name: "Plan problems" })).toBeNull();
+    expect(screen.getByText(/Board settings built from this plan/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "No board: use the simulator" }));
+    await waitFor(() => expect(screen.getByText("Connected to the simulator")).toBeTruthy(), { timeout: 3000 });
+    expect((screen.getByRole("button", { name: /Blink the LED on/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: /Read the button on/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+  it("connectPlanFor gives LED + button a run config with the LED's resistor in the plan", async () => {
+    const { connectPlanFor } = await import("../../app/connect/plan-config");
+    const c = connectPlanFor("blink-button");
+    expect(c.ok).toBe(true);
+    if (c.ok) expect([c.light?.ref, c.button?.ref].every((r) => r !== undefined)).toBe(true);
   });
 });

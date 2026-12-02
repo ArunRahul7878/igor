@@ -5,10 +5,10 @@
  * pins, options and limits are decided in src/bridge from the cards and the
  * board profile. Problems are shown as the modules' sentences.
  */
-import { pinMapOf, runConfigFor } from "../../src/bridge";
+import { runPlanFor } from "../../src/bridge";
 import type { ExpectedBuild, RunConfig } from "../../src/bridge";
 import type { IGORBoardProfile, IGORPlan } from "../../src/parts";
-import { blockerSentences, planBuild } from "../../src/planner";
+import { planVerdict } from "../../src/render/plan-verdict";
 import type { RuleContext } from "../../src/rules";
 import { EXAMPLES } from "../check/examples";
 import { baseContext } from "../check/library";
@@ -37,15 +37,11 @@ export function boardProfileOf(
 export function connectPlanFor(id: string, ctx: RuleContext = baseContext): ConnectPlan {
   const ex = EXAMPLES.find((e) => e.id === id);
   if (ex === undefined) return { ok: false, id, title: id, sentences: [`There is no example plan "${id}".`] };
-  const plan = ex.plan as IGORPlan;
-  const profile = boardProfileOf(plan, ctx);
-  if (profile === null) return { ok: false, id, title: ex.title, sentences: [`IGOR does not know the board "${plan.board}".`] };
-  const built = planBuild(plan, ctx);
-  if (!built.ok) return { ok: false, id, title: ex.title, sentences: blockerSentences(built) };
-  const run = runConfigFor(plan, built.guide, ctx.library, profile);
-  if (!run.ok) return { ok: false, id, title: ex.title, sentences: run.problems.map((p) => p.sentence) };
-  const map = pinMapOf(built.guide, plan, ctx.library, profile);
-  const labelOf = (gpio: number) => (map.ok ? map.entries.find((e) => e.gpio === gpio)?.label : undefined) ?? `GPIO${gpio}`;
+  // The plan after IGOR's accepted fixes, the same plan the wiring sheets draw (not the raw example).
+  const plan = planVerdict(ex.plan as IGORPlan, ctx).plan;
+  const run = runPlanFor(plan, ctx);
+  if (!run.ok) return { ok: false, id, title: ex.title, sentences: run.sentences };
+  const labelOf = (gpio: number) => run.map.find((e) => e.gpio === gpio)?.label ?? `GPIO${gpio}`;
   const kindOf = (ref: string) => {
     const part = plan.parts.find((p) => p.ref === ref);
     const card = part === undefined ? undefined : ctx.library.partCards.get(part.part)?.card;

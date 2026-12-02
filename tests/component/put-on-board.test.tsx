@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+/**
+ * "Put it on my board" on the wiring sheets page (spec firmware-and-bridge task 9,
+ * requirement 27). Every test uses the simulated firmware; none needs a real board.
+ */
+import { createHash } from "node:crypto";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { EXAMPLES } from "../../app/check/examples";
+import { baseContext } from "../../app/check/library";
+import BoardStrip from "../../app/sheets/board-strip";
+import SheetsPage from "../../app/sheets/sheets-page";
+import type { FlashLoader, InstallDeps } from "../../src/bridge/flash";
+import { PROTO_MAJOR, PROTO_MINOR } from "../../src/bridge/protocol";
+import { runPlanFor } from "../../src/bridge/run-plan";
+import { FW_VERSION, SimFirmware } from "../../src/bridge/sim-firmware";
+import { emptyWorld } from "../../src/bridge/sim-world";
+import type { Transport } from "../../src/bridge/transport";
+import type { IGORPlan } from "../../src/parts";
+import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
+import { planVerdict } from "../../src/render/plan-verdict";
+import waterLed from "../fixtures/water-level-led.igor.json";
+
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  Reflect.deleteProperty(navigator, "serial");
+});
+
+const runOf = (plan: IGORPlan) => {
+  const r = runPlanFor(planVerdict(plan, baseContext).plan, baseContext);
+  if (!r.ok) throw new Error(r.sentences.join(" "));
+  return r;
+};
+const WATER = waterLed as unknown as IGORPlan;
+const BLINK = EXAMPLES.find((e) => e.id === "blink-button")!.plan as IGORPlan;
+
+/** A link factory over fresh simulators; the board's water sensor reads 1840 mV. */
+function links(tamper?: (line: string) => string) {
+  const sims: SimFirmware[] = [];
+  const openLink = async (): Promise<Transport> => {
+    const world = emptyWorld();
+    world.adcNoiseMv = 0;
+    world.ties[34] = { type: "voltage", mv: 1840 };
+    world.ties[26] = { type: "led" };
+    const sim = new SimFirmware({ world });
+    sims.push(sim);
+    setTimeout(() => sim.powerOn(), 0);
+    if (tamper === undefined) return sim;
+    return {
+      send: (l) => sim.send(l),
+      onLine: (h) => sim.onLine((line) => h(tamper(line))),
+      onClose: (h) => sim.onClose(h),
+      close: () => sim.close(),
+    };
+  };
+  return { sims, openLink };
+}
+
+describe("the strip", () => {
+  it("runs the pasted water-level plan: stores it, shows the live line, and Stop releases every pin", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    render(<BoardStrip run={runOf(WATER)} supported openLink={l.openLink} />);
+    expect(screen.getByText(/Do the wiring and the meter checks on the sheets first/)).toBeTruthy();
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-line").textContent).toMatch(/1840 mV/), { timeout: 4000 });
+    expect(screen.getByTestId("live-line").textContent).toMatch(/ · .* on$/);
+    expect(l.sims[0]!.currentMode).toBe("run");
+    await waitFor(() => expect(screen.getByTestId("board-alive")).toBeTruthy());
+    await user.click(screen.getByTestId("stop-board"));
+    await waitFor(() => expect(screen.getByTestId("board-stopped").textContent).toMatch(/starts it again when it is powered up/));
+    expect(l.sims[0]!.currentMode).toBe("test");
+    expect(l.sims[0]!.unsafePins).toEqual([]);
+    expect(screen.getByTestId("put-on-board")).toBeTruthy();
+  });
+
+  it("runs LED + button as fixed by IGOR", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    render(<BoardStrip run={runOf(BLINK)} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-panel")).toBeTruthy(), { timeout: 4000 });
+    expect(l.sims[0]!.currentMode).toBe("run");
+  });
+
+  it("refuses with one plain sentence when the board reports a different pin, and stays in test mode", async () => {
+    const user = userEvent.setup();
+    const l = links((line) => (line.includes("pins_echo") ? line.replace(/"gpio":(\d+)/, (_m, n: string) => `"gpio":${Number(n) + 1}`) : line));
+    render(<BoardStrip run={runOf(WATER)} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("board-problem")).toBeTruthy(), { timeout: 4000 });
+    expect(screen.getByTestId("board-problem").textContent).toMatch(/but the sheets put it on GPIO \d+\. Nothing is running\./);
+    expect(l.sims[0]!.currentMode).toBe("test");
+    expect(l.sims[0]!.storedConfig).toBeNull();
+    expect(screen.queryByTestId("stop-board")).toBeNull();
+  });
+
+  it("says the link dropped in one sentence and offers Reconnect", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    render(<BoardStrip run={runOf(WATER)} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-panel")).toBeTruthy(), { timeout: 4000 });
+    l.sims[0]!.disconnect();
+    await waitFor(() => expect(screen.getByTestId("board-problem").textContent).toMatch(/The link to the board dropped/));
+    await user.click(screen.getByTestId("reconnect-board"));
+    await waitFor(() => expect(screen.getByTestId("live-panel")).toBeTruthy(), { timeout: 4000 });
+    expect(l.sims).toHaveLength(2);
+  });
+
+  it("a port that does not answer as IGOR offers the install panel, and comes back to the button when it finishes", async () => {
+    const user = userEvent.setup();
+    const silent: Transport = { send: async () => undefined, onLine: () => () => undefined, onClose: () => () => undefined, close: async () => undefined };
+    const bin = Uint8Array.from({ length: 64 }, (_, i) => i);
+    const sha = createHash("sha256").update(bin).digest("hex");
+    const manifest = {
+      firmware: "igor", fw_version: FW_VERSION, proto: PROTO_MAJOR, proto_minor: PROTO_MINOR, board: "esp32-devkit-v1-30pin", chip: "ESP32",
+      flash: { mode: "keep", freq: "keep", size: "keep" }, source_commit: "b".repeat(40), source_dirty: false,
+      files: ["bootloader", "partition-table", "ota-data", "app"].map((role, i) => ({ path: `${role}.bin`, role, offset: [0x1000, 0x8000, 0xe000, 0x10000][i]!, offset_hex: "", size: 64, sha256: sha })),
+    };
+    const hello = { fw: "igor", fw_version: FW_VERSION, proto: PROTO_MAJOR, proto_minor: PROTO_MINOR, board: "esp32-devkit-v1-30pin", chip: "ESP32", mac: "x", mode: "test" as const, reset_reason: "external" as const, uptime_ms: 1, caps: [], config: null };
+    const loader: FlashLoader = { connect: async () => ({ chipFamily: "ESP32", description: "ESP32" }), write: async () => undefined, reset: async () => undefined, close: async () => undefined };
+    const deps: InstallDeps = {
+      baseUrl: "/firmware/",
+      fetchJson: async () => manifest,
+      fetchBytes: async () => bin,
+      sha256Hex: async (b) => createHash("sha256").update(b).digest("hex"),
+      openLoader: async () => loader,
+      openIgor: async () => ({ connect: async () => ({ status: "ready" as const, boot: null, hello, caps: [] }), close: async () => undefined }),
+    };
+    render(<BoardStrip run={runOf(WATER)} supported openLink={async () => silent} installProps={{ requestPort: async () => ({}) as never, makeDeps: () => deps }} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("install-detour")).toBeTruthy(), { timeout: 8000 });
+    expect(screen.getByTestId("board-problem").textContent).toMatch(/did not answer like IGOR/);
+    const detour = within(screen.getByTestId("install-detour"));
+    await user.click(detour.getByRole("button", { name: "Install IGOR on my board" }));
+    await user.click(detour.getByRole("button", { name: "Yes, replace the program on my board" }));
+    await waitFor(() => expect(screen.queryByTestId("install-detour")).toBeNull(), { timeout: 4000 });
+    expect(screen.getByTestId("put-on-board")).toBeTruthy();
+  }, 20_000);
+
+  it("a browser without Web Serial gets one quiet line and no button", () => {
+    render(<BoardStrip run={runOf(WATER)} supported={false} />);
+    expect(screen.getByTestId("board-no-serial").textContent).toMatch(/Chrome or Edge on a computer/);
+    expect(screen.queryByTestId("put-on-board")).toBeNull();
+  });
+
+  it("a plan with no run config shows no button and says why", () => {
+    render(<BoardStrip run={{ ok: false, sentences: ["IGOR has no card for U1."] }} supported />);
+    expect(screen.getByTestId("board-unavailable").textContent).toMatch(/IGOR has no card for U1/);
+    expect(screen.queryByTestId("put-on-board")).toBeNull();
+  });
+});
+
+describe("the sheets page", () => {
+  const stubSerial = () => Object.defineProperty(navigator, "serial", { value: { requestPort: async () => ({}) }, configurable: true });
+
+  it("/sheets/blink-button has the button in the screen-only strip when Web Serial exists", () => {
+    stubSerial();
+    render(<SheetsPage id="blink-button" />);
+    const button = screen.getByTestId("put-on-board");
+    expect(button.closest(".sheet-no-print")).not.toBeNull();
+  });
+
+  it("/sheets/plan with the pasted water-level plan has the button", () => {
+    stubSerial();
+    sessionStorage.setItem(GUIDE_PLAN_KEY, JSON.stringify(WATER));
+    render(<SheetsPage id="plan" />);
+    expect(screen.getByTestId("put-on-board")).toBeTruthy();
+  });
+
+  it("without Web Serial the page says so quietly", () => {
+    render(<SheetsPage id="blink-button" />);
+    expect(screen.getByTestId("board-no-serial")).toBeTruthy();
+    expect(screen.queryByTestId("put-on-board")).toBeNull();
+  });
+});

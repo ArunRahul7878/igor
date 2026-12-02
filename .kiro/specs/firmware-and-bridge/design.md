@@ -616,3 +616,55 @@ Properties 9 to 11 are added by this design. `testing.md` lists P14 and the F-se
 2. The signature changes from the brief: `stageCheckSteps` takes `plan` and `profile`; `runStageCheck` takes `env`; `deployAndRun` takes a gate ledger.
 3. Planner gaps 3 to 6: whether to ask the planner and spec 1 for `readable_by_board`, `pin_map`, `GuideSelfTest.method` and `runtime.pins`, or keep the derivations in `src/bridge`.
 4. Properties 9 to 11 as additions to the property list.
+
+
+## Addendum (2026-12-02): Put it on my board (requirement 27)
+
+No command, no field and no contract text changes. `proto` stays 1 and `proto_minor` stays 1. The firmware images are not rebuilt.
+
+### New components
+
+| File | What it does |
+|---|---|
+| `src/bridge/run-plan.ts` | `runPlanFor(plan, ctx)`: `planBuild`, then `runConfigFor` and `pinMapOf`. Returns `{ ok: true, config, expected, parts, guide }` or `{ ok: false, sentences }`. The Connect page and the sheets page both call it with the plan after IGOR's accepted fixes. |
+| `src/bridge/board-session.ts` | `putOnBoard(api, run)`: `hello` mode check, `mode_set test` if the board runs, `deployAndRun`; one `PutOutcome`. `stopBoard(api)`: `release_all`. `putOutcomeText(outcome)`: the plain sentence for each outcome, built from codes, never from `err.msg`. `updateThreshold(plan, leaf, value)` and the re-store (item 3). |
+| `src/bridge/live-panel.ts` | `ruleReadingKeys(config)`: the `REF.reading` keys the rules use, nested `all` and `any` included. `liveRows(run, view)`: reading rows (label, unit, text) and output rows (name, state), pure. |
+| `app/sheets/board-strip.tsx` | The screen-only React part: browser check, port request, install detour, buttons, live panel. It holds no pin or protocol detail. |
+
+`deployAndRun` takes a `GateLedger`. The sheets page does not track meter gates (the bench page does), so the strip passes a ledger that answers `true` only after the person has pressed the button on a page that says, above the button, that the wires and the meter checks come first. The page never ticks a hand check or a gate in storage (property F7 stays).
+
+### Output state
+
+The board reports readings and `rule` events, not output levels. An output's state is derived from the rules: for each rule with a known state, the targets of `then` take that action when the state is true, and the targets of `otherwise` take theirs when it is false (an output with no `otherwise` action is "off"). A rule whose state is unknown (`unknown:true`) shows its outputs as "off" (C-08: they are inactive).
+
+### Threshold edit
+
+`config_set` is allowed only in test mode. Changing a number means: `release_all` (C-04: run mode ends, test mode), build the config again from the plan with the one number changed, `deployAndRun`. The plan hash is the hash of the changed plan. This stays inside the contract. The edit applies to this board only; the sheets and the plan text keep the original number, and the strip says so.
+
+### Per-step tests
+
+`runStageCheck` needs the stage's unpowered gates passed (F1), a `StageCheckEnv` with `askPerson`, and it stores a config with `autostart:false`, which replaces a running project. The sheets page does not track gates. It is left to a later session unless a small adapter suffices (task 9.7 decides and records).
+
+### Correctness properties (additions)
+
+Each is a fast-check test against `SimFirmware`, with `fcParams()`, at least 500 runs, and its own describe timeout where needed. File: `tests/property/put-on-board.property.test.ts`.
+
+### Property 12: The echoed pins are the sheets' pins
+
+*For any* example plan, and for the pasted water-level plan, after `putOnBoard` returns `running`, the `pins_echo` from `config_get` equals `runPlanFor(...).expected.pins`, and every GPIO in it is a used board pin on the plan's sheet pack. *Validates: Requirements 27.6, 27.9, 27.22.*
+
+### Property 13: A failed pin sync never leaves the board in run mode
+
+*For any* example plan and any single change to the board's reply (a wrong GPIO, a missing entry, an extra entry or a different hash on `config_set` or on `config_get`), `putOnBoard` returns a pin-sync outcome, the board is in test mode, and nothing is stored. *Validates: Requirements 27.6, 27.7.*
+
+### Property 14: Stop always releases every pin
+
+*For any* example plan, any point in the run (after any number of simulated samples and button states), `stopBoard` leaves the simulator in test mode with `unsafePins` empty. *Validates: Requirement 27.13.*
+
+### Property 15: The live panel shows only what the rules use
+
+*For any* example plan, any sequence of `reading`, `rule` and `fault` events, and any extra reading keys the board reports, every reading row of `liveRows` names a key from `ruleReadingKeys(config)`. *Validates: Requirements 27.11, 27.12.*
+
+### Property 16: An updated threshold keeps the board and its hash in step
+
+*For any* example plan with a numeric rule threshold and any new number in the leaf's range, after `updateThreshold` and the re-store the board stores the config of the changed plan, `plan_hash` equals the hash of the changed plan, the pins echo is unchanged, and the board runs. *Validates: Requirement 27.15.*
