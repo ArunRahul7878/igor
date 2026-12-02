@@ -8,7 +8,7 @@ describe("registry", () => {
   it("has exactly the tool names the spec lists, in a fixed order", () => {
     expect(TOOLS.map((t) => t.name)).toEqual([...TOOL_NAMES]);
     expect(registeredTools().map((t) => t.name).sort()).toEqual(
-      ["apply_fixes", "check_plan", "create_build", "find_part", "get_board", "get_part", "pin_sync_check", "validate_part_card"],
+      ["apply_fixes", "check_plan", "create_build", "find_part", "get_board", "get_part", "get_sheets", "pin_sync_check", "validate_part_card"],
     );
   });
 

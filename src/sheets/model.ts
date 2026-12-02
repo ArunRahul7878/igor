@@ -2388,7 +2388,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
 
   // Helper: earliest step among a set of part pins
   const firstStepOf = (pms: readonly { ref: string; pinId: string }[]): number =>
-    Math.min(...pms.map((pm) => stepOfRef.get(pm.ref) ?? 1));
+    pms.length === 0 ? 1 : Math.min(...pms.map((pm) => stepOfRef.get(pm.ref) ?? 1));
 
   // 1. Power rail nets (3V3, 5V, GND)
   // When every part sits below the board (no top modules and no columns), the breadboard rail

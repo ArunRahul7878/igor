@@ -15,6 +15,7 @@ import { createBuildTool } from "./tools/create-build";
 import { findPartTool } from "./tools/find-part";
 import { getBoardTool } from "./tools/get-board";
 import { getPartTool } from "./tools/get-part";
+import { getSheets } from "./tools/get-sheets";
 import { pinSyncCheck } from "./tools/pin-sync-check";
 import { validatePartCardTool } from "./tools/validate-part-card";
 
@@ -86,6 +87,11 @@ export const TOOLS: readonly ToolDef[] = [
     "pin_sync_check",
     "Compare the pin constants in firmware source (Arduino C++ or Python) or in a run config with the GPIO pins an IGOR plan assigns. Every difference is a blocker.",
     (i, lib, p, c) => pinSyncCheck(i, lib, p, c),
+  ),
+  def(
+    "get_sheets",
+    "The checked wiring sheets for an IGOR plan or an example id, as text and JSON: the verdict and what IGOR fixed, the part versions it chose and why, each step's numbered wires (from, to, colour, jumper type) with its before-you-power and check-it-works lines, the plan text for a coding AI, the one-file Arduino sketch or the plain reason there is none, and the sheets URL. A refused plan returns the reason, a plan with a blocker returns the problems, and neither returns sheets.",
+    (i, lib, p, c) => getSheets(i, lib, p, c),
   ),
 ];
 
