@@ -62,7 +62,7 @@ describe("the strip", () => {
   it("runs the pasted water-level plan: stores it, shows the live line, and Stop releases every pin", async () => {
     const user = userEvent.setup();
     const l = links();
-    render(<BoardStrip run={runOf(WATER)} supported openLink={l.openLink} />);
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={l.openLink} />);
     expect(screen.getByText(/Do the wiring and the meter checks on the sheets first/)).toBeTruthy();
     await user.click(screen.getByTestId("put-on-board"));
     await waitFor(() => expect(screen.getByTestId("live-line").textContent).toMatch(/1840 mV/), { timeout: 4000 });
@@ -79,7 +79,7 @@ describe("the strip", () => {
   it("runs LED + button as fixed by IGOR", async () => {
     const user = userEvent.setup();
     const l = links();
-    render(<BoardStrip run={runOf(BLINK)} supported openLink={l.openLink} />);
+    render(<BoardStrip context={baseContext} run={runOf(BLINK)} supported openLink={l.openLink} />);
     await user.click(screen.getByTestId("put-on-board"));
     await waitFor(() => expect(screen.getByTestId("live-panel")).toBeTruthy(), { timeout: 4000 });
     expect(l.sims[0]!.currentMode).toBe("run");
@@ -88,7 +88,7 @@ describe("the strip", () => {
   it("refuses with one plain sentence when the board reports a different pin, and stays in test mode", async () => {
     const user = userEvent.setup();
     const l = links((line) => (line.includes("pins_echo") ? line.replace(/"gpio":(\d+)/, (_m, n: string) => `"gpio":${Number(n) + 1}`) : line));
-    render(<BoardStrip run={runOf(WATER)} supported openLink={l.openLink} />);
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={l.openLink} />);
     await user.click(screen.getByTestId("put-on-board"));
     await waitFor(() => expect(screen.getByTestId("board-problem")).toBeTruthy(), { timeout: 4000 });
     expect(screen.getByTestId("board-problem").textContent).toMatch(/but the sheets put it on GPIO \d+\. Nothing is running\./);
@@ -100,7 +100,7 @@ describe("the strip", () => {
   it("says the link dropped in one sentence and offers Reconnect", async () => {
     const user = userEvent.setup();
     const l = links();
-    render(<BoardStrip run={runOf(WATER)} supported openLink={l.openLink} />);
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={l.openLink} />);
     await user.click(screen.getByTestId("put-on-board"));
     await waitFor(() => expect(screen.getByTestId("live-panel")).toBeTruthy(), { timeout: 4000 });
     l.sims[0]!.disconnect();
@@ -130,7 +130,7 @@ describe("the strip", () => {
       openLoader: async () => loader,
       openIgor: async () => ({ connect: async () => ({ status: "ready" as const, boot: null, hello, caps: [] }), close: async () => undefined }),
     };
-    render(<BoardStrip run={runOf(WATER)} supported openLink={async () => silent} installProps={{ requestPort: async () => ({}) as never, makeDeps: () => deps }} />);
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={async () => silent} installProps={{ requestPort: async () => ({}) as never, makeDeps: () => deps }} />);
     await user.click(screen.getByTestId("put-on-board"));
     await waitFor(() => expect(screen.getByTestId("install-detour")).toBeTruthy(), { timeout: 8000 });
     expect(screen.getByTestId("board-problem").textContent).toMatch(/did not answer like IGOR/);
@@ -142,13 +142,13 @@ describe("the strip", () => {
   }, 20_000);
 
   it("a browser without Web Serial gets one quiet line and no button", () => {
-    render(<BoardStrip run={runOf(WATER)} supported={false} />);
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported={false} />);
     expect(screen.getByTestId("board-no-serial").textContent).toMatch(/Chrome or Edge on a computer/);
     expect(screen.queryByTestId("put-on-board")).toBeNull();
   });
 
   it("a plan with no run config shows no button and says why", () => {
-    render(<BoardStrip run={{ ok: false, sentences: ["IGOR has no card for U1."] }} supported />);
+    render(<BoardStrip context={baseContext} run={{ ok: false, sentences: ["IGOR has no card for U1."] }} supported />);
     expect(screen.getByTestId("board-unavailable").textContent).toMatch(/IGOR has no card for U1/);
     expect(screen.queryByTestId("put-on-board")).toBeNull();
   });
@@ -175,5 +175,23 @@ describe("the sheets page", () => {
     render(<SheetsPage id="blink-button" />);
     expect(screen.getByTestId("board-no-serial")).toBeTruthy();
     expect(screen.queryByTestId("put-on-board")).toBeNull();
+  });
+});
+describe("changing a rule's number from the live panel", () => {
+  it("stores the changed plan with pin sync and the board answers with the new number", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-line").textContent).toMatch(/1840 mV · .* on$/), { timeout: 4000 });
+    const input = screen.getByRole("spinbutton");
+    await user.clear(input);
+    await user.type(input, "2000");
+    await user.click(screen.getByRole("button", { name: "Update the board" }));
+    await waitFor(() => expect(screen.getByTestId("update-note").textContent).toMatch(/keep the old one/), { timeout: 4000 });
+    // 1840 mV is now under the number, so the LED goes off.
+    await waitFor(() => expect(screen.getByTestId("live-line").textContent).toMatch(/1840 mV · .* off$/), { timeout: 4000 });
+    expect(l.sims[0]!.currentMode).toBe("run");
+    expect(JSON.stringify(l.sims[0]!.storedConfig?.rules)).toContain("2000");
   });
 });

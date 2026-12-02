@@ -9,7 +9,9 @@ import { EXAMPLES } from "../../app/check/examples";
 import { baseContext } from "../../app/check/library";
 import { putOnBoard, stopBoard } from "../../src/bridge/board-session";
 import { liveRows, ruleReadingKeys } from "../../src/bridge/live-panel";
+import { planHashOf } from "../../src/bridge/plan-hash";
 import { runPlanFor } from "../../src/bridge/run-plan";
+import { thresholdLeaves, updateThreshold, withThreshold } from "../../src/bridge/thresholds";
 import type { RunPlan } from "../../src/bridge/run-plan";
 import { initialRunView, reduceRunEvents } from "../../src/bridge/run-view";
 import type { PinEcho } from "../../src/bridge/protocol";
@@ -151,4 +153,34 @@ describe("Property 15: the live panel shows only the readings the rules use", ()
       fcParams(),
     );
   });
+});
+describe("Property 16: an updated threshold keeps the board and its hash in step", () => {
+  const withLeaf = CASES.flatMap((c) => thresholdLeaves(c.plan).map((leaf) => ({ c, leaf })));
+  it("there are thresholds to edit, including the pasted water plan's 400 mV", () => {
+    expect(withLeaf.some((x) => x.c.id === "water-level-led" && x.leaf.value === 400)).toBe(true);
+  });
+  it("after updateThreshold the board runs the changed plan: its hash, its rules, the same pins", async () => {
+    const leafArb = fc.constantFrom(...withLeaf);
+    await fc.assert(
+      fc.asyncProperty(leafArb, fc.integer({ min: -2000, max: 6000 }), async ({ c, leaf }, value) => {
+        const { api, sim } = await connectedRig({ world: emptyWorld() });
+        expect(await putOnBoard(api, c.run)).toEqual({ status: "running" });
+        const out = await updateThreshold(api, baseContext, c.plan, leaf, value);
+        expect(out.status).toBe("updated");
+        if (out.status !== "updated") return;
+        const changed = withThreshold(c.plan, leaf, value);
+        const hash = planHashOf(changed);
+        expect(hash.ok).toBe(true);
+        expect(sim.currentMode).toBe("run");
+        expect(sim.storedConfig?.plan_hash).toBe(hash.ok ? hash.hash : null);
+        expect(JSON.stringify(sim.storedConfig?.rules)).toBe(JSON.stringify(out.run.config.rules));
+        expect(thresholdLeaves(out.run.plan).find((l) => l.rule === leaf.rule && l.path.join() === leaf.path.join())?.value).toBe(value);
+        const got = await api.config_get({});
+        expect(got.ok && sortPins(got.res.pins_echo)).toEqual(sortPins(c.run.expected.pins));
+        // The first plan is untouched.
+        expect(thresholdLeaves(c.plan).find((l) => l.rule === leaf.rule && l.path.join() === leaf.path.join())?.value).toBe(leaf.value);
+      }),
+      { ...fcParams(), numRuns: 300 },
+    );
+  }, 120_000);
 });

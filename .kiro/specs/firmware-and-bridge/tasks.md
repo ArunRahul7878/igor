@@ -272,11 +272,11 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
   - [x] 9.5 Sheet text: the three ways in, the EN button line, the blue or white LED line
     - Files: `src/sheets/model.ts` and its tests.
     - _Requirements: 27.17, 27.18, 27.19_
-  - [ ] 9.6 Thresholds in the live panel (Property 16), or record why not
+  - [x] 9.6 Thresholds in the live panel (Property 16), or record why not
     - _Requirements: 27.15_
-  - [ ] 9.7 Per-step tests, or record why not
+  - [ ] 9.7 Per-step tests, or record why not (left for a later session: it needs a gate-state store and person prompts; see docs/kiro-log.md, 2 Dec 2026)
     - _Requirements: 27.16_
-  - [ ] 9.8 Log the real-board watch list and commit
+  - [x] 9.8 Log the real-board watch list and commit
     - Append to `docs/kiro-log.md`. Commit: `... [spec firmware-and-bridge task 9] [kiro]`.
     - _Requirements: 27.22_
 

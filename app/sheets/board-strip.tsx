@@ -10,8 +10,10 @@ import { SIM_BOARD_PROFILE } from "../../src/bridge/sim-firmware";
 import type { RunPlan } from "../../src/bridge/run-plan";
 import { initialRunView, reduceRunEvents } from "../../src/bridge/run-view";
 import type { RunViewState } from "../../src/bridge/run-view";
+import { thresholdLeaves, updateThreshold } from "../../src/bridge/thresholds";
 import type { Transport } from "../../src/bridge/transport";
 import { WebSerialTransport, requestBoardPort, webSerialSupported } from "../../src/bridge/web-serial-transport";
+import type { RuleContext } from "../../src/rules";
 import InstallPanel from "../connect/install-panel";
 import type { InstallPanelProps } from "../connect/install-panel";
 
@@ -24,8 +26,12 @@ type Phase =
   | { kind: "stopped"; text: string }
   | { kind: "lost"; text: string };
 
+type OkRun = Extract<RunPlan, { ok: true }>;
+
 export interface BoardStripProps {
   run: RunPlan;
+  /** The rules' context, for building the config again when a number is changed. */
+  context: RuleContext;
   /** Override the browser check (tests). */
   supported?: boolean;
   /** Ask for the port and open it (tests give a simulator). */
@@ -42,15 +48,25 @@ async function openBoardLink(): Promise<Transport> {
 
 const NO_IGOR_TEXT = "This board did not answer like IGOR. Check you chose the ESP32's port. If IGOR is not on the board yet, install it below, then press the button again.";
 
-/** The screen-only "Put it on my board" strip of the wiring sheets page (spec firmware-and-bridge task 9.2 and 9.3). */
-export default function BoardStrip({ run, supported, openLink = openBoardLink, installProps }: BoardStripProps) {
+const OP_WORDS: Readonly<Record<string, string>> = { lt: "is under", le: "is at most", gt: "is above", ge: "is at least", eq: "is equal to", ne: "is not equal to" };
+
+/** The screen-only "Put it on my board" strip of the wiring sheets page (spec firmware-and-bridge task 9.2, 9.3, 9.6). */
+export default function BoardStrip({ run, context, supported, openLink = openBoardLink, installProps }: BoardStripProps) {
   const detected = useSyncExternalStore(subscribeNever, () => webSerialSupported(), () => null);
   const hasSerial = supported ?? detected;
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [view, setView] = useState<RunViewState | null>(null);
+  // A number changed on the board: the plan it came from, and the run built from the changed plan.
+  const [swap, setSwap] = useState<{ base: RunPlan; run: OkRun } | null>(null);
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [updating, setUpdating] = useState(false);
+  const [updateNote, setUpdateNote] = useState<string | null>(null);
   const clientRef = useRef<BridgeClient | null>(null);
   const apiRef = useRef<CommandApi | null>(null);
+  const viewRef = useRef<RunViewState | null>(null);
   const busy = useRef(false);
+
+  const active: RunPlan = run.ok && swap !== null && swap.base === run ? swap.run : run;
 
   useEffect(
     () => () => {
@@ -60,9 +76,11 @@ export default function BoardStrip({ run, supported, openLink = openBoardLink, i
   );
 
   const press = useCallback(async () => {
-    if (!run.ok || busy.current) return;
+    if (!active.ok || busy.current) return;
     busy.current = true;
+    viewRef.current = null;
     setView(null);
+    setUpdateNote(null);
     setPhase({ kind: "working", text: "Choose the board's port in the browser's list…" });
     await clientRef.current?.close();
     clientRef.current = null;
@@ -97,11 +115,12 @@ export default function BoardStrip({ run, supported, openLink = openBoardLink, i
       const api = commandApi(client);
       clientRef.current = client;
       apiRef.current = api;
-      let state = initialRunView("board", run.parts);
-      setView(state);
+      viewRef.current = initialRunView("board", active.parts);
+      setView(viewRef.current);
       client.on((ev) => {
-        state = reduceRunEvents(state, ev, true);
-        setView(state);
+        if (viewRef.current === null) return;
+        viewRef.current = reduceRunEvents(viewRef.current, ev, true);
+        setView(viewRef.current);
       });
       client.onClosed((e) => {
         if (clientRef.current !== client) return;
@@ -110,14 +129,14 @@ export default function BoardStrip({ run, supported, openLink = openBoardLink, i
         setPhase({ kind: "lost", text: `The link to the board dropped. ${linkErrorText(e.kind)}` });
       });
       setPhase({ kind: "working", text: "Storing the plan on the board and checking its pins…" });
-      const out = await putOnBoard(api, run);
+      const out = await putOnBoard(api, active);
       if (out.status === "running") setPhase({ kind: "running" });
       else if (out.status === "link") setPhase({ kind: "lost", text: out.text });
       else setPhase({ kind: "refused", text: out.text });
     } finally {
       busy.current = false;
     }
-  }, [run, openLink]);
+  }, [active, openLink]);
 
   const stop = useCallback(async () => {
     const api = apiRef.current;
@@ -126,13 +145,40 @@ export default function BoardStrip({ run, supported, openLink = openBoardLink, i
     setPhase(out.ok ? { kind: "stopped", text: out.text } : { kind: "lost", text: out.text });
   }, []);
 
+  const update = useCallback(
+    async (rule: number, path: number[], key: string) => {
+      const api = apiRef.current;
+      if (api === null || !active.ok || updating) return;
+      const value = Number(edits[key]);
+      setUpdating(true);
+      setUpdateNote(null);
+      try {
+        const out = await updateThreshold(api, context, active.plan, { rule, path }, value);
+        if (out.status === "updated") {
+          setSwap({ base: run, run: out.run });
+          viewRef.current = initialRunView("board", out.run.parts);
+          setView(viewRef.current);
+          setEdits({});
+          setUpdateNote("The board now runs with that number. The sheets and the plan text keep the old one.");
+        } else if (out.status === "link") {
+          setPhase({ kind: "lost", text: out.text });
+        } else {
+          setPhase({ kind: "refused", text: out.text });
+        }
+      } finally {
+        setUpdating(false);
+      }
+    },
+    [active, context, edits, run, updating],
+  );
+
   const btn = "cursor-pointer rounded-lg border border-[#4a5562] bg-[#1e242b] px-3.5 py-2 text-sm font-semibold text-[#ebe7db] hover:border-[#718096] hover:bg-[#272f38] disabled:cursor-wait disabled:opacity-60";
   const primary = "cursor-pointer rounded-lg bg-[#f2b33d] px-3.5 py-2 text-sm font-bold text-[#1a1405] hover:bg-[#f7c560] disabled:cursor-wait disabled:opacity-60";
 
-  if (!run.ok) {
+  if (!active.ok) {
     return (
       <p className="text-sm text-[#9ba39c]" data-testid="board-unavailable">
-        IGOR cannot put this plan on a board yet. {run.sentences[0] ?? ""}
+        IGOR cannot put this plan on a board yet. {active.sentences[0] ?? ""}
       </p>
     );
   }
@@ -145,8 +191,10 @@ export default function BoardStrip({ run, supported, openLink = openBoardLink, i
     );
   }
 
-  const rows = view === null ? null : liveRows({ config: run.config, parts: run.parts, units: run.units }, view);
+  const rows = view === null ? null : liveRows({ config: active.config, parts: active.parts, units: active.units }, view);
   const faults = view === null ? [] : Object.values(view.faults);
+  const leaves = thresholdLeaves(active.plan).filter((l) => active.units[l.reading] !== "bool");
+  const partName = (ref: string): string => active.parts.find((p) => p.ref === ref)?.name ?? ref;
 
   return (
     <div className="flex flex-col gap-2 border-t border-[#23282d] pt-2" data-testid="board-strip">
@@ -167,7 +215,7 @@ export default function BoardStrip({ run, supported, openLink = openBoardLink, i
           </button>
         )}
         {phase.kind === "running" && (
-          <button type="button" data-testid="stop-board" onClick={stop} className={btn}>
+          <button type="button" data-testid="stop-board" onClick={stop} disabled={updating} className={btn}>
             Stop
           </button>
         )}
@@ -212,6 +260,44 @@ export default function BoardStrip({ run, supported, openLink = openBoardLink, i
               {f.sentence}
             </p>
           ))}
+          {leaves.length > 0 && (
+            <div className="mt-2 flex flex-col gap-1.5 border-t border-[#23282d] pt-2" data-testid="threshold-edit">
+              {leaves.map((l) => {
+                const key = `${l.rule}.${l.path.join("-")}`;
+                const unit = active.units[l.reading] ?? "";
+                const label = `${partName(l.reading.split(".")[0]!)} ${OP_WORDS[l.op] ?? l.op}`;
+                return (
+                  <div key={key} className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-2">
+                      <span>{label}</span>
+                      <input
+                        type="number"
+                        aria-label={`New number: ${label}`}
+                        value={edits[key] ?? String(l.value)}
+                        onChange={(e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }))}
+                        className="w-24 rounded border border-[#3a443f] bg-[#0f1311] px-2 py-1 text-[#ebe7db]"
+                      />
+                      {unit !== "" && unit !== "counts" && <span className="text-[#9ba39c]">{unit}</span>}
+                    </label>
+                    <button
+                      type="button"
+                      data-testid={`update-board-${key}`}
+                      disabled={updating || edits[key] === undefined || edits[key] === String(l.value) || !Number.isFinite(Number(edits[key]))}
+                      onClick={() => update(l.rule, l.path, key)}
+                      className={btn}
+                    >
+                      {updating ? "Updating…" : "Update the board"}
+                    </button>
+                  </div>
+                );
+              })}
+              {updateNote !== null && (
+                <p role="status" data-testid="update-note" className="text-[#c9c5b9]">
+                  {updateNote}
+                </p>
+              )}
+            </div>
+          )}
         </section>
       )}
     </div>
