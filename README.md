@@ -42,7 +42,7 @@ Other pages, built earlier and still working: `/make` (start from the parts you 
 
 ## How it works: four parts stitched into one
 
-These four parts do not normally belong together. One guesses, one never guesses, one is paper for a person, one is data for a machine. IGOR joins them with one plan file (`data/schemas/igor-plan.schema.json`) that all four read.
+These four parts do not normally belong together. One guesses, one never guesses, one is a picture for a person, one is data for a machine. IGOR joins them with one plan file (`data/schemas/igor-plan.schema.json`) that all four read.
 
 | # | Part | What it does | Where |
 |---|---|---|---|
@@ -147,12 +147,20 @@ The MCP server gives an agent the same rule engine the website uses. It needs no
 
 Details and client settings: [`docs/connect.md`](docs/connect.md).
 
+## Notes from the first real build
+
+From the owner's test on 2 December 2026 (see "Known limits" for what was and was not tested).
+
+- **Blank Serial Monitor.** After an upload the Serial Monitor can stay blank. Press the EN button on the board once and the lines start.
+- **Blue or white LED too dim.** The sheets ask for 220 Ω in series with an LED. On a 3.3 V pin that can leave a blue or white LED very dim; in the test a blue LED needed 47 Ω. Use 47 to 100 Ω for a blue or white LED only. Keep 220 Ω for red, yellow and green: 47 Ω on a red LED draws about 30 mA, more than a board pin should supply. IGOR does not yet pick the resistor by LED colour.
+- **No push button.** Touch a jumper from the button's board pin to GND. It does the same job as pressing the button.
+
 ## Known limits
 
-- **Hardware test of a sketch.** No IGOR sketch has run on a real board yet. The owner tests one on 2 December 2026. **TO CONFIRM: replace this sentence with the result.**
+- **Hardware test: one plan, one board.** On 2 December 2026 the owner wired the LED and button plan from the sheets on a real ESP32 DevKit V1, compiled the downloaded sketch in Arduino IDE and uploaded it. The Serial Monitor showed `SW1.pressed=1 LED1=on` and the LED lit; a jumper touched to GND stood in for the button. IGOR's firmware was also installed from the browser (`/connect`) on that board and answered with its version (igor 0.2.0, protocol 1.1). No other plan or sketch has been tried on hardware.
 - **Sketch compile.** The sketches of the five example plans that have one, and of one own-part plan, compile for the board `esp32:esp32:esp32doit-devkit-v1` with `arduino-cli` and ESP32 core 4.0.0. That check was run by hand on 1 December 2026; it is not part of the test suite. The app does not compile anything, and the sketch file says so.
 - **Sketch coverage.** The export writes code for parts that are switched or read through one digital or analog pin: in the examples, a button, LEDs, a buzzer module, and the motion, light, soil and water level sensors. It writes no sketch for a plan that uses the ultrasonic sensor's distance, a display, a servo, the load cell, or a BME280 or MPU-6050 reading. Of the 12 example plans, 5 get a sketch. For the rest, the sheets point to the plan text for a coding AI.
-- **Board test firmware.** The firmware in `firmware/` that lets a board test its own wiring has only run against a simulated board: native tests with a fake hardware layer, and a simulator written in TypeScript. It has not run on a real ESP32.
+- **Board test firmware.** The firmware in `firmware/` that lets a board test its own wiring has only run against a simulated board: native tests with a fake hardware layer, and a simulator written in TypeScript. On 2 December 2026 it was installed on a real ESP32 from the browser and answered status reads; its wiring tests have not run on a real board.
 - **Part data is unverified.** All 22 part cards and the board profile are drafts written by AI from datasheets (`trust.level: "imported"`, `verified: false`). The cards list 158 hand checks for a person with a meter; none is done. The board profile lists 19; one is done. The rules treat every card as unverified.
 - **PIR motion sensor.** IGOR treats the HC-SR501 output as able to reach 5 V until someone measures it, so it adds a 2.2 kΩ and 3.3 kΩ divider. If the output is really 3.3 V, the divider leaves about 2.0 V at the board pin. The board is only sure to read a high above 2.475 V, so the motion alarm may miss the signal. This is an open hand check on the card.
 - **Relay module.** A plan with the 5 V low-trigger relay module is buildable but carries the warning `LEVEL_TOO_LOW`: a 3.3 V pin may not switch that relay off. IGOR has no level-shifter part to offer as a fix. IGOR does not check what is wired to the relay's screw terminals and does not guide mains wiring.

@@ -2,17 +2,17 @@
 
 ## Judges' TL;DR
 
-1. One sentence in, printable wiring sheets out, for an ESP32 DevKit V1.
-2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, paper sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 9-tool MCP server (one tool returns the checked wiring sheets, plan text and sketch), Kiro Power).
+1. One sentence in, step-by-step visual wiring sheets out, for an ESP32 DevKit V1.
+2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, visual wiring sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 9-tool MCP server (one tool returns the checked wiring sheets, plan text and sketch), Kiro Power).
 3. Try it: press "See IGOR fix an AI's wiring mistake" on the home page. No typing, no AI call.
-4. Kiro wrote all 8 specs (142 requirements, 104 correctness properties) and built the rule engine. Its property tests caught 7 bugs in its own code.
-5. Code split: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. No IGOR sketch has run on real hardware yet. **TO CONFIRM: 2 December test result.**
+4. Kiro wrote all 9 specs (154 requirements, 109 correctness properties) and built the rule engine. Its property tests caught 7 bugs in its own code, and on 2 December one in the sheet code another tool had built.
+5. Code split: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. On 2 December a sketch IGOR wrote ran on a real ESP32 DevKit V1 that I wired from IGOR's sheets.
 
 ## Inspiration
 
-I am a mechanical engineer. For a thrust test stand I made a wiring pack by hand: an overview drawing, step pages with numbered coloured wires, checks before power, a tick-off list. It made the build easy. **TO CONFIRM (owner): was it a drone-motor stand, and did an AI write its instructions?**
+I'm a mechanical engineer. This year I took a freelance job rebuilding a drone motor test rig and learned the electronics as I went. An AI generated a visual wiring PDF for me: an overview page, grouped steps, numbered colored wires, and safety checks before power. It worked on the first try.
 
-AI chats now write wiring for anyone, and their mistakes read as confidently as their correct answers. IGOR is that pack as software, with rules between the AI and the board.
+AI chats now write wiring for anyone, and their mistakes read as confidently as their correct answers. IGOR turns that visual wiring PDF workflow into software, with electrical safety rules between the AI and the board.
 
 ## What it does
 
@@ -24,7 +24,7 @@ The hosted AI is optional: without it you copy a prompt into any AI and paste th
 
 ## How we built it
 
-Spec first. Kiro wrote 8 specs and built the first two: the part loader and the rule engine, with their property tests. Eight steering files, drafted with Claude beforehand, set its rules, for example "fail closed".
+Spec first. Kiro wrote 9 specs. It built the first two, the part loader and the rule engine, with their property tests, and on 2 December the ninth: an MCP tool that returns the wiring sheets. Eight steering files, drafted with Claude beforehand, set its rules, for example "fail closed".
 
 On day two Kiro credits ran low. After that Kiro wrote specs and other tools built; a log records who built what. Claude agents built the planner, circuit solver, firmware bridge and MCP server from Kiro's task lists. Antigravity (Gemini) built the wiring sheets and hosted AI route from Claude's briefs, and Kiro's `own-parts` spec. `docs/HOW_KIRO_WAS_USED.md` has the full account.
 
@@ -32,10 +32,11 @@ On day two Kiro credits ran low. After that Kiro wrote specs and other tools bui
 
 - The first real ESP32 compile of the exported sketches failed on every one. They compile now.
 - An outside review found rules with the wrong severity. An LED to ground on pin D2 was a blocker; it is not now.
-- Wiring on screen wire by wire was too slow when I tested it. Printed sheets became the main output.
+- Stepping through a build one click per wire was too slow when I tested it. The wiring sheets, followed straight on screen, became the main output.
 
 ## Accomplishments that we're proud of
 
+- It works on a bench. On 2 December I wired the LED and button plan from the sheets, uploaded the sketch IGOR wrote, and the LED followed the button. IGOR's own firmware also installed from the browser on that board and answered.
 - Property tests that found real bugs. One fix had moved a buzzer that must stay off at power-up onto a pin that pulses at boot.
 - 2,425 tests pass, 342 of them in the property tier.
 - One plan file feeds the sheets, PDF, sketch and MCP tools, so the pin numbers agree.
@@ -44,11 +45,11 @@ On day two Kiro credits ran low. After that Kiro wrote specs and other tools bui
 
 - A property test is only as good as its oracle. One of Kiro's eight counterexamples was a bug in the test.
 - A precise spec can be handed to a different tool. Antigravity built `own-parts` without changing the rule engine.
-- **TO CONFIRM (owner): one lesson in your own words.**
+- Builders don't want walls of wiring text or tedious click-by-click simulators. What actually makes a physical build effortless is a clean, rule-checked visual wiring PDF they can follow straight on their screen.
 
 ## What's next for IGOR
 
-- Run a sketch on a real board. **TO CONFIRM: 2 December result.**
+- More hardware. One plan has run on one real board. The board firmware's own wiring tests have only run against a simulated board.
 - Hand-check the part data. All 22 part cards are unverified drafts.
-- Two planned Kiro sessions, not done: a kit for adding a part, and an MCP tool that returns the sheets.
+- Two planned Kiro sessions, not done: a kit for adding a part, and putting a plan on the board from the browser. The MCP tool that returns the sheets was built by Kiro on 2 December.
 - Sketches for the ultrasonic sensor, displays, servo and load cell.

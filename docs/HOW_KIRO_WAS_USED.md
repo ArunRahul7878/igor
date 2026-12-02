@@ -2,11 +2,11 @@
 
 This is the Kiro write-up for the Kiroween 2026 submission. It is ordered by Kiro feature. Each section says what was done, where the evidence is, and one concrete outcome. It then says plainly which work Kiro did and which work other tools did.
 
-Every number here was counted on branch `ai-route` on 1 December 2026. The commands are at the end. The day-by-day record is [`kiro-log.md`](kiro-log.md).
+Every number here was counted on branch `ai-route` on 1 December 2026, except where a line says 2 December. The commands are at the end. Kiro's session of 2 December has its own section near the end. The day-by-day record is [`kiro-log.md`](kiro-log.md).
 
 ## Short version
 
-- Kiro wrote all 8 specs in `.kiro/specs/`. They hold 142 requirements and 104 correctness properties.
+- Kiro wrote all the specs in `.kiro/specs/`: 8 by 1 December, holding 142 requirements and 104 correctness properties, and a ninth, `mcp-sheets`, on 2 December (12 requirements, 5 properties), which it also built.
 - Kiro built the first two specs itself: the part loader and the whole electrical rule engine. That is 26 % of the code in the repo today, and it is the part that decides whether a plan is safe.
 - Kiro's property tests found 8 real counterexamples in its own rule engine. Seven were bugs in the code and one was a bug in a test. Each is kept as a regression test.
 - Kiro credits ran low on 29 November. From then on Kiro wrote specs, and Claude agents and Antigravity (Gemini) built from them or from briefs written by Claude.
@@ -92,9 +92,9 @@ Every number here was counted on branch `ai-route` on 1 December 2026. The comma
 
 Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets`.
 
-**Evidence.** `src/connect/registry.ts`; 17 schema files in `data/schemas/mcp/`; four property test files `tests/property/c1-*.property.test.ts` to `c4-*.property.test.ts` (results match their schema, same answer over both transports, no tool can make a card verified, `check_plan` equals the rule engine).
+**Evidence.** `src/connect/registry.ts`; 19 schema files in `data/schemas/mcp/` (17 on 1 December; `get_sheets` added two on 2 December); four property test files `tests/property/c1-*.property.test.ts` to `c4-*.property.test.ts` (results match their schema, same answer over both transports, no tool can make a card verified, `check_plan` equals the rule engine).
 
-**Outcome.** Checked on 1 December: `tools/list` returns the same 8 tools over HTTP and over stdio. `check_plan` on the demo plan (`data/plans/examples/ultrasonic-no-divider.igor.json`) returns the blocker `LEVEL_5V_ON_3V3` with the fix id `divider:U1.Echo->D19`, and lists the three part cards in the plan as unverified.
+**Outcome.** Checked on 1 December: `tools/list` returns the same 8 tools over HTTP and over stdio (the registry lists 9 since 2 December; this check was not repeated). `check_plan` on the demo plan (`data/plans/examples/ultrasonic-no-divider.igor.json`) returns the blocker `LEVEL_5V_ON_3V3` with the fix id `divider:U1.Echo->D19`, and lists the three part cards in the plan as unverified.
 
 **TO CONFIRM.** Whether Kiro has called IGOR's tools in a session. `kiro-log.md` leaves this for the owner and records no result.
 
@@ -173,21 +173,30 @@ Lines of code by module: `src/parts` is 88 % Kiro. `src/rules` is 92 % Kiro. `sr
 - Claude agents changed Kiro-built rule code on 29 November. Among the changes: four fixes logged as "post-spec fix" or "counterexample", and two passes after an outside review so that each rule's severity matches what is electrically true (`docs/rules-review-2026-11-29.md`). 8 % of the lines in `src/rules` are now theirs. Kiro has not reviewed those changes either.
 - The owner decided what to build, tested each preview, and does every hardware check.
 
+## 2 December: Kiro builds the `mcp-sheets` spec
+
+With the hackathon's Kiro credits, Kiro ran one spec-first session on 2 December and built all of it itself. Commits `92e9f71` to `7cc306e` on `ai-route`, each ending in `[kiro]`.
+
+- **Spec.** `.kiro/specs/mcp-sheets/`: 12 requirements, 5 correctness properties (S1 to S5), 6 task groups, all ticked.
+- **Tool.** `get_sheets` (`src/connect/tools/get-sheets.ts`, schemas `data/schemas/mcp/get_sheets.input.schema.json` and `get_sheets.output.schema.json`). It takes a plan or an example id and returns the checked wiring steps, the wires, the plan text and the sketch. A refused plan or a plan with a blocker gets no sheets. It reuses the sheets page's own code through `app/api/mcp/sheets-adapter.ts`; `src/rules` and `src/planner` were not changed.
+- **Property tests.** `tests/property/s1-*.property.test.ts` to `s5-*.property.test.ts`. They compare the tool with the same code the sheets page runs, so they show the tool and the page agree; they do not show the sheets are right.
+- **A bug they found.** An existing property (`c2`), with `get_sheets` added to its inputs, produced a wire whose step number was `Infinity`: a wire between two board pins that no part touches. The cause was in the sheet model (`src/sheets/model.ts`), code another tool had built. Kiro fixed it in one line and kept the counterexample as `tests/fixtures/counterexamples/sheets-board-only-net-step.test.ts`.
+- **Power.** The skill `power/breadboard-verified/skills/igor-workflow/SKILL.md` now tells an agent to call `get_sheets` after the plan passes.
+- **Proof.** `scripts/prove-get-sheets.ts` calls the same handlers the server registers, for the night-light example: 2 steps, 7 wires, a sketch, and the link `/sheets/night-light`. It ran as a script, not through a connected MCP server: the `igor` server was not connected in that Kiro session. The arguments and results are in `kiro-log.md`.
+- **Reviewed outside Kiro.** A Claude agent ran the full gate on a clean clone after the session.
+
 ## What Kiro will do next
 
-Both sessions below are planned. Neither has happened. Nothing in this section is in the repo yet.
+The sessions below are planned. Neither has happened. Nothing in this section is in the repo yet.
 
-**Planned session 1: an "add a part with Kiro" contributor kit. TO CONFIRM after the session.**
+**Planned: an "add a part with Kiro" contributor kit. TO CONFIRM after the session.**
 
 - A steering guide for writing a part card. TO CONFIRM: file path.
 - A hook that runs when a part card is saved. TO CONFIRM: file path and what it runs.
 - A skill in the Power for adding a part. TO CONFIRM: file path.
 - TO CONFIRM: one part card added with the kit, and what the hook reported.
 
-**Planned session 2: an MCP tool that returns the wiring sheets. TO CONFIRM after the session.**
-
-- TO CONFIRM: the tool's name, its schema files in `data/schemas/mcp/`, and the new tool count (8 today).
-- TO CONFIRM: the spec or spec amendment Kiro wrote for it, and its property test.
+**Planned: putting a checked plan on the board from the browser, from Kiro's `firmware-and-bridge` spec. TO CONFIRM after the session.**
 
 ## Where the numbers come from
 
