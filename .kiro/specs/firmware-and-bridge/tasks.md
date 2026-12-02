@@ -256,20 +256,20 @@ Language: TypeScript for `src/bridge`, `src/connect`, `src/lab`, `app/` and test
 
 - [ ] 9. Put it on my board, from the wiring sheets page (requirement 27)
 
-  - [ ] 9.1 Add `runPlanFor`, `putOnBoard`, `stopBoard` and the outcome sentences
+  - [x] 9.1 Add `runPlanFor`, `putOnBoard`, `stopBoard` and the outcome sentences
     - Files: `src/bridge/run-plan.ts`, `src/bridge/board-session.ts`, `src/bridge/board-session.test.ts`; export from `src/bridge/index.ts`.
     - Property 12, 13 and 14 in `tests/property/put-on-board.property.test.ts`, against `SimFirmware`.
     - _Requirements: 27.6, 27.7, 27.8, 27.9, 27.13, 27.21, 27.22_
-  - [ ] 9.2 Add the sheets page strip: button, browser check, install detour, refusal sentences
+  - [x] 9.2 Add the sheets page strip: button, browser check, install detour, refusal sentences
     - Files: `app/sheets/board-strip.tsx`, `app/sheets/sheets-page.tsx` (mount only), `tests/component/put-on-board.test.tsx`.
     - _Requirements: 27.1, 27.2, 27.3, 27.4, 27.5, 27.10, 27.21_
-  - [ ] 9.3 Add the live panel and Stop
+  - [x] 9.3 Add the live panel and Stop
     - Files: `src/bridge/live-panel.ts`, `src/bridge/live-panel.test.ts`, the strip, Property 15.
     - _Requirements: 27.11, 27.12, 27.13, 27.14_
-  - [ ] 9.4 Connect page uses the plan after IGOR's accepted fixes
+  - [x] 9.4 Connect page uses the plan after IGOR's accepted fixes
     - Files: `app/connect/plan-config.ts`, `tests/component/connect-client.test.tsx`.
     - _Requirements: 27.20_
-  - [ ] 9.5 Sheet text: the three ways in, the EN button line, the blue or white LED line
+  - [x] 9.5 Sheet text: the three ways in, the EN button line, the blue or white LED line
     - Files: `src/sheets/model.ts` and its tests.
     - _Requirements: 27.17, 27.18, 27.19_
   - [ ] 9.6 Thresholds in the live panel (Property 16), or record why not

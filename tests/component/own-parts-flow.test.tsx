@@ -137,7 +137,7 @@ describe("own-parts end-to-end flow: FC-51 from photo sketch to wiring sheets (T
     const fullText = container.textContent ?? "";
     expect(fullText).not.toMatch(/cannot test this part by itself/i);
     expect(fullText).not.toMatch(/Meter on DC volts|Leave wire/);
-    expect(fullText).toContain("Load your program: give the plan text on the last page to your coding AI.");
+    expect(fullText).toMatch(/Load your program: (press Put it on my board on IGOR's sheets page \(a computer with Chrome or Edge\)\. Or )?give the plan text on the last page to your coding AI\./);
     expect(fullText).toContain("your own part, not hand-checked, IGOR has no ready-made test for it");
     expect(fullText).not.toMatch(/self[- ]test/i);
 

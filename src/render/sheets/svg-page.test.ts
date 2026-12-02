@@ -255,7 +255,7 @@ describe("standalone SVG sheet export", () => {
       for (const line of pack.loadSketch) expect(screenText, `${id} screen: "${line}"`).toContain(line);
       const lastStep = plain(svgs[pack.steps.length].replace(/<tspan[^>]*>|<\/tspan>/g, ""));
       expect(lastStep, id).toContain("press Download the sketch on IGOR's sheets page");
-      expect(screenText, id).toContain("Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE.");
+      expect(screenText, id).toMatch(/Load your program: (press Put it on my board on IGOR's sheets page \(a computer with Chrome or Edge\)\. Or )?press Download the sketch on IGOR's sheets page and upload it with Arduino IDE\./);
     }
     expect(withBox).toBeGreaterThanOrEqual(5);
 

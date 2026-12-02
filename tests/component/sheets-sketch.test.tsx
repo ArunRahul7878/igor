@@ -43,7 +43,7 @@ describe("wiring sheets page: Download the sketch", () => {
       expect(text, id).toContain("void loop() {");
 
       // The sheet's last step names the button; no sheet names a board self-test or the connect page.
-      expect(document.body.textContent, id).toContain("Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE.");
+      expect(document.body.textContent, id).toMatch(/Load your program: (press Put it on my board on IGOR's sheets page \(a computer with Chrome or Edge\)\. Or )?press Download the sketch on IGOR's sheets page and upload it with Arduino IDE\./);
       expect(document.body.textContent, id).toContain("HOW TO LOAD THE SKETCH");
       expect(document.body.textContent, id).not.toMatch(/self[- ]test|Connect a board/i);
       dl.mockClear();
@@ -92,7 +92,7 @@ describe("wiring sheets page: Download the sketch", () => {
       // The line is in the screen-only strip, and the sheets keep today's line.
       expect(screen.getByTestId("sheet-check-strip").contains(line), id).toBe(true);
       expect(screen.getByRole("button", { name: "Copy for AI" }), id).toBeTruthy();
-      expect(document.body.textContent, id).toContain("Load your program: give the plan text on the last page to your coding AI.");
+      expect(document.body.textContent, id).toMatch(/Load your program: (press Put it on my board on IGOR's sheets page \(a computer with Chrome or Edge\)\. Or )?give the plan text on the last page to your coding AI\./);
       expect(document.body.textContent, id).not.toContain("HOW TO LOAD THE SKETCH");
       expect(document.body.textContent, id).not.toMatch(/self[- ]test|Connect a board/i);
       cleanup();

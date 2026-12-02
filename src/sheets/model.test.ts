@@ -18,6 +18,13 @@ const REF_PLAN = JSON.parse(
 const LOAD_AI = "Load your program: give the plan text on the last page to your coding AI.";
 const LOAD_SKETCH =
   "Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.";
+const WAY = "press Put it on my board on IGOR's sheets page (a computer with Chrome or Edge)";
+const LOAD_BOARD = `Load your program: ${WAY}. Or give the plan text on the last page to your coding AI.`;
+const LOAD_BOARD_SKETCH = `Load your program: ${WAY}. Or press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.`;
+const ALL_LOADS = [LOAD_AI, LOAD_SKETCH, LOAD_BOARD, LOAD_BOARD_SKETCH];
+/** The one "Load your program" line a sheet carries: the three ways in, in order, for each that exists. */
+const loadLineOf = (pack: { sketch: { ok: boolean }; canPutOnBoard: boolean }): string =>
+  pack.canPutOnBoard ? (pack.sketch.ok ? LOAD_BOARD_SKETCH : LOAD_BOARD) : pack.sketch.ok ? LOAD_SKETCH : LOAD_AI;
 
 function confirmFirstVariants(raw: IGORPlan): IGORPlan {
   let p = raw;
@@ -276,8 +283,8 @@ describe("sheetPack model", () => {
           "Plug in USB. The board's power light stays on and nothing gets warm.",
         );
         // With a sketch to download the line names the download first; without one it is the coding AI only.
-        const loadAt = step.works.indexOf(pack.sketch.ok ? LOAD_SKETCH : LOAD_AI);
-        expect(step.works, `${id} step ${step.number}`).not.toContain(pack.sketch.ok ? LOAD_AI : LOAD_SKETCH);
+        const loadAt = step.works.indexOf(loadLineOf(pack));
+        for (const other of ALL_LOADS.filter((l) => l !== loadLineOf(pack))) expect(step.works, `${id} step ${step.number}`).not.toContain(other);
         if (last) {
           expect(loadAt, `${id} last step tells the person to load a program`).toBeGreaterThan(0);
         } else {
@@ -839,23 +846,25 @@ describe("sheetPack model", () => {
       const lastWorks = pack.steps[pack.steps.length - 1].works;
       if (pack.sketch.ok) {
         withSketch.push(id);
-        expect(lastWorks, id).toContain(LOAD_SKETCH);
+        expect(lastWorks, id).toContain(loadLineOf(pack));
         expect(lastWorks, id).not.toContain(LOAD_AI);
         expect(pack.sketch.fileName, id).toMatch(/^[a-z0-9][a-z0-9-]*\.ino$/);
         expect(pack.sketch.text, id).not.toContain("igor_pins.h");
         // The box on the last page: at most five short lines, the board to choose, and the honest last line.
         expect(pack.loadSketch.length, id).toBeGreaterThan(0);
-        expect(pack.loadSketch.length, id).toBeLessThanOrEqual(5);
+        expect(pack.loadSketch.length, id).toBeLessThanOrEqual(6);
         expect(pack.loadSketch[1], id).toBe('In Boards Manager install "esp32 by Espressif Systems".');
         expect(pack.loadSketch[2], id).toBe('Choose the board "DOIT ESP32 DEVKIT V1" and the port.');
         expect(pack.loadSketch[3], id).toBe('Open the .ino file and press Upload. If it says "Connecting...", hold the BOOT button.');
-        expect(pack.loadSketch[4], id).toMatch(/^IGOR has not compiled this sketch\./);
-        expect(pack.loadSketch[4], id).toMatch(/If Arduino IDE shows an error, give the error and the plan text to your coding AI\.$/);
+        expect(pack.loadSketch[4], id).toBe("If Serial Monitor stays blank after upload, press the EN button on the board once.");
+        expect(pack.loadSketch[5], id).toMatch(/^IGOR has not compiled this sketch\./);
+        expect(pack.loadSketch[5], id).toMatch(/If Arduino IDE shows an error, give the error and the plan text to your coding AI\.$/);
         // A sketch that waits for the person's own measurements says so on paper too.
-        expect(pack.loadSketch[4].includes("search it for NAN"), id).toBe(pack.sketch.needsNumbers);
+        expect(pack.loadSketch[5].includes("search it for NAN"), id).toBe(pack.sketch.needsNumbers);
       } else {
-        expect(lastWorks, id).toContain(LOAD_AI);
+        expect(lastWorks, id).toContain(loadLineOf(pack));
         expect(lastWorks, id).not.toContain(LOAD_SKETCH);
+        expect(lastWorks, id).not.toContain(LOAD_BOARD_SKETCH);
         expect(pack.loadSketch, id).toEqual([]);
         expect(pack.sketch.reason, id).not.toMatch(/[.!?]$/);
       }
@@ -877,7 +886,8 @@ describe("sheetPack model", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.pack.sketch).toEqual({ ok: false, code: "SKETCH_NO_CODE", reason: expect.stringMatching(/^IGOR has no Arduino code for the push button/i) });
-    expect(res.pack.steps[res.pack.steps.length - 1].works).toContain(LOAD_AI);
+    expect(res.pack.canPutOnBoard).toBe(true);
+    expect(res.pack.steps[res.pack.steps.length - 1].works).toContain(LOAD_BOARD);
     expect(res.pack.steps.flatMap((s) => s.works).join(" ")).not.toMatch(/Download the sketch/);
     expect(res.pack.loadSketch).toEqual([]);
   });
@@ -905,5 +915,38 @@ describe("sheetPack model", () => {
       expect(servoRes.pack.aiText).toContain("polarised");
       expect(servoRes.pack.aiText).toContain("Never use:");
     }
+  });
+});
+
+describe("the last step names the ways to load a program, and the LED and sketch lines (spec firmware-and-bridge task 9.5)", () => {
+  const find = (id: string): IGORPlan => ALL_CASES.find((c) => c.id === id)!.plan;
+  const waterLed = JSON.parse(readFileSync(resolve(__dirname, "../../tests/fixtures/water-level-led.igor.json"), "utf8")) as IGORPlan;
+
+  it("Put it on my board comes first, then the sketch download, then the coding AI, and the owner's two plans have it", () => {
+    for (const [id, plan] of [["blink-button", find("blink-button")], ["water-level-led", confirmFirstVariants(waterLed)]] as const) {
+      const res = sheetPack(id, plan, context);
+      expect(res.ok, id).toBe(true);
+      if (!res.ok) continue;
+      expect(res.pack.canPutOnBoard, id).toBe(true);
+      const line = res.pack.steps[res.pack.steps.length - 1].works.find((l) => l.startsWith("Load your program"))!;
+      const at = (s: string): number => line.indexOf(s);
+      expect(at("Put it on my board"), id).toBeGreaterThan(0);
+      if (res.pack.sketch.ok) expect(at("Put it on my board") < at("Download the sketch") && at("Download the sketch") < at("coding AI"), id).toBe(true);
+      else expect(at("Put it on my board") < at("coding AI"), id).toBe(true);
+      expect(line, id).not.toMatch(/self[- ]test/i);
+    }
+  });
+
+  it("a blue or white LED gets the dim line where its resistor is listed; a red one does not", () => {
+    const base = find("blink-button");
+    const blue = { ...base, parts: base.parts.map((p) => (p.part === "led-5mm" ? { ...p, variant: "blue-white" } : p)) } as IGORPlan;
+    const text = (plan: IGORPlan): string => {
+      const res = sheetPack("blink-button", plan, context);
+      expect(res.ok).toBe(true);
+      return res.ok ? res.pack.steps.flatMap((s) => s.before).join("\n") : "";
+    };
+    const DIM = "A blue or white LED may be dim with this resistor. For blue or white only, 47 to 100 Ω is fine on a 3.3 V pin. Keep this value for red, yellow and green.";
+    expect(text(blue)).toContain(DIM);
+    expect(text(base)).not.toContain(DIM);
   });
 });

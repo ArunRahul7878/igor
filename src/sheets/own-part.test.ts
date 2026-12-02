@@ -142,7 +142,7 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     ]);
     expect(u1Step!.works).toEqual([
       "Plug in USB. The board's power light stays on and nothing gets warm.",
-      "Load your program: give the plan text on the last page to your coding AI.",
+      "Load your program: press Put it on my board on IGOR's sheets page (a computer with Chrome or Edge). Or give the plan text on the last page to your coding AI.",
       // The card says "low" (the sketch gave the idle level), but an own sensor is never hand-checked.
       "If it works the wrong way round, tell your coding AI the sensor is active-high.",
     ]);
@@ -178,7 +178,7 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     expect([...step.before, ...step.works].join(" ")).not.toMatch(/Leave wire|Meter on DC volts|Silent checks again/);
     expect(step.works).toEqual([
       "Plug in USB. The board's power light stays on and nothing gets warm.",
-      "Load your program: give the plan text on the last page to your coding AI.",
+      "Load your program: press Put it on my board on IGOR's sheets page (a computer with Chrome or Edge). Or give the plan text on the last page to your coding AI.",
       "If it works the wrong way round, tell your coding AI the sensor is active-high.",
     ]);
     expect(printedText(pack)).not.toMatch(/self[- ]test/i);
@@ -219,7 +219,7 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
       "Meter on DC volts: red on five volt sensor OUT, black on board GND. It must read 0 to 3.4 V.",
       "Unplug USB. If the reading was right, fit wire 7: Board D27 → five volt sensor OUT.",
       "Do the Silent checks again, then plug in USB.",
-      "Load your program: give the plan text on the last page to your coding AI.",
+      "Load your program: press Put it on my board on IGOR's sheets page (a computer with Chrome or Edge). Or give the plan text on the last page to your coding AI.",
     ]);
     expect(printedText(pack)).not.toMatch(/self[- ]test/i);
   });
@@ -389,7 +389,7 @@ describe("sheets for an Own_Card (Requirement 11)", () => {
     expect(pack.sketch.ok).toBe(true);
     expect(pack.steps[2].works).toEqual([
       "Plug in USB. The board's power light stays on and nothing gets warm.",
-      "Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.",
+      "Load your program: press Put it on my board on IGOR's sheets page (a computer with Chrome or Edge). Or press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.",
       "LED on and buzzer off when the water level sensor level is above 1000 mV. Otherwise LED off and buzzer on.",
       "If it works the wrong way round, tell your coding AI to swap above and below.",
     ]);

@@ -22,7 +22,7 @@ import type {
   Pin,
   Variant,
 } from "../parts";
-import { effectiveInterface } from "../bridge/run-config";
+import { effectiveInterface, runConfigFor } from "../bridge/run-config";
 import { arduinoBoardChoice, sketchDownloadFor } from "../bridge/sketch-single";
 import type { SketchDownload } from "../bridge/sketch-single";
 import { SIGNAL_PALETTE, groupModules, shortName, wordsFor } from "../planner";
@@ -209,6 +209,8 @@ export interface SheetPack {
   sketch: SketchDownload;
   /** "How to load the sketch" lines for the last page. Empty when there is no sketch. */
   loadSketch: string[];
+  /** True when the sheets page offers "Put it on my board" for this plan (the build has a run config). */
+  canPutOnBoard: boolean;
 }
 
 export type SheetPackResult =
@@ -1099,6 +1101,7 @@ function buildBeforeLines(
         text: `${ledPart.name}: long leg (+) toward ${resPart.valueLabel ? `${resPart.valueLabel} ` : ""}resistor, short leg (−) to GND.`,
         gateIds: [c.gateId, ...resistorLabelIds],
       });
+      if (ledPart.variant === "blue-white") add({ text: BLUE_WHITE_LED_LINE, gateIds: [] });
       continue;
     }
     add({ text: c.text, gateIds: [c.gateId] });
@@ -1139,6 +1142,12 @@ function buildBeforeLines(
 // ---------------------------------------------------------------------------
 
 const LOAD_PROGRAM_LINE = "Load your program: give the plan text on the last page to your coding AI.";
+/** The first way in, when the build has a run config: IGOR puts the plan on a board that has its firmware. */
+const PUT_ON_BOARD_WAY = "press Put it on my board on IGOR's sheets page (a computer with Chrome or Edge)";
+const LOAD_BOARD_LINE = `Load your program: ${PUT_ON_BOARD_WAY}. Or give the plan text on the last page to your coding AI.`;
+const LOAD_BOARD_SKETCH_LINE = `Load your program: ${PUT_ON_BOARD_WAY}. Or press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.`;
+/** Where the LED's resistor is listed, for a blue or white LED (sizing the resistor by colour is a rule-engine change for later). */
+const BLUE_WHITE_LED_LINE = "A blue or white LED may be dim with this resistor. For blue or white only, 47 to 100 Ω is fine on a 3.3 V pin. Keep this value for red, yellow and green.";
 /** The same line when IGOR can write the sketch itself: the download first, the coding AI as the other way. */
 const LOAD_SKETCH_LINE =
   "Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.";
@@ -1155,6 +1164,7 @@ export function loadSketchLines(boardChoice: string | null, libraries: readonly 
     "In Boards Manager install \"esp32 by Espressif Systems\".",
     boardChoice !== null ? `Choose the board \"${boardChoice}\" and the port.` : "Choose your board and the port.",
     "Open the .ino file and press Upload. If it says \"Connecting...\", hold the BOOT button.",
+    "If Serial Monitor stays blank after upload, press the EN button on the board once.",
     `IGOR has not compiled this sketch.${needsNumbers ? " It has numbers you must measure: search it for NAN." : ""} If Arduino IDE shows an error, give the error and the plan text to your coding AI.`,
   ];
 }
@@ -1378,6 +1388,8 @@ interface WorksContext {
   wrongWayLines: readonly string[];
   /** True when IGOR can write the Arduino sketch for this plan, so the sheets page offers it as a download. */
   hasSketch: boolean;
+  /** True when the build has a run config, so IGOR's sheets page can put the plan on a board that has IGOR's firmware. */
+  hasBoardRun: boolean;
 }
 
 function buildWorksLines(ctx: WorksContext): string[] {
@@ -1416,7 +1428,7 @@ function buildWorksLines(ctx: WorksContext): string[] {
   }
 
   if (refitted) lines.push("Do the Silent checks again, then plug in USB.");
-  lines.push(ctx.hasSketch ? LOAD_SKETCH_LINE : LOAD_PROGRAM_LINE);
+  lines.push(ctx.hasBoardRun ? (ctx.hasSketch ? LOAD_BOARD_SKETCH_LINE : LOAD_BOARD_LINE) : ctx.hasSketch ? LOAD_SKETCH_LINE : LOAD_PROGRAM_LINE);
   lines.push(...behaviourOutcomeLines(ctx.plan, ctx.cardOf, ctx.nameOf));
   // Where a wire sets an I2C address, say which address each of those parts ends up at.
   const tiedCards = new Set(ctx.i2cAddresses.filter((a) => a.tied).map((a) => a.cardId));
@@ -1946,6 +1958,8 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
 
   // The Arduino sketch, from the same plan and the same guide as the sheets. Without a guide there is none.
   const sketch = sketchDownloadFor(fixedPlan, planner, context.library, board);
+  // The run config the sheets page sends to the board: the same plan, the same guide, the same pins.
+  const hasBoardRun = planner !== null && runConfigFor(fixedPlan, planner, context.library, board).ok;
 
   const netColours = buildNetColours(resolved, netlist.nets, planner);
 
@@ -2942,6 +2956,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       })),
       wrongWayLines,
       hasSketch: sketch.ok,
+      hasBoardRun,
     }).map((line) => roundHumanNumbers(line));
 
     // Step sub-line: mention rails/columns introduced in this step + wire range.
@@ -3235,6 +3250,7 @@ export function sheetPack(id: string, inputPlan: IGORPlan, context: RuleContext)
       neverRules: neverRules.map(roundHumanNumbers),
       aiText,
       sketch,
+      canPutOnBoard: hasBoardRun,
       loadSketch: sketch.ok ? loadSketchLines(arduinoBoardChoice(board.id), sketch.libraries, sketch.needsNumbers) : [],
     },
   };
