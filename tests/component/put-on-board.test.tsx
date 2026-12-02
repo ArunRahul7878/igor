@@ -195,3 +195,77 @@ describe("changing a rule's number from the live panel", () => {
     expect(JSON.stringify(l.sims[0]!.storedConfig?.rules)).toContain("2000");
   });
 });
+describe("names in the live panel and the number editor are the plan's own", () => {
+  it("shows Water sensor and Water OK LED, not the cards' catalogue names", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-line").textContent).toMatch(/1840 mV/), { timeout: 4000 });
+    expect(screen.getByTestId("live-line").textContent).toBe("Water sensor 1840 mV · Water OK LED on");
+    expect(screen.getByRole("spinbutton").getAttribute("aria-label")).toBe("New number: Water sensor is above");
+    expect(screen.getByTestId("threshold-edit").textContent).toContain("Water sensor is above");
+  });
+
+  it("falls back to the card's name when the plan gives none", () => {
+    const bare = { ...WATER, parts: WATER.parts.map((p) => (p.ref === "U1" ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== "name")) : p)) } as IGORPlan;
+    const run = runOf(bare);
+    expect(run.parts.find((p) => p.ref === "U1")!.name).toBe(baseContext.library.partCards.get("water-level-sensor")!.card.identity.name);
+    expect(runOf(WATER).parts.find((p) => p.ref === "U1")!.name).toBe("Water sensor");
+  });
+});
+
+describe("leaving while the board runs (spec firmware-and-bridge task 9, follow-up)", () => {
+  it("unmounting the page releases every pin and closes the port", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    const view = render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-panel")).toBeTruthy(), { timeout: 4000 });
+    expect(l.sims[0]!.currentMode).toBe("run");
+    view.unmount();
+    await waitFor(() => expect(l.sims[0]!.currentMode).toBe("test"), { timeout: 3000 });
+    expect(l.sims[0]!.unsafePins).toEqual([]);
+    // The port is closed: nothing more can be sent to the board.
+    await expect(l.sims[0]!.send("{}")).rejects.toThrow();
+  });
+
+  it("a different plan on the page releases the board and the strip starts again from the idle button", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    const view = render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-panel")).toBeTruthy(), { timeout: 4000 });
+    view.rerender(<BoardStrip context={baseContext} run={runOf(BLINK)} supported openLink={l.openLink} />);
+    expect(screen.queryByTestId("live-panel")).toBeNull();
+    expect(screen.queryByTestId("stop-board")).toBeNull();
+    expect(screen.getByTestId("put-on-board")).toBeTruthy();
+    await waitFor(() => expect(l.sims[0]!.currentMode).toBe("test"), { timeout: 3000 });
+    expect(l.sims[0]!.unsafePins).toEqual([]);
+  });
+
+  it("leaving while the port is still being chosen means the board is never touched", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    let open: (() => void) | null = null;
+    const gate = new Promise<void>((r) => (open = r));
+    const view = render(
+      <BoardStrip
+        context={baseContext}
+        run={runOf(WATER)}
+        supported
+        openLink={async () => {
+          await gate;
+          return l.openLink();
+        }}
+      />,
+    );
+    await user.click(screen.getByTestId("put-on-board"));
+    view.unmount();
+    open!();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(l.sims[0]!.currentMode).toBe("test");
+    expect(l.sims[0]!.storedConfig).toBeNull();
+    await expect(l.sims[0]!.send("{}")).rejects.toThrow();
+  });
+});

@@ -51,7 +51,12 @@ const NO_IGOR_TEXT = "This board did not answer like IGOR. Check you chose the E
 const OP_WORDS: Readonly<Record<string, string>> = { lt: "is under", le: "is at most", gt: "is above", ge: "is at least", eq: "is equal to", ne: "is not equal to" };
 
 /** The screen-only "Put it on my board" strip of the wiring sheets page (spec firmware-and-bridge task 9.2, 9.3, 9.6). */
-export default function BoardStrip({ run, context, supported, openLink = openBoardLink, installProps }: BoardStripProps) {
+/** A different plan on the page is a different strip: the old one lets go of the board first (see the cleanup below). */
+export default function BoardStrip(props: BoardStripProps) {
+  return <BoardStripInner key={props.run.ok ? props.run.config.plan_hash : "none"} {...props} />;
+}
+
+function BoardStripInner({ run, context, supported, openLink = openBoardLink, installProps }: BoardStripProps) {
   const detected = useSyncExternalStore(subscribeNever, () => webSerialSupported(), () => null);
   const hasSerial = supported ?? detected;
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -65,19 +70,39 @@ export default function BoardStrip({ run, context, supported, openLink = openBoa
   const apiRef = useRef<CommandApi | null>(null);
   const viewRef = useRef<RunViewState | null>(null);
   const busy = useRef(false);
+  /** Counts leaves: a press that started before the strip went away must not carry on. */
+  const epoch = useRef(0);
 
   const active: RunPlan = run.ok && swap !== null && swap.base === run ? swap.run : run;
 
-  useEffect(
-    () => () => {
-      void clientRef.current?.close();
-    },
-    [],
-  );
+  // Leaving the page, or a different plan on it: let go of the board. release_all is best effort; then the port is closed.
+  useEffect(() => {
+    const e = epoch;
+    const c = clientRef;
+    const a = apiRef;
+    return () => {
+      e.current += 1;
+      const client = c.current;
+      const api = a.current;
+      c.current = null;
+      a.current = null;
+      if (client === null) return;
+      void (async () => {
+        try {
+          if (api !== null) await api.release_all({});
+        } catch {
+          /* the link may already be gone */
+        }
+        await client.close();
+      })();
+    };
+  }, []);
 
   const press = useCallback(async () => {
     if (!active.ok || busy.current) return;
     busy.current = true;
+    const my = epoch.current;
+    const gone = (): boolean => epoch.current !== my;
     viewRef.current = null;
     setView(null);
     setUpdateNote(null);
@@ -94,6 +119,10 @@ export default function BoardStrip({ run, context, supported, openLink = openBoa
         else setPhase({ kind: "refused", text: "Could not open the port. Another program (a serial monitor, the Arduino IDE) may be using it." });
         return;
       }
+      if (gone()) {
+        await transport.close().catch(() => undefined);
+        return;
+      }
       const client = new BridgeClient(transport);
       let outcome: ConnectOutcome;
       try {
@@ -102,6 +131,10 @@ export default function BoardStrip({ run, context, supported, openLink = openBoa
       } catch (e) {
         void client.close();
         setPhase({ kind: "lost", text: e instanceof LinkError ? linkErrorText(e.kind) : "Something went wrong with the connection." });
+        return;
+      }
+      if (gone()) {
+        await client.close();
         return;
       }
       if (outcome.status !== "ready") {
@@ -130,6 +163,18 @@ export default function BoardStrip({ run, context, supported, openLink = openBoa
       });
       setPhase({ kind: "working", text: "Storing the plan on the board and checking its pins…" });
       const out = await putOnBoard(api, active);
+      if (gone()) {
+        // The strip left while the plan was being stored: let go of whatever it started.
+        try {
+          await api.release_all({});
+        } catch {
+          /* the link may already be gone */
+        }
+        await client.close();
+        clientRef.current = null;
+        apiRef.current = null;
+        return;
+      }
       if (out.status === "running") setPhase({ kind: "running" });
       else if (out.status === "link") setPhase({ kind: "lost", text: out.text });
       else setPhase({ kind: "refused", text: out.text });

@@ -72,3 +72,61 @@ describe("/connect builds its settings from the chosen plan (spec firmware-and-b
     if (c.ok) expect([c.light?.ref, c.button?.ref].every((r) => r !== undefined)).toBe(true);
   });
 });
+describe("/connect when the board already runs its project (spec firmware-and-bridge task 9)", () => {
+  it("says so in one sentence, switches the tests off, and Switch to test mode does what Stop does", async () => {
+    const { connectPlanFor } = await import("../../app/connect/plan-config");
+    const { SimFirmware } = await import("../../src/bridge/sim-firmware");
+    const plan = connectPlanFor("blink-button");
+    if (!plan.ok) throw new Error(plan.sentences.join(" "));
+    let sim: InstanceType<typeof SimFirmware> | null = null;
+    const user = userEvent.setup();
+    render(
+      <ConnectClient
+        makeSim={(world) => {
+          sim = new SimFirmware({ world, storedConfig: { config: plan.config as never, autostart: true } });
+          return sim;
+        }}
+      />,
+    );
+    await user.selectOptions(screen.getByRole("combobox"), "blink-button");
+    await user.click(screen.getByRole("button", { name: "No board: use the simulator" }));
+    await waitFor(() => expect(screen.getByText("Connected to the simulator")).toBeTruthy(), { timeout: 3000 });
+    expect(sim!.currentMode).toBe("run");
+    expect(screen.getByRole("status").textContent).toMatch(/The board is running its project, so the tests below are switched off/);
+    expect((screen.getByRole("button", { name: /Blink the LED on/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /Read the button on/ }) as HTMLButtonElement).disabled).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Switch to test mode" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Switch to test mode" })).toBeNull());
+    expect(sim!.currentMode).toBe("test");
+    expect(sim!.unsafePins).toEqual([]);
+    expect(screen.getByText(/the board starts it again when it is powered up/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Blink the LED on/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("a board in test mode shows no such section", async () => {
+    const user = userEvent.setup();
+    render(<ConnectClient />);
+    await user.click(screen.getByRole("button", { name: "No board: use the simulator" }));
+    await waitFor(() => expect(screen.getByText("Connected to the simulator")).toBeTruthy(), { timeout: 3000 });
+    expect(screen.queryByRole("button", { name: "Switch to test mode" })).toBeNull();
+  });
+});
+
+describe("/connect shows the problems of a plan that is still blocked after IGOR's fixes", () => {
+  it("Servo on a knob and Kitchen scale have no guided build: each lists its sentences and none of the settings line", async () => {
+    const { connectPlanFor } = await import("../../app/connect/plan-config");
+    const user = userEvent.setup();
+    render(<ConnectClient />);
+    for (const id of ["servo-pot", "loadcell-scale"]) {
+      const c = connectPlanFor(id);
+      expect(c.ok, id).toBe(false);
+      if (c.ok) continue;
+      await user.selectOptions(screen.getByRole("combobox"), id);
+      const list = screen.getByRole("list", { name: "Plan problems" });
+      expect(list.querySelectorAll("li").length, id).toBe(c.sentences.length);
+      for (const s of c.sentences) expect(list.textContent, id).toContain(s);
+      expect(screen.queryByText(/Board settings built from this plan/), id).toBeNull();
+    }
+  });
+});

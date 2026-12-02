@@ -25,7 +25,7 @@ export type RunPlan =
       expected: ExpectedBuild;
       /** The build's pin map, one entry per part pin on a board pin. */
       map: PinMapEntry[];
-      /** The parts the board runs, with the card's name. */
+      /** The parts the board runs, with the plan's own name for each (the card's name when the plan gives none). */
       parts: RunPart[];
       /** `"U1.level_mv"` to the card's unit for that reading. */
       units: Record<string, string>;
@@ -45,7 +45,9 @@ export function runPlanFor(plan: IGORPlan, ctx: RuleContext): RunPlan {
   for (const d of run.config.devices) {
     const entry = plan.parts.find((p) => p.ref === d.ref);
     const card = entry === undefined ? undefined : ctx.library.partCards.get(entry.part)?.card;
-    parts.push({ ref: d.ref, name: card?.identity.name ?? d.ref, driver: d.driver });
+    // The plan's own name for the part when it gives one ("Water sensor"); the card's catalogue name only as a fallback.
+    const own = typeof entry?.name === "string" && entry.name.trim() !== "" ? entry.name.trim() : null;
+    parts.push({ ref: d.ref, name: own ?? card?.identity.name ?? d.ref, driver: d.driver });
     for (const r of card?.runtime.readings ?? []) units[`${d.ref}.${r.id}`] = r.unit;
   }
   return { ok: true, plan, guide: built.guide, config: run.config, expected: run.expected, map: map.ok ? map.entries : [], parts, units };
