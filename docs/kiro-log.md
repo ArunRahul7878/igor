@@ -1310,3 +1310,13 @@ Open `/sheets/blink-button`, and `/sheets/plan` with the pasted water-level plan
 ### What the property tests caught
 
 Property 17 failed on its first run: seed -1818737126, shrunk to `labels ["A","aa","b"], role analog_out, boardPin "D27"`. The board echoed GPIO 34, my oracle expected the pin the plan was pasted with (D27). Not a defect in the code: IGOR's accepted fixes move an analog input off D27 to an analog pin, and the sheets and the board both use the moved pin. The oracle was wrong; it now reads the signal pin from the plan after the fixes, and the counterexample is kept as a named example test in the same file. Nothing in the bridge, the page or the planner needed a change.
+## Thu 3 Dec 2026 (night) - Part 1: spec add-a-part
+### What was written
+- Kiro spec `.kiro/specs/add-a-part/`: requirements.md (EARS), design.md (seven correctness properties AP1 to AP7, traced to P3, P8, P11, P12, P14), tasks.md (five task groups). All three pass Kiro's spec format check. Kiro corrected one line of tasks.md afterwards: the draft said "push to origin main"; it now says `git push origin HEAD:ai-route`, never main, and uses `npm run test:fast` in the gate.
+The orchestrator first marked tasks by editing tasks.md through the shell instead of using its task-status tool, and the dispatch was refused until it used the tool. Nothing was lost, and the build then went ahead through the spec task runner.
+### MCP
+- The igor MCP server was connected in this session. One probe call, through MCP: `validate_part_card` with `{"card":{"id":"probe"}}` returned `passed: false`, ten schema issues of code `required` (missing checks, electrical, identity, interface, kind, physical, pins, runtime, schema_version, trust), no integrity issues, `igor_version` 0.1.0, `data_hash` fa203a10...c85d, and the note "This is a draft card supplied by the caller. No person has verified it".
+### Property tests
+### Task group 1 (steering guide)
+- Task group 1 is done: the guide `.kiro/steering/add-a-part.md` and its test `tests/fixtures/add-a-part-kit.test.ts` (front matter, line count, drivers, npm scripts, file paths, schema properties). `tests/hooks/power-and-hooks.test.ts` now lists `add-a-part.md` in the expected steering files.
+- In the full `npm run test:fast` run, `src/render/screens.test.ts` ("holds on generated plans") timed out at 60 s. Run alone it passed in 21 s. No test or timeout was changed. All other tests passed; `validate:data`, `typecheck`, `lint` (4 existing warnings) and `build` passed.

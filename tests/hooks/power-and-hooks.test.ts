@@ -21,7 +21,7 @@ describe("what .kiro/ holds", () => {
 
   it("keeps settings to mcp.json, and the steering folder as it was", () => {
     expect(ls(".kiro/settings")).toContain("mcp.json");
-    expect(ls(".kiro/steering")).toEqual(["electrical-safety.md", "firmware-protocol.md", "parts-library.md", "product.md", "structure.md", "tech.md", "testing.md", "workflow.md"]);
+    expect(ls(".kiro/steering")).toEqual(["add-a-part.md", "electrical-safety.md", "firmware-protocol.md", "parts-library.md", "product.md", "structure.md", "tech.md", "testing.md", "workflow.md"]);
   });
 
   it("leaves tech.md listing the tools that are deferred", () => {
