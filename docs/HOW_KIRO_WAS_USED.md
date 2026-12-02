@@ -90,7 +90,7 @@ Every number here was counted on branch `ai-route` on 1 December 2026. The comma
 
 **IGOR as an MCP server.** Kiro wrote the `connect` spec (19 requirements). Claude agents built it. The server gives any agent the same rule engine as the website, over HTTP (`app/api/mcp/`) and stdio (`scripts/mcp-stdio.ts`). The third entry in `.kiro/settings/mcp.json`, `igor`, points Kiro at the stdio server.
 
-Tools (8): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`.
+Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets`.
 
 **Evidence.** `src/connect/registry.ts`; 17 schema files in `data/schemas/mcp/`; four property test files `tests/property/c1-*.property.test.ts` to `c4-*.property.test.ts` (results match their schema, same answer over both transports, no tool can make a card verified, `check_plan` equals the rule engine).
 
@@ -199,7 +199,7 @@ Both sessions below are planned. Neither has happened. Nothing in this section i
 | Sub-tasks ticked | `grep -cE '^\s+- \[x\]\*? [0-9]+\.[0-9]+' .kiro/specs/<spec>/tasks.md`, and `\[ \]` for open ones |
 | 8 steering files | `ls .kiro/steering/*.md \| wc -l` |
 | 4 hooks, 1 in the Power | `ls .kiro/hooks/*.json \| wc -l`; `ls power/*/hooks/*.json \| wc -l` |
-| 8 MCP tools | `tools/list` on `npm run mcp:stdio` and on `POST /api/mcp` |
+| 9 MCP tools | `tools/list` on `npm run mcp:stdio` and on `POST /api/mcp` |
 | 108 property test files | `git ls-files \| grep -c '\.property\.test\.ts$'` |
 | 12 counterexample tests | `ls tests/fixtures/counterexamples/*.test.ts \| wc -l` |
 | 2,083 tests in 216 files | `npm run test:fast` |

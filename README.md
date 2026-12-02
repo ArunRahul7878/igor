@@ -49,7 +49,7 @@ These four parts do not normally belong together. One guesses, one never guesses
 | 1 | A probabilistic AI | Writes the wiring plan from your sentence, as JSON in the IGOR plan format. It gets no trust: its answer goes through the same checks as any pasted plan. The same route can describe a part from photos. | Prompt: `src/connect/igor-prompt.ts`, `docs/igor-prompt.md`. Hosted route: `src/ai/`, `app/api/ai/` |
 | 2 | A deterministic rule engine | Checks every wire against part cards and the board profile, at the worst case of resistor and supply tolerances. It has 67 problem codes, for example `LEVEL_5V_ON_3V3` (5 V into a 3.3 V pin), `LOAD_NEEDS_DRIVER` (more current than a pin can give), `STRAPPING_PIN`, `PIN_INPUT_ONLY`, `SERIES_RESISTOR_MISSING` and `SUPPLY_OVERVOLTAGE`. Where a safe fix exists it applies it and names it. It makes no AI call, and a test fails if a rule file imports anything outside the part loader (`src/rules/boundary.test.ts`). | `src/rules/`, `src/parts/`, `data/` |
 | 3 | Printable bench sheets | Turns the checked plan into pages a person follows with jumper wires and a multimeter. | `src/sheets/`, `src/render/sheets/`, `app/sheets/` |
-| 4 | Machine-readable outputs | The plan text, the Arduino sketch, an MCP server with 8 tools and a Kiro Power, so a coding agent can check a plan and keep its pin numbers equal to the plan's. | `src/bridge/sketch.ts`, `src/connect/`, `app/api/mcp/`, `power/breadboard-verified/` |
+| 4 | Machine-readable outputs | The plan text, the Arduino sketch, an MCP server with 9 tools and a Kiro Power, so a coding agent can check a plan and keep its pin numbers equal to the plan's. | `src/bridge/sketch.ts`, `src/connect/`, `app/api/mcp/`, `power/breadboard-verified/` |
 
 Part 2 is held in place by property-based tests: 108 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 12 regression test files in `tests/fixtures/counterexamples/`.
 
@@ -142,7 +142,7 @@ The MCP server gives an agent the same rule engine the website uses. It needs no
 
 - HTTP: `POST /api/mcp` (Streamable HTTP, stateless).
 - Stdio: `npm run mcp:stdio`. The `igor` entry in `.kiro/settings/mcp.json` runs this for Kiro.
-- Tools (8): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`.
+- Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets` (the checked wiring sheets, plan text and sketch as text and JSON).
 - Kiro Power: `power/breadboard-verified/` (plugin file, MCP entry, one skill, one hook to copy into `.kiro/hooks/`).
 
 Details and client settings: [`docs/connect.md`](docs/connect.md).

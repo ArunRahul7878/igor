@@ -3,7 +3,7 @@
 ## Judges' TL;DR
 
 1. One sentence in, printable wiring sheets out, for an ESP32 DevKit V1.
-2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, paper sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 8-tool MCP server, Kiro Power).
+2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, paper sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 9-tool MCP server (one tool returns the checked wiring sheets, plan text and sketch), Kiro Power).
 3. Try it: press "See IGOR fix an AI's wiring mistake" on the home page. No typing, no AI call.
 4. Kiro wrote all 8 specs (142 requirements, 104 correctness properties) and built the rule engine. Its property tests caught 7 bugs in its own code.
 5. Code split: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. No IGOR sketch has run on real hardware yet. **TO CONFIRM: 2 December test result.**

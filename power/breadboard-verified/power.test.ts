@@ -50,6 +50,7 @@ describe("SKILL.md", () => {
   const items: [string, RegExp][] = [
     ["15.4 ask for a plan or write hardware/igor-plan.json", /Ask the person for an IGOR Plan[\s\S]*hardware\/igor-plan\.json/],
     ["15.5 check_plan, apply_fixes, check_plan again", /`check_plan`[\s\S]*`apply_fixes`[\s\S]*`check_plan` again/],
+    ["mcp-sheets: get_sheets after the second check_plan, and no wiring of its own", /`check_plan` again[\s\S]*`get_sheets`[\s\S]*Do not write your own wiring list, meter checks or pin numbers/],
     ["15.6 pin constants only from the plan, never chosen", /pin constant[\s\S]*plan's own pin assignments[\s\S]*Never choose a pin yourself/],
     ["15.7 gates in order", /gates in order[\s\S]*unpowered meter checks[\s\S]*plug in[\s\S]*board self-test/i],
     ["15.8 no claim the hardware works before the gates pass", /Do not say the hardware works until the meter checks and the board self-test have both passed/],
