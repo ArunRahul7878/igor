@@ -86,7 +86,7 @@ Before each tool call, the stdio server looks at the file names and modified tim
 
 - If a file was added, removed or changed, it loads the library again and runs the tool on the new library. A new card is found on the next call.
 - If nothing changed, it reads no card and uses the library it already holds.
-- If a card fails to parse or validate, the server keeps the last good library, keeps answering with it and stays running. The result carries a Load_Notice, one sentence in `unverified` that names the failed file, for example: "IGOR kept the last working part library because `<file>` failed to load." It appears on every call until the file is fixed. The call after the fix loads the new library with no notice.
+- If a card fails to parse or validate, the server keeps the last good library, keeps answering with it and stays running. The result carries a Load_Notice, one sentence in `unverified` that names the failed file and why: "IGOR is still using its last working part library, because `<file>` `<why>`; fix that file and the next call loads it." `<why>` is a plain reason such as "is not valid JSON" (`app/api/mcp/library-watch.ts`). It appears on every call until the file is fixed. The call after the fix loads the new library with no notice.
 
 The hosted server does not reload. It uses the library it was built with.
 
