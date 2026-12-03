@@ -1495,3 +1495,12 @@ Stopped because Arun asked: the laptop was being closed. This is exactly where P
 - No property test of this spec has run, so no counterexample and no known failure exist yet.
 ### To resume
 - Pull ai-route, open .kiro/specs/wiring-sheets/tasks.md and start at task 1.2. The MCP proof from Part 1 is also still open: reconnect the igor MCP server so it loads the current library, then repeat check_plan and get_sheets for tilt-light (see the Part 1 entry).
+
+## Thu 3 Dec 2026 - spec mcp-sheets, groups 7 to 9, 13 and 14: the sheets link
+Full account: `docs/session-sheets-link.md`.
+- Kiro built groups 7, 8, 9 and 13. The director's Claude agent built groups 10, 11 and 12 from this spec's `tasks.md`; Kiro did not build them.
+- The cloud gate found three issues after push, all fixed: `54add2f` (the link codec used Buffer, which the browser bundle lacks), `82a772f` (two lint errors in the hash effect) and `37be419` (`replaceState` after `router.push` dropped the navigation). Kiro's own unit tests and L2 did not catch them.
+- No property counterexample was found (L1 to L4, S4, S5). Kiro did not run L5.
+- Stale server: after a card was saved, the running igor stdio server did not see it. The process had started before the reload code (`library-watch.ts`) arrived, and Arun's first reconnect did not start a new process. After a real restart, the reload worked with no further restart: a saved TCRT5000 card was found, built into sheets, then removed and no longer found.
+- `check_plan` and `get_sheets` differ on the tilt alarm plan: `check_plan` says not buildable (LOAD_NEEDS_DRIVER, no fix), while `get_sheets` builds it by switching the buzzer variant. Recorded, not changed.
+- Not observed: nobody opened the proof links in a browser, and the save hook run was not seen. No part card was marked verified.

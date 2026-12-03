@@ -773,6 +773,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016132
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299960892
       }
     ],
     "10.2 Write the reloadable loader": [
@@ -785,6 +790,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016215
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299970122
       }
     ],
     "10.3 Write reload unit tests": [
@@ -797,6 +807,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016311
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299971489
       }
     ],
     "10.4 Write property test L5": [
@@ -809,6 +824,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016418
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299972104
       }
     ],
     "10.5 Run the gate": [
@@ -821,6 +841,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016495
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299973370
       }
     ],
     "10.6 Commit and push": [
@@ -833,6 +858,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016646
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299973890
       }
     ],
     "11.1 Write the script": [
@@ -845,6 +875,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016732
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299974700
       }
     ],
     "11.2 Write script unit tests": [
@@ -857,6 +892,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016826
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299976381
       }
     ],
     "11.3 Run the gate": [
@@ -869,6 +909,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291016924
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299976906
       }
     ],
     "11.4 Commit and push": [
@@ -881,6 +926,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291017046
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299977421
       }
     ],
     "12.1 Fix the hook files": [
@@ -893,6 +943,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291017168
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299979731
       }
     ],
     "12.2 Write the hook format test": [
@@ -905,6 +960,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291017276
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299980892
       }
     ],
     "12.3 Fix the add-a-part guide and skill": [
@@ -917,6 +977,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291017385
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299982056
       }
     ],
     "12.4 Run the gate": [
@@ -929,6 +994,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291017471
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299983058
       }
     ],
     "12.5 Commit and push": [
@@ -941,6 +1011,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291017568
+      },
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299984232
       }
     ],
     "13.1 Update `docs/connect.md`": [
@@ -1046,6 +1121,11 @@
         "executionId": "cbd966ed-da9e-48dd-ac5f-d52df19dc699",
         "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
         "timestamp": 1796296607188
+      },
+      {
+        "executionId": "cbd966ed-da9e-48dd-ac5f-d52df19dc699",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796296662640
       }
     ],
     "14.1 First proof: ESP32 DevKit V1, tilt switch SW-520D, active buzzer": [
@@ -1058,6 +1138,16 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291018362
+      },
+      {
+        "executionId": "60df6221-0b94-4704-a975-e765001f54bb",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796300273970
+      },
+      {
+        "executionId": "60df6221-0b94-4704-a975-e765001f54bb",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796300369051
       }
     ],
     "14.2 Second proof: a new card, no restart": [
@@ -1070,6 +1160,16 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291018503
+      },
+      {
+        "executionId": "60df6221-0b94-4704-a975-e765001f54bb",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796300394890
+      },
+      {
+        "executionId": "58973246-9343-4903-922c-79d576e7bcf1",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796301348912
       }
     ],
     "14.3 Record the Hooks_Panel state": [
@@ -1082,6 +1182,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291018592
+      },
+      {
+        "executionId": "58973246-9343-4903-922c-79d576e7bcf1",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796301993063
       }
     ],
     "14.4 Write the session log": [
@@ -1094,6 +1199,16 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291018695
+      },
+      {
+        "executionId": "58973246-9343-4903-922c-79d576e7bcf1",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796301993501
+      },
+      {
+        "executionId": "58973246-9343-4903-922c-79d576e7bcf1",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796302135121
       }
     ],
     "14.5 Run the gate": [
@@ -1106,6 +1221,16 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291018804
+      },
+      {
+        "executionId": "58973246-9343-4903-922c-79d576e7bcf1",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796302135547
+      },
+      {
+        "executionId": "58973246-9343-4903-922c-79d576e7bcf1",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796302145929
       }
     ],
     "14.6 Commit and push": [
@@ -1118,6 +1243,11 @@
         "executionId": "6f42a9a2-d2e1-4d0a-a5a1-44fafdd70845",
         "chatSessionId": "sess_416bc69b-5398-4b75-a8c4-82be8f8e90f5",
         "timestamp": 1796291018947
+      },
+      {
+        "executionId": "58973246-9343-4903-922c-79d576e7bcf1",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796302146128
       }
     ],
     "7. Plan link codec and properties L1, L3": [
@@ -1139,6 +1269,34 @@
         "executionId": "0cf1bd0f-7a44-4d09-8c26-cd2bbbaf32a9",
         "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
         "timestamp": 1796295764496
+      }
+    ],
+    "13. Docs and proof script": [
+      {
+        "executionId": "cbd966ed-da9e-48dd-ac5f-d52df19dc699",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796296663272
+      }
+    ],
+    "10. Stdio library reload and property L5": [
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299974178
+      }
+    ],
+    "11. check:part-card script": [
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299977732
+      }
+    ],
+    "12. Hook files and add-a-part guide": [
+      {
+        "executionId": "ebad48a2-991b-443e-abb7-c293d2d68995",
+        "chatSessionId": "sess_ebd75970-8c02-4abc-bcb6-187189afc0e4",
+        "timestamp": 1796299984514
       }
     ]
   }

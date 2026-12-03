@@ -170,6 +170,7 @@ Rules for every group:
     - `git push origin HEAD:ai-route`
 
 - [x] 7. Plan link codec and properties L1, L3
+  - Note: the cloud gate found and fixed one issue after push: 54add2f (the codec used Buffer, which the browser bundle lacks).
   - [x] 7.1 Write `src/connect/plan-link.ts`
     - Export `LINK_LIMIT` (16000), `EncodeLinkResult`, `DecodeLinkResult`, `encodePlanLink(plan)` and `decodePlanLink(text)` as in the design.
     - Link_Text is base64url (RFC 4648 section 5, no padding) of the UTF-8 bytes of `JSON.stringify(plan)`, no compression. Use Node's built-in `Buffer`. Reject text outside `[A-Za-z0-9_-]` before decoding.
@@ -245,6 +246,7 @@ Rules for every group:
     - _Requirements: 24.8_
 
 - [x] 9. /check opens a plan link, and property L2
+  - Note: the cloud gate found and fixed two issues after push: 82a772f (two lint errors in the hash effect) and 37be419 (replaceState after router.push dropped the navigation).
   - [x] 9.1 Read the hash on mount
     - In `app/check/paste-flow.tsx` (or a small `app/check/link-plan.ts` it imports), add one `useLayoutEffect` that runs once after mount, reads `window.location.hash`, and does nothing if it does not start with `#plan=`.
     - On a decoded plan, call `setText(JSON.stringify(plan, null, 2))` and call the same `submit` the "Check it" button uses, with `JSON.stringify(plan)`. Then call `window.history.replaceState(null, "", pathname + search)` to remove the hash.
@@ -268,72 +270,75 @@ Rules for every group:
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
-- [ ] 10. Stdio library reload and property L5
-  - [ ] 10.1 Add the load notice to the envelope
+- [x] 10. Stdio library reload and property L5
+  - Note: built by the director's Claude agent from this spec, not by Kiro: 28358be
+  - [x] 10.1 Add the load notice to the envelope
     - Add the optional field `loadNotice?: string` to `ConnectContext` in `src/connect/envelope.ts`. In `envelope()`, append it as one more `UnverifiedEntry` (`fact` only) when present. No per-tool change and no output schema change beyond what `unverified` already allows. Check the entry shape against the `unverified` schema before relying on it.
     - _Requirements: 18.4, 18.5_
-  - [ ] 10.2 Write the reloadable loader
+  - [x] 10.2 Write the reloadable loader
     - In `scripts/mcp-stdio.ts` (or a sibling module it imports), export `loadReloadableDeps(dirs)` with the design's behaviour: record a Library_Snapshot of file names and modified times under `data/parts/` and `data/plans/examples/`; on each `current()` call compare, reload and rebuild deps and the sheets provider only on a change, read no card when nothing changed, keep the last good library and set a Load_Notice naming the failed file when a card fails to parse or validate, clear the notice after the file is fixed, and never exit the process.
     - Make `main()` call `current()` before every tool call, reusing `registerAll` with callbacks that close over `current`. Keep the site base and local link from task 8.5.
     - Leave `app/api/mcp/load-library.ts` and the hosted route without reloading.
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7_
-  - [ ] 10.3 Write reload unit tests
+  - [x] 10.3 Write reload unit tests
     - Extend `scripts/mcp-stdio.test.ts` with temporary directories (`mkdtempSync`): a card added between two calls is found with no restart, an unchanged folder reads no card, a broken card keeps the previous answer and adds the Load_Notice with the file name, a fixed card clears the notice, and the process stays up. Never write to the real `data/parts/`.
     - _Requirements: 18.1, 18.2, 18.3, 18.4, 18.5, 18.6_
-  - [ ] 10.4 Write property test L5
+  - [x] 10.4 Write property test L5
     - Create `tests/property/l5-stdio-reload-last-good.property.test.ts`.
     - **Property L5: Stdio reload finds the good, keeps the last good on the bad**
     - Generate sequences of add-valid, add-broken and modify operations on a temporary library folder between `current()` calls. Assert each valid card is found on its next call with no notice, a broken file keeps the last good library and gives a notice naming it, and no call throws.
     - **Validates: Requirements 18.2, 18.4, 18.5, 22.6**
     - _Requirements: 18.2, 18.4, 18.5, 22.6_
-  - [ ] 10.5 Run the gate
+  - [x] 10.5 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass. Run `npx vitest run --config vitest.property.config.mts tests/property/l5-stdio-reload-last-good.property.test.ts`. `src/connect/boundary.test.ts` must pass unedited.
     - _Requirements: 24.6, 24.7_
-  - [ ] 10.6 Commit and push
+  - [x] 10.6 Commit and push
     - `git commit -m "feat(connect): reload the library on stdio calls with property L5 [spec mcp-sheets task 10] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
-- [ ] 11. check:part-card script
-  - [ ] 11.1 Write the script
+- [x] 11. check:part-card script
+  - Note: built by the director's Claude agent from this spec, not by Kiro: e3d9560, 50fe0cf
+  - [x] 11.1 Write the script
     - Create `scripts/check-part-card.ts` and add `"check:part-card": "tsx scripts/check-part-card.ts"` to `package.json`.
     - Run these steps in order with `spawnSync` and an argv array, no `shell` option and no chaining operator: `generate:library`, `generate:prompt`, `generate:part-prompt`, `validate:data`, `test:fast`, the four property files the current hook runs through `npx vitest run --config vitest.property.config.mts <file>` (read `.kiro/hooks/validate-part-card-on-save.json` for the exact four before you change it in task 12), then `check:sketches`. Use `npm.cmd` and `npx.cmd` on win32.
     - Stop at the first failing step, print its name and exit non-zero. Print one summary line and exit 0 when all pass. Never call `npm run test:property`. Add no package.
     - _Requirements: 19.1, 19.2, 19.3, 19.4, 19.5, 19.6_
-  - [ ] 11.2 Write script unit tests
+  - [x] 11.2 Write script unit tests
     - Create `scripts/check-part-card.test.ts` (fast tier) with a stubbed `spawnSync`: the steps run in the required order, a failure at step 3 stops there, prints the step name and exits non-zero, and all steps passing prints one summary line and exits 0. Export the step list and runner from the script so they can be tested without running the real commands.
     - _Requirements: 19.2, 19.3, 19.4, 19.5_
-  - [ ] 11.3 Run the gate
+  - [x] 11.3 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass.
     - _Requirements: 24.7_
-  - [ ] 11.4 Commit and push
+  - [x] 11.4 Commit and push
     - `git commit -m "feat(connect): add check:part-card script [spec mcp-sheets task 11] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
-- [ ] 12. Hook files and add-a-part guide
-  - [ ] 12.1 Fix the hook files
+- [x] 12. Hook files and add-a-part guide
+  - Note: built by the director's Claude agent from this spec, not by Kiro: e3e7d3d
+  - [x] 12.1 Fix the hook files
     - Find why the Hooks_Panel lists all five hooks in `.kiro/hooks/` as "(disabled)" while the Hook_Editor shows "Hook enabled" on. Compare the files with the format this Kiro version reads, using the Kiro hooks docs (kiro.dev/docs/hooks) where the files alone do not settle it. Write down the cause and the per-file change for the log in task 14.
     - Apply the fix to all five files in `.kiro/hooks/` and to every hook copy in `power/breadboard-verified/` (the design found `hooks/pin-sync.json` there). The design's expected fix is an explicit `"enabled": true` in each hook entry. If the docs show a different cause, fix that cause instead. Keep every trigger and command intent unchanged.
     - In `.kiro/hooks/validate-part-card-on-save.json`, set the command to `npm run check:part-card` (no `&&`, no `;`, no pipe) and `"timeout": 300`. Apply the same to a Power copy of this hook if one exists. If none exists, say so in the log.
     - Change only hook files for this requirement.
     - _Requirements: 20.1, 20.2, 20.3, 20.4, 20.5, 25.1, 25.2, 25.3, 25.4, 25.7_
-  - [ ] 12.2 Write the hook format test
+  - [x] 12.2 Write the hook format test
     - Extend `tests/hooks/hook-format.test.ts` (or the existing hook test): every hook file in `.kiro/hooks/` and `power/breadboard-verified/hooks/` has the fix from 12.1; the part-card hook command is exactly `npm run check:part-card`, has `timeout` 300, and its command contains none of `&&`, `;`, `|`.
     - _Requirements: 20.1, 20.2, 20.5, 25.2_
-  - [ ] 12.3 Fix the add-a-part guide and skill
+  - [x] 12.3 Fix the add-a-part guide and skill
     - Edit `.kiro/steering/add-a-part.md` and `power/breadboard-verified/skills/add-a-part/SKILL.md` to say all of this: `pin_order` lists pin ids, not printed labels; a card with no typical current passes `validate:data` but gives a `DATA_MISSING` blocker in `check_plan` for every plan that uses it, so a sourced typical current is required (datasheet electrical characteristics table or vendor page); one worked active-low output card with the fields that carry `active_level` low; `SUPPLY_MARGINAL` on the 3.3 V rail is a warning, not a blocker, and means the part's minimum supply is close to 3.3 V; no MCP restart is needed on stdio after saving a card, and the generate step is inside `check:part-card`; run `npm run check:part-card` after editing a card, in place of the list of separate commands.
     - Check the worked example against `data/schemas/` and an existing active-low card in `data/parts/`. Do not invent field names.
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6_
-  - [ ] 12.4 Run the gate
+  - [x] 12.4 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass.
     - _Requirements: 24.7_
-  - [ ] 12.5 Commit and push
+  - [x] 12.5 Commit and push
     - `git commit -m "fix(connect): enable hooks, shorten part-card hook, update add-a-part guide [spec mcp-sheets task 12] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
-- [ ] 13. Docs and proof script
+- [x] 13. Docs and proof script
   - [x] 13.1 Update `docs/connect.md`
     - Describe the link for `get_sheets`: `/check#plan=` for a plan, `/sheets/<id>` for an example, `local_url` and its note on stdio only, `IGOR_SITE_URL` and the default site, the 16,000 character limit and the null-link case, and the stdio reload with the Load_Notice. Remove or fix text that says a plan gets no link.
     - _Requirements: 15.7, 16.1, 17.1, 17.2, 17.3, 18.2, 18.4_
@@ -346,32 +351,32 @@ Rules for every group:
   - [x] 13.4 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass.
     - _Requirements: 24.7_
-  - [-] 13.5 Commit and push
+  - [x] 13.5 Commit and push
     - `git commit -m "docs(connect): describe get_sheets links and stdio reload [spec mcp-sheets task 13] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
 - [ ] 14. Final live proof and session log
-  - [ ] 14.1 First proof: ESP32 DevKit V1, tilt switch SW-520D, active buzzer
+  - [x] 14.1 First proof: ESP32 DevKit V1, tilt switch SW-520D, active buzzer
     - The developer reconnects the `igor` MCP server once. An agent cannot do that, so if the server is not connected in this session, say so and run the same calls through `scripts/prove-get-sheets.ts` or a short script that calls the handlers, and label every result "handler script, not MCP".
     - Call `find_part` and `get_part` for the tilt switch and the buzzer, write a plan in which the buzzer beeps while tilted, then call `check_plan`, `apply_fixes` and `get_sheets`. Print the link. Copy each call and its result as seen. If a part is missing, a call fails or a result differs from what the design says, record that as it is. Do not change code or the proof to make it pass.
     - _Requirements: 23.1, 23.3, 23.4_
-  - [ ] 14.2 Second proof: a new card, no restart
+  - [x] 14.2 Second proof: a new card, no restart
     - Add a card for a part the library lacks (one signal pin, 3.3 V to 5 V supply, a sourced typical current, following the add-a-part guide). Save it so the Part_Card_Hook can run. Without restarting the server, call `find_part` and then `get_sheets` for a plan that uses it, and print both links.
     - If the hook did not run, or the server needed a restart, or the call went through a script instead of MCP, record exactly that. Mark no card verified.
     - Commit the new card only if the gate passes, and say so in the log.
     - _Requirements: 23.2, 23.3, 23.4, 18.2_
-  - [ ] 14.3 Record the Hooks_Panel state
+  - [x] 14.3 Record the Hooks_Panel state
     - The developer looks at the Hooks_Panel and the Hook_Editor and records, for each of the five hooks, whether it is listed enabled or disabled. An agent cannot see the panel. If it cannot be observed, write "not observed". If any hook is still listed disabled, record the file and the state and do not report requirement 25 as complete.
     - _Requirements: 25.5, 25.6_
-  - [ ] 14.4 Write the session log
+  - [x] 14.4 Write the session log
     - Create a session log under `docs/` (for example `docs/session-sheets-link.md`). Write plainly, for each step in 14.1 to 14.3: what was seen working, what was not seen, what failed, and which calls went through MCP and which through a script. Include the hook cause and the per-file change from task 12.1 and the property failures and fixes (or a statement that none failed) from groups 7 to 10. Append a short pointer in `docs/kiro-log.md`, append only.
     - Write only what happened. Mark no card verified.
     - _Requirements: 23.3, 23.4, 25.5, 25.6_
-  - [ ] 14.5 Run the gate
+  - [x] 14.5 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass.
     - _Requirements: 24.7_
-  - [ ] 14.6 Commit and push
+  - [-] 14.6 Commit and push
     - `git commit -m "docs(connect): record live proof of links and stdio reload [spec mcp-sheets task 14] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
