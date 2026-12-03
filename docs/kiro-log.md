@@ -1480,3 +1480,5 @@ Cause: `.kiro/settings/mcp.json` starts the server as `npx tsx scripts/mcp-stdio
 - Sketch syntax: there is no g++ on this laptop, so the sketches were generated, not compiled.
 - The MCP proof: the running igor server held the old library (see above). The script run on the current library is not MCP.
 - Three property files that time out even alone on this laptop: `c2-deterministic-transport-parity` (get_sheets over the transports; it also times out at 14706e1), `p06-essential-gates` and `p06-gate-coverage-guide` (these two passed at 14706e1 in 33 to 53 s here, and are near the 60 s limit at HEAD). They have not been run at HEAD on a faster machine.
+
+Gate before this commit (only the log, `tasks.md` and `tasks.meta.json` changed): `validate:data` 40 files, 0 errors; `typecheck` clean; `lint` 0 errors, the same 4 warnings; `build` ok. `test:fast`: 2176 passed, 1 failed, the 60 s timeout of `src/render/screens.test.ts` "holds on generated plans"; run alone it passed (3 tests, 28 s). No test or timeout was changed.

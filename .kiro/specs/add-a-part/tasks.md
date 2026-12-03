@@ -67,7 +67,7 @@ Limits for every task: no change under `src/rules/`, `src/planner/` or `firmware
     - Each new card: validates, `verified` false, `verified_by` null, level `imported`, at least one `datasheet` or `vendor-page` source, every hand check `done: false` with `result: null`, `self_test.command` is `wait_edge` and is in the firmware `caps`, every pin label non-empty. The Tilt_Plan validates and uses only parts in the library.
     - _Requirements: 4.1 to 4.9_
 
-- [ ] 5. Properties, full gate and counts
+- [x] 5. Properties, full gate and counts
   - [x] 5.1 Write property tests AP1 to AP4 in `tests/property/add-a-part.property.test.ts`
     - AP1: loop over every file in `data/parts/`, validate, and compare `trust.verified` with a plain-code oracle of the trust rule.
     - AP2: fast-check edits a real card's trust block (flip `verified`, blank or fill `verified_by`, change `level`, tick or untick hand checks); the schema accepts it exactly when the oracle does.
@@ -95,7 +95,7 @@ Limits for every task: no change under `src/rules/`, `src/planner/` or `firmware
     - Change only those numbers, in `README.md` (the `12 example plans` in the Plan text row, the `Of the 12 example plans, 5 get a sketch` line, `All 22 part cards`, `158 hand checks`, and the `data/` table row), in `docs/HOW_KIRO_WAS_USED.md`, and in `docs/DEVPOST_WRITEUP.md` (`All 22 part cards`). Search each file for other part, example and hand-check counts and update them the same way. Leave every other word and number as it is.
     - Check with `git diff` that each changed line differs only by those numbers.
     - _Requirements: 5.10_
-  - [-] 5.5 Log the session
+  - [x] 5.5 Log the session
     - Append to `docs/kiro-log.md`: date, spec and task groups, which Kiro features were used (spec, steering, hook, Power), anything surprising, and any counterexample with its shrunk input and fix. State that the hook and the skill have not been seen firing in a running Kiro unless that happened. Write only what happened.
     - _Requirements: 6.5_
 
