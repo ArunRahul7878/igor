@@ -197,7 +197,17 @@ export function planVerdict(plan: IGORPlan, context: RuleContext): PlanVerdict {
   const check = checkPlan(plan, context);
   const found = blockers(check);
   const offered = check.problems.some((p) => p.fix !== null);
-  const ruled = offered ? acceptFixes(plan, context) : null;
+  let ruled = offered ? acceptFixes(plan, context) : null;
+  // acceptFixes stops once no blocker has a fix. A warning whose fix appears only after a pass (a servo's
+  // 470 µF capacitor once its GND wire is moved to GND) is applied too, in the same revision, so this plan
+  // is the one the check picture marks and the sheets wire (sheetPack runs planVerdict on it again).
+  for (let round = 0; ruled !== null && ruled.converged && round < 3 && ruled.result.problems.some((p) => p.fix !== null); round++) {
+    const again = acceptFixes(ruled.plan, context);
+    if (JSON.stringify({ ...again.plan, revision: null }) === JSON.stringify({ ...ruled.plan, revision: null })) break;
+    const changes = [...(ruled.plan.revision?.changes ?? []), ...(again.plan.revision?.changes ?? [])];
+    const revision = ruled.plan.revision === undefined ? again.plan.revision : { ...ruled.plan.revision, changes };
+    ruled = { ...again, plan: { ...again.plan, revision }, passes: ruled.passes + again.passes };
+  }
   // A rule on a reading that needs a calibration the plan does not give is never true on the board:
   // IGOR switches it to the part's raw reading when it can, and lists that with its other fixes.
   const repair = repairUncalibratedRules(ruled?.plan ?? plan, context.library);
