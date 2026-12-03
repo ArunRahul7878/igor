@@ -170,32 +170,32 @@ Rules for every group:
     - `git push origin HEAD:ai-route`
 
 - [ ] 7. Plan link codec and properties L1, L3
-  - [ ] 7.1 Write `src/connect/plan-link.ts`
+  - [x] 7.1 Write `src/connect/plan-link.ts`
     - Export `LINK_LIMIT` (16000), `EncodeLinkResult`, `DecodeLinkResult`, `encodePlanLink(plan)` and `decodePlanLink(text)` as in the design.
     - Link_Text is base64url (RFC 4648 section 5, no padding) of the UTF-8 bytes of `JSON.stringify(plan)`, no compression. Use Node's built-in `Buffer`. Reject text outside `[A-Za-z0-9_-]` before decoding.
     - Both functions never throw. Every failure is `{ ok: false, reason }` with one plain sentence. `decodePlanLink` returns the decoded value as `unknown` and does not validate the plan schema.
     - Import only the `IGORPlan` type from `src/parts`. No `src/sheets`, no `src/render`, no clock, randomness, network or new package.
     - Export it from the `src/connect` index if the other modules are exported there.
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.7_
-  - [ ] 7.2 Write codec unit tests
+  - [x] 7.2 Write codec unit tests
     - Create `src/connect/plan-link.test.ts`: one hand-built plan round trip; a plan padded to exceed `LINK_LIMIT` gives the oversize refusal from `encodePlanLink`; `decodePlanLink` refusals for bad characters, non-UTF-8 bytes, non-JSON text, a JSON array, a JSON primitive and text longer than `LINK_LIMIT`; no case throws.
     - _Requirements: 13.1, 13.2, 13.3, 13.4_
-  - [ ] 7.3 Write property test L1
+  - [x] 7.3 Write property test L1
     - Create `tests/property/l1-plan-link-round-trip.property.test.ts`.
     - **Property L1: Plan-link round trip**
     - Use `arbPlan(library)`. Skip plans whose Link_Text exceeds the limit through the generator's own bound, not by weakening the assertion.
     - **Validates: Requirements 13.6, 22.2**
     - _Requirements: 13.6, 22.2_
-  - [ ] 7.4 Write property test L3
+  - [x] 7.4 Write property test L3
     - Create `tests/property/l3-invalid-link-no-throw.property.test.ts`.
     - **Property L3: Invalid link text never throws**
     - Generate arbitrary strings, base64url text of non-JSON bytes, base64url text of JSON arrays and primitives, and text over the limit. Assert `{ ok: false }` with a non-empty reason and no throw.
     - **Validates: Requirements 13.4, 14.5, 22.4**
     - _Requirements: 13.4, 14.5, 22.4_
-  - [ ] 7.5 Run the gate
+  - [x] 7.5 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass. Run the two touched property files with `npx vitest run --config vitest.property.config.mts tests/property/l1-plan-link-round-trip.property.test.ts tests/property/l3-invalid-link-no-throw.property.test.ts`. `src/connect/boundary.test.ts` must pass unedited.
     - _Requirements: 24.6, 24.7_
-  - [ ] 7.6 Commit and push
+  - [-] 7.6 Commit and push
     - `git add` the group's files by name.
     - `git commit -m "feat(connect): add plan link codec with properties L1 and L3 [spec mcp-sheets task 7] [kiro]"`
     - `git push origin HEAD:ai-route`
