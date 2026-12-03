@@ -5,7 +5,7 @@
 1. One sentence in, step-by-step visual wiring sheets out, for an ESP32 DevKit V1.
 2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, visual wiring sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 9-tool MCP server, Kiro Power).
 3. Try it: press "See IGOR fix an AI's wiring mistake" on the home page. No typing, no AI call.
-4. Kiro wrote all 11 specs (174 requirements, 128 correctness properties) and built the rule engine, the MCP sheets tool, "Put it on my board" and an add-a-part kit. Its property tests caught 7 bugs in its own code, and on 2 December one in the sheet code another tool had built.
+4. Kiro wrote all 11 specs (187 requirements, 133 correctness properties) and built the rule engine, the MCP sheets tool and its links, "Put it on my board" and an add-a-part kit. Its property tests caught 7 bugs in its own code, and on 2 December one in the sheet code another tool had built.
 5. Code split on 1 December: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. On 2 December a sketch IGOR wrote ran on a real ESP32 DevKit V1 that I wired from IGOR's sheets; IGOR also put that plan on the board from the browser.
 
 ## Inspiration
@@ -26,7 +26,7 @@ The hosted AI is optional: without it you copy a prompt into any AI and paste th
 
 Spec first. Kiro wrote 11 specs. It built the first two, the part loader and the rule engine, with their property tests. On 2 and 3 December it built an MCP sheets tool, "Put it on my board" and an add-a-part kit. Nine steering files set its rules, for example "fail closed"; eight were drafted with Claude beforehand.
 
-On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and other tools built; a log records who built what. Claude agents built the planner, circuit solver, firmware bridge and MCP server from Kiro's task lists. Antigravity (Gemini) built the wiring sheets and hosted AI route from Claude's briefs, and Kiro's `own-parts` spec. `docs/HOW_KIRO_WAS_USED.md` has the full account.
+On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and other tools built; a log records who built what. Claude agents built the planner, circuit solver, firmware bridge and MCP server from Kiro's task lists. Antigravity (Gemini) built the wiring sheets and hosted AI route from Claude's briefs, and Kiro's `own-parts` spec. On 3 December Claude agents built part of Kiro's link extension and fixed its browser bugs. `docs/HOW_KIRO_WAS_USED.md` has the full account.
 
 ## Challenges we ran into
 
@@ -38,7 +38,7 @@ On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and othe
 
 - It works on a bench. On 2 December I wired the LED and button plan from the sheets, uploaded IGOR's sketch, and the LED followed the button. Then "Put it on my board" ran the same plan from the browser, first try. On 3 December it ran again from a second computer, and so did a water level sensor plan.
 - Property tests that found real bugs. One fix had moved a buzzer that must stay off at power-up onto a pin that pulses at boot.
-- 2,206 fast tests passed on 3 December; 380 property tests passed on 3 December at commit 3588b8d.
+- 2,275 fast tests passed; 396 of 397 property tests at commit 37be419 (one outdated, since updated).
 - One plan file feeds the sheets, PDF, sketch and MCP tools, so the pin numbers agree.
 
 ## What we learned

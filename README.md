@@ -54,7 +54,7 @@ These four parts do not normally belong together. One guesses, one never guesses
 | 3 | Printable bench sheets | Turns the checked plan into pages a person follows with jumper wires and a multimeter. | `src/sheets/`, `src/render/sheets/`, `app/sheets/` |
 | 4 | Machine-readable outputs | The plan text, the Arduino sketch, an MCP server with 9 tools and a Kiro Power, so a coding agent can check a plan and keep its pin numbers equal to the plan's. | `src/bridge/sketch.ts`, `src/connect/`, `app/api/mcp/`, `power/breadboard-verified/` |
 
-Part 2 is held in place by property-based tests: 117 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 13 regression test files in `tests/fixtures/counterexamples/`.
+Part 2 is held in place by property-based tests: 123 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 13 regression test files in `tests/fixtures/counterexamples/`.
 
 ## Who built what
 
@@ -69,10 +69,10 @@ Kiro wrote all 11 specs. It built the first two, and on 2 and 3 December, with t
 | Board test firmware, serial bridge, sketch export (`firmware/`, `src/bridge`) | Kiro spec `firmware-and-bridge` | Claude agents. The blink and beep defaults (3 December) by Claude agents. |
 | "Put it on my board" (`app/sheets/board-strip.tsx`, `src/bridge/run-plan.ts`, `board-session.ts`, `live-panel.ts`, `thresholds.ts`) | Kiro's amendment to `firmware-and-bridge` (requirement 27) | Kiro |
 | MCP server, Kiro Power (`src/connect`, `power/`) | Kiro spec `connect` | Claude agents |
-| `get_sheets` MCP tool | Kiro spec `mcp-sheets` | Kiro |
+| `get_sheets` MCP tool and its links (`src/connect/plan-link.ts`, `/check#plan=`) | Kiro spec `mcp-sheets`, extended by Kiro on 3 December | Kiro. From the 3 December extension, Claude agents built the stdio library reload, `check:part-card` and the new hook command from Kiro's task list, and fixed three bugs in Kiro's link code found by the cloud gate. |
 | Add-a-part kit: steering guide, save hook, Power skill, 2 cards, the `tilt-light` example | Kiro spec `add-a-part` | Kiro. `tilt-light` registered as a page example by a Claude agent. |
 | Your own part from photos (`src/ownparts`) | Kiro spec `own-parts`. Three amendments written by Claude are labelled as such in the spec. | Antigravity (Gemini) |
-| Wiring sheets (`src/sheets`, `src/render/sheets`) | No Kiro spec. Brief written by Claude. | Antigravity (Gemini). Sheet-text fixes and the sketch download by Claude agents. |
+| Wiring sheets (`src/sheets`, `src/render/sheets`) | No Kiro spec. Brief written by Claude. | Antigravity (Gemini). Sheet-text fixes, the sketch download and the "Board not in the list?" help by Claude agents. |
 | Hosted AI route (`src/ai`, `app/api/ai`) | No Kiro spec. Brief written by Claude. | Antigravity (Gemini) |
 | Pages, drawings, on-screen bench (`app/`, `src/render`, `src/compose`) | No Kiro spec was run for these. Kiro wrote `render-guide-print`; none of its tasks was started. | Claude agents, then Antigravity |
 | Steering files, schemas, first part cards | Drafted with Claude before the first Kiro session | Claude drafts. Claude agents added 3 more cards on 29 November and 8 on 1 December; Kiro added 2 with the kit on 3 December. |
@@ -103,12 +103,12 @@ Checks:
 npm run validate:data  # every file in data/ against its JSON Schema
 npm run typecheck      # TypeScript, strict
 npm run lint
-npm run test:fast      # 2,206 tests in 224 files, about 2 minutes
-npm run test:property  # 380 tests in 119 files at commit 3588b8d, about 15 minutes
+npm run test:fast      # 2,275 tests in 229 files, about 2 minutes
+npm run test:property  # 397 tests in 126 files at commit 37be419, about 26 minutes
 npm run build
 ```
 
-`npm test` runs `test:fast` and then `test:property`. The fast count is from a run on 3 December 2026; the property count is from a run on 3 December at commit 3588b8d. Times are rough.
+`npm test` runs `test:fast` and then `test:property`. The fast count is from a run on 3 December 2026 at commit ddac4f1. The property count is from a full run on 3 December at commit 37be419, where 396 passed and the transport parity property C2 failed; `ddac4f1` updated C2 for the per-transport link origin, and the C2, L4, S4 and S5 files then passed. Times are rough.
 
 Also:
 
@@ -148,7 +148,9 @@ The MCP server gives an agent the same rule engine the website uses. It needs no
 
 - HTTP: `POST /api/mcp` (Streamable HTTP, stateless).
 - Stdio: `npm run mcp:stdio`. The `igor` entry in `.kiro/settings/mcp.json` runs this for Kiro.
-- Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets` (the checked wiring sheets, plan text and sketch as text and JSON, plus a link that opens the plan on `/check`, or `/sheets/<id>` for an example).
+- Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets` (the checked wiring sheets, plan text and sketch as text and JSON). Every plan that gets sheets also gets a link: `/check#plan=...` with the plan packed into the link, or `/sheets/<id>` for an example. Over stdio the result also has `local_url`, the same path on `http://localhost:3000`, for a part that exists only in your folder.
+- New part cards on stdio: the server notices an added, changed or removed file under `data/parts/` before the next call and loads the library again, so a new card is found with no restart. The hosted server does not reload.
+- Checking a new card: `npm run check:part-card` runs the data check, the card tests, the card property tests and the sketch check in one command. The add-a-part save hook runs the same command.
 - Kiro Power: `power/breadboard-verified/` (plugin file, MCP entry, two skills, one hook to copy into `.kiro/hooks/`).
 
 Details and client settings: [`docs/connect.md`](docs/connect.md).
