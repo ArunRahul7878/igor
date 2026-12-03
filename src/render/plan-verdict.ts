@@ -5,9 +5,9 @@
  * src/rules; this file only counts what they report and picks the words.
  */
 import { validateDocument } from "../parts";
-import type { IGORPlan, SchemaValidator } from "../parts";
+import type { IGORPlan, Library, SchemaValidator } from "../parts";
 import { acceptFixes, checkPlan } from "../rules";
-import type { AcceptResult, CheckResult, RuleContext } from "../rules";
+import type { AcceptResult, CheckResult, Problem, RuleContext } from "../rules";
 import { repairUncalibratedRules } from "./reading-repair";
 import type { DeadRule, ReadingRepair } from "./reading-repair";
 
@@ -192,9 +192,34 @@ const warningsOf = (r: CheckResult): number => r.problems.filter((p) => p.severi
 const things = (n: number): string => (n === 1 ? "1 thing" : `${n} things`);
 const mistakes = (n: number): string => (n === 1 ? "1 mistake" : `${n} mistakes`);
 
+/**
+ * A wire to a pin of the person's own part that is marked not connected (`nc`, from an "unused" sketch pin) is a
+ * blocker, the same code as a wire to a pin the part does not have. Built-in cards are unchanged. Added 4 December
+ * 2026 with part cards carried in links; src/rules is not changed.
+ */
+function withUnusedOwnPins(result: CheckResult, plan: IGORPlan, library: Library): CheckResult {
+  const extra: Problem[] = [];
+  for (const c of plan.connections ?? []) {
+    for (const ep of [c.from, c.to]) {
+      const dot = typeof ep === "string" ? ep.indexOf(".") : -1;
+      if (dot <= 0 || extra.some((e) => e.endpoints[0] === ep)) continue;
+      const ref = ep.slice(0, dot);
+      const part = plan.parts.find((p) => p.ref === ref);
+      const card = part === undefined ? undefined : library.partCards.get(part.part)?.card;
+      if (card?.trust.origin !== "user-import") continue;
+      const pin = card.pins.find((p) => p.role === "nc" && (p.id === ep.slice(dot + 1) || p.label === ep.slice(dot + 1)));
+      if (pin === undefined) continue;
+      extra.push({ code: "ENDPOINT_UNKNOWN", severity: "blocker", refs: [ref], endpoints: [ep], rule: "own-part-unused-pin", fix: null,
+        message: `"${ep}" is a pin your own part leaves unconnected. Remove that wire.`, reason: `${pin.label} on ${ref} is marked not connected.` });
+    }
+  }
+  if (extra.length === 0) return result;
+  return { ...result, buildable: false, problems: [...result.problems, ...extra], codes: [...new Set([...result.codes, "ENDPOINT_UNKNOWN"])] };
+}
+
 /** Runs the real check and IGOR's fixes, and says the result in one line. */
 export function planVerdict(plan: IGORPlan, context: RuleContext): PlanVerdict {
-  const check = checkPlan(plan, context);
+  const check = withUnusedOwnPins(checkPlan(plan, context), plan, context.library);
   const found = blockers(check);
   const offered = check.problems.some((p) => p.fix !== null);
   let ruled = offered ? acceptFixes(plan, context) : null;
@@ -216,6 +241,7 @@ export function planVerdict(plan: IGORPlan, context: RuleContext): PlanVerdict {
     const repaired = withRepairChanges(repair.plan, plan, repair.repairs.map((r) => r.sentence));
     accepted = { plan: repaired, result: checkPlan(repaired, context), passes: ruled?.passes ?? 0, converged: ruled?.converged ?? true };
   }
+  if (accepted !== null) accepted = { ...accepted, result: withUnusedOwnPins(accepted.result, accepted.plan, context.library) };
   const final = accepted?.result ?? check;
   const open = blockers(final);
   const fixed = Math.max(0, found - open);

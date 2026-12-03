@@ -7,6 +7,9 @@ import { TOOLS } from "../../src/connect/registry";
 import { defaultProfile, library, makeCtx, TEST_SITE_BASE } from "../helpers/connect-fixtures";
 import { arbValidInput } from "./arbitraries/mcp-inputs";
 import { fcParams } from "./helpers/fc-config";
+import { buildSheetsProvider } from "../../app/api/mcp/sheets-adapter";
+import { contextWith, KNOCK_PLAN, SCRATCH_CARD } from "../helpers/link-parts-fixtures";
+import { arbFault } from "./arbitraries/rule-plan";
 
 const board = defaultProfile();
 const tool = TOOLS.find((t) => t.name === "get_sheets")!;
@@ -49,6 +52,21 @@ describe("Property 4: same input, same output; an example id equals its plan (S4
         }
       }),
       { ...fcParams(), numRuns: 500 },
+    );
+  });
+
+  // Link parts (Claude agent, 4 December 2026, outside any Kiro spec): a link that carries a card is deterministic too.
+  it("gives the same result twice when the link carries a card", async () => {
+    const scratch = contextWith([SCRATCH_CARD]);
+    const ctx = { ...(await ctxPromise), sheets: buildSheetsProvider(scratch, { siteBase: TEST_SITE_BASE, localSiteBase: "http://localhost:3000" }) };
+    const b = defaultProfile(scratch.library);
+    fc.assert(
+      fc.property(fc.oneof(fc.constant(KNOCK_PLAN), arbFault(KNOCK_PLAN, scratch.library).map((f) => f.plan)), (plan) => {
+        const x = tool.handler({ plan }, scratch.library, b, ctx);
+        const y = tool.handler(structuredClone({ plan }), scratch.library, b, ctx);
+        expect(JSON.stringify(x)).toBe(JSON.stringify(y));
+      }),
+      fcParams(),
     );
   });
 });

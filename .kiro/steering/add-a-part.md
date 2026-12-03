@@ -93,6 +93,10 @@ The generate step is inside it, so a new card needs no separate `npm run generat
 
 No MCP restart is needed. The igor stdio server reads `data/parts/` again before its next tool call when a file there was added, changed or removed, so the next find_part call finds the new card. If a card file does not parse or validate, the server keeps answering with the last good library and every result names the bad file in one sentence until it is fixed.
 
+## The public site and links
+
+`data/published-parts.json` lists the cards the public site has. A new card is not on it, so a get_sheets link for a plan that uses it carries the card (`&parts=`), and the public site offers it as the person's own part, not hand-checked, after one click. Only the pins, supply range, output level and current survive that. An `nc` pin, or a pin with `required` false that the plan leaves unwired, stays as an unused pin; a card with a pin kind own parts lack (such as `pwm-in`) is not offered. Do not edit the list; a maintainer runs `npm run publish:parts` when the card is merged.
+
 ## What is a protocol change
 
 A `checks.self_test.command` must already exist in `docs/contracts/firmware-serial-protocol.md` and in the firmware `caps` (for example wait_edge). A card that needs a new firmware command, or a new value of `runtime.driver`, is a protocol change in spec 6, not a card change. Stop and say so.

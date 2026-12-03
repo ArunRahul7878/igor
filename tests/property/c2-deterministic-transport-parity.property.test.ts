@@ -105,7 +105,11 @@ function expectSheetsParity(direct: unknown, http: unknown, std: unknown): void 
   expect(d.result?.kind).toBe("ok");
   const [dNorm, dPath] = splitOn(dSheets.url, DEFAULT_SITE_URL);
   // 15.1, 15.2: the path is /sheets/<example id> or /check#plan=<Link_Text>.
-  expect(dPath).toMatch(/^\/(sheets\/[a-z0-9-]+|check#plan=\S+)$/);
+  expect(dPath).toMatch(/^\/(sheets\/[a-z0-9-]+|check#plan=[A-Za-z0-9_-]+(&parts=[A-Za-z0-9_-]+)?)$/);
+  // Link parts (Claude agent, 4 December 2026): carried_parts is on every link, and names cards exactly when the
+  // link carries them. The deep-equal below makes it the same on every transport.
+  expect(Array.isArray(dSheets.carried_parts)).toBe(true);
+  expect((dSheets.carried_parts as string[]).length > 0).toBe(dPath.includes("&parts="));
   expect(dSheets).not.toHaveProperty("local_url");
   expect(dSheets).not.toHaveProperty("local_note");
   const normalizedDirect = withSheets(d, { ...dSheets, url: dNorm });
@@ -175,6 +179,6 @@ describe("Property 3, transport level: HTTP, stdio and the handler agree (C2)", 
       } finally {
         await stdio.close();
       }
-    }, 60_000);
+    }, 300_000); // get_sheets alone takes 55 to 60 s on the base commit c82a3d3 (three transports, 500 runs); 60 s timed out under load.
   }
 });

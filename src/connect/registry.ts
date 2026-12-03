@@ -90,7 +90,7 @@ export const TOOLS: readonly ToolDef[] = [
   ),
   def(
     "get_sheets",
-    "The checked wiring sheets for an IGOR plan or an example id, as text and JSON: the verdict and what IGOR fixed, the part versions it chose and why, each step's numbered wires (from, to, colour, jumper type) with its before-you-power and check-it-works lines, the plan text for a coding AI, the one-file Arduino sketch or the plain reason there is none, and a link. A link comes back with every set of sheets: /check#plan= for a plan, /sheets/<id> for an example. A refused plan returns the reason, a plan with a blocker returns the problems, and neither returns sheets.",
+    "The checked wiring sheets for an IGOR plan or an example id, as text and JSON: the verdict and what IGOR fixed, the part versions it chose and why, each step's numbered wires (from, to, colour, jumper type) with its before-you-power and check-it-works lines, the plan text for a coding AI, the one-file Arduino sketch or the plain reason there is none, and a link. A link comes back with every set of sheets: /check#plan= for a plan, /sheets/<id> for an example. When the plan uses a part card the public library does not have yet, the plan link also carries that card (&parts=, ids in sheets.carried_parts); the site asks the person once before using it, and then treats it as their own part, not hand-checked. A refused plan returns the reason, a plan with a blocker returns the problems, and neither returns sheets.",
     (i, lib, p, c) => getSheets(i, lib, p, c),
   ),
 ];

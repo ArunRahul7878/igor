@@ -59,7 +59,8 @@
               "digital_in",
               "analog_out",
               "i2c_sda",
-              "i2c_scl"
+              "i2c_scl",
+              "unused"
             ]
           },
           "idle": {

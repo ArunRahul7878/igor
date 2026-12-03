@@ -57,7 +57,7 @@ describe("get_sheets", () => {
     expect(a.steps.length).toBeGreaterThan(0);
     expect(a.ai_text.length).toBeGreaterThan(0);
     expect({ ...byId, result: { ...a, sheets: null } }).toEqual({ ...byPlan, result: { ...b, sheets: null } });
-    expect(a.sheets).toEqual({ url: "https://igor.test/sheets/night-light" });
+    expect(a.sheets).toEqual({ url: "https://igor.test/sheets/night-light", carried_parts: [] });
     expect((b.sheets.url as string).startsWith("https://igor.test/check#plan=")).toBe(true);
   });
 

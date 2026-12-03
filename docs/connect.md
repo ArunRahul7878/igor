@@ -74,7 +74,37 @@ The stdio server also returns `sheets.local_url`. It is the same path on `http:/
 
 > A part that exists only in this folder's library opens on a site started from this folder (npm run dev), not on the public site, until its card is merged.
 
+When the public link carries a card (see below), `local_note` instead says so: the public link opens too, after one click on the site.
+
 Use `local_url` for a part you added in this folder and have not merged. Start the site with `npm run dev` first. The hosted server never returns `local_url` or `local_note`.
+
+### A part the public site does not have yet: the link carries its card
+
+When the plan uses a part card that is in this server's library but not in `data/published-parts.json` (the ids the public site's library holds), the link also carries that card:
+
+`<site>/check#plan=<text>&parts=<text>`
+
+The `parts` text is base64url of the raw-deflate-compressed JSON list of cards (`src/connect/parts-link.ts`). `sheets.carried_parts` lists the ids carried (an empty list when none are). A link without `&parts=` is exactly the plan link above, so old links keep working.
+
+On the site, the plan opens as usual. The unknown part's box ("... is not in IGOR's parts library yet ...") gets one more sentence and one button:
+
+> This link brings a card for it. The card was made outside IGOR and is not hand-checked. IGOR will treat it as your own part.
+>
+> [Use the card from this link]
+
+Nothing is added before that click. The click adds the part to My parts (where it is listed and can be removed) and goes on to the sheets, exactly as if the person had added the part with "Add this part". A carried card never becomes a library part:
+
+- The card is read back into the short part description a person pastes into "Add this part", and that description goes through the same checks and the same card builder. Only what an own part can hold survives: printed name, pins, supply range, output level, current. The card's own trust, absolute maximum, 5 V tolerance, firmware code and footprint are dropped, and the part gets an own part's limits and extra checks. Its sheets can therefore differ from `local_url`, which uses the full card.
+- The sentence is fixed: no text from the link appears in it. The part's name from the card appears only where an own part's name already does once it is added (My parts, the sheets).
+- A pin the card marks not connected (`nc`), or marks not required and the plan leaves unwired, stays in its printed place as an unused pin: the sheets say it stays empty, and a plan that wires an own part's unused pin is blocked (`ENDPOINT_UNKNOWN`, as for a pin the part does not have). So the TCRT5000 and flame sensor cards, with their unused AO pin, are carried and usable.
+- A card is refused, with one sentence in the box, when a part added by hand would be refused (above 12 V, mains, bare lithium cells, chargers, big motors; any of these words anywhere in the card counts), when it has a pin kind own parts cannot have (for example `pwm-in`, SPI or UART pins: "Its pin "PWM" is a kind of pin your own parts cannot have."), when the plan wires a pin the card marks not connected, or when its id, name or an alias is already in the site's library. A link can never replace or shadow a library card.
+- A card for a part the plan does not use is ignored. A `parts` value that cannot be read (cut short, corrupted, too long) never stops the plan: it opens as before, with one sentence that the part data could not be read. A browser without `DecompressionStream` gets one sentence too.
+
+The whole link (path and hash) is kept under 60,000 characters. When the cards would pass that, the result is the plain plan link, `carried_parts` is empty, and `sheets.parts_note` says which card was left out and why. A TCRT5000 card plus a small plan makes a link of about 7,500 characters.
+
+`data/published-parts.json` is written only by `npm run publish:parts`. A maintainer runs it when a card is merged for the public site. `npm run check:part-card` and `npm run generate:library` do not touch it, so a card added in a folder is carried until it is published. If someone forgets to run it, links carry a card the site already has, and the site ignores it.
+
+On the stdio server, `local_note` then says that the public link carries the card and that the site asks once before using it.
 
 ### A plan too big for a link
 

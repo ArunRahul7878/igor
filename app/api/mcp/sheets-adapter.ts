@@ -4,9 +4,11 @@
  * copies the result field for field into the types src/connect knows. No layout, rule or
  * sketch code lives here. This is the only file that lets the MCP server reach src/sheets.
  */
-import type { IGORPlan } from "../../../src/parts";
+import { deflateRawSync } from "node:zlib";
+import type { IGORPartCard, IGORPlan, Library } from "../../../src/parts";
 import type { RuleContext } from "../../../src/rules";
 import { encodePlanLink } from "../../../src/connect/plan-link";
+import { encodePartsLink, FULL_LINK_LIMIT, PARTS_PARAM } from "../../../src/connect/parts-link";
 import type { SheetsOutcome, SheetsProvider, SheetsUrlView } from "../../../src/connect/sheets-provider";
 import { isExampleCircuit } from "../../../src/render/build-link";
 import { checkPicture } from "../../../src/render/check-picture";
@@ -15,10 +17,33 @@ import { sheetStripLine } from "../../../src/render/sheet-strip";
 import { resolveDefaultVariants } from "../../../src/render/variant-choice";
 import { sheetPack } from "../../../src/sheets/model";
 import { EXAMPLES } from "../../check/examples";
+import publishedPartIds from "../../../data/published-parts.json";
+
+/** Ids of the cards the public site's library holds (data/published-parts.json, written by `npm run publish:parts`). */
+const PUBLISHED = new Set<string>(publishedPartIds as string[]);
 
 /** Requirement 17.4: said only when a local link is returned. */
 const LOCAL_NOTE =
   "A part that exists only in this folder's library opens on a site started from this folder (npm run dev), not on the public site, until its card is merged.";
+
+/** Said instead of LOCAL_NOTE when the public link carries cards: the public link opens too, after one click on the site. */
+function carriedNote(ids: readonly string[]): string {
+  return `The public link carries the card for ${ids.join(", ")}, which the public site does not have yet. The site asks once before it uses the card, and then treats it as the person's own part, not hand-checked, so its sheets can differ from local_url, which opens on a site started from this folder (npm run dev).`;
+}
+
+/**
+ * The cards a link for `plan` carries: those the plan uses that are in this server's library but not in the
+ * published list, in plan order. On the hosted route this is normally empty.
+ */
+function unpublishedCards(plan: IGORPlan, library: Library): IGORPartCard[] {
+  const out: IGORPartCard[] = [];
+  for (const part of plan.parts) {
+    if (PUBLISHED.has(part.part) || out.some((c) => c.id === part.part)) continue;
+    const card = library.partCards.get(part.part)?.card;
+    if (card !== undefined) out.push(card);
+  }
+  return out;
+}
 
 export interface SheetsAdapterOptions {
   /** The origin links are built against, without a trailing slash. */
@@ -31,6 +56,7 @@ function sheetsUrlFor(
   plan: IGORPlan,
   source: { exampleId: string } | undefined,
   options: SheetsAdapterOptions,
+  library: Library,
 ): SheetsUrlView {
   const path = (() => {
     if (source !== undefined) return { ok: true as const, text: `/sheets/${source.exampleId}` };
@@ -38,10 +64,26 @@ function sheetsUrlFor(
     return link.ok ? { ok: true as const, text: `/check#plan=${link.text}` } : link;
   })();
   if (!path.ok) return { url: null, reason: path.reason };
-  const view: SheetsUrlView = { url: `${options.siteBase}${path.text}` };
+  let text = path.text;
+  let carried: string[] = [];
+  let partsNote: string | undefined;
+  const cards = source === undefined ? unpublishedCards(plan, library) : [];
+  if (cards.length > 0) {
+    // The cap is on the path and hash, so the same plan gets the same link path on every transport.
+    const parts = encodePartsLink(cards, (bytes) => deflateRawSync(bytes, { level: 9 }));
+    const withParts = parts.ok ? `${text}${PARTS_PARAM}${parts.text}` : null;
+    if (withParts !== null && withParts.length <= FULL_LINK_LIMIT) {
+      text = withParts;
+      carried = cards.map((c) => c.id);
+    } else {
+      partsNote = `The link does not carry the card for ${cards.map((c) => c.id).join(", ")}. ${parts.ok ? "It would make the link too long." : parts.reason} The public site will ask for that part to be added by hand.`;
+    }
+  }
+  const view: SheetsUrlView = { url: `${options.siteBase}${text}`, carried_parts: carried };
+  if (partsNote !== undefined) view.parts_note = partsNote;
   if (options.localSiteBase !== undefined) {
-    view.local_url = `${options.localSiteBase}${path.text}`;
-    view.local_note = LOCAL_NOTE;
+    view.local_url = `${options.localSiteBase}${text}`;
+    view.local_note = carried.length > 0 ? carriedNote(carried) : LOCAL_NOTE;
   }
   return view;
 }
@@ -108,7 +150,7 @@ function makeProvider(
           sketch: pack.sketch.ok
             ? { ok: true, fileName: pack.sketch.fileName, text: pack.sketch.text, needsNumbers: pack.sketch.needsNumbers }
             : { ok: false, reason: pack.sketch.reason },
-          sheets: sheetsUrlFor(verdict.plan, source, options),
+          sheets: sheetsUrlFor(verdict.plan, source, options, context.library),
         };
       } catch {
         return { kind: "error", message: "IGOR could not make the wiring sheets for this plan." };
