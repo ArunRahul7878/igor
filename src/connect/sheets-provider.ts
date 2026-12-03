@@ -46,8 +46,13 @@ export type SheetsSketchView =
   | { ok: true; fileName: string; text: string; needsNumbers: boolean }
   | { ok: false; reason: string };
 
+/**
+ * `carried_parts`: ids of the part cards the link carries (`&parts=`), for parts the public library does not have
+ * yet; empty when it carries none. `parts_note`: why a card the link should carry is not in it (the link would be
+ * too long); the link is then the plain plan link.
+ */
 export type SheetsUrlView =
-  | { url: string; local_url?: string; local_note?: string }
+  | { url: string; carried_parts: string[]; parts_note?: string; local_url?: string; local_note?: string }
   | { url: null; reason: string };
 
 export interface SheetsOutcomeOk {

@@ -1,0 +1,84 @@
+{
+  "igor_plan": "1.0",
+  "title": "Knock light",
+  "description": "A red LED that lights while the knock sensor is shaken.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": {
+    "source": "usb"
+  },
+  "wifi": false,
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "zz-scratch-knock-sensor",
+      "name": "Knock sensor"
+    },
+    {
+      "ref": "LED1",
+      "part": "led-5mm",
+      "variant": "red",
+      "name": "Knock LED"
+    },
+    {
+      "ref": "R1",
+      "part": "resistor",
+      "value": "220R",
+      "name": "LED resistor"
+    }
+  ],
+  "connections": [
+    {
+      "from": "U1.VCC",
+      "to": "board.3V3"
+    },
+    {
+      "from": "U1.GND",
+      "to": "board.GND"
+    },
+    {
+      "from": "U1.DO",
+      "to": "board.D27"
+    },
+    {
+      "from": "board.D26",
+      "to": "R1.1"
+    },
+    {
+      "from": "R1.2",
+      "to": "LED1.A"
+    },
+    {
+      "from": "LED1.K",
+      "to": "board.GND"
+    }
+  ],
+  "behavior": {
+    "summary": "While the sensor is shaken, the LED is on.",
+    "sample_ms": 50,
+    "rules": [
+      {
+        "when": {
+          "reading": "U1.knock",
+          "op": "eq",
+          "value": 1
+        },
+        "then": [
+          {
+            "target": "LED1",
+            "action": "on"
+          }
+        ],
+        "otherwise": [
+          {
+            "target": "LED1",
+            "action": "off"
+          }
+        ]
+      }
+    ]
+  },
+  "source": {
+    "kind": "starter",
+    "prompt_version": "igor-prompt-1"
+  }
+}

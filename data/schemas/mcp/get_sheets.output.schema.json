@@ -103,16 +103,18 @@
               ]
             },
             "sheets": {
-              "description": "Link to the printable sheets. For a plan input, url is <site>/check#plan=<text>, a link that opens the checked plan on /check. For an example_id input, url is <site>/sheets/<id>. local_url and local_note appear only on the stdio server. url is null, with a reason, when the plan is too large for a link.",
+              "description": "Link to the printable sheets. For a plan input, url is <site>/check#plan=<text>, a link that opens the checked plan on /check. When the plan uses a part card the public library does not have yet (not in data/published-parts.json), the link also carries that card: <site>/check#plan=<text>&parts=<text>, and carried_parts lists its id. The site asks once before it uses a carried card, and then treats it as the person's own part, never as a library part. parts_note says why a card was not carried (the link would be too long). For an example_id input, url is <site>/sheets/<id>. local_url and local_note appear only on the stdio server. url is null, with a reason, when the plan is too large for a link.",
               "oneOf": [
                 {
                   "type": "object",
                   "properties": {
                     "url": { "type": "string", "minLength": 1 },
+                    "carried_parts": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+                    "parts_note": { "type": "string", "minLength": 1 },
                     "local_url": { "type": "string", "minLength": 1 },
                     "local_note": { "type": "string" }
                   },
-                  "required": ["url"],
+                  "required": ["url", "carried_parts"],
                   "additionalProperties": false
                 },
                 {

@@ -24,7 +24,7 @@ describe("sheets adapter", () => {
     if (out.kind !== "ok") return;
     const { pack, verdict } = pagePipeline(planOf("night-light"));
     expect(pack).not.toBeNull();
-    expect(out.sheets).toEqual({ url: `${SITE}/sheets/night-light` });
+    expect(out.sheets).toEqual({ url: `${SITE}/sheets/night-light`, carried_parts: [] });
     expect(out.verdictHeadline).toBe(verdict.headline);
     expect(out.aiText).toBe(pack!.aiText);
     expect(out.steps.map((s) => [s.number, s.title, s.before, s.works])).toEqual(pack!.steps.map((s) => [s.number, s.title, s.before, s.works]));
@@ -61,7 +61,7 @@ describe("sheets adapter", () => {
     expect(byId.sheets).toMatchObject({ url: `${SITE}/sheets/night-light`, local_url: "http://localhost:3000/sheets/night-light" });
     // withSiteBase on the hosted provider changes the origin only.
     const rebound = provider.withSiteBase("https://other.test").sheetsFor(planOf("night-light"), { exampleId: "night-light" });
-    expect(rebound.kind === "ok" && rebound.sheets).toEqual({ url: "https://other.test/sheets/night-light" });
+    expect(rebound.kind === "ok" && rebound.sheets).toEqual({ url: "https://other.test/sheets/night-light", carried_parts: [] });
   });
 
   it("gives an oversize plan url null with the codec reason and still returns steps, wires and sketch", () => {
