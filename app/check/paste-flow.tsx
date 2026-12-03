@@ -128,26 +128,6 @@ export default function PasteFlow({
   useLayoutEffect(() => {
     return () => setOpeningSheets(false);
   }, []);
-  // A link that carries a plan (#plan=...) is turned into the text a person would have pasted and
-  // handed to the same submit() as the "Check it" button. Runs once; no check is added or skipped.
-  useLayoutEffect(() => {
-    const hash = window.location.hash;
-    if (!hash.startsWith(PLAN_HASH)) return;
-    const decoded = decodePlanLink(hash.slice(PLAN_HASH.length));
-    if (!decoded.ok) {
-      setProblem({
-        kind: "paste",
-        chat: false,
-        words:
-          "IGOR could not read the plan in that link. It may have been cut short when it was copied. You can paste the plan below instead.",
-      });
-    } else {
-      setText(JSON.stringify(decoded.plan, null, 2));
-      submit(JSON.stringify(decoded.plan));
-    }
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount by design
-  }, []);
   // Only examples the bench can set out are offered (decided by the planner, not by a list of ids).
   const examples = useMemo(() => EXAMPLES.filter((ex) => benchCanSetOut(ex.plan)), []);
 
@@ -198,6 +178,30 @@ export default function PasteFlow({
     });
     return false;
   };
+
+  // A link that carries a plan (#plan=...) is turned into the text a person would have pasted and
+  // handed to the same submit() as the "Check it" button. Runs once; no check is added or skipped.
+  const openPlanLink = (hash: string): void => {
+    const decoded = decodePlanLink(hash.slice(PLAN_HASH.length));
+    if (!decoded.ok) {
+      setProblem({
+        kind: "paste",
+        chat: false,
+        words:
+          "IGOR could not read the plan in that link. It may have been cut short when it was copied. You can paste the plan below instead.",
+      });
+    } else {
+      setText(JSON.stringify(decoded.plan, null, 2));
+      submit(JSON.stringify(decoded.plan));
+    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  };
+  useLayoutEffect(() => {
+    const hash = window.location.hash;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the address once on mount (an outside value) and must act at once, like a paste
+    if (hash.startsWith(PLAN_HASH)) openPlanLink(hash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount by design
+  }, []);
 
   if (openingSheets) {
     return (
