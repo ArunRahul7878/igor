@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PROPERTY_FILES, STEPS, commandFor, runSteps } from "./check-part-card";
+import { existsSync } from "node:fs";
+import { FAST_TEST_FILES, PROPERTY_FILES, STEPS, commandFor, runSteps } from "./check-part-card";
 import type { Command } from "./check-part-card";
 
 const ROOT = path.resolve(__dirname, "..");
@@ -20,7 +21,7 @@ describe("check:part-card steps", () => {
       "generate:prompt",
       "generate:part-prompt",
       "validate:data",
-      "fast tests",
+      "card fast tests",
       "property p11-card-round-trip",
       "property p12-imported-gates",
       "property trust",
@@ -30,8 +31,17 @@ describe("check:part-card steps", () => {
     for (const s of STEPS.filter((x) => x.tool === "npm")) expect(pkg.scripts, s.args[1]).toHaveProperty(s.args[1]);
   });
 
+  it("runs only the card fast test files with the fast config, not the whole fast suite", () => {
+    const fast = STEPS[4];
+    expect(fast.tool).toBe("npx");
+    expect(fast.args).toEqual(["vitest", "run", "--config", "vitest.fast.config.mts", ...FAST_TEST_FILES]);
+    expect(FAST_TEST_FILES).toContain("src/connect/igor-prompt.test.ts");
+    for (const f of FAST_TEST_FILES) expect(existsSync(path.join(ROOT, f)), f).toBe(true);
+    expect(STEPS.some((s) => s.args.includes("test:fast"))).toBe(false);
+  });
+
   it("runs each property file with npx vitest and the property config, never test:property", () => {
-    const props = STEPS.filter((s) => s.tool === "npx");
+    const props = STEPS.filter((s) => s.label.startsWith("property "));
     expect(props.map((s) => s.args)).toEqual(PROPERTY_FILES.map((f) => ["vitest", "run", "--config", "vitest.property.config.mts", f]));
     expect(STEPS.some((s) => s.args.includes("test:property"))).toBe(false);
   });

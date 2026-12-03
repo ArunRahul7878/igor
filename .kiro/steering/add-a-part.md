@@ -87,7 +87,7 @@ Only `i2c-generic` adds a new simple I2C sensor without firmware code. The other
 
 ## Checks to run after editing a card
 
-Run one command: `npm run check:part-card`. It runs, in order and stopping at the first failure: generate:library, generate:prompt, generate:part-prompt, validate:data (every file in `data/` against its schema), the fast tests, the four part-card property files, and `npm run check:sketches` (a sketch for every example plan and a demo for every card with code; the g++ syntax check is skipped with a message when g++ is missing). It ends with one line that says all steps passed, or which step failed. It takes a few minutes; a bad card fails in seconds. The save hook `.kiro/hooks/validate-part-card-on-save.json` runs the same command when a card is saved.
+Run one command: `npm run check:part-card`. It runs, in order and stopping at the first failure: generate:library, generate:prompt, generate:part-prompt, validate:data (every file in `data/` against its schema), the card-related fast tests (part structure, real data, library index and the IGOR prompt test; not the whole fast suite), the four part-card property files, and `npm run check:sketches` (a sketch for every example plan and a demo for every card with code; the g++ syntax check is skipped with a message when g++ is missing). It ends with one line that says all steps passed, or which step failed. It takes about a minute or two; a bad card fails in seconds. Before a commit, still run the whole `npm run test:fast` once. The save hook `.kiro/hooks/validate-part-card-on-save.json` runs the same command when a card is saved.
 
 The generate step is inside it, so a new card needs no separate `npm run generate:library`. Run it again after removing a card too.
 

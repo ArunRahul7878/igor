@@ -37,6 +37,19 @@ export const PROPERTY_FILES = [
   "tests/property/add-a-part.property.test.ts",
 ] as const;
 
+/**
+ * The card-related fast test files: the three the part-card hook ran before this script, plus the
+ * IGOR prompt test, which fails when generate:prompt was not run after a card change. Not the whole
+ * fast suite: on the owner's Windows PC (i3, 8 GB) `test:fast` takes several minutes and a render
+ * test times out under load, which would push the hook past its 300 s timeout.
+ */
+export const FAST_TEST_FILES = [
+  "tests/fixtures/parts-structure.test.ts",
+  "tests/fixtures/real-data.test.ts",
+  "tests/contract/library-index.test.ts",
+  "src/connect/igor-prompt.test.ts",
+] as const;
+
 const npmRun = (script: string): Step => ({ label: script, tool: "npm", args: ["run", script] });
 const property = (file: string): Step => ({
   label: `property ${basename(file).replace(/\.property\.test\.ts$/, "")}`,
@@ -44,13 +57,13 @@ const property = (file: string): Step => ({
   args: ["vitest", "run", "--config", PROPERTY_CONFIG, file],
 });
 
-/** Requirement 19.2: this order. Never `npm run test:property` (19.5). */
+/** Requirement 19.2: this order, with the card fast tests in place of the whole fast suite. Never `npm run test:property` (19.5). */
 export const STEPS: readonly Step[] = [
   npmRun("generate:library"),
   npmRun("generate:prompt"),
   npmRun("generate:part-prompt"),
   npmRun("validate:data"),
-  { ...npmRun("test:fast"), label: "fast tests" },
+  { label: "card fast tests", tool: "npx", args: ["vitest", "run", "--config", "vitest.fast.config.mts", ...FAST_TEST_FILES] },
   ...PROPERTY_FILES.map(property),
   npmRun("check:sketches"),
 ];
