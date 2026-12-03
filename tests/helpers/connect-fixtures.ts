@@ -5,7 +5,7 @@ import { context } from "../../app/check/library";
 import type { IGORBoardProfile, IGORPlan, Library } from "../../src/parts";
 import type { RuleContext } from "../../src/rules";
 import { dataHash } from "../../src/connect";
-import { buildSheetsProvider } from "../../app/api/mcp/sheets-adapter";
+import { buildSheetsProvider, type SheetsAdapterOptions } from "../../app/api/mcp/sheets-adapter";
 import type { ConnectContext } from "../../src/connect";
 
 export const ruleContext: RuleContext = context;
@@ -32,8 +32,10 @@ export function examplePlan(name: string): IGORPlan {
   return JSON.parse(readFileSync(path.join(EXAMPLES, file), "utf8")) as IGORPlan;
 }
 
-export async function makeCtx(lib: Library = library): Promise<ConnectContext> {
-  return { igorVersion: "0.0.0-test", dataHash: await dataHash(lib), sheets: buildSheetsProvider(context) };
+export const TEST_SITE_BASE = "https://igor.test";
+
+export async function makeCtx(lib: Library = library, sheets: SheetsAdapterOptions = { siteBase: TEST_SITE_BASE }): Promise<ConnectContext> {
+  return { igorVersion: "0.0.0-test", dataHash: await dataHash(lib), sheets: buildSheetsProvider(context, sheets) };
 }
 
 /** A library where one card of `plan-alarm`'s parts carries a hazard, so the rules refuse any plan that uses it. */

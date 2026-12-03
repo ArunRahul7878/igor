@@ -4,9 +4,11 @@ import { EXAMPLES } from "../../check/examples";
 import { context } from "../../check/library";
 import type { IGORPlan } from "../../../src/parts";
 import { pagePipeline } from "../../../tests/property/helpers/sheets-oracle";
+import { decodePlanLink, encodePlanLink, LINK_LIMIT } from "../../../src/connect/plan-link";
 import { buildSheetsProvider } from "./sheets-adapter";
 
-const provider = buildSheetsProvider(context);
+const SITE = "https://igor.test";
+const provider = buildSheetsProvider(context, { siteBase: SITE });
 const planOf = (id: string): IGORPlan => provider.examplePlan(id) as IGORPlan;
 
 describe("sheets adapter", () => {
@@ -17,12 +19,12 @@ describe("sheets adapter", () => {
   });
 
   it("gives an example plan its sheets URL and copies the pack field for field", () => {
-    const out = provider.sheetsFor(planOf("night-light"));
+    const out = provider.sheetsFor(planOf("night-light"), { exampleId: "night-light" });
     expect(out.kind).toBe("ok");
     if (out.kind !== "ok") return;
     const { pack, verdict } = pagePipeline(planOf("night-light"));
     expect(pack).not.toBeNull();
-    expect(out.sheets).toEqual({ url: "/sheets/night-light" });
+    expect(out.sheets).toEqual({ url: `${SITE}/sheets/night-light` });
     expect(out.verdictHeadline).toBe(verdict.headline);
     expect(out.aiText).toBe(pack!.aiText);
     expect(out.steps.map((s) => [s.number, s.title, s.before, s.works])).toEqual(pack!.steps.map((s) => [s.number, s.title, s.before, s.works]));
@@ -31,13 +33,49 @@ describe("sheets adapter", () => {
     );
   });
 
-  it("gives a plan that is not an example no URL and says why", () => {
-    const plan = JSON.parse(JSON.stringify(planOf("night-light")).replaceAll("R1", "R9")) as IGORPlan;
-    const out = provider.sheetsFor(plan);
+  it("gives a plan input a /check#plan= link that decodes to the checked plan, even for a plan equal to an example", () => {
+    const custom = JSON.parse(JSON.stringify(planOf("night-light")).replaceAll("R1", "R9")) as IGORPlan;
+    for (const plan of [custom, planOf("night-light")]) {
+      const out = provider.sheetsFor(plan);
+      expect(out.kind).toBe("ok");
+      if (out.kind !== "ok") return;
+      const url = (out.sheets as { url: string }).url;
+      expect(url.startsWith(`${SITE}/check#plan=`)).toBe(true);
+      const decoded = decodePlanLink(url.slice(`${SITE}/check#plan=`.length));
+      expect(decoded.ok).toBe(true);
+      expect(decoded.ok && (decoded.plan as IGORPlan).connections.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("adds local_url and local_note only when localSiteBase is set", () => {
+    const hosted = provider.sheetsFor(planOf("night-light"));
+    const local = buildSheetsProvider(context, { siteBase: SITE, localSiteBase: "http://localhost:3000" });
+    const withLocal = local.sheetsFor(planOf("night-light"));
+    const byId = local.sheetsFor(planOf("night-light"), { exampleId: "night-light" });
+    if (hosted.kind !== "ok" || withLocal.kind !== "ok" || byId.kind !== "ok") throw new Error("expected ok");
+    expect(hosted.sheets).not.toHaveProperty("local_url");
+    expect(hosted.sheets).not.toHaveProperty("local_note");
+    const w = withLocal.sheets as { url: string; local_url: string; local_note: string };
+    expect(w.local_url).toBe(w.url.replace(SITE, "http://localhost:3000"));
+    expect(w.local_note.length).toBeGreaterThan(0);
+    expect(byId.sheets).toMatchObject({ url: `${SITE}/sheets/night-light`, local_url: "http://localhost:3000/sheets/night-light" });
+    // withSiteBase on the hosted provider changes the origin only.
+    const rebound = provider.withSiteBase("https://other.test").sheetsFor(planOf("night-light"), { exampleId: "night-light" });
+    expect(rebound.kind === "ok" && rebound.sheets).toEqual({ url: "https://other.test/sheets/night-light" });
+  });
+
+  it("gives an oversize plan url null with the codec reason and still returns steps, wires and sketch", () => {
+    const big = { ...planOf("night-light"), notes: ["x".repeat(LINK_LIMIT)] } as IGORPlan;
+    const out = provider.sheetsFor(big);
     expect(out.kind).toBe("ok");
     if (out.kind !== "ok") return;
-    expect(out.sheets.url).toBeNull();
-    expect("reason" in out.sheets && out.sheets.reason).toMatch(/Get the wiring sheets/);
+    const expected = encodePlanLink(big);
+    expect(expected.ok).toBe(false);
+    expect(out.sheets).toEqual({ url: null, reason: expected.ok ? "" : expected.reason });
+    expect(out.steps.length).toBeGreaterThan(0);
+    expect(out.wires.length).toBeGreaterThan(0);
+    expect(out.sketch).toBeDefined();
+    expect(out.aiText.length).toBeGreaterThan(0);
   });
 
   it("copies the sketch of a plan that has one, and the reason for a plan that has none", () => {

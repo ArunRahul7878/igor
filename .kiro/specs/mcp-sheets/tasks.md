@@ -169,7 +169,7 @@ Rules for every group:
     - `git commit -m "docs(connect): record get_sheets live proof and log entry [spec mcp-sheets task 6] [kiro]"`
     - `git push origin HEAD:ai-route`
 
-- [ ] 7. Plan link codec and properties L1, L3
+- [x] 7. Plan link codec and properties L1, L3
   - [x] 7.1 Write `src/connect/plan-link.ts`
     - Export `LINK_LIMIT` (16000), `EncodeLinkResult`, `DecodeLinkResult`, `encodePlanLink(plan)` and `decodePlanLink(text)` as in the design.
     - Link_Text is base64url (RFC 4648 section 5, no padding) of the UTF-8 bytes of `JSON.stringify(plan)`, no compression. Use Node's built-in `Buffer`. Reject text outside `[A-Za-z0-9_-]` before decoding.
@@ -195,51 +195,51 @@ Rules for every group:
   - [x] 7.5 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass. Run the two touched property files with `npx vitest run --config vitest.property.config.mts tests/property/l1-plan-link-round-trip.property.test.ts tests/property/l3-invalid-link-no-throw.property.test.ts`. `src/connect/boundary.test.ts` must pass unedited.
     - _Requirements: 24.6, 24.7_
-  - [-] 7.6 Commit and push
+  - [x] 7.6 Commit and push
     - `git add` the group's files by name.
     - `git commit -m "feat(connect): add plan link codec with properties L1 and L3 [spec mcp-sheets task 7] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
 - [ ] 8. get_sheets link output, site base and property L4
-  - [ ] 8.1 Change the provider types
+  - [x] 8.1 Change the provider types
     - In `src/connect/sheets-provider.ts`, change `SheetsUrlView` to `{ url: string; local_url?: string; local_note?: string } | { url: null; reason: string }`.
     - Add `withSiteBase(siteBase: string): SheetsProvider` to `SheetsProvider`. Give `sheetsFor` an optional second argument `{ exampleId: string }` that says the input was an `example_id`.
     - Types only, no logic.
     - _Requirements: 15.1, 15.2, 16.2, 17.3_
-  - [ ] 8.2 Update the adapter and `load-library.ts`
+  - [x] 8.2 Update the adapter and `load-library.ts`
     - In `app/api/mcp/sheets-adapter.ts`, add `SheetsAdapterOptions { siteBase; localSiteBase? }` as the second parameter of `buildSheetsProvider`, and implement `withSiteBase` by rebuilding the provider closure with the new base. No library re-parse.
     - Replace the `sheets` field logic with `sheetsUrlFor`: `example_id` input gives `<siteBase>/sheets/<id>`; `plan` input gives `<siteBase>/check#plan=<Link_Text>` of the Checked_Plan through `encodePlanLink`; an encode refusal gives `{ url: null, reason }` with the sheets still returned. When `localSiteBase` is set, add `local_url` (same path on it) and the one-sentence `local_note` from Requirement 17.4. No `local_url` or note otherwise.
     - Refused and blocked plans still return no link (the existing outcomes carry none).
     - In `app/api/mcp/load-library.ts`, pass `siteBase: "https://igor-arun-rahuls-projects.vercel.app"` (Default_Site_Url) so `loadDeps()` still builds a working provider. Do not add reloading here.
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 16.2, 17.3, 17.4, 17.5_
-  - [ ] 8.3 Update the handler and registry description
+  - [x] 8.3 Update the handler and registry description
     - In `src/connect/tools/get-sheets.ts`, call `ctx.sheets.sheetsFor(plan, { exampleId })` when the input was an `example_id`, else with one argument. Map `local_url` and `local_note` through unchanged in the published `sheets` field.
     - In `src/connect/registry.ts`, rewrite the `get_sheets` description to say a link comes back with every set of sheets, `/check#plan=` for a plan and `/sheets/<id>` for an example.
     - _Requirements: 15.1, 15.2, 15.6, 15.7_
-  - [ ] 8.4 Set the site base per request on the hosted route
+  - [x] 8.4 Set the site base per request on the hosted route
     - In `app/api/mcp/handler.ts`, compute `new URL(req.url).origin` on every request and give the MCP handler a context whose `sheets` is `deps.ctx.sheets?.withSiteBase(origin)`. Keep the memoized `loadDeps()` and the cached library unchanged. Hosted results carry no `local_url`.
     - _Requirements: 16.1, 16.2, 16.3, 17.5_
-  - [ ] 8.5 Set the site base and local link on stdio
+  - [x] 8.5 Set the site base and local link on stdio
     - In `scripts/mcp-stdio.ts`, read `IGOR_SITE_URL` (trimmed, trailing slashes removed, empty means unset), default to the Default_Site_Url, and rebind the provider with `siteBase` and `localSiteBase: "http://localhost:3000"` through `withSiteBase`/the adapter options. Do not add reloading yet (group 10).
     - _Requirements: 17.1, 17.2, 17.3, 17.4_
-  - [ ] 8.6 Update the schemas
+  - [x] 8.6 Update the schemas
     - In `data/schemas/mcp/get_sheets.output.schema.json`, give the `sheets` member `{ url: string, local_url?: string, local_note?: string }` or `{ url: null, reason: string }`. Update the descriptions in `get_sheets.input.schema.json` and the output schema to describe the link. Keep `additionalProperties: false` where it is today.
     - _Requirements: 15.7, 8.5_
-  - [ ] 8.7 Update the existing tests
+  - [x] 8.7 Update the existing tests
     - Update `app/api/mcp/sheets-adapter.test.ts`, `src/connect/tools/get-sheets.test.ts`, the route test and any test that asserts `sheets.url` null for a custom plan or `/sheets/<id>` for a plan equal to an example. Add cases: a `plan` input gives a `/check#plan=` link, an `example_id` input gives a `/sheets/<id>` link, `local_url` and `local_note` appear only with `localSiteBase`, an oversize plan gives `url: null` with the codec reason and full steps, wires and sketch, two requests with different origins give two different link origins.
     - Update property S4. Requirement 15 supersedes 7, so the example-equivalence half compares everything except the `sheets` field and then checks `sheets` separately (`/sheets/<id>` against `/check#plan=`). The determinism half stays whole. Update S5 only so its generators still cover the new `sheets` shapes. Every other S property stays as written.
     - _Requirements: 15.1, 15.2, 15.4, 15.6, 16.1, 17.3, 17.5, 8.1, 8.5_
-  - [ ] 8.8 Write property test L4
+  - [x] 8.8 Write property test L4
     - Create `tests/property/l4-link-exactly-when-sheets.property.test.ts`.
     - **Property L4: A link exactly when sheets**
     - Drive the handler with the real adapter over valid plans, example ids, refused plans, blocked plans and a dedicated oversize-plan generator. Assert `sheets.url` is non-null exactly when the result is `ok`, except the oversize case, where `url` is null with the codec reason and the other `ok` fields are present.
     - **Validates: Requirements 15.1, 15.2, 15.3, 15.5, 22.5**
     - _Requirements: 15.1, 15.2, 15.3, 15.4, 15.5, 22.5_
-  - [ ] 8.9 Run the gate
+  - [x] 8.9 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass. Run the touched property files (`s4`, `s5`, `l4`, and any other S file you edited) with `npx vitest run --config vitest.property.config.mts <files>`. `src/connect/boundary.test.ts` must pass unedited.
     - _Requirements: 24.6, 24.7_
-  - [ ] 8.10 Commit and push
+  - [-] 8.10 Commit and push
     - `git commit -m "feat(connect): return plan and example links from get_sheets [spec mcp-sheets task 8] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_

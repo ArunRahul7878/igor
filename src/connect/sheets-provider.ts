@@ -46,7 +46,9 @@ export type SheetsSketchView =
   | { ok: true; fileName: string; text: string; needsNumbers: boolean }
   | { ok: false; reason: string };
 
-export type SheetsUrlView = { url: string } | { url: null; reason: string };
+export type SheetsUrlView =
+  | { url: string; local_url?: string; local_note?: string }
+  | { url: null; reason: string };
 
 export interface SheetsOutcomeOk {
   kind: "ok";
@@ -77,7 +79,9 @@ export type SheetsOutcome = SheetsOutcomeOk | SheetsOutcomeBlocked | SheetsOutco
 
 export interface SheetsProvider {
   /** Runs the sheets page pipeline for a plan. Never throws. */
-  sheetsFor(plan: IGORPlan): SheetsOutcome;
+  sheetsFor(plan: IGORPlan, source?: { exampleId: string }): SheetsOutcome;
+  /** A provider that builds links against the given site base. */
+  withSiteBase(siteBase: string): SheetsProvider;
   /** Ids of the example plans, in the order the check page lists them. */
   exampleIds(): readonly string[];
   /** The example's plan as stored, or null for an unknown id. */
