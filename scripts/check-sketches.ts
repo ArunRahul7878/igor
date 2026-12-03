@@ -109,6 +109,13 @@ export function ownPartTarget(): SketchTarget {
   return { name: "own-part-water-level", plan, context: { library, validator: context.validator } };
 }
 
+/** The owner's plan of 3 Dec 2026: the water-level fixture with "otherwise LED1 blink" and no blink times. */
+export function blinkTarget(): SketchTarget {
+  const plan = JSON.parse(readFileSync(join(ROOT, "tests/fixtures/water-level-led.igor.json"), "utf8")) as IGORPlan;
+  (plan.behavior!.rules![0] as unknown as { otherwise: unknown[] }).otherwise = [{ target: "LED1", action: "blink" }];
+  return { name: "water-level-blink", plan, context };
+}
+
 export function exampleTargets(): SketchTarget[] {
   return readdirSync(EXAMPLES_DIR)
     .filter((f) => f.endsWith(".igor.json"))
@@ -245,7 +252,7 @@ function main(): void {
 
   let failed = 0;
   let written = 0;
-  const all = [...[...exampleTargets(), ownPartTarget()].flatMap((t) => generate(t)), ...cardDemos()];
+  const all = [...[...exampleTargets(), ownPartTarget(), blinkTarget()].flatMap((t) => generate(t)), ...cardDemos()];
   for (const g of all) {
     if (!g.ok) {
       // A plan the export refuses is not a failure of this check: it writes no files (fail closed).

@@ -383,7 +383,7 @@ export default function SheetsPage({ id }: { id: string }) {
               {sketchFallbackLine(sketch.reason)}
             </p>
           )}
-          {boardRun !== null && <BoardStrip run={boardRun} context={context} />}
+          {boardRun !== null && <BoardStrip run={boardRun} context={context} hasSketch={sketch.ok} />}
 
           {sketch.ok && sketch.needsNumbers && (
             <p className="text-sm text-[#9ba39c]" data-testid="sheet-sketch-note">

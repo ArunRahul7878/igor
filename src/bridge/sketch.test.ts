@@ -382,6 +382,34 @@ describe("sketchFor", () => {
         expect(r.problems[0]!.sentence).toContain(name);
       }
     });
+    it("a blink with no times runs with IGOR's default ones, named at the top, on an active-low buzzer module too", () => {
+      const r = withAction("blink", undefined);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      const ino = r.files["motion-alarm.ino"]!;
+      expect(ino).toContain("const unsigned long RULE1_BZ1_BLINK_ON_MS = 500;  // rule 1: BZ1 blinks, milliseconds on (IGOR's default, the plan gives none)");
+      expect(ino).toContain("const unsigned long RULE1_BZ1_BLINK_OFF_MS = 500;");
+      expect(ino).toContain("igor_pattern(&igor_out_BZ1, RULE1_BZ1_BLINK_ON_MS, RULE1_BZ1_BLINK_OFF_MS, 0);");
+      // Active-low: set inactive (HIGH) before pinMode, as for on and off.
+      expect(ino).toMatch(/IgorOut igor_out_BZ1 = \{ PIN_BZ1_\w+, false,/);
+      expect(setupOf(ino)[0]).toBe("igor_out_begin(&igor_out_BZ1);  // outputs off first, before anything else");
+      expect(ino).toContain('Serial.print(" BZ1="); Serial.print(igor_word(&igor_out_BZ1, igor_drive(&igor_out_BZ1)));');
+      // An output that never blinks keeps its on/off status line.
+      expect(ino).toContain('Serial.print(" LED1="); Serial.print(igor_drive(&igor_out_LED1) ? "on" : "off");');
+    });
+    it("a blink keeps the plan's own times and count, and still refuses a wrong one", () => {
+      const r = withAction("blink", { on_ms: 120, off_ms: 80, count: 4 });
+      expect(r.ok && r.files["motion-alarm.ino"]).toContain("igor_pattern(&igor_out_BZ1, RULE1_BZ1_BLINK_ON_MS, RULE1_BZ1_BLINK_OFF_MS, 4);");
+      expect(r.ok && r.files["motion-alarm.ino"]).toContain("RULE1_BZ1_BLINK_ON_MS = 120;  // rule 1: BZ1 blinks, milliseconds on (from the plan)");
+      const bad = withAction("blink", { on_ms: 0.5 });
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(bad.problems[0]!.sentence).toContain("on_ms");
+    });
+    it("a sketch with no blink has no blink helper and no blink times", () => {
+      const ino = exampleIno("water-level-alarm");
+      expect(ino).not.toContain("igor_word");
+      expect(ino).not.toContain("_BLINK_");
+    });
     it("mute is written in whole milliseconds", () => {
       const r = withAction("mute", { for_s: 600 });
       expect(r.ok && r.files["motion-alarm.ino"]).toContain("igor_out_BZ1.muted_until = (millis() + 600000UL) | 1;");

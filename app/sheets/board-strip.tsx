@@ -5,6 +5,7 @@ import { BridgeClient, LinkError, commandApi } from "../../src/bridge/client";
 import type { CommandApi, ConnectOutcome } from "../../src/bridge/client";
 import { liveLine, liveRows } from "../../src/bridge/live-panel";
 import { linkErrorText } from "../../src/bridge/messages";
+import { SKETCH_POINTER } from "../../src/bridge/problems";
 import { putOnBoard, stopBoard } from "../../src/bridge/board-session";
 import { SIM_BOARD_PROFILE } from "../../src/bridge/sim-firmware";
 import type { RunPlan } from "../../src/bridge/run-plan";
@@ -37,6 +38,8 @@ export interface BoardStripProps {
   /** Ask for the port and open it (tests give a simulator). */
   openLink?: () => Promise<Transport>;
   installProps?: Pick<InstallPanelProps, "requestPort" | "makeDeps">;
+  /** False when the page offers no sketch download: the sentence then does not point to one. */
+  hasSketch?: boolean;
 }
 
 const subscribeNever = (): (() => void) => () => undefined;
@@ -56,7 +59,12 @@ export default function BoardStrip(props: BoardStripProps) {
   return <BoardStripInner key={props.run.ok ? props.run.config.plan_hash : "none"} {...props} />;
 }
 
-function BoardStripInner({ run, context, supported, openLink = openBoardLink, installProps }: BoardStripProps) {
+/** Why the plan cannot go on a board, without the pointer to a sketch download the page does not offer. */
+function unavailableSentence(sentence: string, hasSketch: boolean): string {
+  return hasSketch ? sentence : sentence.replace(SKETCH_POINTER, "").trim();
+}
+
+function BoardStripInner({ run, context, supported, openLink = openBoardLink, installProps, hasSketch = true }: BoardStripProps) {
   const detected = useSyncExternalStore(subscribeNever, () => webSerialSupported(), () => null);
   const hasSerial = supported ?? detected;
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -223,7 +231,7 @@ function BoardStripInner({ run, context, supported, openLink = openBoardLink, in
   if (!active.ok) {
     return (
       <p className="text-sm text-[#9ba39c]" data-testid="board-unavailable">
-        IGOR cannot put this plan on a board yet. {active.sentences[0] ?? ""}
+        IGOR cannot put this plan on a board yet. {unavailableSentence(active.sentences[0] ?? "", hasSketch)}
       </p>
     );
   }

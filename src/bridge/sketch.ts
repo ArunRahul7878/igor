@@ -35,6 +35,7 @@
  */
 import type { IGORBoardProfile, IGORPlan } from "../parts";
 import type { BuildGuide } from "../planner";
+import { blinkParams } from "./blink-default";
 import { guideGraph, isTwoTerminalPassive, resolvedParts } from "./guide-graph";
 import { pinMapOf } from "./pin-map";
 import type { PartLibrary, PinMapEntry } from "./pin-map";
@@ -326,6 +327,9 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
     }
     return `igor_cmp(${expr}, ${limit}, IGOR_${c.op!.toUpperCase()})`;
   };
+  /** Named blink times, one pair per blink action, and the outputs a rule can blink. */
+  const blinkTimes: { stem: string; lines: string[] }[] = [];
+  const blinking = new Set<string>();
   const actCode = (cmd: Cmd, ruleIndex: number): string | null => {
     const out = outputs.get(cmd.target);
     if (out === undefined) {
@@ -333,7 +337,8 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
       problems.push(problem("SKETCH_RULE_UNSUPPORTED", `Rule ${ruleIndex + 1} acts on ${cmd.target}, which this sketch export cannot drive yet. Write that part of the sketch by hand.`, { ref: cmd.target, field: `behavior.rules[${ruleIndex}]` }));
       return null;
     }
-    const p = cmd.params ?? {};
+    // A blink with no times runs with IGOR's default ones, the same as on the board (blink-default.ts).
+    const p = blinkParams(cmd.action, cmd.params) ?? {};
     const badParam = (name: string, [lo, hi]: readonly [number, number]): null => {
       problems.push(problem("SKETCH_RULE_UNSUPPORTED", `Rule ${ruleIndex + 1} asks ${cmd.target} to "${cmd.action}", but its ${name} must be a whole number from ${lo} to ${hi}. Correct the plan, or write that part of the sketch by hand.`, { ref: cmd.target, field: `behavior.rules[${ruleIndex}]` }));
       return null;
@@ -343,8 +348,28 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
         return `igor_out_${cmd.target}.mode = 1;`;
       case "off":
         return `igor_out_${cmd.target}.mode = 0;`;
-      case "beep":
       case "blink": {
+        const onMs = whole(p.on_ms, ...PATTERN_MS);
+        const offMs = whole(p.off_ms, ...PATTERN_MS);
+        const times = p.count === undefined ? 0 : whole(p.count, ...PATTERN_TIMES);
+        if (onMs === null) return badParam("on_ms", PATTERN_MS);
+        if (offMs === null) return badParam("off_ms", PATTERN_MS);
+        if (times === null) return badParam("count", PATTERN_TIMES);
+        // The blink times are named at the top of the sketch, like the thresholds.
+        let stem = `RULE${ruleIndex + 1}_${cmd.target}_BLINK`;
+        if (blinkTimes.some((b) => b.stem === stem)) stem = `${stem}_${blinkTimes.length + 1}`;
+        const whose = (key: string): string => (cmd.params?.[key] === undefined ? "IGOR's default, the plan gives none" : "from the plan");
+        blinkTimes.push({
+          stem,
+          lines: [
+            `const unsigned long ${stem}_ON_MS = ${onMs};  // rule ${ruleIndex + 1}: ${cmd.target} blinks, milliseconds on (${whose("on_ms")})`,
+            `const unsigned long ${stem}_OFF_MS = ${offMs};  // rule ${ruleIndex + 1}: ${cmd.target} blinks, milliseconds off (${whose("off_ms")})`,
+          ],
+        });
+        blinking.add(cmd.target);
+        return `igor_pattern(&igor_out_${cmd.target}, ${stem}_ON_MS, ${stem}_OFF_MS, ${times});`;
+      }
+      case "beep": {
         const onMs = whole(p.on_ms, ...PATTERN_MS);
         const offMs = whole(p.off_ms, ...PATTERN_MS);
         const times = p.count === undefined ? 0 : whole(p.count, ...PATTERN_TIMES);
@@ -400,7 +425,12 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
     printed.push(`Serial.print("${printed.length > 0 ? " " : ""}${key}="); Serial.print(${varOf(key)}, ${read.decimals});`);
     if (read.rawMv !== null) printed.push(`Serial.print(" raw_mv="); Serial.print(${raw}, 0);`);
   }
-  for (const [ref] of outList) printed.push(`Serial.print("${printed.length > 0 ? " " : ""}${ref}="); Serial.print(igor_drive(&igor_out_${ref}) ? "on" : "off");`);
+  for (const [ref] of outList)
+    printed.push(
+      blinking.has(ref)
+        ? `Serial.print("${printed.length > 0 ? " " : ""}${ref}="); Serial.print(igor_word(&igor_out_${ref}, igor_drive(&igor_out_${ref})));`
+        : `Serial.print("${printed.length > 0 ? " " : ""}${ref}="); Serial.print(igor_drive(&igor_out_${ref}) ? "on" : "off");`,
+    );
   // What the person must set before the sketch is right for their own part: said at the top, and where the numbers are.
   const calibrated = used.map((key) => ({ key, cal: reads.get(key)!.calibration })).filter((x): x is { key: string; cal: NonNullable<Read["calibration"]> } => x.cal !== null);
   const topNotes: string[] = [
@@ -422,6 +452,9 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
           ...adjustable.map((a) => a.line),
           "",
         ]
+      : []),
+    ...(blinkTimes.length > 0
+      ? ["// --- blink times, in milliseconds. Change them to blink faster or slower.", ...blinkTimes.flatMap((b) => b.lines), ""]
       : []),
   ];
   const notices = calibrated.map(({ cal }) => cal.notice);
@@ -483,6 +516,16 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
     "  digitalWrite(o->pin, on == o->activeHigh ? HIGH : LOW);",
     "  return on;",
     "}",
+    ...(blinking.size > 0
+      ? [
+          "// The output's state for the Serial line: \"blink\" while a blink runs (in its on or its off time), else on or off.",
+          "const char* igor_word(struct IgorOut* o, bool on) {",
+          "  bool running = o->mode == 2 && (o->count == 0 || (millis() - o->started) / (o->on_ms + o->off_ms) < o->count);",
+          "  if (running && !(o->muted_until != 0 && (long)(millis() - o->muted_until) < 0)) return \"blink\";",
+          "  return on ? \"on\" : \"off\";",
+          "}",
+        ]
+      : []),
     ...outList.map(([ref, o]) => `IgorOut igor_out_${ref} = { ${o.pin}, ${o.activeHigh ? "true" : "false"}, 0, 0, 0, 0, 0, 0 };  // ${o.name}`),
     ...leafState,
     `int igor_rule_state[${Math.max(1, rules.length)}] = { ${Array.from({ length: Math.max(1, rules.length) }, () => "-2").join(", ")} };`,

@@ -23,6 +23,7 @@ import type {
   Variant,
 } from "../parts";
 import { effectiveInterface, runConfigFor } from "../bridge/run-config";
+import { blinkParams } from "../bridge/blink-default";
 import { arduinoBoardChoice, sketchDownloadFor } from "../bridge/sketch-single";
 import type { SketchDownload } from "../bridge/sketch-single";
 import { SIGNAL_PALETTE, groupModules, shortName, wordsFor } from "../planner";
@@ -1282,7 +1283,8 @@ function commandWords(
   return listWords(
     cmds.map((c) => {
       const word = ACTION_WORD[c.action] ?? c.action.replace(/_/g, " ");
-      const params = paramWords(c.params);
+      // A blink without times runs with IGOR's default ones on the board and in the sketch: say them.
+      const params = paramWords(blinkParams(c.action, c.params as Record<string, unknown> | undefined));
       const tail = params === "" ? "" : /^(for|to) /.test(params) ? ` ${params}` : ` (${params})`;
       return `${nameOf(c.target)} ${word}${tail}`;
     }),
