@@ -148,7 +148,7 @@ The MCP server gives an agent the same rule engine the website uses. It needs no
 
 - HTTP: `POST /api/mcp` (Streamable HTTP, stateless).
 - Stdio: `npm run mcp:stdio`. The `igor` entry in `.kiro/settings/mcp.json` runs this for Kiro.
-- Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets` (the checked wiring sheets, plan text and sketch as text and JSON).
+- Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets` (the checked wiring sheets, plan text and sketch as text and JSON, plus a link that opens the plan on `/check`, or `/sheets/<id>` for an example).
 - Kiro Power: `power/breadboard-verified/` (plugin file, MCP entry, two skills, one hook to copy into `.kiro/hooks/`).
 
 Details and client settings: [`docs/connect.md`](docs/connect.md).

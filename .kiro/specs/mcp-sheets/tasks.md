@@ -244,7 +244,7 @@ Rules for every group:
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
-- [ ] 9. /check opens a plan link, and property L2
+- [x] 9. /check opens a plan link, and property L2
   - [x] 9.1 Read the hash on mount
     - In `app/check/paste-flow.tsx` (or a small `app/check/link-plan.ts` it imports), add one `useLayoutEffect` that runs once after mount, reads `window.location.hash`, and does nothing if it does not start with `#plan=`.
     - On a decoded plan, call `setText(JSON.stringify(plan, null, 2))` and call the same `submit` the "Check it" button uses, with `JSON.stringify(plan)`. Then call `window.history.replaceState(null, "", pathname + search)` to remove the hash.
@@ -263,7 +263,7 @@ Rules for every group:
   - [x] 9.4 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass. Run `npx vitest run --config vitest.property.config.mts tests/property/l2-link-never-bypasses-check.property.test.ts`.
     - _Requirements: 24.6, 24.7_
-  - [-] 9.5 Commit and push
+  - [x] 9.5 Commit and push
     - `git commit -m "feat(connect): open plan links on /check with property L2 [spec mcp-sheets task 9] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
@@ -334,19 +334,19 @@ Rules for every group:
     - _Requirements: 24.8_
 
 - [ ] 13. Docs and proof script
-  - [ ] 13.1 Update `docs/connect.md`
+  - [x] 13.1 Update `docs/connect.md`
     - Describe the link for `get_sheets`: `/check#plan=` for a plan, `/sheets/<id>` for an example, `local_url` and its note on stdio only, `IGOR_SITE_URL` and the default site, the 16,000 character limit and the null-link case, and the stdio reload with the Load_Notice. Remove or fix text that says a plan gets no link.
     - _Requirements: 15.7, 16.1, 17.1, 17.2, 17.3, 18.2, 18.4_
-  - [ ] 13.2 Update the `README.md` tool line
+  - [x] 13.2 Update the `README.md` tool line
     - Change the `get_sheets` line to say it returns a link that opens the plan on `/check`. Keep the tool count at 9 and keep the test from task 5.3 passing.
     - _Requirements: 15.7_
-  - [ ] 13.3 Update `scripts/prove-get-sheets.ts`
+  - [x] 13.3 Update `scripts/prove-get-sheets.ts`
     - Print `sheets.url` and, when present, `sheets.local_url` and `local_note` from the `get_sheets` result, for the night light plan. Run it through the repo's existing runner. Do not add a package.
     - _Requirements: 15.7, 23.1_
-  - [ ] 13.4 Run the gate
+  - [x] 13.4 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass.
     - _Requirements: 24.7_
-  - [ ] 13.5 Commit and push
+  - [-] 13.5 Commit and push
     - `git commit -m "docs(connect): describe get_sheets links and stdio reload [spec mcp-sheets task 13] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
