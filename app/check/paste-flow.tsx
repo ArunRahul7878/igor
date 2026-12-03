@@ -23,6 +23,9 @@ import {
 } from "./replace-unknown";
 import type { UnmappedPinQuestion } from "./replace-unknown";
 import { tryOpenSheetsForPlan } from "./sheet-handoff";
+import { decodePlanLink } from "../../src/connect/plan-link";
+
+const PLAN_HASH = "#plan=";
 
 class AddFlowErrorBoundary extends Component<
   { children: ReactNode; onReset: () => void },
@@ -124,6 +127,26 @@ export default function PasteFlow({
   // page is hidden, so coming back shows the paste form again and not the last run's progress card.
   useLayoutEffect(() => {
     return () => setOpeningSheets(false);
+  }, []);
+  // A link that carries a plan (#plan=...) is turned into the text a person would have pasted and
+  // handed to the same submit() as the "Check it" button. Runs once; no check is added or skipped.
+  useLayoutEffect(() => {
+    const hash = window.location.hash;
+    if (!hash.startsWith(PLAN_HASH)) return;
+    const decoded = decodePlanLink(hash.slice(PLAN_HASH.length));
+    if (!decoded.ok) {
+      setProblem({
+        kind: "paste",
+        chat: false,
+        words:
+          "IGOR could not read the plan in that link. It may have been cut short when it was copied. You can paste the plan below instead.",
+      });
+    } else {
+      setText(JSON.stringify(decoded.plan, null, 2));
+      submit(JSON.stringify(decoded.plan));
+    }
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount by design
   }, []);
   // Only examples the bench can set out are offered (decided by the planner, not by a list of ids).
   const examples = useMemo(() => EXAMPLES.filter((ex) => benchCanSetOut(ex.plan)), []);

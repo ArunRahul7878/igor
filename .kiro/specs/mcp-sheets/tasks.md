@@ -201,7 +201,7 @@ Rules for every group:
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
-- [ ] 8. get_sheets link output, site base and property L4
+- [x] 8. get_sheets link output, site base and property L4
   - [x] 8.1 Change the provider types
     - In `src/connect/sheets-provider.ts`, change `SheetsUrlView` to `{ url: string; local_url?: string; local_note?: string } | { url: null; reason: string }`.
     - Add `withSiteBase(siteBase: string): SheetsProvider` to `SheetsProvider`. Give `sheetsFor` an optional second argument `{ exampleId: string }` that says the input was an `example_id`.
@@ -239,31 +239,31 @@ Rules for every group:
   - [x] 8.9 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass. Run the touched property files (`s4`, `s5`, `l4`, and any other S file you edited) with `npx vitest run --config vitest.property.config.mts <files>`. `src/connect/boundary.test.ts` must pass unedited.
     - _Requirements: 24.6, 24.7_
-  - [-] 8.10 Commit and push
+  - [x] 8.10 Commit and push
     - `git commit -m "feat(connect): return plan and example links from get_sheets [spec mcp-sheets task 8] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
 
 - [ ] 9. /check opens a plan link, and property L2
-  - [ ] 9.1 Read the hash on mount
+  - [x] 9.1 Read the hash on mount
     - In `app/check/paste-flow.tsx` (or a small `app/check/link-plan.ts` it imports), add one `useLayoutEffect` that runs once after mount, reads `window.location.hash`, and does nothing if it does not start with `#plan=`.
     - On a decoded plan, call `setText(JSON.stringify(plan, null, 2))` and call the same `submit` the "Check it" button uses, with `JSON.stringify(plan)`. Then call `window.history.replaceState(null, "", pathname + search)` to remove the hash.
     - On a decode refusal, show one plain sentence that the link is broken through the existing paste problem state, leave the Paste_Box empty and keep every control usable.
     - Add no check, skip no check, write no verified flag, and import nothing from `src/rules` or `src/sheets` for this.
     - _Requirements: 14.1, 14.2, 14.3, 14.4, 14.5, 14.6, 14.7_
-  - [ ] 9.2 Write /check unit tests
+  - [x] 9.2 Write /check unit tests
     - Extend the existing `app/check` paste-flow tests: a valid hash fills the Paste_Box and shows the same result as the same JSON pasted, the hash is removed afterwards, a bad hash shows the broken-link sentence with an empty, typeable Paste_Box, and no hash behaves as before.
     - _Requirements: 14.1, 14.2, 14.4, 14.5, 14.6_
-  - [ ] 9.3 Write property test L2
+  - [x] 9.3 Write property test L2
     - Create `tests/property/l2-link-never-bypasses-check.property.test.ts`.
     - **Property L2: A link never bypasses a check**
     - Mount `PasteFlow` twice per generated plan, once with a `#plan=` hash and once with the same JSON pasted and submitted. Assert the findings (problems, fixes, unknown-part prompts, refusals) are equal. Do not recompute the findings with an independent oracle.
     - **Validates: Requirements 14.2, 14.3, 14.7, 22.3**
     - _Requirements: 14.2, 14.3, 14.7, 22.3_
-  - [ ] 9.4 Run the gate
+  - [x] 9.4 Run the gate
     - Run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. All must pass. Run `npx vitest run --config vitest.property.config.mts tests/property/l2-link-never-bypasses-check.property.test.ts`.
     - _Requirements: 24.6, 24.7_
-  - [ ] 9.5 Commit and push
+  - [-] 9.5 Commit and push
     - `git commit -m "feat(connect): open plan links on /check with property L2 [spec mcp-sheets task 9] [kiro]"`
     - `git push origin HEAD:ai-route`
     - _Requirements: 24.8_
