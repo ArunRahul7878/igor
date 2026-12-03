@@ -23,13 +23,13 @@ Rules for every group:
 ## Tasks
 
 - [ ] 1. Shared helper and the wire properties (W1 and W7)
-  - [ ] 1.1 Write the shared helper `tests/property/helpers/sheets-packs.ts`
+  - [x] 1.1 Write the shared helper `tests/property/helpers/sheets-packs.ts`
     - Export `arbCheckedPack`: draws a plan from `arbAnyPlan` (`tests/property/arbitraries/mcp-inputs.ts`), runs `pagePipeline` (`tests/property/helpers/sheets-oracle.ts`), and returns `{ plan, checked, pack }` where `checked` is `verdict.plan` and `pack` is the Sheet_Pack or `null`.
     - Export `makePackCounter()`: returns `{ seen(pack), expectSome() }`. `seen` counts packs that are not `null`. `expectSome` fails the test when the count is zero.
     - Import from `app/check/library` only through `pagePipeline`. Add no logic that belongs to the sheets.
     - Do not edit `sheets-oracle.ts`.
     - _Requirements: 13.5_
-  - [ ] 1.2 Write property test for the wires rebuilding the plan (Property 1, W1)
+  - [~] 1.2 Write property test for the wires rebuilding the plan (Property 1, W1)
     - **Property 1: The wires rebuild the checked plan's connections exactly**
     - File: `tests/property/w1-sheets-wires-rebuild-plan.property.test.ts`. Header comment: `// Feature: wiring-sheets, Property 1: The wires rebuild the checked plan's connections exactly (W1)` and `// **Validates: Requirements 2.1, 2.2, 2.7, 2.8**`.
     - Oracle: a plain union-find over the connection strings of `checked.connections`. A connection endpoint `board.X` is the node `board:X`, with every `board:GND` the same node. An endpoint `REF.PIN` is the node `part:REF.PIN`.
@@ -37,7 +37,7 @@ Rules for every group:
     - Assert that the set of board and part nodes is equal in both graphs, and that for every pair of those nodes the two graphs agree on whether they are in one component.
     - Use `fcParams()` and `{ timeout: 1_200_000 }`. Call `expectSome()` at the end.
     - _Requirements: 2.1, 2.2, 2.7, 2.8_
-  - [ ] 1.3 Write property test for wire numbers and steps (Property 7, W7)
+  - [~] 1.3 Write property test for wire numbers and steps (Property 7, W7)
     - **Property 7: Every wire has a whole step number from 1 to the number of steps, and numbers run 1 to N**
     - File: `tests/property/w7-sheets-wire-numbers-and-steps.property.test.ts`. Header comment names Property 7 (W7) and Requirements 3.1, 3.2, 3.3, 3.5.
     - Assert for every pack: `wires[i].number === i + 1`; `Number.isInteger(step)` and `1 <= step <= steps.length`; `step` never lower than the step of the wire before; `steps[i].number === i + 1`; `JSON.parse(JSON.stringify(wires))` deep-equals `wires`.

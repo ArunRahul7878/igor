@@ -1,0 +1,168 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Write the shared helper `tests/property/helpers/sheets-packs.ts`": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271546783
+      },
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271556515
+      },
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271668116
+      }
+    ],
+    "1.2 Write property test for the wires rebuilding the plan (Property 1, W1)": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271546963
+      },
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271669018
+      },
+      {
+        "executionId": "73ecd716-a46a-4eb1-9db6-c716d8dda3f2",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271704847
+      }
+    ],
+    "1.3 Write property test for wire numbers and steps (Property 7, W7)": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271547158
+      },
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271669684
+      },
+      {
+        "executionId": "73ecd716-a46a-4eb1-9db6-c716d8dda3f2",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271705419
+      }
+    ],
+    "1.4 Run the two property files": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271547265
+      }
+    ],
+    "1.5 Run the gate": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271547375
+      }
+    ],
+    "1.6 Commit and push": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271547508
+      }
+    ],
+    "2.1 Write property tests for the supply check and the probes (Properties 2 and 3, W2 and W3)": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271547625
+      }
+    ],
+    "2.2 Write property test for no promised test (Property 4, W4)": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271547751
+      }
+    ],
+    "2.3 Run the two property files": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271547914
+      }
+    ],
+    "2.4 Run the gate": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271548091
+      }
+    ],
+    "2.5 Commit and push": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271548208
+      }
+    ],
+    "3.1 Write property test for jumper types (Property 5, W5)": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271548340
+      }
+    ],
+    "3.2 Write property test for the coding AI text (Property 6, W6)": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271548472
+      }
+    ],
+    "3.3 Run the two property files": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271548590
+      }
+    ],
+    "3.4 Run the gate": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271548709
+      }
+    ],
+    "3.5 Commit and push": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271548835
+      }
+    ],
+    "4.1 Run the six files in one command": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271548951
+      }
+    ],
+    "5.1 Append a dated entry to `docs/kiro-log.md`": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271549115
+      }
+    ],
+    "5.2 Commit and push the entry (only if 5.1 found no other edits in the file)": [
+      {
+        "executionId": "7751ab73-267f-4b2c-8905-cef5b4cce8e7",
+        "chatSessionId": "sess_e843d835-f095-44cf-9c11-28ea7e5ffc27",
+        "timestamp": 1796271549282
+      }
+    ]
+  }
+}
