@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { BridgeClient, LinkError, commandApi } from "../../src/bridge/client";
 import type { CommandApi, ConnectOutcome } from "../../src/bridge/client";
-import { liveLine, liveRows } from "../../src/bridge/live-panel";
+import { liveLine, liveRows, unitWords } from "../../src/bridge/live-panel";
 import { linkErrorText } from "../../src/bridge/messages";
 import { SKETCH_POINTER } from "../../src/bridge/problems";
 import { putOnBoard, stopBoard } from "../../src/bridge/board-session";
@@ -330,7 +330,11 @@ function BoardStripInner({ run, context, supported, openLink = openBoardLink, in
                         onChange={(e) => setEdits((prev) => ({ ...prev, [key]: e.target.value }))}
                         className="w-24 rounded border border-[#3a443f] bg-[#0f1311] px-2 py-1 text-[#ebe7db]"
                       />
-                      {unit !== "" && unit !== "counts" && <span className="text-[#9ba39c]">{unit}</span>}
+                      {unit !== "" && unit !== "counts" && (
+                        <span className="text-[#9ba39c]" data-testid={`threshold-unit-${key}`}>
+                          {unitWords(unit, active.descriptions?.[l.reading])}
+                        </span>
+                      )}
                     </label>
                     <button
                       type="button"

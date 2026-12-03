@@ -259,7 +259,13 @@ function marksOf(passes: Pass[], original: IGORPlan, fixed: IGORPlan, text: { pa
 /** The headline and the picture's marks for a plan the person pasted, from the verdict's own check and fixes. */
 export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: RuleContext): CheckPicture {
   const finalProblems = (verdict.accepted?.result ?? verdict.check).problems;
-  const stillOpen = [...new Set(finalProblems.filter((p) => BUDGET_CODES.has(p.code) && p.severity !== "info").map((p) => `${sentence(titleOf(p))} ${problemText(p.code)?.why ?? ""}`.trim()))];
+  const stillOpen = [
+    ...new Set([
+      ...finalProblems.filter((p) => BUDGET_CODES.has(p.code) && p.severity !== "info").map((p) => `${sentence(titleOf(p))} ${problemText(p.code)?.why ?? ""}`.trim()),
+      // A rule on a reading the board can never give a value: the plan runs, but that rule never switches anything on.
+      ...(verdict.dead ?? []).map((d) => d.sentence),
+    ]),
+  ];
   const notes = [...new Set(finalProblems.filter((p) => p.severity === "info" && !p.code.startsWith("REFUSED_")).map((p) => sentence(titleOf(p))))].slice(0, 2);
   const base = { tone: verdict.tone, warnings: verdict.warnings, marks: [] as PictureMark[], open: [] as string[], openItems: [] as OpenItem[], openMore: 0, stillOpen, notes };
 
@@ -309,10 +315,20 @@ export function checkPicture(original: IGORPlan, verdict: PlanVerdict, context: 
       if (resolved !== null && applied.length > 0) {
         marks = marksOf(applied, original, fixedPlan, wordsFor(resolved, built.build.planner.placements, built.build.planner.wires), context);
       }
+      // IGOR's rule repairs (a reading that needs a calibration the plan does not give) are listed with its other fixes.
+      for (const r of verdict.repairs ?? []) {
+        if (!fixedPlan.parts.some((p) => p.ref === r.ref)) continue;
+        marks.push({ id: `${marks.length}:${r.id}`, kind: "changed", refs: [r.ref], chip: `Changed: the rule for ${partLabel(fixedPlan, r.ref).replace(/ \([^)]*\)$/, "")}`, what: r.sentence, why: null });
+      }
     }
   }
 
   const openTail = stillOpen.length > 0 ? " One thing is still open." : "";
+  if (applied.length === 0 && (verdict.repairs ?? []).length > 0) {
+    const did = marks.map((m) => m.chip.replace(/^Changed: /, "changed "));
+    const what = did.length > 0 ? ` ${did.join(" and ")} so it can work on your board` : " changed a rule so it can work on your board";
+    return { ...base, tone: "fixed", headline: `This plan was safe. IGOR${what}.${openTail}`, build, marks };
+  }
   if (applied.length === 0) {
     return { ...base, headline: stillOpen.length > 0 ? "IGOR found nothing it can fix, but one thing is still open." : "This plan is safe as written.", build, marks };
   }

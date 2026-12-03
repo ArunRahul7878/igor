@@ -268,4 +268,32 @@ describe("leaving while the board runs (spec firmware-and-bridge task 9, follow-
     expect(l.sims[0]!.storedConfig).toBeNull();
     await expect(l.sims[0]!.send("{}")).rejects.toThrow();
   });
+});describe("the owner's percent plan (LED on above 1 % water)", () => {
+  const owners = (): IGORPlan => {
+    const plan = structuredClone(WATER);
+    (plan.behavior!.rules![0] as { when: unknown }).when = { reading: "U1.level_pct", op: "gt", value: 1 };
+    return plan;
+  };
+
+  it("runs as repaired by IGOR: the live line shows millivolts and the number says what its unit means", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    render(<BoardStrip context={baseContext} run={runOf(owners())} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-line").textContent).toMatch(/1840 mV/), { timeout: 4000 });
+    expect(screen.getByTestId("live-line").textContent).toBe("Water sensor 1840 mV · Water OK LED on");
+    expect((screen.getByRole("spinbutton") as HTMLInputElement).value).toBe("400");
+    expect(screen.getByTestId("threshold-unit-0.").textContent).toBe("mV (millivolts at the part's signal pin; higher is more water)");
+    expect(screen.getByTestId("threshold-edit").textContent).not.toContain("%");
+  });
+
+  it("a percent rule IGOR cannot repair is not offered to the board, and one sentence says why", () => {
+    const plan = EXAMPLES.find((e) => e.id === "night-light")!.plan as IGORPlan;
+    const pct = structuredClone(plan);
+    (pct.behavior!.rules![0] as { when: unknown }).when = { reading: "U1.light_pct", op: "gt", value: 50 };
+    const run = runPlanFor(planVerdict(pct, baseContext).plan, baseContext);
+    render(<BoardStrip context={baseContext} run={run} supported />);
+    expect(screen.queryByTestId("put-on-board")).toBeNull();
+    expect(screen.getByTestId("board-unavailable").textContent).toMatch(/Light sensor's percent reading, which needs a two-point calibration/);
+  });
 });

@@ -60,11 +60,13 @@ describe("wiring sheets page: Download the sketch", () => {
       expect(screen.queryByTestId("sheet-sketch-note"), id).toBeNull();
       cleanup();
     }
-    // A pasted plan that uses a percent reading: the reading is unknown until its two calibration points are typed in.
-    const example = EXAMPLES.find((e) => e.id === "water-level-alarm")!.plan as { title: string; behavior: { rules: { when: object }[] } };
+    // A pasted plan that uses a percent reading IGOR cannot switch to a raw one (the light sensor's card does not say
+    // which way its millivolts go): the reading is unknown until its two calibration points are typed in.
+    // (The water sensor's percent rule used here before is now switched to millivolts by IGOR; see reading-repair tests.)
+    const example = EXAMPLES.find((e) => e.id === "night-light")!.plan as { title: string; behavior: { rules: { when: object }[] } };
     const plan = structuredClone(example);
-    plan.title = "Water alarm in percent";
-    plan.behavior.rules[0]!.when = { reading: "U1.level_pct", op: "lt", value: 10, for_ms: 5000 };
+    plan.title = "Night light in percent";
+    plan.behavior.rules[0]!.when = { reading: "U1.light_pct", op: "lt", value: 10, for_ms: 5000 };
     sessionStorage.setItem(GUIDE_PLAN_KEY, JSON.stringify(plan));
     const dl = vi.spyOn(downloadSketchMod, "downloadSketchFile").mockImplementation(() => {});
     render(<SheetsPage id="plan" />);
@@ -75,8 +77,8 @@ describe("wiring sheets page: Download the sketch", () => {
     const text = dl.mock.calls[0]![1];
     // The top of the file says which numbers, and that the Serial line shows the raw millivolts to measure with.
     expect(text).toContain("// Before it works: this sketch has numbers you must measure and type in. Search for NAN.");
-    expect(text).toMatch(/\/\/ To calibrate: U1\.level_pct is unknown, .* replace the four NAN at U1_level_pct_raw_lo .* Watch raw_mv on the Serial Monitor/);
-    expect(text).toContain('Serial.print(" raw_mv="); Serial.print(igor_raw_U1_level_pct, 0);');
+    expect(text).toMatch(/\/\/ To calibrate: U1\.light_pct is unknown, .* replace the four NAN at U1_light_pct_raw_lo .* Watch raw_mv on the Serial Monitor/);
+    expect(text).toContain('Serial.print(" raw_mv="); Serial.print(igor_raw_U1_light_pct, 0);');
   });
 
   it("shows no button and one quiet line when IGOR cannot write the sketch", () => {

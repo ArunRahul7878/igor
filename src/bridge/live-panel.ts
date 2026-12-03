@@ -2,8 +2,9 @@
  * What the live panel on the sheets page shows while the board runs (spec
  * firmware-and-bridge task 9.3): each reading a rule uses, with its unit, and
  * each output's state. Pure; it reads the run config and the folded run view
- * (`reduceRunEvents`) and nothing else, and it shows no reading the rules do
- * not use.
+ * (`reduceRunEvents`) and nothing else. It shows the readings the rules use and,
+ * for a part read through an analog pin, its raw millivolts whatever the rules
+ * use, so a person always sees something real.
  */
 import type { RunViewState } from "./run-view";
 import type { RunConfig } from "./protocol";
@@ -66,8 +67,46 @@ function actionsOf(rule: Obj, key: "then" | "otherwise"): { target: string; acti
   return list.filter(isObj).flatMap((a) => (typeof a.target === "string" && typeof a.action === "string" ? [{ target: a.target, action: a.action }] : []));
 }
 
+/** The rules' readings, each analog part's raw `_mv` reading put first for that part when the rules do not use it. */
+function shownKeys(config: LiveInput["config"]): string[] {
+  const keys: string[] = [];
+  const rawOf = (ref: string): string | null => {
+    const d = (config.devices ?? []).find((x) => isObj(x) && x.ref === ref) as { driver?: unknown; readings?: unknown } | undefined;
+    if (d === undefined || d.driver !== "adc" || !Array.isArray(d.readings)) return null;
+    const mv = d.readings.find((r): r is string => typeof r === "string" && r.endsWith("_mv"));
+    return mv === undefined ? null : `${ref}.${mv}`;
+  };
+  for (const key of ruleReadingKeys(config)) {
+    const raw = rawOf(key.split(".")[0]!);
+    if (raw !== null && !keys.includes(raw)) keys.push(raw);
+    if (!keys.includes(key)) keys.push(key);
+  }
+  for (const d of config.devices ?? []) {
+    if (!isObj(d) || typeof d.ref !== "string") continue;
+    const raw = rawOf(d.ref);
+    if (raw !== null && !keys.includes(raw)) keys.push(raw);
+  }
+  return keys;
+}
+
+/**
+ * The unit beside a rule's number, in words a beginner understands. Millivolts
+ * say where they are measured and, from the card's description, which way they
+ * go ("higher is more water"); other units stay as the card writes them.
+ */
+export function unitWords(unit: string, description?: string): string {
+  if (unit !== "mV") return unit;
+  const hint = (description ?? "")
+    .split(/(?<=\.)\s+/)
+    .map((x) => x.trim().replace(/\.$/, ""))
+    .filter((x) => x !== "" && !/^raw\b/i.test(x))
+    .map((x) => x.charAt(0).toLowerCase() + x.slice(1))
+    .join("; ");
+  return `mV (millivolts at the part's signal pin${hint === "" ? "" : `; ${hint}`})`;
+}
+
 export function liveRows(input: LiveInput, view: RunViewState): { readings: LiveReadingRow[]; outputs: LiveOutputRow[] } {
-  const keys = ruleReadingKeys(input.config);
+  const keys = shownKeys(input.config);
   const usedPerRef = new Map<string, number>();
   for (const k of keys) usedPerRef.set(k.split(".")[0]!, (usedPerRef.get(k.split(".")[0]!) ?? 0) + 1);
   const nameOf = (ref: string): string => input.parts.find((p) => p.ref === ref)?.name ?? ref;

@@ -61,7 +61,8 @@ function partLine(card: IGORPartCard): string {
   parts.push(`Pins: ${pinIds(defaultVariant).join(" ")}.`);
   const rail = card.electrical.supply === null ? null : railWord(card.electrical.supply.recommended_rail);
   if (rail !== null) parts.push(`Power: ${rail}.`);
-  const readings = card.runtime.readings.map((r) => r.id);
+  // A two-point reading is null on the board until calibrated, and a plan cannot carry calibration numbers: not offered.
+  const readings = card.runtime.readings.filter((r) => r.calibration !== "two-point").map((r) => r.id);
   if (readings.length > 0) parts.push(`Readings: ${readings.join(" ")}.`);
   const actions = card.runtime.actions.map((a) => {
     const params = a.params === undefined ? "" : ` {${Object.keys(a.params).map((k) => `"${k}"`).join(",")}}`;

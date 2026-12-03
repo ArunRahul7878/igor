@@ -44,23 +44,23 @@ flame-sensor-ky026 — KY-026 flame sensor module. Pins: A0 GND VCC DO. Power: 3
 hc-sr04 — HC-SR04 ultrasonic distance sensor. Pins: VCC Trig Echo GND. Power: VIN. Readings: distance_cm.
 hc-sr501 — HC-SR501 PIR motion sensor. Pins: VCC OUT GND. Power: VIN. Readings: triggered.
 hx711 — HX711 load-cell amplifier module. Pins: GND DT SCK VCC E+ E- A- A+ B- B+. Power: 3V3. Readings: raw weight_g. Actions: tare. Variant "sparkfun-red": pins VDD VCC DT SCK GND E+ E- A- A+ SHIELD.
-ldr-ky018 — Light sensor module KY-018 (LDR). Pins: GND VCC S. Power: 3V3. Readings: light_mv light_pct.
+ldr-ky018 — Light sensor module KY-018 (LDR). Pins: GND VCC S. Power: 3V3. Readings: light_mv.
 led-5mm — LED, 5 mm (or 3 mm) through-hole. Pins: A K. Actions: on off blink {"count","off_ms","on_ms"}. Variants: red yellow green blue-white.
 load-cell-4wire — Load cell, 4-wire. Pins: E+ E- A+ A-.
 mpu6050-gy521 — MPU-6050 six-axis accelerometer and gyroscope, GY-521 breakout. Pins: VCC GND SCL SDA XDA XCL AD0 INT. Power: 3V3. Readings: accel_x_g accel_y_g accel_z_g gyro_x_dps gyro_y_dps gyro_z_dps temperature_c.
-potentiometer-10k — Potentiometer, 10 kilohm linear (B10K), three terminals. Pins: 1 2 3. Readings: position_mv position_pct.
+potentiometer-10k — Potentiometer, 10 kilohm linear (B10K), three terminals. Pins: 1 2 3. Readings: position_mv.
 push-button — Push button (tactile switch, 6 mm). Pins: A B. Readings: pressed.
-rain-sensor-fc37 — Rain sensor FC-37 with YL-38 board. Pins: VCC GND DO AO. Power: 3V3. Readings: rain_mv rain_pct.
+rain-sensor-fc37 — Rain sensor FC-37 with YL-38 board. Pins: VCC GND DO AO. Power: 3V3. Readings: rain_mv.
 relay-module-5v — Relay module, 1-channel, 5 V, low-level trigger. Pins: VCC GND IN. Power: VIN. Actions: on off.
 resistor — Resistor, through-hole, 1/4 W. Pins: 1 2. Must have "value", for example "220R", "4.7k" or "100uF".
 sg90 — SG90 micro servo (9 g). Pins: GND VCC SIG. Power: VIN. Actions: set_angle {"deg"} release.
-soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC AOUT. Power: 3V3. Readings: moisture_mv moisture_pct.
+soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC AOUT. Power: 3V3. Readings: moisture_mv.
 sound-sensor-lm393 — Sound sensor module, 3-pin (LM393). Pins: OUT GND VCC. Power: 3V3. Readings: loud.
 ssd1306-oled-i2c — SSD1306 OLED display, 0.96 inch, 128x64, I2C. Pins: GND VCC SCL SDA. Power: 3V3. Actions: show clear. Use it in "display".
 sw-420-vibration — SW-420 vibration sensor module. Pins: VCC GND DO. Power: 3V3. Readings: shaking.
 tilt-switch-sw520d — SW-520D tilt switch module. Pins: VCC GND DO. Power: 3V3. Readings: tilted.
 ttp223-touch — TTP223 touch sensor module. Pins: SIG VCC GND. Power: 3V3. Readings: touched.
-water-level-sensor — Water level sensor. Pins: S VCC GND. Power: 3V3. Readings: level_mv level_pct.
+water-level-sensor — Water level sensor. Pins: S VCC GND. Power: 3V3. Readings: level_mv.
 END PARTS
 
 If my project needs a part that is not in this list, still include it: use "part": "unknown" and add "unknown": {"description": "...", "markings": ["text printed on it"], "pins": ["its pin labels"]}. Do not leave it out and do not swap in a different part. IGOR will identify or import it.
@@ -117,6 +117,7 @@ FORMAT RULES
 - Action params go in "params". blink and beep take "on_ms" and "off_ms" in milliseconds (whole numbers, 1 to 60000) and an optional "count" (0 = until the rule changes), for example: { "target": "LED1", "action": "blink", "params": { "on_ms": 500, "off_ms": 500 } }.
 - To show values on the display: "display": [ { "target": "DS1", "lines": ["Temp {U1.temperature_c:1} C", "Hum {U1.humidity_pct:0} %"] } ]  (up to 4 lines, about 21 characters each; the number after ":" is decimals).
 - "behavior" may use only the readings and actions listed for each part. If the project needs more than that (random choice, scores, timing, a game), describe it in "summary" and write rules that prove each part works, for example: when button 1 is pressed, LED 1 on, otherwise off. The person's coding AI writes the full program later.
+- Compare a _mv reading with a starting number (e.g. U1.level_mv gt 400) and say in "summary" it is a starting value.
 - "wifi": true only if the project needs Wi-Fi.
 - Use only the fields shown. Do not add "revision".
 ````
