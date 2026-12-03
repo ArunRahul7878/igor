@@ -53,6 +53,68 @@ function clipSans(text: string, maxWidth: number, fontSize: number, bold = false
   return `${text.slice(0, cut).trimEnd()}…`;
 }
 
+const HEADER_LEFT_FONT_SIZE = 8.6;
+const HEADER_LEFT_LETTER_SPACING = 1.3;
+
+function estimateHeaderLeftWidth(text: string): number {
+  return (
+    estimateSansWidth(text, HEADER_LEFT_FONT_SIZE, true) * 1.12 +
+    Math.max(0, text.length - 1) * (HEADER_LEFT_LETTER_SPACING + 0.05)
+  );
+}
+
+/**
+ * Formats the top-left header text for both on-screen sheets and standalone
+ * SVG/PDF pages so both render the exact same string and never clip mid-word:
+ * 1. Keep `IGOR · <TITLE> · WIRING SHEETS` if it fits beside the centre title.
+ * 2. Otherwise drop ` · WIRING SHEETS` first.
+ * 3. If the title alone is still too long, cut at a word boundary and add `…`.
+ */
+export function formatSheetHeaderLeft(
+  packTitle: string,
+  centerTitle: string,
+  step?: number,
+  totalSteps?: number,
+): string {
+  const pillW = step !== undefined && totalSteps !== undefined ? 64 : 0;
+  const titleW = estimateSansWidth(centerTitle, 17, true);
+  const centerTotalW = pillW > 0 ? pillW + 8 + titleW : titleW;
+  const centerLeft = r1(SHEET_WIDTH / 2 - centerTotalW / 2);
+  const maxLeftW = Math.max(140, centerLeft - 56);
+
+  const upper = packTitle.trim().toUpperCase();
+  const full = `IGOR · ${upper} · WIRING SHEETS`;
+  if (estimateHeaderLeftWidth(full) <= maxLeftW) return full;
+
+  const noSuffix = `IGOR · ${upper}`;
+  if (estimateHeaderLeftWidth(noSuffix) <= maxLeftW) return noSuffix;
+
+  const words = upper.split(/\s+/).filter(Boolean);
+  let chosen = "";
+  for (const word of words) {
+    const candidate = chosen === "" ? word : `${chosen} ${word}`;
+    const cleaned = candidate.replace(/[\s([\-–·,:;]+$/, "");
+    if (cleaned === "") continue;
+    if (estimateHeaderLeftWidth(`IGOR · ${cleaned}…`) <= maxLeftW) {
+      chosen = candidate;
+    } else {
+      break;
+    }
+  }
+  if (chosen !== "") {
+    const cleaned = chosen.replace(/[\s([\-–·,:;]+$/, "");
+    return `IGOR · ${cleaned}…`;
+  }
+
+  // Fallback only if the single first word alone exceeds maxLeftW.
+  const prefix = "IGOR · ";
+  let cut = upper.length;
+  while (cut > 1 && estimateHeaderLeftWidth(`${prefix}${upper.slice(0, cut).trimEnd()}…`) > maxLeftW) {
+    cut--;
+  }
+  return `${prefix}${upper.slice(0, cut).trimEnd()}…`;
+}
+
 /** Word-wraps a single string into lines fitting within `maxWidth` px. */
 export function wrapSansLines(text: string, maxWidth: number, fontSize: number): string[] {
   const words = text.split(/\s+/).filter(Boolean);
@@ -91,6 +153,69 @@ export function wrapMonoLines(text: string, maxWidth: number, fontSize: number):
   }
   if (rem.length > 0) out.push((first ? "" : contIndent) + rem);
   return out;
+}
+
+/** Type sizes for the coding-AI block, largest first. The first one that leaves room for the NEVER box is used. */
+const AI_BLOCK_SIZES: readonly { fontSize: number; pitch: number }[] = [
+  { fontSize: 8.4, pitch: 14 },
+  { fontSize: 7.6, pitch: 12.4 },
+  { fontSize: 6.8, pitch: 11 },
+  { fontSize: 6.2, pitch: 10 },
+];
+const AI_BLOCK_TOP = 96;
+const AI_BLOCK_TEXT_WIDTH = 452;
+
+function neverBoxNeed(neverRules: readonly string[]): number {
+  const wrapped = neverRules.reduce((sum, item) => sum + wrapSansLines(item, 460, 9.6).length, 0);
+  return Math.max(114, 34 + wrapped * 14.5 + neverRules.length * 1.5 + 10);
+}
+
+/**
+ * Wraps the coding-AI text for the last page at the largest type size that still leaves the NEVER box
+ * its full height. The text is never cut: a longer plan gets smaller type, not fewer lines.
+ */
+export function fitAiBlock(
+  aiText: string,
+  neverRules: readonly string[],
+): { fontSize: number; pitch: number; lines: string[] } {
+  const room = SHEET_HEIGHT - 24 - AI_BLOCK_TOP - 16 - neverBoxNeed(neverRules) - 58 - 16;
+  const raw = aiText.split("\n");
+  let last = { ...AI_BLOCK_SIZES[0], lines: raw };
+  for (const size of AI_BLOCK_SIZES) {
+    const lines = raw.flatMap((ln) => wrapMonoLines(ln, AI_BLOCK_TEXT_WIDTH, size.fontSize));
+    last = { ...size, lines };
+    if (lines.length * size.pitch <= room) break;
+  }
+  return last;
+}
+
+/** Where the wire table of a wire-list page starts, and how far apart its rows are. */
+const WIRE_LIST_TOP = 104;
+function wireListRowStep(wireCount: number): number {
+  return wireCount > 18 ? 23 : 25.5;
+}
+
+export const LOAD_SKETCH_TITLE = "HOW TO LOAD THE SKETCH";
+/** The "How to load the sketch" box: under the wire table, the table's width. */
+const LOAD_SKETCH_BOX = { x: 32, w: 528, fontSize: 9.2, lineHeight: 12.2, pad: 12, titleH: 26 } as const;
+
+/**
+ * Places the "How to load the sketch" box at the foot of the first wire-list page, under the wire
+ * table. `fits` is false when a line would be cut or the box would touch the table's last row.
+ */
+export function loadSketchBoxFit(
+  lines: readonly string[],
+  wiresOnPage: number,
+): { y: number; h: number; textWidth: number; tableBottom: number; fit: BulletFit; fits: boolean } {
+  const { w, fontSize, lineHeight, pad, titleH } = LOAD_SKETCH_BOX;
+  const textWidth = w - 2 * pad - 12;
+  const tableBottom = WIRE_LIST_TOP + 26 + Math.max(0, wiresOnPage - 1) * wireListRowStep(wiresOnPage) + 8;
+  const wrappedLines = lines.reduce((sum, item) => sum + wrapSansLines(item, textWidth, fontSize).length, 0);
+  const wanted = titleH + fontSize + Math.max(0, wrappedLines - 1) * lineHeight + Math.max(0, lines.length - 1) * 1.5 + 10;
+  const room = SHEET_HEIGHT - 24 - tableBottom - 10;
+  const h = r1(Math.min(wanted, room));
+  const fit = fitBullets(lines, textWidth, h - titleH - 8, fontSize, lineHeight);
+  return { y: r1(SHEET_HEIGHT - 24 - h), h, textWidth, tableBottom, fit, fits: fit.fits && h > titleH };
 }
 
 function paginateWireList(wires: readonly SheetWire[]): SheetWire[][] {
@@ -141,14 +266,12 @@ function SvgHeader({
   step?: number;
   totalSteps?: number;
 }) {
-  const leftRaw = `IGOR · ${packTitle.toUpperCase()} · WIRING SHEETS`;
+  const leftText = formatSheetHeaderLeft(packTitle, title, step, totalSteps);
   const rightText = `IGOR · checked plan · page ${page}/${totalPages}`;
   const pillW = step !== undefined && totalSteps !== undefined ? 60 : 0;
   const titleW = estimateSansWidth(title, 17, true);
   const centerTotalW = pillW > 0 ? pillW + 8 + titleW : titleW;
   const centerLeft = r1(SHEET_WIDTH / 2 - centerTotalW / 2);
-  const maxLeftW = Math.max(140, centerLeft - 48);
-  const leftText = clipSans(leftRaw, maxLeftW, 8.6, true);
   const clippedSub = clipSans(sub, SHEET_WIDTH - 64, 10, false);
 
   return (
@@ -266,13 +389,15 @@ function SvgBox({
   );
 }
 
-const LEAD_BOLD_PREFIXES = [
+/** Words printed bold at the start of a bullet. */
+export const LEAD_BOLD_PREFIXES = [
   "Dot",
   "Numbers",
   "Rails and columns",
   "Yellow",
   "F–M / F–F / M–M",
   "F–M / F–F",
+  "solder",
   "Nothing goes to VIN.",
   "VIN:",
   "USB unplugged",
@@ -295,6 +420,58 @@ function renderBoldLead(line: string, isFirstOfBullet: boolean) {
   return line;
 }
 
+/** Steps down in type size for a bullet list that does not fit its box: [font size change, line height change, gap between bullets]. */
+const BULLET_FIT_STEPS: readonly (readonly [number, number, number])[] = [
+  [0, 0, 1.5],
+  [-0.8, -1.4, 1.5],
+  [-1.4, -2.4, 1.0],
+  [-2.0, -3.2, 0.8],
+  [-2.0, -3.8, 0.6],
+  [-2.6, -4.4, 0.6],
+];
+
+export interface BulletFit {
+  fontSize: number;
+  lineHeight: number;
+  /** Space between two bullets. */
+  gap: number;
+  /** Each item wrapped to the text width at `fontSize`. */
+  wrapped: string[][];
+  /** False when even the smallest type cannot show every line inside `height`. */
+  fits: boolean;
+}
+
+/**
+ * Picks the largest type size at which every line of a bullet list fits a box `height` tall
+ * (measured from the top of the first line to the baseline of the last). Nothing is dropped
+ * to make room: a longer list gets smaller type.
+ */
+export function fitBullets(
+  items: readonly string[],
+  textWidth: number,
+  height: number,
+  fontSize = 9.2,
+  lineHeight = 12.2,
+): BulletFit {
+  let fit: BulletFit = { fontSize, lineHeight, gap: 1.5, wrapped: [], fits: false };
+  for (const [dFont, dLine, gap] of BULLET_FIT_STEPS) {
+    const fs = Math.max(6.6, r1(fontSize + dFont));
+    const lh = Math.max(7.8, r1(lineHeight + dLine));
+    const wrapped = items.map((item) => wrapSansLines(item, textWidth, fs));
+    const lines = wrapped.reduce((sum, arr) => sum + arr.length, 0);
+    const used = fs + Math.max(0, lines - 1) * lh + Math.max(0, items.length - 1) * gap;
+    fit = { fontSize: fs, lineHeight: lh, gap, wrapped, fits: used <= height };
+    if (fit.fits) break;
+  }
+  return fit;
+}
+
+/** Text width and usable height of the BEFORE YOU POWER and CHECK IT WORKS boxes on a step page. */
+export const STEP_BOX_FIT = {
+  before: { textWidth: 216, height: 134 },
+  works: { textWidth: 200, height: 134 },
+} as const;
+
 function SvgBullets({
   x,
   y,
@@ -312,22 +489,16 @@ function SvgBullets({
   fontSize?: number;
   lineHeight?: number;
 }) {
-  // Automatically tighten slightly only if wrapped lines would exceed box bottom
-  let fs = fontSize;
-  let lh = lineHeight;
-  let wrapped = items.map((item) => wrapSansLines(item, w - 12, fs));
-  const totalLines = () => wrapped.reduce((s, arr) => s + arr.length, 0);
-  if (y + totalLines() * lh > maxY) {
-    fs = Math.max(8.2, fontSize - 0.8);
-    lh = Math.max(10.6, lineHeight - 1.4);
-    wrapped = items.map((item) => wrapSansLines(item, w - 12, fs));
-  }
+  // Smaller type, never fewer lines, when the list would run past the bottom of the box.
+  const fit = fitBullets(items, w - 12, maxY - y, fontSize, lineHeight);
+  const fs = fit.fontSize;
+  const lh = fit.lineHeight;
+  const wrapped = fit.wrapped;
 
   const elements: ReactElement[] = [];
   let cursorY = y + fs;
   wrapped.forEach((lines, bi) => {
     lines.forEach((ln, li) => {
-      if (cursorY > maxY) return;
       const cy = r1(cursorY);
       if (li === 0) {
         elements.push(
@@ -349,11 +520,40 @@ function SvgBullets({
       );
       cursorY += lh;
     });
-    cursorY += 1.5;
+    cursorY += fit.gap;
   });
 
   return <g>{elements}</g>;
 }
+
+/** The HOW TO READ IT box of page 1, one string per bullet. The same list is printed on screen and on paper. */
+export function howToReadItems(pack: SheetPack, usesBreadboard: boolean): string[] {
+  return [
+    "Dot = the wire ends there.",
+    "Crossings without a dot are not joined.",
+    "Numbers = build order and wire list row (last page).",
+    ...(usesBreadboard
+      ? [
+          "Rails and columns are breadboard pieces: horizontal rails and vertical columns (holes a to e) are each joined.",
+        ]
+      : []),
+    "Yellow on step pages = the ends you wire in that step.",
+    "F–M / F–F / M–M = the jumper wire to use.",
+    ...(pack.wires.some((w) => w.jumper === "solder")
+      ? ["solder = no jumper fits that wire: solder or screw it."]
+      : []),
+    // Every safety check on the step pages is a "Beep:" or "Silent:" line, so the two words are explained once here.
+    "Beep: meter on continuity, touch the two points, it must beep. Silent: it must not beep.",
+  ];
+}
+
+/** Text width and usable height of the HOW TO READ IT and RULES boxes on page 1. */
+export const OVERVIEW_BOX_FIT = {
+  how: { textWidth: 242, height: 136 },
+  rules: { textWidth: 235, height: 136 },
+  fontSize: 8.5,
+  lineHeight: 11.4,
+} as const;
 
 function OverviewSvgPage({
   pack,
@@ -365,18 +565,7 @@ function OverviewSvgPage({
   totalPages: number;
 }) {
   const usesBreadboard = layout.railStrips.length > 0 || layout.columns.length > 0;
-  const howItems = [
-    "Dot = the wire ends there.",
-    "Crossings without a dot are not joined.",
-    "Numbers = build order and wire list row (last page).",
-    ...(usesBreadboard
-      ? [
-          "Rails and columns are breadboard pieces: horizontal rails and vertical columns (holes a to e) are each joined.",
-        ]
-      : []),
-    "Yellow on step pages = the ends you wire in that step.",
-    "F–M / F–F / M–M = the jumper wire to use.",
-  ];
+  const howItems = howToReadItems(pack, usesBreadboard);
   const legendItems = pack.colourLegend.slice(0, 16);
   const twoColLegend = legendItems.length > 8;
   const rowsPerCol = twoColLegend ? Math.ceil(legendItems.length / 2) : legendItems.length;
@@ -530,7 +719,11 @@ function StepSvgPage({
   const per = Math.max(1, Math.ceil(stepWires.length / cols));
   const cw = 524 / cols;
   const rowStep = per >= 5 ? Math.min(24, Math.floor(124 / per)) : 25;
-  const fontSize = cols === 3 ? 8.0 : per >= 5 ? 8.6 : 9.2;
+  // Three columns are too narrow for "from → to" on one line: the destination was cut off. The two ends go
+  // on two lines there, and the colour swatch gives its room to the text (the number badge has the colour).
+  const twoLine = cols === 3;
+  const fontSize = twoLine ? (per >= 7 ? 7.0 : 7.6) : per >= 5 ? 8.6 : 9.2;
+  const lineGap = twoLine ? Math.min(8.6, rowStep / 2 - 0.6) : 0;
 
   return (
     <svg
@@ -560,30 +753,57 @@ function StepSvgPage({
             const cy = BOX_Y + 38 + rowIdx * rowStep;
             const hex = wireHex(w.colour);
             const white = isWhiteWire(w.colour);
-            const labelMaxW = cw - 86;
+            const labelMaxW = twoLine ? cw - 66 : cw - 86;
             return (
               <g key={w.number}>
                 <SvgBadge x={cx + 9} y={cy} number={w.number} colour={w.colour} />
-                <text
-                  x={cx + 24}
-                  y={cy + 3.2}
-                  fontFamily={SHEET_FONT_SANS}
-                  fontSize={fontSize}
-                  fontWeight={400}
-                  fill={SHEET_INK}
-                >
-                  {clipSans(`${w.from} → ${w.to}`, labelMaxW, fontSize)}
-                </text>
-                <rect
-                  x={cx + cw - 58}
-                  y={cy - 2.5}
-                  width={16}
-                  height={5}
-                  rx={2.5}
-                  fill={hex}
-                  stroke={white ? "#111111" : "none"}
-                  strokeWidth={white ? 0.8 : 0}
-                />
+                {twoLine ? (
+                  <g>
+                    <text
+                      x={cx + 24}
+                      y={r1(cy + 3.2 - lineGap / 2)}
+                      fontFamily={SHEET_FONT_SANS}
+                      fontSize={fontSize}
+                      fontWeight={400}
+                      fill={SHEET_INK}
+                    >
+                      {clipSans(`${w.from} →`, labelMaxW, fontSize)}
+                    </text>
+                    <text
+                      x={cx + 24}
+                      y={r1(cy + 3.2 + lineGap / 2)}
+                      fontFamily={SHEET_FONT_SANS}
+                      fontSize={fontSize}
+                      fontWeight={400}
+                      fill={SHEET_INK}
+                    >
+                      {clipSans(w.to, labelMaxW, fontSize)}
+                    </text>
+                  </g>
+                ) : (
+                  <text
+                    x={cx + 24}
+                    y={cy + 3.2}
+                    fontFamily={SHEET_FONT_SANS}
+                    fontSize={fontSize}
+                    fontWeight={400}
+                    fill={SHEET_INK}
+                  >
+                    {clipSans(`${w.from} → ${w.to}`, labelMaxW, fontSize)}
+                  </text>
+                )}
+                {!twoLine && (
+                  <rect
+                    x={cx + cw - 58}
+                    y={cy - 2.5}
+                    width={16}
+                    height={5}
+                    rx={2.5}
+                    fill={hex}
+                    stroke={white ? "#111111" : "none"}
+                    strokeWidth={white ? 0.8 : 0}
+                  />
+                )}
                 <text
                   x={cx + cw - 36}
                   y={cy + 3.2}
@@ -636,22 +856,17 @@ function WireListSvgPage({
   continued: boolean;
   showSideCards: boolean;
 }) {
-  const y0 = 104;
-  const rowStep = wires.length > 18 ? 23 : 25.5;
+  const y0 = WIRE_LIST_TOP;
+  const rowStep = wireListRowStep(wires.length);
+  const loadBox = showSideCards && pack.loadSketch.length > 0 ? loadSketchBoxFit(pack.loadSketch, wires.length) : null;
   const aiX = 596;
   const rawAiLines = pack.aiText.split("\n");
-  const wrappedAiLines = rawAiLines.flatMap((ln) => wrapMonoLines(ln, 452, 8.4));
-  const aiCodeH = wrappedAiLines.length * 14 + 16;
+  const aiFit = fitAiBlock(pack.aiText, pack.neverRules);
+  const wrappedAiLines = aiFit.lines;
+  const aiCodeH = wrappedAiLines.length * aiFit.pitch + 16;
   const aiBoxH = Math.max(150, 58 + aiCodeH);
-  const neverY = 96 + aiBoxH + 16;
-  const neverWrappedLines = pack.neverRules.reduce(
-    (sum, item) => sum + wrapSansLines(item, 460, 9.6).length,
-    0,
-  );
-  const neverH = Math.min(
-    SHEET_HEIGHT - 24 - neverY,
-    Math.max(114, 34 + neverWrappedLines * 14.5 + pack.neverRules.length * 1.5 + 10),
-  );
+  const neverY = AI_BLOCK_TOP + aiBoxH + 16;
+  const neverH = Math.min(SHEET_HEIGHT - 24 - neverY, neverBoxNeed(pack.neverRules));
 
   return (
     <svg
@@ -767,6 +982,23 @@ function WireListSvgPage({
         })}
       </g>
 
+      {/* Under the wire table: how to load the sketch the sheets page offers */}
+      {loadBox !== null && (
+        <g data-box="load-sketch">
+          <SvgBox x={LOAD_SKETCH_BOX.x} y={loadBox.y} w={LOAD_SKETCH_BOX.w} h={loadBox.h} title={LOAD_SKETCH_TITLE}>
+            <SvgBullets
+              x={LOAD_SKETCH_BOX.x + LOAD_SKETCH_BOX.pad}
+              y={loadBox.y + LOAD_SKETCH_BOX.titleH}
+              w={loadBox.textWidth + 12}
+              maxY={loadBox.y + loadBox.h - 8}
+              items={pack.loadSketch}
+              fontSize={LOAD_SKETCH_BOX.fontSize}
+              lineHeight={LOAD_SKETCH_BOX.lineHeight}
+            />
+          </SvgBox>
+        </g>
+      )}
+
       {/* Right column: FOR YOUR CODING AI + NEVER */}
       {showSideCards && (
         <g>
@@ -802,9 +1034,9 @@ function WireListSvgPage({
                 <text
                   key={idx}
                   x={aiX + 22}
-                  y={160 + idx * 14}
+                  y={r1(146 + aiFit.pitch + idx * aiFit.pitch)}
                   fontFamily={SHEET_FONT_MONO}
-                  fontSize={8.4}
+                  fontSize={aiFit.fontSize}
                   fontWeight={500}
                   fill={SHEET_INK}
                   xmlSpace="preserve"

@@ -83,6 +83,18 @@ describe("the repo command hooks", () => {
       no: ["src/rules/index.ts", "README.md"],
       commands: ["npx vitest run tests/contract", "npm run firmware:test"],
     },
+    {
+      file: ".kiro/hooks/part-prompt-on-save.json",
+      yes: ["src/ownparts/prompt/part-prompt.ts"],
+      no: ["src/ownparts/index.ts", "docs/part-prompt.md"],
+      commands: ["npm run generate:part-prompt"],
+    },
+    {
+      file: ".kiro/hooks/validate-part-card-on-save.json",
+      yes: ["data/parts/led-5mm.json"],
+      no: ["data/parts/sub/x.json", "data/parts/notes.md", "data/plans/examples/a.igor.json", "src/parts/index.ts"],
+      commands: ["npm run validate:data", "npm run check:sketches"],
+    },
   ];
 
   for (const c of cases) {
@@ -105,7 +117,22 @@ describe("the repo command hooks", () => {
   it("leaves no old-format *.kiro.hook file in .kiro/hooks", () => {
     const names = readdirSync(path.join(ROOT, ".kiro/hooks"));
     expect(names.filter((n) => n.endsWith(".kiro.hook"))).toEqual([]);
-    expect(names.sort()).toEqual(["test-firmware-contract-on-save.json", "test-rules-on-save.json", "validate-data-on-save.json"]);
+    expect(names.sort()).toEqual([
+      "part-prompt-on-save.json",
+      "test-firmware-contract-on-save.json",
+      "test-rules-on-save.json",
+      "validate-data-on-save.json",
+      "validate-part-card-on-save.json",
+    ]);
+  });
+
+  it("validate-part-card-on-save runs validate, then the tests, then the sketch check", () => {
+    const f = read(".kiro/hooks/validate-part-card-on-save.json") as HookFile;
+    const parts = (f.hooks[0].action.command as string).split("&&").map((s) => s.trim());
+    expect(parts[0]).toBe("npm run validate:data");
+    expect(parts[parts.length - 1]).toBe("npm run check:sketches");
+    expect(parts.length).toBeGreaterThan(2);
+    for (const mid of parts.slice(1, -1)) expect(mid).toMatch(/^npx vitest run /);
   });
 
   it("leaves .kiro/hooks-paused as it was (it does not exist in this repository)", () => {

@@ -52,16 +52,19 @@ const files = readdirSync(DIR)
   .sort();
 
 describe("every example plan loads and resolves", () => {
-  it("the folder holds the three originals and the four starter plans", () => {
+  it("the folder holds the original, starter, and parts-pack example plans", () => {
     expect(files).toEqual(
       expect.arrayContaining([
         "blink-button.igor.json",
         "dual-mpu6050.igor.json",
         "loadcell-scale.igor.json",
+        "motion-alarm.igor.json",
+        "night-light.igor.json",
         "plant-alarm.igor.json",
         "servo-pot.igor.json",
         "servo-pot-vin.igor.json",
         "ultrasonic-distance.igor.json",
+        "water-level-alarm.igor.json",
         "weather-station.igor.json",
       ]),
     );
@@ -128,6 +131,43 @@ describe("starter plans: real checkPlan findings", () => {
     // The card names AD0 as the select pin, so the fix is a wire, not a parameter.
     expect(clash?.fix?.ops).toEqual([{ op: "add-connection", from: "U2.AD0", to: "board.3V3" }]);
     expect(r.buildable).toBe(false);
+  });
+});
+
+describe("parts-pack plans: real checkPlan findings", () => {
+  it("motion-alarm: the PIR output goes through a divider, so only the tight margin and the buzzer note remain", () => {
+    const r = run("motion-alarm");
+    // An imported card's output is taken as the 5 V rail (4.3 to 5.25 V), so the divider is safe and its margin is the known tight one.
+    expect(findings(r)).toEqual(["info:BUZZER_ACTIVE_LOW:BZ1", "info:MARGIN_TIGHT:R1,R2,U1"]);
+    expect(r.buildable).toBe(true);
+  });
+
+  it("motion-alarm without its divider: OUT straight on a pin is a blocker, and the fix is the divider", () => {
+    const plan = load("motion-alarm.igor.json") as {
+      parts: { ref: string }[];
+      connections: { from: string; to: string }[];
+    };
+    plan.parts = plan.parts.filter((p) => p.ref !== "R1" && p.ref !== "R2");
+    plan.connections = plan.connections.filter((c) => !/^R[12]\./.test(c.from) && !/^R[12]\./.test(c.to));
+    plan.connections.push({ from: "U1.OUT", to: "board.D27" });
+    const r = checkPlan(plan, { library, validator });
+    expect(findings(r)).toEqual(["blocker:LEVEL_5V_ON_3V3:U1", "info:BUZZER_ACTIVE_LOW:BZ1"]);
+    expect(r.problems[0].fix?.summary).toBe("Add a 2k2 and 3k3 divider between U1 OUT and D27.");
+    expect(r.buildable).toBe(false);
+  });
+
+  it("water-level-alarm: buildable; only the ADC range note and the buzzer note", () => {
+    const r = run("water-level-alarm");
+    // The card's 3.0 V minimum (two sellers' figure) is under the 3V3 pin's 3.2 V minimum, so there is no supply warning.
+    expect(findings(r)).toEqual(["info:ADC_CLIPPING:U1", "info:BUZZER_ACTIVE_LOW:BZ1"]);
+    expect(r.buildable).toBe(true);
+  });
+
+  it("night-light: buildable; only the ADC range note for the light sensor", () => {
+    const r = run("night-light");
+    // The KY-018 is a passive divider with no minimum supply, so there is no supply warning.
+    expect(findings(r)).toEqual(["info:ADC_CLIPPING:U1"]);
+    expect(r.buildable).toBe(true);
   });
 });
 

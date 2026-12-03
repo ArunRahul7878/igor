@@ -1,0 +1,40 @@
+{
+  "igor_plan": "1.0",
+  "title": "LED that lights when an IR sensor is blocked",
+  "description": "An indicator LED that lights when an FC-51 IR obstacle sensor sees an object.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    {
+      "ref": "U1",
+      "part": "unknown",
+      "name": "IR obstacle sensor",
+      "unknown": {
+        "description": "Small blue 3-pin infrared obstacle sensor board with two IR LEDs and a blue trim pot.",
+        "markings": ["FC-51", "LM393"],
+        "pins": ["VCC", "GND", "OUT"]
+      }
+    },
+    {
+      "ref": "LED1",
+      "part": "led-5mm",
+      "variant": "red",
+      "name": "Status LED"
+    },
+    {
+      "ref": "R1",
+      "part": "resistor",
+      "value": "220R",
+      "name": "LED resistor"
+    }
+  ],
+  "connections": [
+    { "from": "U1.VCC", "to": "board.3V3" },
+    { "from": "U1.GND", "to": "board.GND" },
+    { "from": "U1.OUT", "to": "board.D27" },
+    { "from": "board.D26", "to": "R1.1" },
+    { "from": "R1.2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" }
+  ]
+}

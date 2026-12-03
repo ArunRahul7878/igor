@@ -1,4 +1,4 @@
-﻿# Requirements Document
+# Requirements Document
 
 ## Introduction
 
@@ -501,3 +501,35 @@ Rows 1 to 12 are the stricter readings applied while drafting. Each is written i
 | 19 | 13.7 | What does the **Download sketch** link do when `sketchFor` returns a problem? | The link is shown but disabled, with the problem message. Added as 13.9. |
 | 20 | 16.3 | What if `simWorldFor` is neither in `src/lab` nor recorded as a `bridge -> lab` import in `design.md`? | Lint or CI fails as a hard architecture violation. Added as 16.7. |
 | 21 | 26.8 | Is the final gate partial or all-or-nothing? | All-or-nothing conjunction of `validate:data`, `typecheck`, `lint`, `test`, `test:property`, `build` and `firmware:test`; any failure fails the whole gate. Added as 26.12. |
+
+
+### Requirement 27: Put it on my board, from the wiring sheets page (New, 2026-12-02)
+
+**User Story:** As a builder with the wires in and IGOR on my board, I want one button on the sheets page that puts my plan on the board and shows it running, so that I do not need the Arduino IDE to see the project work.
+
+*Context: on 2 Dec 2026 IGOR's firmware (igor 0.2.0, protocol 1.1) was installed on a real ESP32 DevKit V1 from the Connect page. The bridge already holds the whole flow (`runConfigFor`, `deployAndRun`, `verifyStoredConfig`, `reduceRunEvents`); no page called it. This requirement adds the page; it adds no command and no field, so the protocol version does not change.*
+
+#### Acceptance Criteria
+
+1. WHERE a plan on `/sheets/plan` or `/sheets/[id]` has a build guide and a run config, THE sheets page SHALL show a button **Put it on my board** in the screen-only strip, and SHALL NOT show it in print or in the PDF.
+2. WHERE the browser has no Web Serial, THE sheets page SHALL show one quiet line saying that Chrome or Edge on a computer is needed, and SHALL NOT show the button.
+3. WHERE the plan has no run config, THE sheets page SHALL show no button and SHALL say in one sentence why, using the first problem sentence of `runConfigFor`.
+4. WHEN the person presses the button, THE sheets page SHALL ask for the port, using the USB ids of the board profile, and SHALL open it through the existing transport and client.
+5. IF the board does not answer as IGOR firmware, or answers another protocol major, THEN THE sheets page SHALL offer **Install IGOR on my board** with the existing install panel, and WHEN the install finishes THE sheets page SHALL return to the button without losing the plan.
+6. WHEN the link is ready, THE Bridge function `putOnBoard` SHALL: return the board to test mode if it reports run mode; call `deployAndRun` (store with `autostart:true`, compare `pins_echo` and `plan_hash` on the reply, read back with `config_get` and compare again, then `mode_set run`); and return one outcome.
+7. IF pin sync fails at either comparison, THEN `putOnBoard` SHALL leave the board in test mode with nothing stored (`config_clear`), and THE sheets page SHALL say in one plain sentence which pin or plan the board reported differently.
+8. IF the board refuses the config (`E_CONFIG_INVALID`, `E_STORAGE`) or the mode change, THEN THE sheets page SHALL say so with the sentence for the code from `boardErrorText`, and never from `err.msg`.
+9. THE sheets page SHALL NOT hold any pin, option, threshold or protocol detail: it SHALL call `runPlanFor` and `putOnBoard` only.
+10. THE sheets page SHALL say, before the button is pressed, that the board will start driving its pins as the plan says and that the wires and the meter checks on the sheets should be done first.
+11. WHILE the board runs, THE sheets page SHALL show a live panel with each reading that a rule of the plan uses (with the unit from the card) and each output's state, updated from the board's `reading` and `rule` events by `reduceRunEvents`, for example "Water level sensor 1840 mV · LED on".
+12. THE live panel SHALL NOT show a reading that no rule uses, and SHALL show "no reading yet" for a reading the board reports as `null`.
+13. WHEN the person presses **Stop**, THE Bridge function `stopBoard` SHALL send `release_all`, and the board SHALL be in test mode with every user pin released; THE sheets page SHALL say that the project is still stored and starts again when the board is powered up.
+14. IF the link drops, THEN THE sheets page SHALL say so in one sentence and offer **Reconnect**, and SHALL NOT show readings as current.
+15. WHERE a rule's threshold is a number in the plan, THE live panel MAY let the person change it and press **Update the board**, WHICH SHALL rebuild the run config from the changed plan, and store it with the same pin-sync flow as criterion 6 (`release_all`, then `deployAndRun`). The plan hash SHALL then be the hash of the changed plan, so the board never holds settings whose hash names another plan.
+16. WHERE a step page on screen can run that step's checks through `runStageCheck` on the real board with the gates the page knows, THE page MAY offer **Test this step**. Otherwise the log records why it was left out.
+17. THE last step's "Load your program" line SHALL name the ways in this order when each exists: **Put it on my board** on IGOR's sheets page (computer with Chrome or Edge), the sketch download, the plan text for a coding AI. No sheet SHALL say "self-test", and no sheet SHALL promise what the app cannot do.
+18. THE "How to load the sketch" box SHALL contain the line: "If Serial Monitor stays blank after upload, press the EN button on the board once."
+19. WHERE the plan's LED variant is blue or white, THE sheets SHALL print, where the LED's resistor is listed: "A blue or white LED may be dim with this resistor. For blue or white only, 47 to 100 Ω is fine on a 3.3 V pin. Keep this value for red, yellow and green." (Sizing the resistor by LED colour is a rule-engine change, left for a later session.)
+20. THE Connect page SHALL build its board settings from the plan after IGOR's accepted fixes, as the sheets do, so that "LED + button" gives a run config and enables **Blink the LED** and **Read the button**.
+21. THE tests SHALL use `SimFirmware` only and SHALL NOT need a real board.
+22. THE two plans the owner tests on a real board SHALL each get the button and SHALL each be in the simulator tests: (a) the "LED + button" example (`blink-button`); (b) a pasted plan with a water-level sensor (variant `red-3pin`: VCC to 3V3, GND to GND, S to D34), a red `led-5mm` with a 220R resistor on D26, and one rule: LED on when `U1.level_mv` is greater than 400, otherwise off, `sample_ms` 500.

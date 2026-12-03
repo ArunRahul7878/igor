@@ -1,5 +1,7 @@
 # How IGOR used Kiro
 
+> **Out of date, kept as the record of 29 Nov 2026.** The current write-up is [`docs/HOW_KIRO_WAS_USED.md`](../HOW_KIRO_WAS_USED.md). Since this file was written the MCP server, the Power, the planner, two more specs and the wiring sheets were built, so several statements below (for example "neither the MCP server nor the Power exists") are no longer true.
+
 This is the "how we used Kiro" write-up for the Kiroween 2026 submission. It is organised by Kiro feature. Every claim points to a file in this repo; the day-by-day source is `docs/kiro-log.md`. Where Kiro did not do something, this file says so, in the last section.
 
 Short version: Kiro wrote all six specs in `.kiro/specs/` and implemented the first two end to end (parts and schemas, then the rules engine), including their property tests, which found eight real counterexamples. When Kiro credits ran low, Claude agents implemented later task groups from Kiro's own `tasks.md` files and built the pages, firmware and board link from written briefs. Arun decided and does all hardware work; a Claude Fable director session wrote the briefs, and, while Arun was away, Claude sessions also operated Kiro's window (pasting briefs, answering Analyze Requirements with the stricter option, approving commands). No Kiro review of Claude-built code has happened yet.

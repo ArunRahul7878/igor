@@ -321,3 +321,48 @@ Rules decide, the AI only reads. A Part_Sketch is data from an AI and from a pho
 | O9 | The Card_Mapper, the Sketch_Checker and the Merged_Library function are deterministic: the same input gives a deep-equal output. | 4.13, 5.22, 8.6 |
 | O10 | The mapped `abs_max_v` follows the one derivation rule (stated `max_v` plus the Abs_Max_Margin) and never gives more headroom than the sketch supports, whatever the sketch's notes and other fields say. | 5.15, 5.24 |
 | O11 | A sketch with a missing or invalid supply range is always refused with a Plain_Sentence, and a sketch with a valid range is never refused for it. | 4.9, 4.15, 4.16 |
+
+## Amendment 1 (1 Dec 2026): written by Claude as director after testing, not by Kiro
+
+### Requirement 15: Own parts that sense or act
+
+**User Story:** As a person who saved my own sensor or actuator, I want to tap it on `/make` and build a working plan, sheets, and live bench control with it, without re-adding parts I saved earlier.
+
+#### Acceptance Criteria
+
+1. WHEN a Part_Sketch has exactly one signal pin (a pin whose role is neither `power` nor `ground`):
+   - IF its role is `digital_out`, THE Card_Mapper SHALL set `runtime.driver` to `"digital-in"` with reading `active` (`unit: "bool"`, `"1 while <pin label> is at its active level (<low or high>), 0 otherwise."`, `calibration: "none"`).
+   - IF its role is `analog_out`, THE Card_Mapper SHALL set `runtime.driver` to `"adc"` with reading `level_mv` (`unit: "mV"`, `"Voltage on <pin label>, in millivolts."`, `calibration: "none"`).
+   - IF its role is `digital_in`, THE Card_Mapper SHALL set `runtime.driver` to `"digital-out"` with actions `on` and `off`.
+   - For all other pin shapes (I2C, two or more signal pins, or zero signal pins), THE Card_Mapper SHALL keep `runtime.driver` as `"none"` with empty `readings` and `actions`.
+2. THE Card_Mapper SHALL write a matching Arduino `code` snippet for single-signal Own_Cards so `sketchFor` works alongside `runConfigFor`, and SHALL keep `checks.self_test` as `null` and `trust.level` as `"imported"` on every Own_Card (amending Requirement 5.17 for `runtime.driver` only; `runtime` never depends on notes or trust claims).
+3. WHEN 3.3 V falls within a sketch's stated supply range (`min_v <= 3.3 && max_v >= 3.3`), THE Card_Mapper SHALL set `electrical.supply.recommended_rail` to `"3V3"` (matching built-in 3.3–5 V modules so `/make` wires them safely to 3V3 instead of USB VIN).
+4. WHEN an Own_Card saved prior to Amendment 1 is loaded from `My_Parts` or merged into a Library, THE Own_Parts_Module SHALL migrate its `runtime`, `code`, and 3.3 V-capable `recommended_rail` deterministically without requiring the person to re-add the part.
+5. WHEN an Own_Card still has no behaviour on `/make` (for example I2C or multi-signal modules), THE `/make` shelf SHALL tag it `"needs a plan from your AI"` and tapping it SHALL show a neutral notice (`"IGOR can wire and check <name>, but does not know what it measures. Ask your AI for a plan that uses it."`) with a link to `/check`, never showing the card's summary or note as the refusal reason.
+6. WHEN a plan on `/bench` reads an Own_Card's boolean `active` or millivolt `level_mv` reading, THE `/bench` powered panel SHALL provide a working control for that sensor.
+7. THE merged `IGOR_Prompt` SHALL list the derived `Readings` or `Actions` on each Own_Card line.
+
+## Amendment 2 (1 Dec 2026): written by Claude as director, not by Kiro
+
+### Narrow exception to Requirement 14.1 and 14.2 for the hosted AI path
+
+When the server enables the optional hosted AI route (`AI_ENABLED=1`), the add-a-part flow (`/parts` and inline from a blocker on `/check`) offers a "Take or choose photos" control (one to three images). The browser shrinks each photo to at most 1,600 px on the long side and about 1 MB as JPEG, then POSTs `{ "job": "part", "images": [...], "note": string }` to `/api/ai`. The server sends the existing part prompt and images to the configured provider; the answer goes through the same `Sketch_Reader`, `Sketch_Checker`, `Part_Block` preview, and `Save` path, and any decline or text from the AI is rendered strictly as text. Photos are never stored on the server or in the browser.
+
+With `AI_ENABLED` unset or set to anything other than `1`, Requirements 14.1 and 14.2 (no network request, no file upload control, no photo image element) remain strictly in force and their tests stay unchanged.
+
+## Amendment 3 (1 Dec 2026): written by Claude as director after an audit of the sheets, not by Kiro
+
+### What CHECK IT WORKS says about an own part (replaces the wording rule of Requirement 11.3)
+
+Requirement 11.3 told the Sheets to state that "IGOR's board cannot test this part by itself". An audit of the printed sheets (1 Dec 2026) found that line out of date and misleading: since Amendment 1 a single-signal Own_Card has a `runtime.driver`, so the board can read or switch it; "IGOR's board" is the person's own board; and the one check a person with a meter can do on the part, which IGOR's rules already ask for, was not printed. No page of the app runs a per-part test on the person's board, so the Sheets do not ask for one for any part. Kiro's original text of Requirement 11 above is kept as written; where it and this amendment differ, this amendment is the rule.
+
+#### Acceptance Criteria
+
+1. WHEN a plan uses an Own_Card whose `runtime.driver` is not `"none"`, THE Sheets SHALL NOT state that IGOR's board, or IGOR, cannot test the part.
+2. WHEN a plan uses an Own_Card with an output pin wired straight to a board pin, THE Sheets SHALL list that signal wire as the last wire of the part's step, after the part's power and ground wires.
+3. THE Sheets SHALL ask for a meter reading on an Own_Card's output only when a wrong claim on the card could damage the board, which is when the part is powered from 5 V (VIN) and its output is wired straight to a board pin: a part on the 3.3 V supply cannot put out more than its supply, and an output that reaches the pin through a divider is protected by the divider's own checks, so in those two cases nothing is measured and no wire is held back.
+4. WHEN the reading of criterion 3 applies, THE BEFORE YOU POWER panel SHALL tell the person to leave that signal wire out, naming it by its wire number, and THE CHECK IT WORKS panel SHALL print the reading that IGOR's rules require before that wire is fitted (meter on DC volts, red on the output pin, black on board GND, with the voltage range from that rule), then the line that fits the wire, then a line to repeat the Silent checks.
+5. WHEN a plan uses an Own_Card whose `runtime.driver` is `"none"`, THE CHECK IT WORKS panel of its step SHALL state that IGOR has no ready-made test for the part and that the person's own program tests it, and SHALL point to the plan text for a coding AI.
+6. WHEN a plan uses an Own_Card that is a sensor, THE CHECK IT WORKS panel of the last step SHALL print one line saying what to tell the coding AI if the build works the wrong way round, because an own sensor is never hand-checked: for a digital sensor "If it works the wrong way round, tell your coding AI the sensor is active-low." (active-high when the card says active-low), and for an analog sensor "If it works the wrong way round, tell your coding AI to swap above and below."
+7. WHEN an Own_Card's Part_Sketch stated the idle level of a digital output, THE text for a coding AI SHALL state the active level and the idle level of that pin; WHEN it did not, THE text SHALL say that the active level is not known and has to be tested.
+8. THE Sheets SHALL NOT tell the person to run a self-test, for an Own_Card or for any other part, SHALL NOT claim a self-test pass (Requirement 11.6 stays in force), and SHALL NOT print the word "self-test" at all: in the text for a coding AI the phrase of Requirement 11.4 "has no firmware self-test" is replaced by "IGOR has no ready-made test for it". The rest of Requirement 11.4 stays in force as written.

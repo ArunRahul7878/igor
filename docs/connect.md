@@ -51,6 +51,7 @@ With a client that takes a command, use `npx tsx scripts/mcp-stdio.ts` from the 
 | `validate_part_card` | Checks a draft card against the schema and the integrity checks; returns issues only and never treats a draft as verified. |
 | `create_build` | Makes the guided build (stages, wires, meter checks, gates) for a plan with no blocker. |
 | `pin_sync_check` | Compares the pin constants in firmware source or a run config with the GPIO pins the plan assigns; every difference is a blocker. |
+| `get_sheets` | Returns the checked wiring sheets for a plan or an example id (`example_id`), as text and JSON: the verdict and what IGOR fixed, the part versions it chose and why, each step's numbered wires with their before-you-power and check-it-works lines, the plan text for a coding AI, the one-file Arduino sketch or the reason there is none, and the sheets URL. A refused plan returns the reason and a plan with a blocker returns the problems; neither returns sheets. |
 
 Every tool has a published input and output JSON Schema (`data/schemas/mcp/`), and `tools/list` carries them.
 

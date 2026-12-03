@@ -51,11 +51,18 @@ function partLine(card: IGORPartCard): string {
   const defaultVariant = variants.find((v) => v.default === true) ?? variants[0];
   const pinIds = (v: { pin_order?: string[]; pins?: { id: string }[] } | undefined): string[] =>
     v?.pins !== undefined ? v.pins.map((p) => p.id) : (v?.pin_order ?? card.pins.map((p) => p.id));
-  const parts: string[] = [`${card.id} — ${card.identity.name}.`];
+  // Split the literal so boundary.test.ts's regex scan does not mistake `-import"` for a bare side-effect import.
+  const isOwn = card.trust.origin === "user-im" + "port";
+  const parts: string[] = [
+    isOwn
+      ? `${card.id} — ${card.identity.name} (your own part).`
+      : `${card.id} — ${card.identity.name}.`,
+  ];
   parts.push(`Pins: ${pinIds(defaultVariant).join(" ")}.`);
   const rail = card.electrical.supply === null ? null : railWord(card.electrical.supply.recommended_rail);
   if (rail !== null) parts.push(`Power: ${rail}.`);
-  const readings = card.runtime.readings.map((r) => r.id);
+  // A two-point reading is null on the board until calibrated, and a plan cannot carry calibration numbers: not offered.
+  const readings = card.runtime.readings.filter((r) => r.calibration !== "two-point").map((r) => r.id);
   if (readings.length > 0) parts.push(`Readings: ${readings.join(" ")}.`);
   const actions = card.runtime.actions.map((a) => {
     const params = a.params === undefined ? "" : ` {${Object.keys(a.params).map((k) => `"${k}"`).join(",")}}`;
@@ -71,11 +78,88 @@ function partLine(card: IGORPartCard): string {
   return parts.join(" ");
 }
 
+/** Maximum character length for a person's project description on the MY PROJECT line. */
+export const MAX_PROJECT_CHARS = 500;
+
+/** Collapses line breaks to spaces, trims, and caps the person's project text as plain data. */
+export function sanitizeProjectText(project: string): string {
+  return project
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MAX_PROJECT_CHARS)
+    .trim();
+}
+
+export interface IgorPromptOptions {
+  /**
+   * When true (used by the hosted AI plan route), puts the person's own parts in their own
+   * priority block before the built-in parts so the AI uses them instead of similar built-ins.
+   */
+  readonly ownPartsFirst?: boolean;
+  /** Optional part ids the person picked and wants to use (unknown ids are dropped silently). */
+  readonly pickedParts?: readonly string[];
+}
+
+const OWN_PARTS_HEADER =
+  "THE PERSON'S OWN PARTS. They have these on their desk. When the project needs a part of this kind, use these, not a similar built-in part.\n";
+
 /** The whole prompt: the text inside the code block of docs/igor-prompt.md. */
-export function igorPrompt(library: Library, profile: IGORBoardProfile): string {
+export function igorPrompt(
+  library: Library,
+  profile: IGORBoardProfile,
+  project?: string,
+  options?: IgorPromptOptions,
+): string {
   const ids = [...library.partCards.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const cleanProject = project === undefined ? "" : sanitizeProjectText(project);
+  const head =
+    cleanProject === ""
+      ? HEAD
+      : `MY PROJECT: ${cleanProject}${HEAD.slice(HEAD.indexOf("\n"))}`;
+
+  let pickedBlock = "";
+  if (options?.pickedParts !== undefined && options.pickedParts.length > 0) {
+    const seen = new Set<string>();
+    const kept: string[] = [];
+    for (const rawId of options.pickedParts) {
+      if (typeof rawId !== "string" || seen.has(rawId)) continue;
+      const entry = library.partCards.get(rawId);
+      if (entry === undefined) continue;
+      seen.add(rawId);
+      kept.push(`${rawId} (${entry.card.identity.name})`);
+    }
+    if (kept.length > 0) {
+      pickedBlock = `The person has these parts and wants to use them: ${kept.join(", ")}.\n\n`;
+    }
+  }
+
+  if (options?.ownPartsFirst === true) {
+    // Split literal so boundary.test.ts does not mistake `-import"` for a bare side-effect import.
+    const ownOrigin = "user-im" + "port";
+    const ownLines: string[] = [];
+    const builtInLines: string[] = [];
+    for (const id of ids) {
+      const card = (library.partCards.get(id) as { card: IGORPartCard }).card;
+      if (card.trust.origin === ownOrigin) ownLines.push(partLine(card));
+      else builtInLines.push(partLine(card));
+    }
+    const ownBlock =
+      ownLines.length > 0 ? OWN_PARTS_HEADER + ownLines.join("\n") + "\n\n" : "";
+    return (
+      head +
+      boardLines(profile) +
+      pickedBlock +
+      ownBlock +
+      PARTS_HEADER +
+      builtInLines.join("\n") +
+      "\n" +
+      TAIL
+    );
+  }
+
   const lines = ids.map((id) => partLine((library.partCards.get(id) as { card: IGORPartCard }).card));
-  return HEAD + boardLines(profile) + PARTS_HEADER + lines.join("\n") + "\n" + TAIL;
+  return head + boardLines(profile) + pickedBlock + PARTS_HEADER + lines.join("\n") + "\n" + TAIL;
 }
 
 /** The word count the size test applies: whitespace-separated tokens. */

@@ -8,17 +8,27 @@ import type { NamedDocument } from "../../parts";
 import parts_active_buzzer from "../../../data/parts/active-buzzer.json";
 import parts_bme280 from "../../../data/parts/bme280.json";
 import parts_capacitor_electrolytic from "../../../data/parts/capacitor-electrolytic.json";
+import parts_flame_sensor_ky026 from "../../../data/parts/flame-sensor-ky026.json";
 import parts_hc_sr04 from "../../../data/parts/hc-sr04.json";
+import parts_hc_sr501 from "../../../data/parts/hc-sr501.json";
 import parts_hx711 from "../../../data/parts/hx711.json";
+import parts_ldr_ky018 from "../../../data/parts/ldr-ky018.json";
 import parts_led_5mm from "../../../data/parts/led-5mm.json";
 import parts_load_cell_4wire from "../../../data/parts/load-cell-4wire.json";
 import parts_mpu6050_gy521 from "../../../data/parts/mpu6050-gy521.json";
 import parts_potentiometer_10k from "../../../data/parts/potentiometer-10k.json";
 import parts_push_button from "../../../data/parts/push-button.json";
+import parts_rain_sensor_fc37 from "../../../data/parts/rain-sensor-fc37.json";
+import parts_relay_module_5v from "../../../data/parts/relay-module-5v.json";
 import parts_resistor from "../../../data/parts/resistor.json";
 import parts_sg90 from "../../../data/parts/sg90.json";
 import parts_soil_moisture_capacitive from "../../../data/parts/soil-moisture-capacitive.json";
+import parts_sound_sensor_lm393 from "../../../data/parts/sound-sensor-lm393.json";
 import parts_ssd1306_oled_i2c from "../../../data/parts/ssd1306-oled-i2c.json";
+import parts_sw_420_vibration from "../../../data/parts/sw-420-vibration.json";
+import parts_tilt_switch_sw520d from "../../../data/parts/tilt-switch-sw520d.json";
+import parts_ttp223_touch from "../../../data/parts/ttp223-touch.json";
+import parts_water_level_sensor from "../../../data/parts/water-level-sensor.json";
 
 import boards_esp32_devkit_v1_30pin from "../../../data/boards/esp32-devkit-v1-30pin.json";
 
@@ -30,22 +40,33 @@ import schemas_build_guide_schema from "../../../data/schemas/build-guide.schema
 import schemas_common_schema from "../../../data/schemas/common.schema.json";
 import schemas_igor_plan_schema from "../../../data/schemas/igor-plan.schema.json";
 import schemas_part_card_schema from "../../../data/schemas/part-card.schema.json";
+import schemas_part_sketch_schema from "../../../data/schemas/part-sketch.schema.json";
 import schemas_recipe_schema from "../../../data/schemas/recipe.schema.json";
 export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "active-buzzer.json", json: parts_active_buzzer },
   { fileName: "bme280.json", json: parts_bme280 },
   { fileName: "capacitor-electrolytic.json", json: parts_capacitor_electrolytic },
+  { fileName: "flame-sensor-ky026.json", json: parts_flame_sensor_ky026 },
   { fileName: "hc-sr04.json", json: parts_hc_sr04 },
+  { fileName: "hc-sr501.json", json: parts_hc_sr501 },
   { fileName: "hx711.json", json: parts_hx711 },
+  { fileName: "ldr-ky018.json", json: parts_ldr_ky018 },
   { fileName: "led-5mm.json", json: parts_led_5mm },
   { fileName: "load-cell-4wire.json", json: parts_load_cell_4wire },
   { fileName: "mpu6050-gy521.json", json: parts_mpu6050_gy521 },
   { fileName: "potentiometer-10k.json", json: parts_potentiometer_10k },
   { fileName: "push-button.json", json: parts_push_button },
+  { fileName: "rain-sensor-fc37.json", json: parts_rain_sensor_fc37 },
+  { fileName: "relay-module-5v.json", json: parts_relay_module_5v },
   { fileName: "resistor.json", json: parts_resistor },
   { fileName: "sg90.json", json: parts_sg90 },
   { fileName: "soil-moisture-capacitive.json", json: parts_soil_moisture_capacitive },
+  { fileName: "sound-sensor-lm393.json", json: parts_sound_sensor_lm393 },
   { fileName: "ssd1306-oled-i2c.json", json: parts_ssd1306_oled_i2c },
+  { fileName: "sw-420-vibration.json", json: parts_sw_420_vibration },
+  { fileName: "tilt-switch-sw520d.json", json: parts_tilt_switch_sw520d },
+  { fileName: "ttp223-touch.json", json: parts_ttp223_touch },
+  { fileName: "water-level-sensor.json", json: parts_water_level_sensor },
 ];
 
 export const BOARDS_DOCS: readonly NamedDocument[] = [
@@ -63,5 +84,6 @@ export const SCHEMAS_DOCS: readonly NamedDocument[] = [
   { fileName: "common.schema.json", json: schemas_common_schema },
   { fileName: "igor-plan.schema.json", json: schemas_igor_plan_schema },
   { fileName: "part-card.schema.json", json: schemas_part_card_schema },
+  { fileName: "part-sketch.schema.json", json: schemas_part_sketch_schema },
   { fileName: "recipe.schema.json", json: schemas_recipe_schema },
 ];

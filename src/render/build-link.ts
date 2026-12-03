@@ -26,6 +26,18 @@ export type GuideFor = (plan: IGORPlan) => BuildGuide | null;
 /** sessionStorage key for the plan handed to the guided build. */
 export const GUIDE_PLAN_KEY = "igor.guide-plan";
 
+/** sessionStorage key for the pre-fix plan & default variants handed to /sheets/plan. */
+export const SHEET_HANDOFF_KEY = "igor.sheet-handoff.v1";
+
+export interface SheetHandoff {
+  /** Plan before IGOR's automatic fixes and before default variants were filled in. */
+  rawPlan: IGORPlan;
+  /** Default variants chosen automatically by IGOR, keyed by part ref. */
+  defaultVariants: Record<string, string>;
+  /** Unknown-part replacements made on /check before arriving on /sheets/plan. */
+  replacements?: Array<{ ref: string; cardId: string; cardName: string }>;
+}
+
 const norm = (s: string | undefined): string => (s ?? "").trim().toLowerCase();
 
 /** A plan's circuit as text: board, parts (ref, card, variant, value) and connections (either direction). */

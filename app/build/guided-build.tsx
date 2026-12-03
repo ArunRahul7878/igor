@@ -23,7 +23,8 @@ import type { LabRead, MeterFace } from "../../src/render/lab-read";
 import type { PlannedBuild } from "../../src/render/planner-guide";
 import { gateProbeHoles, judgeCoach, meterDisplay, readGate } from "../../src/render/virtual-bench";
 import type { BenchContext, CoachState } from "../../src/render/virtual-bench";
-import { context } from "../check/library";
+import type { Library } from "../../src/parts";
+import { useLibraryContext } from "../check/library";
 
 const FRAME = { w: 400, h: 500 };
 const ASPECT = FRAME.w / FRAME.h;
@@ -43,6 +44,7 @@ function clampIndex(n: number, count: number): number {
 
 /** What one guided build needs, computed once per build. */
 function useBuild(build: PlannedBuild) {
+  const context = useLibraryContext();
   return useMemo(() => {
     const guide = build.guide;
     const screens = flattenGuide(guide);
@@ -54,7 +56,7 @@ function useBuild(build: PlannedBuild) {
     // The virtual bench's one reading source: the lab's reading API (src/render/lab-read.ts).
     const labCtx = profileEntry === undefined ? null : labContextOf(build.planner, guide.plan, context.library, profileEntry.board);
     return { guide, screens, scenes, profileEntry, benchCtx, judgeStart, labCtx };
-  }, [build]);
+  }, [build, context]);
 }
 
 /**
@@ -96,6 +98,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
   build: PlannedBuild; params: URLSearchParams; preview: boolean;
   startAt?: number | null; startFaultAt?: number | null; startMember?: number | null; onPages?: (page: number) => void;
 }) {
+  const context = useLibraryContext();
   const { guide, screens, scenes, profileEntry, benchCtx, judgeStart, labCtx } = useBuild(build);
   const judge = startAt === null && params.get("demo") === "judge" && guide.judgeDemo !== undefined;
   const startStep = startAt !== null ? clampIndex(startAt, screens.length) : judge ? judgeStart : clampIndex(Number(params.get("step") ?? "1") - 1, screens.length);
@@ -219,7 +222,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
     const b = devkitBounds(guide, profile, sceneState);
     focus = b === null ? focus : { x: b.x - 3 * PITCH, y: b.y - 2.5 * PITCH, w: b.w + 6 * PITCH, h: b.h + 6 * PITCH };
   } else if (item.type === "step" && item.action.kind === "part") {
-    focus = boundsOf(partPoints(item.action.part, guide, sceneState), 2 * PITCH, sceneBox(grid));
+    focus = boundsOf(partPoints(item.action.part, guide, sceneState, context.library), 2 * PITCH, sceneBox(grid));
   } else if (checkAction !== null) {
     // A check with power or a self-test: the legs and pins it probes, else the part it tests.
     const pts: Point[] = [];
@@ -231,7 +234,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
     }
     if (item.type === "step") pts.push(...item.callouts.map(holeXY));
     const part = sceneState.parts.find((p) => p.ref === checkAction.ref);
-    if (pts.length === 0 && part !== undefined) pts.push(...partPoints(part, guide, sceneState));
+    if (pts.length === 0 && part !== undefined) pts.push(...partPoints(part, guide, sceneState, context.library));
     focus = boundsOf(pts, 3 * PITCH, focus);
   } else if (item.type === "step" && item.action.kind === "unplug") {
     focus = boundsOf(pins.map((p) => holeXY(p.hole)), 3 * PITCH, sceneBox(grid));
@@ -368,7 +371,7 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
         mode: gateMode.kind,
         pass: gatePass && !probesMoved,
         trueCause: gateMode.kind === "diagnose" && gateMode.fault === trueIdx,
-        expect: gate === null ? "" : wantWords(gate),
+        expect: gate === null ? "" : wantWords(gate, context.library),
       };
     }
     coach = judgeCoach(cs);
@@ -611,17 +614,17 @@ function Player({ build, params, preview, startAt = null, startFaultAt = null, s
 }
 
 /** Points a part's drawing fills: its legs, the holes under its body, and its drawn body. */
-function partPoints(part: PartPlacement, guide: BuildGuide, scene: SceneState): Point[] {
+function partPoints(part: PartPlacement, guide: BuildGuide, scene: SceneState, library: Library): Point[] {
   void scene;
   const pts = [...part.legs.map((l) => holeXY(l.hole)), ...(part.covers ?? []).map(holeXY)];
-  const card = context.library.partCards.get(part.part)?.card;
+  const card = library.partCards.get(part.part)?.card;
   const family = familyOf(card);
   if (card !== undefined && family !== null && part.legs.length > 0) {
     const entry = guide.plan.parts.find((p) => p.ref === part.ref);
     pts.push(...bodyCorners(family, frameOnBoard(part, card, family, variantOf(card, entry?.variant), false, false), card));
   }
   // The body as drawn (the same box wires are routed round).
-  const b = bodyBox(part, guide, context.library);
+  const b = bodyBox(part, guide, library);
   if (b !== null) pts.push({ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y + b.h });
   return pts;
 }
@@ -687,8 +690,8 @@ function BenchToggle({ bench, onChange }: { bench: BenchMode; onChange: (b: Benc
 }
 
 /** What a gate expects, in words for the meter face ("a beep", "209 Ω to 231 Ω"). */
-function wantWords(gate: Gate): string {
-  const e = gateExpectation(gate, [], context.library, { parts: [] });
+function wantWords(gate: Gate, library: Library): string {
+  const e = gateExpectation(gate, [], library, { parts: [] });
   if (e === null) return "a reading IGOR could not work out";
   const r = e.reading;
   if (r === "Beeps") return "a beep";
@@ -716,8 +719,9 @@ function VirtualGatePanel({ gate, read, pass, note, probesMoved, nextProbe, mode
   gate: Gate; read: MeterFace | null; pass: boolean; note: string; probesMoved: boolean; nextProbe: "red" | "black";
   mode: GateMode; trueIdx: number; onResetProbes: () => void;
 }) {
+  const context = useLibraryContext();
   const d = read;
-  const want = wantWords(gate);
+  const want = wantWords(gate, context.library);
   const verdictOk = pass && !probesMoved;
   let body: ReactNode = null;
   if (mode.kind === "diagnose") {
@@ -989,7 +993,8 @@ function ToleranceBand({ min, max, nominal, tolerancePct }: { min: number; max: 
 function GatePanel({ gate, mode, onNextCause, onRetest }: {
   gate: Gate; mode: GateMode; onNextCause: () => void; onRetest: () => void;
 }) {
-  const expect = useMemo(() => gateExpectation(gate, [], context.library, { parts: [] }), [gate]);
+  const context = useLibraryContext();
+  const expect = useMemo(() => gateExpectation(gate, [], context.library, { parts: [] }), [gate, context]);
   let body: ReactNode;
   if (mode.kind === "ask") {
     // "Reading OK" and "Not what I see" are in the bar at the bottom of the screen.
@@ -1070,6 +1075,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   onPage: (page: number) => void;
   onDrill: (screen: number, fault: number | null, member: number | null) => void;
 }) {
+  const context = useLibraryContext();
   const { guide, screens, scenes, profileEntry, labCtx } = useBuild(build);
   const pages = useMemo(() => stagePages(guide), [guide]);
   const page = pages[Math.min(Math.max(0, pageIndex), pages.length - 1)];
@@ -1136,7 +1142,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
 
   // What the drawing must show: this stage's parts and wires (or the board), and the probes of the check in hand.
   const pts: Point[] = [];
-  for (const { part } of page.parts) pts.push(...partPoints(part, guide, scene));
+  for (const { part } of page.parts) pts.push(...partPoints(part, guide, scene, context.library));
   for (const { wire } of page.wires) pts.push(holeXY(wire.from), holeXY(wire.to));
   if (page.boardStep !== null) {
     const b = devkitBounds(guide, profile, scene);
@@ -1161,7 +1167,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
   // breadboards (each crop readable on a phone), one above the other when tall: never a view to pan.
   const units: Box[] = [];
   const unitOf = (ps: Point[]) => boundsOf(ps, 0, sceneBox(grid));
-  for (const { part } of page.parts) units.push(unitOf(partPoints(part, guide, scene)));
+  for (const { part } of page.parts) units.push(unitOf(partPoints(part, guide, scene, context.library)));
   // A wire of up to a breadboard's width stays whole in one crop; a longer one may be cut, its far end named at the edge.
   for (const { wire } of page.wires) {
     const ends = [holeXY(wire.from), holeXY(wire.to)];
@@ -1251,7 +1257,7 @@ function StagePageView({ build, page: pageIndex, preview, onPage, onDrill }: {
       c.kind === "meter" ? c.gate.title : c.kind === "check" ? c.line.title : `labels on the ${listOf(c.names)} match the drawing`;
     const expect =
       c.kind === "meter"
-        ? `${c.gate.hold !== undefined ? "Hold the button. " : ""}Meter on ${c.gate.mode === "continuity" ? "beep" : c.gate.mode === "resistance" ? "ohms (Ω)" : "diode"}: expect ${wantWords(c.gate)}.`
+        ? `${c.gate.hold !== undefined ? "Hold the button. " : ""}Meter on ${c.gate.mode === "continuity" ? "beep" : c.gate.mode === "resistance" ? "ohms (Ω)" : "diode"}: expect ${wantWords(c.gate, context.library)}.`
         : c.kind === "check"
           ? c.line.setting !== null
             ? `Meter on ${c.line.setting}: ${c.line.expect.charAt(0).toLowerCase()}${c.line.expect.slice(1)}.`

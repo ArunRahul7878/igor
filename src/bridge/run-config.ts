@@ -11,6 +11,7 @@
  */
 import type { IGORBoardProfile, IGORPartCard, IGORPlan } from "../parts";
 import type { BuildGuide } from "../planner";
+import { rulesWithBlinkDefaults } from "./blink-default";
 import { i2cGenericOpts } from "./card-runtime";
 import { MAX_REQUEST_ID, encodeRawRequest, utf8Length } from "./codec";
 import { guideGraph, isSupply3v3, isTwoTerminalPassive, resolvedParts } from "./guide-graph";
@@ -31,7 +32,7 @@ import { runtimePinKeys } from "./value-keys";
 export type RunConfigResult = { ok: true; config: RunConfig; expected: ExpectedBuild } | { ok: false; problems: BridgeProblem[] };
 
 /** Pin keys the board drives, per driver. The others it only reads. */
-const OUTPUT_KEYS: Record<DriverName, readonly string[]> = {
+export const OUTPUT_KEYS: Record<DriverName, readonly string[]> = {
   adc: [],
   "digital-in": [],
   "digital-out": ["signal"],
@@ -219,7 +220,8 @@ export function runConfigFor(plan: IGORPlan, guide: BuildGuide, library: PartLib
   }
 
   const behavior = plan.behavior;
-  const rules = clone((behavior?.rules ?? []) as unknown as JsonObject[]);
+  // A blink or beep with no times gets IGOR's default ones (blink-default.ts): the firmware requires both.
+  const rules = rulesWithBlinkDefaults(clone((behavior?.rules ?? []) as unknown as JsonObject[]));
   const display = clone((behavior?.display ?? []) as unknown as JsonObject[]);
   const config: RunConfig = { plan_hash: hash.ok ? hash.hash : "", title: plan.title, devices };
   if (plan.revision?.rev !== undefined) config.rev = plan.revision.rev;

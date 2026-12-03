@@ -26,6 +26,8 @@ import createBuildIn from "../../data/schemas/mcp/create_build.input.schema.json
 import createBuildOut from "../../data/schemas/mcp/create_build.output.schema.json";
 import pinSyncIn from "../../data/schemas/mcp/pin_sync_check.input.schema.json";
 import pinSyncOut from "../../data/schemas/mcp/pin_sync_check.output.schema.json";
+import getSheetsIn from "../../data/schemas/mcp/get_sheets.input.schema.json";
+import getSheetsOut from "../../data/schemas/mcp/get_sheets.output.schema.json";
 
 export type ToolName =
   | "check_plan"
@@ -35,7 +37,8 @@ export type ToolName =
   | "get_board"
   | "validate_part_card"
   | "create_build"
-  | "pin_sync_check";
+  | "pin_sync_check"
+  | "get_sheets";
 
 export const TOOL_NAMES: readonly ToolName[] = [
   "check_plan",
@@ -46,6 +49,7 @@ export const TOOL_NAMES: readonly ToolName[] = [
   "validate_part_card",
   "create_build",
   "pin_sync_check",
+  "get_sheets",
 ];
 
 type Schema = Record<string, unknown>;
@@ -79,6 +83,8 @@ export const MCP_SCHEMAS: readonly Schema[] = [
   createBuildOut,
   pinSyncIn,
   pinSyncOut,
+  getSheetsIn,
+  getSheetsOut,
 ] as Schema[];
 
 /** The six IGOR schemas by role, in the shape `createSchemaValidator` takes. */
@@ -100,6 +106,7 @@ const BY_TOOL: Record<ToolName, { input: Schema; output: Schema }> = {
   validate_part_card: { input: validateCardIn, output: validateCardOut },
   create_build: { input: createBuildIn, output: createBuildOut },
   pin_sync_check: { input: pinSyncIn, output: pinSyncOut },
+  get_sheets: { input: getSheetsIn, output: getSheetsOut },
 };
 
 export function toolSchemas(tool: ToolName): { input: Schema; output: Schema } {

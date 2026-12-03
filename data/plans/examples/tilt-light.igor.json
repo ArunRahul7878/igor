@@ -1,0 +1,37 @@
+{
+  "igor_plan": "1.0",
+  "title": "Tilt light",
+  "description": "A red LED that lights while a tilt switch is tipped over.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    { "ref": "U1", "part": "tilt-switch-sw520d", "variant": "three-pin", "name": "Tilt switch" },
+    { "ref": "LED1", "part": "led-5mm", "variant": "red", "name": "Tilt LED" },
+    { "ref": "R1", "part": "resistor", "value": "220R", "name": "LED resistor" }
+  ],
+  "connections": [
+    { "from": "U1.VCC", "to": "board.3V3", "note": "The module runs from 3.3 V, so its output is 3.3 V too." },
+    { "from": "U1.GND", "to": "board.GND" },
+    { "from": "U1.DO", "to": "board.D27", "note": "Signal wire." },
+
+    { "from": "board.D26", "to": "R1.1" },
+    { "from": "R1.2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" }
+  ],
+  "behavior": {
+    "summary": "While the tilt switch is tipped over, the LED is on. Otherwise it is off.",
+    "sample_ms": 100,
+    "rules": [
+      {
+        "when": { "reading": "U1.tilted", "op": "eq", "value": 1 },
+        "then": [{ "target": "LED1", "action": "on" }],
+        "otherwise": [{ "target": "LED1", "action": "off" }]
+      }
+    ]
+  },
+  "notes": [
+    "The tilt switch card has not been hand-checked. Which way it rests (low upright, high tipped) is an open hand check."
+  ],
+  "source": { "kind": "starter", "prompt_version": "igor-prompt-1" }
+}

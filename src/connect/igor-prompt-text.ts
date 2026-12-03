@@ -75,7 +75,10 @@ FORMAT RULES
 - refs: U1, U2 for sensors and modules; DS1 display; LED1; R1; SW1; BZ1 buzzer; M1 servo. Each ref is used once in "parts".
 - Each connection joins exactly two pins: "<ref>.<pin>" or "board.<label>". One entry per wire. A pin may appear in several entries.
 - "op" is one of: lt le gt ge eq ne. "for_ms" (optional) means the condition must hold that long.
+- "when" may join 2 to 4 conditions with "all" (every one true) or "any" (at least one true), nested if needed: {"all":[{"reading":"U1.light_mv","op":"lt","value":1200},{"reading":"SW1.pressed","op":"eq","value":1}]}
+- Action params go in "params". blink and beep take "on_ms" and "off_ms" in milliseconds (whole numbers, 1 to 60000) and an optional "count" (0 = until the rule changes), for example: { "target": "LED1", "action": "blink", "params": { "on_ms": 500, "off_ms": 500 } }.
 - To show values on the display: "display": [ { "target": "DS1", "lines": ["Temp {U1.temperature_c:1} C", "Hum {U1.humidity_pct:0} %"] } ]  (up to 4 lines, about 21 characters each; the number after ":" is decimals).
-- "behavior" may use only the readings and actions listed for each part. If the project needs more than that, describe it in "summary" and keep "rules" simple.
+- "behavior" may use only the readings and actions listed for each part. If the project needs more than that (random choice, scores, timing, a game), describe it in "summary" and write rules that prove each part works, for example: when button 1 is pressed, LED 1 on, otherwise off. The person's coding AI writes the full program later.
+- Compare a _mv reading with a starting number (e.g. U1.level_mv gt 400) and say in "summary" it is a starting value.
 - "wifi": true only if the project needs Wi-Fi.
 - Use only the fields shown. Do not add "revision".`;

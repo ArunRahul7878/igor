@@ -59,5 +59,5 @@ export type { Fault, InjectableFault, JudgeFault, PlannerFault } from "./faults-
 export { notAlive, runOf, simulateRun, simulateSelfTest } from "./devices";
 export type { CannotSimulate, Harm, RunState, SelfTestResult, UnknownGate, UnmodelledPart } from "./devices";
 export { REVERSE_TOLERATED_V } from "./devices";
-export { displayLines, evaluateRules, readingValue, WAITED_MS } from "./rules-run";
-export type { Command, Readings, RuleFire } from "./rules-run";
+export { conditionLeaves, displayLines, evaluateRules, isJoined, readingValue, WAITED_MS } from "./rules-run";
+export type { Command, ConditionLeaf, Readings, RuleFire } from "./rules-run";

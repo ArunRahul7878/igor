@@ -23,7 +23,7 @@ export const fastInclude = [
   "tests/fixtures/**/*.test.ts",
   "tests/component/**/*.test.tsx",
   "tests/hooks/**/*.test.ts",
-  "app/api/**/*.test.ts",
+  "app/**/*.test.{ts,tsx}",
   "power/**/*.test.ts",
 ];
 

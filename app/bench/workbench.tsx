@@ -60,7 +60,7 @@ import {
 import type { Control, RuleView } from "../../src/render/workbench";
 import { OutputMarks, useBeat, useTone } from "./outputs";
 import type { Action, BenchReading, BenchSpec, BenchState, CheckRow, Hit, Inspection, Item, Placed, Reaction } from "../../src/render/workbench";
-import { context } from "../check/library";
+import { useLibraryContext } from "../check/library";
 
 
 const WIRE_SWATCH: Record<string, string> = {
@@ -89,6 +89,7 @@ function focusOf(param: string | null): Focus {
 }
 
 export default function Workbench({ spec, screen, storageKey, params, runner = runBench }: { spec: BenchSpec; screen: BuildGuide; storageKey: string; params: URLSearchParams | null; /** The lab's powered run; a test can hand in another. */ runner?: typeof runBench }) {
+  const context = useLibraryContext();
   const profile = spec.profile;
   const [state, setState] = useState<BenchState>(() => initialState(spec, params));
   const [tool, setTool] = useState<Tool>(() => (params?.get("meter") ? "meter" : "build"));
@@ -230,7 +231,7 @@ export default function Workbench({ spec, screen, storageKey, params, runner = r
   const screenGuide: BuildGuide = useMemo(() => {
     const led = spec.plan.parts.find((p) => (context.library.partCards.get(p.part)?.card.interface as { load_kind?: string } | undefined)?.load_kind === "led");
     return buttons.length > 0 ? { ...screen, alive: { buttonRef: buttons[0], ledRef: led?.ref ?? "", whilePressed: "on" } } : screen;
-  }, [screen, buttons, spec]);
+  }, [screen, buttons, spec, context.library.partCards]);
 
   // ---- camera --------------------------------------------------------------
   const aspect = size.w / Math.max(1, size.h);
@@ -1321,6 +1322,11 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
   );
   return (
     <Panel tone={allPass === false || harmed ? "warn" : "ok"} title={harmed ? "Powered, but a part would be harmed (simulated)" : allPass === false ? "Powered, but a check failed (simulated)" : "It's alive! (simulated)"}>
+      {!harmed && allPass !== false && (
+        <p className="mb-1 text-[13px] leading-snug text-[#c9c5b9]" data-testid="alive-program-note">
+          This shows the wiring working. The full program comes from your coding AI: use Copy for AI on the sheets.
+        </p>
+      )}
       {run.harms.map((h) => <p key={h.ref} className="mb-1 text-[15px] font-semibold leading-snug text-[#f6a58a]" data-testid="lab-harm">{h.words}</p>)}
       {controls.length > 0 && (
         <ul className="space-y-1" data-testid="controls">
@@ -1365,8 +1371,30 @@ function AlivePanel({ spec, run, buttons, held, setHeld, allPass, controls, read
   );
 }
 
-/** One input: a slider across the card's range, or the disabled line when the lab has nothing honest to drive. */
+/** One input: a toggle for boolean sensors, a slider across the card's range, or the disabled line when the lab has nothing honest to drive. */
 function ControlRow({ c, value, run, onChange }: { c: Control; value: number; run: ReturnType<typeof runBench>; onChange: (v: number) => void }) {
+  if (c.unit === "bool") {
+    const active = value >= 0.5;
+    return (
+      <li className="rounded-lg border border-[#3a443f] px-2.5 py-1.5" data-testid={`control-${c.key}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[14px] font-semibold text-[#ebe7db]">{c.label}</span>
+          <button
+            type="button"
+            aria-pressed={active}
+            aria-label={c.label}
+            onClick={() => onChange(active ? 0 : 1)}
+            className={`min-h-10 rounded-lg border-2 px-3 text-[14px] font-bold ${
+              active ? "border-[#f2b33d] bg-[#f2b33d] text-[#1a1405]" : "border-[#f2b33d] text-[#f2b33d]"
+            }`}
+            data-testid={`toggle-${c.key}`}
+          >
+            {active ? cap(c.ends?.[1] ?? "active") : cap(c.ends?.[0] ?? "off")}
+          </button>
+        </div>
+      </li>
+    );
+  }
   const unit = c.unitText === "" ? "" : c.unitText === "%" || c.unitText === "°C" ? c.unitText : ` ${c.unitText}`;
   const volts = run.soil.get(c.ref);
   return (

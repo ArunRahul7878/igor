@@ -1,5 +1,7 @@
 # IGOR: Devpost write-up (draft)
 
+> **Out of date, kept as the record of 29 Nov 2026.** The current Devpost text is [`docs/DEVPOST_WRITEUP.md`](../DEVPOST_WRITEUP.md). This draft describes the product before the wiring sheets, the hosted AI route and the sketch download, and its numbers are from 29 Nov.
+
 Draft in Arun's voice. Every `[CHECK: …]` is a fact only Arun can confirm. Numbers carry a footnote to the file they come from. Kiroween rules, prizes, dates and limits are not stated here as facts; check them on the hackathon page before submitting.
 
 **Tagline:** Other tools draw the circuit. IGOR makes sure the one on your desk works.

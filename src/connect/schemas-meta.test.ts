@@ -22,7 +22,7 @@ describe("data/schemas/mcp", () => {
   it("every schema is valid against the 2020-12 meta-schema", () => {
     const { checked, issues } = checkMcpSchemas(MCP_DIR);
     expect(issues).toEqual([]);
-    expect(checked).toBe(17);
+    expect(checked).toBe(19);
   });
 
   it("every schema compiles and its $refs resolve", () => {

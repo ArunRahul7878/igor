@@ -1,6 +1,7 @@
 /** Input arbitraries for the MCP tools: schema-shaped valid inputs, garbage and near-valid mutations. */
 import fc from "fast-check";
 import type { IGORPlan } from "../../../src/parts";
+import { EXAMPLES } from "../../../app/check/examples";
 import type { ToolName } from "../../../src/connect";
 import { defaultProfile, examplePlan, examplePlanNames, library } from "../../helpers/connect-fixtures";
 import { arduinoSketch, oracleSignals, pythonSource, runConfig } from "../../helpers/pin-sketch";
@@ -40,6 +41,8 @@ export function arbValidInput(tool: ToolName): fc.Arbitrary<unknown> {
       return arbAnyPlan.map((plan) => ({ plan }));
     case "apply_fixes":
       return fc.tuple(arbAnyPlan, fc.option(fc.array(fc.string({ maxLength: 20 }), { maxLength: 3 }), { nil: undefined })).map(([plan, ids]) => (ids === undefined ? { plan } : { plan, fix_ids: ids }));
+    case "get_sheets":
+      return fc.oneof(arbAnyPlan.map((plan) => ({ plan })), fc.constantFrom(...EXAMPLES.map((e) => e.id)).map((example_id) => ({ example_id })));
     case "find_part":
       return arbPartId.map((query) => ({ query }));
     case "get_part":

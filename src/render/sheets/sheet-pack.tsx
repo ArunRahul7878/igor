@@ -8,6 +8,17 @@ import type { SheetPack, SheetStep, SheetWire } from "../../sheets/model";
 import { CopyAiButton } from "./copy-ai-button";
 import { SheetDiagram, WireBadgeInline, WireSwatch } from "./diagram";
 import { SHEET_FONT_MONO, SHEET_FONT_SANS, SHEET_INK, SHEET_MUTED, SHEET_SUB } from "./palette";
+import {
+  LEAD_BOLD_PREFIXES,
+  LOAD_SKETCH_TITLE,
+  OVERVIEW_BOX_FIT,
+  STEP_BOX_FIT,
+  fitAiBlock,
+  fitBullets,
+  formatSheetHeaderLeft,
+  howToReadItems,
+  loadSketchBoxFit,
+} from "./svg-page";
 import "./sheets.css";
 
 function SheetHeader({
@@ -53,6 +64,7 @@ function SheetHeader({
         }}
       >
         <div
+          data-sheet-header-left
           style={{
             fontSize: 8.6,
             fontWeight: 700,
@@ -61,12 +73,11 @@ function SheetHeader({
             textTransform: "uppercase",
             whiteSpace: "nowrap",
             overflow: "hidden",
-            textOverflow: "ellipsis",
             justifySelf: "start",
             maxWidth: "100%",
           }}
         >
-          {`IGOR · ${packTitle.toUpperCase()} · WIRING SHEETS`}
+          {formatSheetHeaderLeft(packTitle, title, step, totalSteps)}
         </div>
 
         <div
@@ -156,6 +167,11 @@ function OverviewSheet({
   const compactLegend = legendItems.length > 6;
   const denseParts = pack.partsNeeded.length > 8;
   const twoColParts = pack.partsNeeded.length > 10;
+  // Same list and same rule as the printed SVG page: smaller type, never fewer lines.
+  const howItems = howToReadItems(pack, usesBreadboard);
+  const { fontSize: boxFont, lineHeight: boxLine } = OVERVIEW_BOX_FIT;
+  const howFit = fitBullets(howItems, OVERVIEW_BOX_FIT.how.textWidth - 8, OVERVIEW_BOX_FIT.how.height - 12, boxFont, boxLine);
+  const rulesFit = fitBullets(pack.rules, OVERVIEW_BOX_FIT.rules.textWidth - 8, OVERVIEW_BOX_FIT.rules.height - 12, boxFont, boxLine);
 
   return (
     <article
@@ -255,29 +271,13 @@ function OverviewSheet({
           <h3 className="sheet-box-title">HOW TO READ IT</h3>
           <ul
             className="sheet-bullets"
-            style={{ marginTop: 5, fontSize: 8.5, lineHeight: "11.4px" }}
+            style={{ marginTop: 5, fontSize: howFit.fontSize, lineHeight: `${howFit.lineHeight}px` }}
           >
-            <li>
-              <strong>Dot</strong> = the wire ends there.
-            </li>
-            <li>
-              Crossings <strong>without a dot</strong> are not joined.
-            </li>
-            <li>
-              <strong>Numbers</strong> = build order and wire list row (last page).
-            </li>
-            {usesBreadboard && (
-              <li>
-                <strong>Rails and columns</strong> are breadboard pieces: horizontal rails and
-                vertical columns (holes a to e) are each joined.
+            {howItems.map((item, i) => (
+              <li key={i} style={i > 0 ? { marginTop: howFit.gap } : undefined}>
+                {formatLeadBold(item, LEAD_BOLD_PREFIXES)}
               </li>
-            )}
-            <li>
-              <strong>Yellow</strong> on step pages = the ends you wire in that step.
-            </li>
-            <li>
-              <strong>F–M / F–F / M–M</strong> = the jumper wire to use.
-            </li>
+            ))}
           </ul>
         </section>
 
@@ -286,10 +286,12 @@ function OverviewSheet({
           <h3 className="sheet-box-title">RULES</h3>
           <ul
             className="sheet-bullets"
-            style={{ marginTop: 5, fontSize: 8.5, lineHeight: "11.4px" }}
+            style={{ marginTop: 5, fontSize: rulesFit.fontSize, lineHeight: `${rulesFit.lineHeight}px` }}
           >
             {pack.rules.map((rule, i) => (
-              <li key={i}>{formatRuleLine(rule)}</li>
+              <li key={i} style={i > 0 ? { marginTop: rulesFit.gap } : undefined}>
+                {formatRuleLine(rule)}
+              </li>
             ))}
           </ul>
         </section>
@@ -299,13 +301,10 @@ function OverviewSheet({
 }
 
 function formatRuleLine(line: string): ReactNode {
-  const leadBold = [
-    "Nothing goes to VIN.",
-    "VIN:",
-    "USB unplugged",
-    "Beep:",
-    "Silent:",
-  ];
+  return formatLeadBold(line, ["Nothing goes to VIN.", "VIN:", "USB unplugged", "Beep:", "Silent:"]);
+}
+
+function formatLeadBold(line: string, leadBold: readonly string[]): ReactNode {
   for (const prefix of leadBold) {
     if (line.startsWith(prefix) && line.length > prefix.length) {
       return (
@@ -346,25 +345,44 @@ function StepWireColumns({ wires }: { wires: readonly SheetWire[] }) {
                 display: "flex",
                 alignItems: "center",
                 gap: 6,
-                padding: compact ? "2.5px 0" : "4px 0",
+                padding: colCount === 3 ? "1.5px 0" : compact ? "2.5px 0" : "4px 0",
                 borderBottom: ri < col.length - 1 ? "0.7px solid #e5e7eb" : "none",
                 minWidth: 0,
               }}
             >
               <WireBadgeInline number={w.number} colour={w.colour} />
-              <span
-                style={{
-                  flex: 1,
-                  fontSize: compact ? 8.4 : 9.1,
-                  color: SHEET_INK,
-                  whiteSpace: "nowrap",
-                  overflow: "hidden",
-                  textOverflow: "ellipsis",
-                }}
-              >
-                {`${w.from} → ${w.to}`}
-              </span>
-              <WireSwatch colour={w.colour} width={16} height={5} />
+              {colCount === 3 ? (
+                // Three columns are too narrow for one line: the destination was cut off. Two lines, no swatch.
+                <span
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    fontSize: perCol >= 7 ? 6.6 : perCol >= 6 ? 7.0 : 7.6,
+                    lineHeight: perCol >= 7 ? "7.4px" : perCol >= 6 ? "8px" : "8.8px",
+                    color: SHEET_INK,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                  }}
+                >
+                  {`${w.from} →`}
+                  <br />
+                  {w.to}
+                </span>
+              ) : (
+                <span
+                  style={{
+                    flex: 1,
+                    fontSize: compact ? 8.4 : 9.1,
+                    color: SHEET_INK,
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {`${w.from} → ${w.to}`}
+                </span>
+              )}
+              {colCount !== 3 && <WireSwatch colour={w.colour} width={16} height={5} />}
               <span
                 style={{
                   fontFamily: SHEET_FONT_MONO,
@@ -398,6 +416,14 @@ function StepSheet({
   totalPages: number;
 }) {
   const stepWires = pack.wires.filter((w) => w.step === step.number);
+  // Same rule as the printed SVG page: smaller type, never fewer lines. The on-screen box is a little
+  // narrower and shorter than the SVG one, so it is measured with a margin.
+  const beforeFit = fitBullets(step.before, STEP_BOX_FIT.before.textWidth - 8, STEP_BOX_FIT.before.height - 10);
+  const worksFit = fitBullets(step.works, STEP_BOX_FIT.works.textWidth - 8, STEP_BOX_FIT.works.height - 10);
+  const bulletStyle = (fit: { fontSize: number; lineHeight: number }) => ({
+    fontSize: fit.fontSize,
+    lineHeight: `${fit.lineHeight}px`,
+  });
 
   return (
     <article
@@ -439,18 +465,22 @@ function StepSheet({
 
         <section className="sheet-box">
           <h3 className="sheet-box-title">BEFORE YOU POWER</h3>
-          <ul className="sheet-bullets">
+          <ul className="sheet-bullets" style={bulletStyle(beforeFit)}>
             {step.before.map((line, i) => (
-              <li key={i}>{formatRuleLine(line)}</li>
+              <li key={i} style={i > 0 ? { marginTop: beforeFit.gap } : undefined}>
+                {formatRuleLine(line)}
+              </li>
             ))}
           </ul>
         </section>
 
         <section className="sheet-box">
           <h3 className="sheet-box-title">CHECK IT WORKS</h3>
-          <ul className="sheet-bullets">
+          <ul className="sheet-bullets" style={bulletStyle(worksFit)}>
             {step.works.map((line, i) => (
-              <li key={i}>{line}</li>
+              <li key={i} style={i > 0 ? { marginTop: worksFit.gap } : undefined}>
+                {line}
+              </li>
             ))}
           </ul>
         </section>
@@ -477,7 +507,9 @@ function WireListSheet({
   aiAction?: ReactNode;
 }) {
   const aiLines = pack.aiText.split("\n").length;
+  const aiFit = fitAiBlock(pack.aiText, pack.neverRules);
   const compactRows = wires.length > 18;
+  const loadFit = showSideCards && pack.loadSketch.length > 0 ? loadSketchBoxFit(pack.loadSketch, wires.length) : null;
 
   return (
     <article
@@ -509,8 +541,8 @@ function WireListSheet({
           boxSizing: "border-box",
         }}
       >
-        {/* Left: tick-off wire table */}
-        <div>
+        {/* Left: tick-off wire table, with the sketch box at the foot of the first wire-list page */}
+        <div style={{ display: "flex", flexDirection: "column", minHeight: 0 }}>
           <div
             style={{
               display: "grid",
@@ -595,6 +627,24 @@ function WireListSheet({
               </div>
             ))}
           </div>
+
+          {loadFit !== null && (
+            <section
+              className="sheet-box"
+              data-box="load-sketch"
+              style={{ width: 528, marginTop: "auto", flexShrink: 0 }}
+            >
+              <h3 className="sheet-box-title">{LOAD_SKETCH_TITLE}</h3>
+              <ul
+                className="sheet-bullets"
+                style={{ fontSize: loadFit.fit.fontSize, lineHeight: `${loadFit.fit.lineHeight}px`, marginTop: 6 }}
+              >
+                {pack.loadSketch.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         {/* Right: FOR YOUR CODING AI + NEVER */}
@@ -638,9 +688,9 @@ function WireListSheet({
                   backgroundColor: "#f6f7f9",
                   border: "1px solid #e1e4ea",
                   fontFamily: SHEET_FONT_MONO,
-                  fontSize: 8.4,
+                  fontSize: aiFit.fontSize,
                   fontWeight: 500,
-                  lineHeight: "13.8px",
+                  lineHeight: `${aiFit.pitch - 0.2}px`,
                   color: SHEET_INK,
                   whiteSpace: "pre-wrap",
                   wordBreak: "break-word",
@@ -697,31 +747,35 @@ export function SheetPackView({
   const totalPages = 1 + pack.steps.length + wireListPages.length;
 
   return (
-    <div className="sheets-stack flex flex-col items-center gap-6 px-4 py-6">
-      <OverviewSheet pack={pack} layout={layout} totalPages={totalPages} />
+    <div className="sheets-stack flex flex-col items-center gap-4 px-3 py-4 sm:gap-6 sm:px-4 sm:py-6">
+      <div className="sheet-page-slot">
+        <OverviewSheet pack={pack} layout={layout} totalPages={totalPages} />
+      </div>
 
       {pack.steps.map((step) => (
-        <StepSheet
-          key={step.stageId}
-          pack={pack}
-          layout={layout}
-          step={step}
-          page={step.number + 1}
-          totalPages={totalPages}
-        />
+        <div key={step.stageId} className="sheet-page-slot">
+          <StepSheet
+            pack={pack}
+            layout={layout}
+            step={step}
+            page={step.number + 1}
+            totalPages={totalPages}
+          />
+        </div>
       ))}
 
       {wireListPages.map((chunk, idx) => (
-        <WireListSheet
-          key={`list-${idx}`}
-          pack={pack}
-          wires={chunk}
-          page={1 + pack.steps.length + idx + 1}
-          totalPages={totalPages}
-          continued={idx > 0}
-          showSideCards={idx === 0}
-          aiAction={idx === 0 ? aiAction : undefined}
-        />
+        <div key={`list-${idx}`} className="sheet-page-slot">
+          <WireListSheet
+            pack={pack}
+            wires={chunk}
+            page={1 + pack.steps.length + idx + 1}
+            totalPages={totalPages}
+            continued={idx > 0}
+            showSideCards={idx === 0}
+            aiAction={idx === 0 ? aiAction : undefined}
+          />
+        </div>
       ))}
     </div>
   );

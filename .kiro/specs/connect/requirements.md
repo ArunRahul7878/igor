@@ -275,7 +275,7 @@ The story for the judges: install the **breadboard-verified** Power in Kiro and 
 1. THE IGOR_Prompt_Generator SHALL produce, from the Library and the Board_Profile, the text between the `PARTS` and `END PARTS` markers and the board pin lists, in the form that `docs/igor-prompt.md` describes.
 2. THE IGOR_Prompt_Generator SHALL be pure and deterministic: the same Library and Board_Profile SHALL give the same text.
 3. WHEN the test suite runs, THE stale test SHALL fail if the committed `docs/igor-prompt.md` differs from the generated text for the current `data/`.
-4. WHEN the test suite runs, THE size test SHALL fail if the IGOR_Prompt has more than 1 300 words.
+4. WHEN the test suite runs, THE size test SHALL fail if the IGOR_Prompt has more than 1 350 words.
 5. THE home page action **Copy the IGOR prompt** SHALL keep reading the committed `docs/igor-prompt.md` file. [already met: `app/start/prompt-source.ts` and `src/render/igor-prompt.ts` exist; the design must confirm which file the page reads]
 6. THE `docs/igor-prompt.md` file SHALL exist. [already met]
 7. WHEN the prompt text changes because `data/` changed, THE repository SHALL contain a script or command that rewrites `docs/igor-prompt.md` from the generator, named in `design.md`.

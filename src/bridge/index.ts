@@ -45,3 +45,10 @@ export { initialRunView, reduceRunEvents, SIM_NULL_READING_DRIVERS } from "./run
 export type { RunViewState, RunPart, ShownValue } from "./run-view";
 export { sketchFor, pinConstant, planFileStem } from "./sketch";
 export type { SketchResult } from "./sketch";
+export { runPlanFor } from "./run-plan";
+export type { RunPlan } from "./run-plan";
+export { putOnBoard, stopBoard, pinSyncText } from "./board-session";
+export type { PutOutcome, StopOutcome } from "./board-session";
+export { liveRows, liveLine, ruleReadingKeys } from "./live-panel";
+export type { LiveReadingRow, LiveOutputRow, LiveInput } from "./live-panel";export { thresholdLeaves, withThreshold, updateThreshold } from "./thresholds";
+export type { ThresholdLeaf, UpdateOutcome } from "./thresholds";

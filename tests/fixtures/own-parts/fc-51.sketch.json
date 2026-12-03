@@ -1,0 +1,17 @@
+{
+  "igor_part": "1.0",
+  "name": "IR obstacle sensor",
+  "printed": ["FC-51", "VCC GND OUT"],
+  "body_colour": "#1f4fa3",
+  "size_mm": { "w": 32, "h": 14 },
+  "pins": [
+    { "label": "VCC", "role": "power" },
+    { "label": "GND", "role": "ground" },
+    { "label": "OUT", "role": "digital_out", "idle": "high" }
+  ],
+  "supply": { "min_v": 3.3, "max_v": 5 },
+  "output_level": "follows_supply",
+  "current_ma": 20,
+  "i2c_address": null,
+  "notes": ["OUT goes low when something is in front of the sensor."]
+}

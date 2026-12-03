@@ -1,0 +1,54 @@
+{
+  "igor_plan": "1.0",
+  "title": "Motion alarm",
+  "description": "Beeps and lights a red LED when someone moves in front of a PIR sensor.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    { "ref": "U1", "part": "hc-sr501", "variant": "two-knob", "name": "Motion sensor" },
+    { "ref": "R1", "part": "resistor", "value": "2k2", "name": "Divider top" },
+    { "ref": "R2", "part": "resistor", "value": "3k3", "name": "Divider bottom" },
+    { "ref": "BZ1", "part": "active-buzzer", "variant": "module-low-trigger", "name": "Buzzer" },
+    { "ref": "LED1", "part": "led-5mm", "variant": "red", "name": "Alarm LED" },
+    { "ref": "R3", "part": "resistor", "value": "220R", "name": "LED resistor" }
+  ],
+  "connections": [
+    { "from": "U1.VCC", "to": "board.VIN", "note": "The sensor needs 5 V." },
+    { "from": "U1.GND", "to": "board.GND" },
+    { "from": "U1.OUT", "to": "R1.1", "note": "IGOR treats OUT as a 5 V signal until the sensor card is hand-checked." },
+    { "from": "R1.2", "to": "board.D27", "note": "Divider tap." },
+    { "from": "R1.2", "to": "R2.1" },
+    { "from": "R2.2", "to": "board.GND" },
+
+    { "from": "BZ1.VCC", "to": "board.3V3" },
+    { "from": "BZ1.GND", "to": "board.GND" },
+    { "from": "board.D25", "to": "BZ1.IO", "note": "Low = beep." },
+
+    { "from": "board.D26", "to": "R3.1" },
+    { "from": "R3.2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" }
+  ],
+  "behavior": {
+    "summary": "While the sensor reports movement, light the LED and beep twice a second. Otherwise both are off.",
+    "sample_ms": 200,
+    "rules": [
+      {
+        "when": { "reading": "U1.triggered", "op": "eq", "value": 1 },
+        "then": [
+          { "target": "LED1", "action": "on" },
+          { "target": "BZ1", "action": "beep", "params": { "on_ms": 200, "off_ms": 300, "count": 0 } }
+        ],
+        "otherwise": [
+          { "target": "LED1", "action": "off" },
+          { "target": "BZ1", "action": "off" }
+        ]
+      }
+    ]
+  },
+  "notes": [
+    "Give the sensor a minute after power-up before trusting it.",
+    "The divider is there because nobody has yet measured this sensor's output for IGOR. The datasheet lists it as 3.3 V; through the divider that is about 2 V at the pin. See the hand checks on the sensor card."
+  ],
+  "source": { "kind": "starter", "prompt_version": "igor-prompt-1" }
+}

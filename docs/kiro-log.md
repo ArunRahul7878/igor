@@ -927,3 +927,571 @@ Built in Antigravity (Gemini) from `docs/briefs/sheets/BRIEF.md` (not Kiro). Com
 - **Front doors & coding AI copy (`app/check/paste-flow.tsx`, `app/make/result.tsx`, `app/start/home-client.tsx`):** `"Get the wiring sheets"` → `/sheets/plan` is now the primary CTA on `/check` and `/make`, with `"Build it on screen"` → `/bench/plan` as the smaller second button; home's third door is `"See an example"` → `/sheets/plant-alarm`. Added a print-hidden `"Copy"` button on the last sheet's `FOR YOUR CODING AI` block and a `"Copy for your coding AI"` button on `/check` results.
 - **Prompt line (`src/connect/igor-prompt-text.ts`, `docs/igor-prompt.md`):** added `- Use only the parts I name and add nothing else.` under `WIRING RULES` and regenerated `docs/igor-prompt.md` via `npm run generate:prompt`.
 - **Verification:** `validate:data`, `typecheck`, `lint`, `test:fast` (179/179 files, 1,643/1,643 tests; also fixed two pre-existing Windows `path.sep` issues in `src/connect/boundary.test.ts` and `src/connect/pin-sync.test.ts`), and `build` (39/39 static pages) all green. No changes to `.kiro/`, `src/rules/`, `src/planner/`, `src/lab/`, `data/`, or `firmware/`.
+
+## 2026-11-30 - spec own-parts (tasks 1 to 11, branch `own-parts`)
+
+Spec written by Kiro, implemented in Antigravity (Gemini).
+
+- **Scope & commits (`own-parts` branch from `7d5fb2b`):** Tasks 1–10 implemented in order: `76f4ef1` (Task 1: `data/schemas/part-sketch.schema.json`, `fc-51.sketch.json`, `sketch-reader`, O5/O6), `2a221a2` (Task 2: `pin-id`, `sketch-checker`, safety refusals, O4/O11), `9980f9d` (Task 3: `card-mapper`, O1/O2/O9/O10), `df5920f` (Task 4: `parts-store-codec`, `parts-store`, `mergeLibrary`, O3/O9), `4fdff58` (Task 5: `part-prompt`), `c016c2a` (Task 6: rules/planner integration with zero edits to `src/rules` or `src/planner`, O7/O8), `6378c14` (Task 7: `useLibraryContext`, `PartBlock`, `AddPartFlow`, `/parts`, `/check` `PART_NEEDS_IDENTIFY` add flow & `replaceUnknownEntry`), `6b493ec` (Task 8: sheets own-part wording & `igorPrompt` merged library listing), `74ee5a3` (Task 9: `ir-led.plan.json`, `fc51-example.test.ts`, `tests/component/own-parts-flow.test.tsx`), and Task 10 (`scripts/gen-part-prompt.ts`, `docs/part-prompt.md`, `.kiro/hooks/part-prompt-on-save.json`, this log).
+- **Kiro features used:** requirements-first spec (`.kiro/specs/own-parts/requirements.md`), design with 11 formal correctness properties `O1`–`O11` (`design.md`), ordered task list (`tasks.md`), `fast-check` property tests (`tests/property/own-parts-o1..o11*.property.test.ts`, 500 runs each via `fcParams()`), and Kiro `PostFileSave` regeneration hook (`.kiro/hooks/part-prompt-on-save.json`).
+- **Surprises and deviations from the plan:**
+  - *Breadboard footprint for planner compatibility (Tasks 3.1 / 6.1):* `src/planner/footprint/read.ts` blocks with `FOOTPRINT_UNKNOWN` whenever a `mount: "breadboard"` part has `physical.footprint` unset. Rather than changing `src/planner`, `mapSketchToCard` emits a single-row 2.54 mm `physical.footprint` (`origin: "ai-draft"`, `d_column: idx`, `d_half: "same"`) matching the single-row male-header scope so `planBuild`, `/bench/plan`, and `/sheets/plan` work end to end.
+  - *Extra `context` importers & Next.js 16 prerender rules (Task 7.1 / 7.2):* `app/build/build-page.tsx`, `app/build/guided-build.tsx`, and `app/start/home-client.tsx` also imported `context` from `app/check/library.ts`. All client views were switched to `useLibraryContext()` (or `baseContext` for the static home reel) while keeping a backwards-compatible `context` alias using `import * as React` so the server route `app/api/mcp/load-library.ts` stays untouched and builds cleanly under Next.js 16 `react-server`. `AddPartFlow` avoids calling `new Date()` during prerender (setting the ISO date stamp on paste/input instead) to satisfy Next.js 16 Cache Components.
+  - *Sheets wording gaps (Task 8.1):* Writing `src/sheets/own-part.test.ts` first against unmodified `src/sheets/model.ts` showed Requirement 11.5 already passed (labels-confirm line present) and exposed four wording/colour gaps (11.1, 11.2, 11.3/11.6, 11.4). Fixed narrowly in `src/sheets/model.ts`, keyed strictly on `card.trust.origin === "user-import"` and `card.checks.self_test === null` (never card id): sketch hex body colour read from `Body colour:` note, `"your part, not hand-checked"` module subtitle on every page showing the part, `CHECK IT WORKS` stating IGOR's board cannot test the part by itself and pointing to the coding-AI text with no self-test claim, and coding-AI summary marking the part as the person's own with pin labels, not hand-checked, and no firmware self-test.
+  - *IGOR prompt call site & boundary regex (Task 8.2):* The sole "Copy the IGOR prompt" button is `CopyPrompt` in `app/check/paste-flow.tsx`; it now rebuilds via `igorPrompt(context.library, profile)` whenever `My_Parts` holds an `Own_Card`, leaving `app/start/prompt-source.ts` reading `docs/igor-prompt.md`. `src/connect/boundary.test.ts`'s import-scan regex matched `-import"` inside `"user-import"`; splitting the literal in `src/connect/igor-prompt.ts` resolved it cleanly without touching `boundary.test.ts`.
+  - *End-to-end test runner (Task 9.2):* `@playwright/test` and `npm run test:e2e` are not installed (`tests/e2e/` contains only `.gitkeep`, and Requirement 14.3 forbids adding packages to `package.json`). Implemented as `tests/component/own-parts-flow.test.tsx` in the same jsdom Testing Library style as `tests/component/judge-path.test.tsx`, with `fetch` and `XMLHttpRequest.prototype.open` stubbed to fail on any network request.
+  - *Repo hook allowlist tests (Task 10.2):* Adding `.kiro/hooks/part-prompt-on-save.json` required adding that filename to the exact hook lists in `tests/hooks/hook-format.test.ts` (plus adding a format/matcher case for it) and `tests/hooks/power-and-hooks.test.ts`.
+- **Property-test counterexamples and fixes:**
+  - *Property O8 (`tests/property/own-parts-o8-gates-not-fewer.property.test.ts`, harness bug, no code bug):* An initial version of O8 ran `acceptFixes` independently on `ownLib` and `verifiedLib` and shrunk to a 1-part `analog_out` sketch (`supply: { min_v: 3.3, max_v: 5 }`) powered on `3V3`. In untouched `src/rules/rules/analog.ts` (line 206), `highestOutput` returns `range.max_v` (`3.366 V`) for `imported` cards versus `iface.out_max_v` (`5 V`, set to `supply.max_v` per Req 5.21) for `verified` cards without `ratiometric: true`, so `acceptFixes` inserted a 2-resistor divider only under `verifiedLib` (comparing a 3-part plan against a 1-part plan). Updating O8 to evaluate `checkPlan` and `planBuild` on the exact same plan (`samePlan`), matching Property 8's specification, passed all 500 runs with zero edits to `src/rules` or `src/planner`.
+  - All eleven properties `O1`–`O11` (and existing `P11` and `P12`) passed 500 runs each with zero code counterexamples in `src/ownparts`.
+- **Trust & hand check:** No card in the repository or generated by `Card_Mapper` was marked `verified` (`trust.level` is always `"imported"`, `trust.verified` is always `false`, `trust.verified_by` is always `null`, and every hand check stays `done: false`). The FC-51 hand check — comparing the printed labels (`VCC`, `GND`, `OUT`) against a real physical FC-51 module — is Arun's to do and is **not** recorded as done.
+
+## 2026-12-01 - spec own-parts, Amendment 1 and FIX-ROUND-1
+
+Amendment 1 (1 Dec 2026): written by Claude as director after testing, not by Kiro; implemented in Antigravity (Gemini) on branch `own-parts`.
+
+- **Requirement 15 / Task 12 (`FIX-ROUND-1` item 1):** `mapSketchToCard` now derives `runtime` (`digital-in` with `active`, `adc` with `level_mv`, `digital-out` with `on`/`off`, or `none`) and Arduino `code` snippets from the signal pins, and prefers `recommended_rail: "3V3"` whenever 3.3 V falls within `[min_v, max_v]` (avoiding USB VIN's 5.25 V ceiling on 3.3–5 V modules such as FC-51 and 3-pin water sensors, without touching `src/rules` or `src/planner`). `migrateOwnCard` upgrades previously saved cards on decode (`decodeMyParts`) and library merge (`mergeLibrary`). Non-behaviour `user-import` parts show `"needs a plan from your AI"` and a neutral `/check`-linked notice on `/make`. `/bench` now renders a toggle control for non-button boolean readings (`U1.active`). Property O2 updated to verify `runtime` depends strictly on pins and never on claims in notes/name/printed while `trust` stays `imported` and `checks.self_test` stays `null`.
+
+## 2026-12-01 - project box and hosted AI route (phases 1 to 3, branch `ai-route`)
+
+Built from `docs/briefs/ai-route/BRIEF.md` — brief by Claude, built in Antigravity (not Kiro). No changes to `src/rules` or `src/planner`, no new npm packages, and no API keys or model names in the repository.
+
+- **Phase 1 (the project box, no AI):** `igorPrompt` (`src/connect/igor-prompt.ts`) accepts an optional `project` string, collapsing line breaks to spaces, capping at 500 characters, and placing it only on the `MY PROJECT:` line while keeping the placeholder verbatim when omitted (`docs/igor-prompt.md` unchanged). `/check` step 1 became "What do you want to build?" with "Copy the prompt for my AI" and an empty-box guard ("Say what you want to build first.").
+- **Phase 2 (plan from one sentence):** Added pure module `src/ai/` (`env.ts`, `adapter.ts`, `limiter.ts`), `.env.example`, and `POST /api/ai` (`app/api/ai/handler.ts`, `route.ts`). Plain `fetch` REST calls to Gemini and Anthropic with 25 s timeout, automatic primary-to-secondary fallback, low temperature, token cap, server-side prompt construction via `igorPrompt` (at most 8 client `ownParts` re-validated through `mergeLibrary`), production-only `Origin` check and in-memory per-address/daily limits (`VERCEL_ENV=production`), and minimal logs (`job`, `provider`, `status`, `ms`). `app/check/page.tsx` reads `AI_ENABLED` dynamically via `connection()` inside `<Suspense>` and passes it to `PasteFlow` ("Make my plan", "Copy the prompt for my own AI", waiting line, plain fallback sentence, and updated privacy line).
+- **Phase 3 (a part from photos):** Extended `POST /api/ai` with `job: "part"` accepting 1 to 3 images and an optional note (prompt built strictly on the server via `buildPartPrompt`), added browser-side JPEG shrinking (`app/parts/shrink-image.ts`, <= 1,600 px long side, ~1 MB target, zero persistence), wired live `AI_ENABLED` into `app/parts/page.tsx`, `MyPartsClient`, and `AddPartFlow` (both `/parts` and inline from blockers on `/check`). With `AI_ENABLED` off, zero file inputs, zero `<img>` elements, and zero network requests remain enforced; recorded the narrow hosted-AI exception as Amendment 2 in `.kiro/specs/own-parts/requirements.md` and added the "Hosted AI" section to `README.md`.
+
+## 2026-12-01 - sheet text audit, fixes, and parts pack (branch `ai-route`)
+
+sheet text audit and fixes, and parts pack: written by Claude agents, applied in Antigravity.
+
+- Applied the 22 commits from `claude-pack.patch` via `git am -3` preserving authors (9 sheet-truth fixes across `src/sheets/` and `src/render/sheets/`, 8 new built-in part cards `hc-sr501`, `rain-sensor-fc37`, `water-level-sensor`, `ldr-ky018`, `ttp223-touch`, `sound-sensor-lm393`, `sw-420-vibration`, and `relay-module-5v`, 3 new example plans `motion-alarm`, `water-level-alarm`, and `night-light`, contract tests, and datasheet supply-minimum refinement).
+- Registered `motion-alarm` ("Motion alarm"), `water-level-alarm` ("Water level alarm"), and `night-light` ("Night light") first in `app/check/examples.ts`, updated example-listing tests, and verified all 8 new built-in parts render under "IGOR's parts" with readable names on `/make`.
+
+## 2026-12-01 - submission documents (branch `docs-writeup`)
+
+Written by a Claude agent (not Kiro). Documentation only; no code, test, spec or data file changed.
+
+- `README.md` rewritten for the product as it is now (one sentence to wiring sheets). New: `docs/HOW_KIRO_WAS_USED.md` (by Kiro feature, with the split of work) and `docs/DEVPOST_WRITEUP.md`. The three older drafts in `docs/submission/` are marked out of date at the top and otherwise unchanged. `docs/img/sheet-step.png` is page 3 of the sheets for `ultrasonic-no-divider`: the app's own SVG page (`sheetPageSvgElements`) rendered to PNG with rsvg-convert.
+- Counted on this branch for those files: 8 specs, 142 requirement headings, 104 property headings, 8 steering files, 4 hooks plus 1 in the Power, 8 MCP tools, 108 `*.property.test.ts` files, 12 counterexample test files, 22 part cards, 12 example plans. `npm run test:fast`: 216 files, 2,083 tests passed. `npm run test:property`: 111 files, 342 tests passed, 743 s.
+- Split of work, measured: 224 commits (Kiro 28, Claude agents 143, Antigravity 44, briefs and hand edits pushed by Arun 9). Lines now in `src/`, `app/`, `firmware/`, `scripts/`, `tests/`, `power/` by `git blame -w`, generated files left out: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. Kiro and Antigravity both commit as `ArunRahul7878`; they were told apart by date and subject against this log.
+- Checked while writing: the one-file sketches of `blink-button`, `motion-alarm`, `night-light`, `plant-alarm`, `water-level-alarm` and the own-part water level plan, and the two-file sketch of `dual-mpu6050`, each compile with arduino-cli 1.3.1 and ESP32 core 4.0.0 for `esp32:esp32:esp32doit-devkit-v1`. `tools/list` returns the same 8 tools over `/api/mcp` and over `npm run mcp:stdio`. Nothing was run on a board.
+- Gap in this log, not filled here: there is no entry for ai-route FIX-ROUND-2 and FIX-ROUND-3 (`f7c89d8` to `924efec`, `3067e49` to `7cadb8f`), or the 13 commits by Claude agents from `1758b3a` to `020332a` (the sketch download, the sketch compile fixes and the home page demo). The write-ups take those from the commit messages and the briefs in `docs/briefs/ai-route/`.
+- Found and left alone: `npm run lint` exits 1 on this branch's parent, one error at `app/start/home-client.tsx:195` (an unescaped apostrophe in the demo button's text, since `020332a`). The second paragraph of the "gate-keeper, part 2" entry above names `.github/workflows/ci.yml`; no such file is in the repository's history.
+
+## Wed 2 Dec 2026 — spec mcp-sheets: the `get_sheets` MCP tool
+
+**Kiro features used:** requirements-first feature spec (`.kiro/specs/mcp-sheets/`: requirements, design with correctness properties S1 to S5, tasks), spec format validation, task status updates through the task tools. Analyze Requirements was not run: the owner was away and asked for no review stops. The spec was written and built in this one session on branch `kiro-work`, pushed to `ai-route`.
+
+**What was written:**
+- A ninth MCP tool, `get_sheets`. Input is a plan or an `example_id`. It returns text and JSON only: the verdict line and what IGOR fixed, the part versions chosen and why, each step with its numbered wires (from, to, colour, jumper type), the before-you-power and check-it-works lines, the plan text for a coding AI, the one-file Arduino sketch or the plain reason there is none, and the sheets URL. A refused plan returns the refusal, a plan with a blocker returns `buildable: false` and the problems; neither returns sheets, a sketch or a URL.
+- `src/connect/` still imports only parts, rules and planner (its boundary test is unchanged). So the handler (`src/connect/tools/get-sheets.ts`) reaches the sheet pipeline through a `SheetsProvider` carried on the optional `ConnectContext.sheets`. The provider is `app/api/mcp/sheets-adapter.ts`, wired in `app/api/mcp/load-library.ts`. It runs the same steps as `app/sheets/sheets-page.tsx` (`resolveDefaultVariants`, `planVerdict`, `sheetPack`) and copies the result field for field. No layout, rule or sketch code was duplicated. `src/rules` and `src/planner` were not changed.
+- Two schema files in `data/schemas/mcp/`, the registry entry, handler unit tests, adapter tests, and the property tests S1 to S5 in `tests/property/s1-*` to `s5-*`.
+- The Power skill (`power/breadboard-verified/skills/igor-workflow/SKILL.md`) now says: after `check_plan`, `apply_fixes` and `check_plan` again, call `get_sheets` and use its wires, checks, plan text and sketch instead of writing your own. `README.md`, `docs/connect.md`, `docs/HOW_KIRO_WAS_USED.md` and `docs/DEVPOST_WRITEUP.md` now say 9 tools and list `get_sheets`. In `docs/HOW_KIRO_WAS_USED.md` the sentence "Checked on 1 December: `tools/list` returns the same 8 tools" and the "17 schema files" count were left as they were: the first is a dated check that was not repeated, the second is outside the tool count.
+
+**What the property tests caught:** one real counterexample. The existing property `c2-deterministic-transport-parity` (Property 3), run with a `get_sheets` case added to `tests/property/arbitraries/mcp-inputs.ts`, failed. Seed `-1223668102`, shrunk 18 times. Shrunk input: one HC-SR501 `SW4` with `SW4.OUT` on `board.EN`, plus a wire `board.D22` to `board.D15` that no part touches. The wire went into a column net that has a board pin and no part pin; `firstStepOf([])` in `src/sheets/model.ts` is `Math.min()` of nothing, which is `Infinity`. The wire carried `step: Infinity`, which JSON turns into `null`, and the result no longer matched its output schema (the sheets page would have shown the same wire with that step). Fix: `firstStepOf` returns step 1 for an empty list, like the other fallbacks in that function. The property was not changed. Regression test: `tests/fixtures/counterexamples/sheets-board-only-net-step.test.ts` (fails without the fix, passes with it). After that, S1 to S5 and the adapter tests passed (14 tests, 500 runs each, 532 s). The first run of S1 to S5 timed out at the 60 s test limit, since each run does the whole sheet pipeline; the five files now set a 1,200,000 ms timeout on their `describe`. No property or generator was weakened. Not found by a property: the rules accept a wire between two board pins (D22 to D15) with no blocker. That is `src/rules` territory and was not touched; it is for a person to decide.
+
+**Gate:** `validate:data`, `typecheck`, `lint` (4 existing warnings, 0 errors) and `build` passed before each push. `test:fast` was run once on the whole change for groups 1 to 4, and again for group 5. Three tests fail on this machine and are not from this work: `src/render/screens.test.ts` ("holds on generated plans") times out at 60 s, and two hook tests (`tests/hooks/hook-format.test.ts`, `tests/hooks/power-and-hooks.test.ts`) fail because of the untracked folder `.kiro/hooks-paused/` in the working copy. In the group 5 run `app/api/ai/route.test.ts` also timed out once under load and passed when run alone. The commits of groups 1 and 2 on `ai-route` fail `src/connect/registry.test.ts` and the route tests until group 3, because the tool list in `schema-docs.ts` lands before the tool itself.
+
+**How long:** about 3 h 20 min from the first spec commit (13:40, +05:30) to this entry (about 17:00), including four full `test:fast` runs of about 5 to 7 minutes each and the property run of about 9 minutes.
+
+**Live proof: the igor MCP server was NOT connected in this session.** No `igor` tools were available to call, so this did not go through MCP. Instead `scripts/prove-get-sheets.ts` loads the same dependencies as the route (`loadDeps`) and calls the tool handlers from the registry (`TOOLS`), the ones the MCP server registers, with no transport in between. It calls `check_plan`, then `get_sheets`, with a night light plan (an LDR light sensor module KY-018, an LED and a 220 Ω resistor on an ESP32 DevKit V1). The plan is the `night-light` example circuit, so the sheets URL comes back as `/sheets/night-light`; a plan that is not an example gets `url: null` and a reason. The arguments and results below are the script's own output, unedited.
+
+#### Call: `check_plan`
+
+Arguments:
+
+```json
+{"plan":{"igor_plan":"1.0","title":"Night light","description":"A red LED that comes on when the room gets dark.","board":"esp32-devkit-v1-30pin","power":{"source":"usb"},"wifi":false,"parts":[{"ref":"U1","part":"ldr-ky018","variant":"ky-018","name":"Light sensor"},{"ref":"LED1","part":"led-5mm","variant":"red","name":"Night light LED"},{"ref":"R1","part":"resistor","value":"220R","name":"LED resistor"}],"connections":[{"from":"U1.VCC","to":"board.3V3"},{"from":"U1.GND","to":"board.GND"},{"from":"U1.S","to":"board.D34"},{"from":"board.D26","to":"R1.1"},{"from":"R1.2","to":"LED1.A"},{"from":"LED1.K","to":"board.GND"}],"behavior":{"summary":"When the light sensor reads over 2200 mV for two seconds, turn the LED on. Otherwise turn it off.","sample_ms":500,"rules":[{"when":{"reading":"U1.light_mv","op":"gt","value":2200,"for_ms":2000},"then":[{"target":"LED1","action":"on"}],"otherwise":[{"target":"LED1","action":"off"}]}]},"source":{"kind":"human"}}}
+```
+
+Result:
+
+```json
+{
+  "igor_version": "0.1.0",
+  "data_hash": "fa203a10f859bfc7500f6a73e7f53d7c88e0bc3751273bf0a8b616bd53aac85d",
+  "unverified": [
+    {
+      "ref": "LED1",
+      "fact": "Part LED1 uses card \"led-5mm\", which no person has verified against the datasheet (imported)."
+    },
+    {
+      "ref": "R1",
+      "fact": "Part R1 uses card \"resistor\", which no person has verified against the datasheet (imported)."
+    },
+    {
+      "ref": "U1",
+      "fact": "Part U1 uses card \"ldr-ky018\", which no person has verified against the datasheet (imported)."
+    }
+  ],
+  "result": {
+    "buildable": true,
+    "problems": [
+      {
+        "code": "ADC_CLIPPING",
+        "severity": "info",
+        "refs": [
+          "U1"
+        ],
+        "endpoints": [
+          "U1.S",
+          "board.D34"
+        ],
+        "message": "U1 can swing from 0 V to 3.4 V, but the board only reads 0.15 to 2.45 V well. Readings near the ends will flatten.",
+        "reason": "Output interval [0, 3.4] V extends outside the usable ADC range [0.15, 2.45] V.",
+        "rule": "analog",
+        "fix": null
+      }
+    ],
+    "codes": [
+      "ADC_CLIPPING"
+    ],
+    "constraints": [
+      {
+        "id": "analog:range:U1.S",
+        "kind": "safety",
+        "ref": "U1",
+        "worst": 3.4,
+        "limit": 3.4,
+        "margin": 0,
+        "corner": {
+          "out_v": 3.4
+        }
+      },
+      {
+        "id": "budget:resistor-power:R1",
+        "kind": "safety",
+        "ref": "R1",
+        "worst": 0.527512,
+        "limit": 1,
+        "margin": 0.472488,
+        "corner": {
+          "v_v": 5.25,
+          "r_ohm": 209
+        }
+      },
+      {
+        "id": "loads:led-current-max:LED1",
+        "kind": "safety",
+        "ref": "LED1",
+        "worst": 8.612441,
+        "limit": 12,
+        "margin": 3.387559,
+        "corner": {
+          "src_v": 3.4,
+          "sink_v": 0,
+          "vf_v": 1.6,
+          "r_ohm": 209
+        }
+      },
+      {
+        "id": "loads:led-current-min:LED1",
+        "kind": "function",
+        "ref": "LED1",
+        "worst": 1.471861,
+        "limit": 1,
+        "margin": 0.471861,
+        "corner": {
+          "src_v": 2.64,
+          "sink_v": 0,
+          "vf_v": 2.3,
+          "r_ohm": 231
+        }
+      }
+    ]
+  }
+}
+```
+
+#### Call: `get_sheets`
+
+Arguments:
+
+```json
+{"plan":{"igor_plan":"1.0","title":"Night light","description":"A red LED that comes on when the room gets dark.","board":"esp32-devkit-v1-30pin","power":{"source":"usb"},"wifi":false,"parts":[{"ref":"U1","part":"ldr-ky018","variant":"ky-018","name":"Light sensor"},{"ref":"LED1","part":"led-5mm","variant":"red","name":"Night light LED"},{"ref":"R1","part":"resistor","value":"220R","name":"LED resistor"}],"connections":[{"from":"U1.VCC","to":"board.3V3"},{"from":"U1.GND","to":"board.GND"},{"from":"U1.S","to":"board.D34"},{"from":"board.D26","to":"R1.1"},{"from":"R1.2","to":"LED1.A"},{"from":"LED1.K","to":"board.GND"}],"behavior":{"summary":"When the light sensor reads over 2200 mV for two seconds, turn the LED on. Otherwise turn it off.","sample_ms":500,"rules":[{"when":{"reading":"U1.light_mv","op":"gt","value":2200,"for_ms":2000},"then":[{"target":"LED1","action":"on"}],"otherwise":[{"target":"LED1","action":"off"}]}]},"source":{"kind":"human"}}}
+```
+
+Result:
+
+```json
+{
+  "igor_version": "0.1.0",
+  "data_hash": "fa203a10f859bfc7500f6a73e7f53d7c88e0bc3751273bf0a8b616bd53aac85d",
+  "unverified": [
+    {
+      "ref": "LED1",
+      "fact": "Part LED1 uses card \"led-5mm\", which no person has verified against the datasheet (imported)."
+    },
+    {
+      "ref": "R1",
+      "fact": "Part R1 uses card \"resistor\", which no person has verified against the datasheet (imported)."
+    },
+    {
+      "ref": "U1",
+      "fact": "Part U1 uses card \"ldr-ky018\", which no person has verified against the datasheet (imported)."
+    }
+  ],
+  "result": {
+    "kind": "ok",
+    "verdict": "IGOR found nothing dangerous",
+    "strip_line": "IGOR checked this plan · safe as written · 1 note",
+    "fixes": [],
+    "part_versions": [],
+    "steps": [
+      {
+        "number": 1,
+        "title": "LED + resistor",
+        "before": [
+          "USB unplugged while you move wires.",
+          "LED: long leg (+) toward 220 Ω resistor, short leg (−) to GND.",
+          "Beep: board GND ↔ − rail.",
+          "Beep: resistor either leg ↔ board D26.",
+          "Silent: board 3V3 ↔ − rail."
+        ],
+        "works": [
+          "Plug in USB. The board's power light stays on and nothing gets warm.",
+          "Unplug USB before the next step."
+        ]
+      },
+      {
+        "number": 2,
+        "title": "Light sensor",
+        "before": [
+          "USB unplugged while you move wires.",
+          "Read the labels on your light sensor: pins marked −, middle pin and S.",
+          "Beep: light sensor middle pin ↔ board 3V3.",
+          "Beep: light sensor S ↔ board D34.",
+          "Silent: board 3V3 ↔ − rail."
+        ],
+        "works": [
+          "Plug in USB. The board's power light stays on and nothing gets warm.",
+          "Load your program: press Download the sketch on IGOR's sheets page and upload it with Arduino IDE. Or give the plan text on the last page to your coding AI.",
+          "LED on when the light sensor light is above 2200 mV for 2 s. Otherwise LED off.",
+          "Reads 0 mV all the time = The S wire is on the wrong pin, or the middle pin has no power."
+        ]
+      }
+    ],
+    "wires": [
+      {
+        "number": 1,
+        "step": 1,
+        "from": "Board GND (by VIN)",
+        "to": "− rail",
+        "colour": "black",
+        "jumper": "F–M",
+        "net": "GND"
+      },
+      {
+        "number": 2,
+        "step": 1,
+        "from": "Board D26",
+        "to": "resistor, either leg",
+        "colour": "white",
+        "jumper": "F–F",
+        "net": "board:D26"
+      },
+      {
+        "number": 3,
+        "step": 1,
+        "from": "resistor, other leg",
+        "to": "LED long leg (+)",
+        "colour": "green",
+        "jumper": "F–F",
+        "net": "part:LED1.A"
+      },
+      {
+        "number": 4,
+        "step": 1,
+        "from": "LED short leg (−)",
+        "to": "− rail",
+        "colour": "black",
+        "jumper": "F–M",
+        "net": "GND"
+      },
+      {
+        "number": 5,
+        "step": 2,
+        "from": "Board 3V3",
+        "to": "light sensor middle pin",
+        "colour": "orange",
+        "jumper": "F–F",
+        "net": "3V3"
+      },
+      {
+        "number": 6,
+        "step": 2,
+        "from": "Board D34",
+        "to": "light sensor S",
+        "colour": "purple",
+        "jumper": "F–F",
+        "net": "board:D34"
+      },
+      {
+        "number": 7,
+        "step": 2,
+        "from": "light sensor pin \"−\"",
+        "to": "− rail",
+        "colour": "black",
+        "jumper": "F–M",
+        "net": "GND"
+      }
+    ],
+    "ai_text": "IGOR checked plan · ESP32 DevKit V1 (30-pin) · USB power · no Wi-Fi\nLED1 red LED, active high on GPIO26 through 220R (anode +, cathode - to GND)\nU1 light sensor: 3.3V · S=GPIO34\nNever use: EN TX0 RX0 VIN.\nBehaviour: When the light sensor reads over 2200 mV for two seconds, turn the LED on. Otherwise turn it off.\n  sample every 500 ms\n  LED1 on when U1.light_mv > 2200 for 2s, else LED1 off.\n  U1.light_mv (mV): Raw output voltage. Whether it rises or falls with light depends on the board.",
+    "sketch": {
+      "ok": true,
+      "file_name": "night-light.ino",
+      "text": "// Night light\n//\n// Board: ESP32 DevKit V1 (30-pin). In Arduino IDE choose: DOIT ESP32 DEVKIT V1.\n//\n// Libraries to install: none.\n//\n// Pins (the same pins as the wiring sheets):\n//   - D34 (GPIO 34) = PIN_U1_S: Light sensor module KY-018 (LDR), pin S\n//   - D26 (GPIO 26) = PIN_LED1_A: LED, 5 mm (or 3 mm) through-hole, pin long leg (+)\n//\n// Written by IGOR from your checked plan. IGOR has not compiled it.\n// If Arduino IDE shows an error, give the error and the plan text to your coding AI.\n//\n// Serial Monitor: 115200 baud. Each sample prints one line: the readings the rules use, then the state of each output.\n// To adjust: RULE1_U1_light_mv (search for it) is the plan's starting value, not a measurement of your part. Watch U1.light_mv on the Serial Monitor and set the number for your part.\n//\n// plan_hash: sha256:ccf000a7fe88ac63584a2732b880276a5f233a5ff68ab89c3d1b85c8d0328a90\n// Unverified cards (their data is a draft; check each part by hand): ldr-ky018, led-5mm, resistor\n\n#include <Arduino.h>\n#include <driver/gpio.h>\n// --- pins (the same pins as the wiring sheets)\n#define PIN_U1_S 34  // D34\n#define PIN_LED1_A 26  // D26\n\n// --- types the helper functions use, named before Arduino IDE's automatic prototypes\nstruct IgorOut;\n\n// One output of the plan. Declared before any function, so the prototypes the Arduino IDE adds can name it.\nstruct IgorOut { int pin; bool activeHigh; int mode; unsigned long on_ms, off_ms, count, started, muted_until; };\n\n// U1: Light sensor module KY-018 (LDR) (card ldr-ky018)\nconst int U1_pin = PIN_U1_S;\n\n// LED1: LED, 5 mm (or 3 mm) through-hole (card led-5mm)\nconst int LED1_pin = PIN_LED1_A;\n\n// --- numbers to adjust. Each is the plan's starting value, not a measurement of your part. Open the Serial Monitor\n// (115200 baud), watch the reading in both states (for example sensor dry and sensor in water) and put a number\n// between the two here. If the project acts the wrong way round, swap IGOR_LT and IGOR_GT in that rule in loop().\nfloat RULE1_U1_light_mv = 2200;  // rule 1 acts when U1.light_mv is above this\n\n// --- run-mode helpers (the IGOR firmware's rule semantics, C-08: an unknown reading keeps a rule's outputs off)\nenum { IGOR_LT, IGOR_LE, IGOR_GT, IGOR_GE, IGOR_EQ, IGOR_NE };\nint igor_cmp(float v, float x, int op) {\n  if (isnan(v)) return -1;\n  switch (op) { case IGOR_LT: return v < x; case IGOR_LE: return v <= x; case IGOR_GT: return v > x; case IGOR_GE: return v >= x; case IGOR_EQ: return v == x; default: return v != x; }\n}\nint igor_and(int a, int b) { return (a == 0 || b == 0) ? 0 : ((a < 0 || b < 0) ? -1 : 1); }\nint igor_or(int a, int b) { return (a == 1 || b == 1) ? 1 : ((a < 0 || b < 0) ? -1 : 0); }\nint igor_held(int s, unsigned long* since, unsigned long ms) {\n  if (s != 1) { *since = 0; return s; }\n  if (*since == 0) *since = millis() | 1;\n  return millis() - *since >= ms ? 1 : 0;\n}\nfloat igor_map(float raw, float rlo, float rhi, float olo, float ohi) {\n  if (isnan(rlo) || isnan(rhi) || isnan(olo) || isnan(ohi) || rhi == rlo) return NAN;\n  return olo + (raw - rlo) * (ohi - olo) / (rhi - rlo);\n}\n// The inactive level goes into the pin's output register before the pin becomes an output, so a part that is on\n// at LOW (a low-trigger buzzer or relay board) stays off at power-up. digitalWrite() cannot do this on its own:\n// the ESP32 Arduino core (3.x and later) ignores it on a pin that is not an output yet.\nvoid igor_out_begin(struct IgorOut* o) {\n  gpio_set_level((gpio_num_t)o->pin, o->activeHigh ? 0 : 1);\n  pinMode(o->pin, OUTPUT);\n  digitalWrite(o->pin, o->activeHigh ? LOW : HIGH);\n}\nvoid igor_pattern(struct IgorOut* o, unsigned long on_ms, unsigned long off_ms, unsigned long count) { o->mode = 2; o->on_ms = on_ms; o->off_ms = off_ms; o->count = count; o->started = millis(); }\n// Writes the pin from the output's mode (0 off, 1 on, 2 pattern, timed with millis(), never delay()). True while it is on.\nbool igor_drive(struct IgorOut* o) {\n  bool on = o->mode == 1;\n  if (o->mode == 2) {\n    unsigned long period = o->on_ms + o->off_ms, t = millis() - o->started;\n    on = period > 0 && (o->count == 0 || t / period < o->count) && (t % period) < o->on_ms;\n  }\n  if (o->muted_until != 0 && (long)(millis() - o->muted_until) < 0) on = false;\n  digitalWrite(o->pin, on == o->activeHigh ? HIGH : LOW);\n  return on;\n}\nIgorOut igor_out_LED1 = { PIN_LED1_A, true, 0, 0, 0, 0, 0, 0 };  // LED, 5 mm (or 3 mm) through-hole\nunsigned long igor_since_0 = 0;\nint igor_rule_state[1] = { -2 };\nconst unsigned long IGOR_SAMPLE_MS = 500;\nunsigned long igor_last_sample = 0;\n\nvoid setup() {\n  igor_out_begin(&igor_out_LED1);  // outputs off first, before anything else\n  Serial.begin(115200);\n  // U1\n  analogSetPinAttenuation(U1_pin, ADC_11db);\n  // LED1\n  pinMode(LED1_pin, OUTPUT);\n}\n\nvoid loop() {\n  if (igor_last_sample == 0 || millis() - igor_last_sample >= IGOR_SAMPLE_MS) {\n    igor_last_sample = millis() | 1;\n    float igor_v_U1_light_mv = (float)analogReadMilliVolts(PIN_U1_S);\n    { // rule 1\n      int s = igor_held(igor_cmp(igor_v_U1_light_mv, RULE1_U1_light_mv, IGOR_GT), &igor_since_0, 2000UL);\n      if (s != igor_rule_state[0]) {\n        igor_rule_state[0] = s;\n        if (s < 0) { igor_out_LED1.mode = 0; }  // unknown reading: outputs off\n        else if (s == 1) { igor_out_LED1.mode = 1; }\n        else { igor_out_LED1.mode = 0; }\n      }\n    }\n    // one line per sample for the Serial Monitor: the readings the rules use, then each output\n    Serial.print(\"U1.light_mv=\"); Serial.print(igor_v_U1_light_mv, 0);\n    Serial.print(\" LED1=\"); Serial.print(igor_drive(&igor_out_LED1) ? \"on\" : \"off\");\n    Serial.println();\n  }\n  igor_drive(&igor_out_LED1);\n}\n",
+      "needs_numbers": false
+    },
+    "sheets": {
+      "url": "/sheets/night-light"
+    }
+  }
+}
+```
+
+
+## Wed 2 Dec 2026 — spec firmware-and-bridge, task group 9: "Put it on my board" (branch `ai-route`, brief from Arun's session notes)
+
+Kiro features used: spec amendment (requirement 27, a design addendum with properties 12 to 16, task group 9, all appended, nothing rewritten), `validate_spec_format`, property tests against `SimFirmware`. Built by Kiro in the IDE.
+
+What was written:
+- `src/bridge/run-plan.ts` (`runPlanFor`: `planBuild`, `runConfigFor`, `pinMapOf`, names and units for the live panel), `board-session.ts` (`putOnBoard`, `stopBoard`, `pinSyncText`), `live-panel.ts` (`liveRows`, `ruleReadingKeys`, `liveLine`), `thresholds.ts` (`thresholdLeaves`, `withThreshold`, `updateThreshold`). No protocol detail and no pin logic in the page.
+- `app/sheets/board-strip.tsx`, mounted in the screen-only strip of `sheets-page.tsx`: the button, the Web Serial check, the install detour (the existing `InstallPanel`), the refusal sentences, the live panel, Stop, Reconnect, and the number editor.
+- Item 5: `app/connect/plan-config.ts` now runs `planVerdict(...).plan` through `runPlanFor`, so "LED + button" has a run config and "Blink the LED" and "Read the button" are enabled. The old test that expected a blocker there was replaced.
+- Item 6: `src/sheets/model.ts`. The last step's "Load your program" line names Put it on my board first (when the build has a run config), the sketch download second, the coding AI last. The EN-button line is the fifth line of the "How to load the sketch" box (the box now has six lines; the box-fit test still passes). A blue or white LED (variant `blue-white`) gets the dim-LED line right after its "long leg (+) toward 220 Ω resistor" line in BEFORE YOU POWER. New field `SheetPack.canPutOnBoard`. Existing exact-text tests were updated to the new lines; no sheet says "self-test".
+- Item 3: kept, and it is sound inside the contract. `config_set` is allowed only in test mode, so a changed number is: `release_all` (C-04 ends run mode), build the config again from the plan with that one number changed, then the same store, read-back, pin-sync and `mode_set run`. The plan hash is the hash of the changed plan, so the board never holds a config whose hash names another plan. The edit applies to that board only; the sheets and the plan text keep the old number, and the strip says so. Numbers on boolean readings (a button) are not offered.
+- Item 4: **left out.** `runStageCheck` needs the stage's unpowered gates to be `passed` (property F1), a person-prompt UI for its `askPerson`, and it stores a config with `autostart:false`, which replaces the running project. The sheets page does not track gates (they are tick boxes on paper), and passing a ledger that always says "passed" would defeat F1. This needs a gate-state store and prompt screens, more than a small adapter. Recorded for a later session (task 9.7 stays open).
+- `firmware/` was not changed. No contract text changed. The firmware images do not need rebuilding.
+
+Property tests (`tests/property/put-on-board.property.test.ts`, 500 runs each, 300 for property 16, a longer timeout on its own describe): 12 echoed pins equal the build's pins and each is a used pin on the sheets, for every example plan and the pasted water-level plan; 13 a failed pin sync (wrong GPIO, missing, extra, wrong hash, on the `config_set` reply or on `config_get`) never leaves the board in run mode and nothing is stored; 14 Stop always ends in test mode with every pin released; 15 the live panel shows only readings the rules use (oracle: a regex over the config's JSON, not the code under test); 16 an updated number keeps the stored hash, rules and pins in step. Component tests (`tests/component/put-on-board.test.tsx`, 11 tests): both plans the owner tests tonight, the install detour, a refused pin sync, a dropped link and Reconnect, no Web Serial, no run config, the sheets page with and without `navigator.serial`, the number editor. The Connect page fix has its own test in `connect-client.test.tsx`.
+
+What the property tests caught: nothing. All five passed on the first run. The existing sheet-text tests caught the text change (ten exact-text assertions), which was expected and was fixed by updating them. No counterexample to record.
+
+Gate: `validate:data`, `typecheck`, `lint` (4 old warnings), `build` green. `test:fast`: 2,110 of 2,113 pass; the three failures are the known ones (screens timeout, the two hooks-paused tests). On the full run, four workbench tests and the paste-flow worker timed out under load and passed when run alone; 15 planner property files also timed out in one full `test:property` run on this laptop (the two I re-ran alone passed). Not timed; I did not keep a stopwatch.
+
+### What Arun should watch on the real board tonight
+
+Open `/sheets/blink-button`, and `/sheets/plan` with the pasted water-level plan, in desktop Chrome or Edge. Have the board with IGOR 0.2.0 on it and the wires in. The run mode has never run on real hardware, so every item below is a first.
+
+1. **The strip.** Under the check summary you should see: "The board will start driving its pins as the plan says. Do the wiring and the meter checks on the sheets first." and a yellow **Put it on my board**. In print and in the PDF the strip must not appear. If you see "open this page in Chrome or Edge" the browser has no Web Serial. If you see "IGOR cannot put this plan on a board yet" plus a sentence, the run config was refused: send me the sentence.
+2. **The port list.** Only ports with the board's USB ids should be listed. Closing the list should return quietly to the button.
+3. **"Asking the board who it is…"** can take up to about 3 seconds (opening the port may reset the board; IGOR waits for its boot message). A red "did not answer like IGOR" box with the install panel means no answer: wrong port, a reset that took longer than 3 s, or the firmware is missing. Say which.
+4. **"Storing the plan on the board and checking its pins…"** takes under a second. Then the dark live panel. Failures look like: a sentence "The board put U1's signal pin on GPIO a, but the sheets put it on GPIO b" (pin sync: a real finding, send both numbers); "The board refused the project settings" (`E_CONFIG_INVALID`); "The board could not save to its memory" (`E_STORAGE`, the non-volatile store, never run on hardware before).
+5. **Water-level plan.** The live line reads like "Water level sensor 1840 mV · LED on", refreshed about every 500 ms. Sensor in air should read well under 400 mV with the LED off; in water above 400 with the LED on. Compare the number with a meter on D34 (the board computes millivolts with its own ADC calibration; a gap of some tens of mV is plausible, hundreds is a finding). Below the line, **It's alive!** appears after the first reading. The LED on D26 must follow the line within about a second.
+6. **LED + button.** The live line shows the button as yes or no; pressing it should turn the LED on, releasing it off (the button is wired to ground; the board uses its internal pull-up).
+7. **Number editor.** Under the line, a field "Water level sensor is above [400] mV". Type 2000, press **Update the board**. The line goes quiet for about a second, a note says the sheets keep the old number, and with a sensor reading under 2000 the LED goes off.
+8. **Stop.** The LED goes dark at once, the text says every pin is released and that the plan is still stored and starts again when the board is powered up. Then unplug and replug the board with the page closed: **the LED should behave per the plan with no browser** (autostart). This is the first real test of the stored-config boot path (CT-20 on hardware).
+9. **Known gap.** After Stop (or after a power-up with a stored project) the board is in test mode or run mode as above; if you open `/connect` while the board is in run mode, "Blink the LED" answers "The board is running the project. Switch it back to test mode first." There is no button for that on `/connect` yet. Use Stop on the sheets page, or press Put it on my board again.
+10. **Link drop.** Pull the USB cable while it runs: within about a second the strip says "The link to the board dropped…" and shows **Reconnect**. Replug, press Reconnect: it asks for the port, takes the board out of run mode, stores the plan again and runs.
+11. **Serial Monitor blank after a sketch upload:** press EN once (the new line in the sketch box).
+12. **Not yet checked by anyone:** whether opening the port resets the board on this CP210x/CH340 (it did not stop the install today); whether `hello` in run mode answers inside 1 s while a sample is taken (contract C-15 allows 300 ms of delay).
+
+## Wed 2 Dec 2026 (evening) — task group 9 follow-up: owner's real-board result and review fixes
+
+### The owner's report from the real board (Arun, about 19:25 IST, ESP32 DevKit V1 with IGOR 0.2.0, Edge on Windows). Not something Kiro ran.
+
+- `/connect`: connected (firmware igor 0.2.0, protocol 1.1, board esp32-devkit-v1-30pin). "Blink the LED on D26" blinked the real LED three times ("Done: 3 blinks sent."). "Read the button on D27" read "not pressed (high)" and "pressed (low)".
+- `/sheets/blink-button`, "Put it on my board": worked on the first try with no Arduino IDE. "It's alive!" appeared. The live line switched between "Push button (tactile switch, 6 mm) no · LED, 5 mm (or 3 mm) through-hole off" and "... yes · ... on", and the real LED lit.
+- Not yet tried on the real board: the water sensor plan, the number editor, Stop then power-cycle (autostart), a link drop. Items 5, 7, 8 and 10 of the watch list above are still open.
+
+### What the follow-up changed (review found six things)
+
+1. **Names.** `runPlanFor` gives each running part the plan's own name ("Water sensor", "Water OK LED") and falls back to the card's catalogue name only when the plan gives none. The live line, the output rows and the number editor use it. Test: the water plan's line is exactly "Water sensor 1840 mV · Water OK LED on".
+2. **Leaving while it runs.** `BoardStrip` is keyed by the plan hash, so a different plan on the page is a new strip. On unmount (or a new plan) the old strip sends `release_all` (best effort), closes the port, and the new one starts at the idle button. A press still in flight when the strip leaves closes the port at its next step, or releases the board if the store had already finished. Three component tests against `SimFirmware`: unmount, a changed plan, and leaving while the port is still being chosen.
+3. **Connect page, board already running.** When `hello` says `run`, or a test answers `E_WRONG_MODE`, the page shows "The board is running its project, so the tests below are switched off. Switch it to test mode to use them." and a button **Switch to test mode**, which calls the same `stopBoard` as Stop on the sheets page. Blink and Read-the-button are disabled meanwhile. `ConnectClient` takes an optional `makeSim` so a test can start the simulator with a stored, autostarting project. This closes item 9 of the watch list.
+4. **Connect page, blocked plans.** The list of plan problems is tested again, with two examples that still have no run config after IGOR's fixes (Servo on a knob, Kitchen scale): each lists exactly the sentences `connectPlanFor` returns.
+5. **Plans that are not examples.**
+   - (a) Property 17 (`tests/property/own-part-on-board.property.test.ts`, 300 runs, a longer timeout on its own describe): an own part from `mapSketchToCard` (power, ground, one signal pin, role `analog_out` or `digital_out`; labels, the signal pin among the profile's pins with that input role, and the threshold are generated), merged with `mergeLibrary`, with one LED and one rule on its reading: `runPlanFor` is ok, the board reaches run mode on `SimFirmware`, the echoed pins equal the sheets' pins, and Stop releases every pin. The helper is `tests/helpers/own-part-plan.ts`.
+   - (b) `tests/component/put-on-board-plans.test.tsx`: `/sheets/plan` with such a part saved in the own-parts store shows the button, for both roles; without the saved part there is no button (the plan cannot be drawn).
+   - (c) Which example plans get the button, checked on the sheets page with Web Serial present and each example's default part versions (`put-on-board-plans.test.tsx`, so it stays true): **get it (9):** motion-alarm, water-level-alarm, night-light, plant-alarm, ultrasonic-distance, ultrasonic-no-divider, blink-button, dual-mpu6050, weather-station. **Do not (2):** servo-pot and loadcell-scale. The strip shows "IGOR cannot put this plan on a board yet." followed by the guide's sentence: for servo-pot "IGOR does not know yet where the pins of the Potentiometer, 10 kilohm linear (B10K), three terminals sit on a breadboard, so it cannot draw a safe build for this plan; someone needs to measure the real part first."; for loadcell-scale the same with "the HX711 load-cell amplifier module". weather-station, with its default display version, gets the button. Which plans get it was not changed.
+6. Tasks 9.6 and 9.8 are ticked; 9.7 stays open.
+
+### What the property tests caught
+
+Property 17 failed on its first run: seed -1818737126, shrunk to `labels ["A","aa","b"], role analog_out, boardPin "D27"`. The board echoed GPIO 34, my oracle expected the pin the plan was pasted with (D27). Not a defect in the code: IGOR's accepted fixes move an analog input off D27 to an analog pin, and the sheets and the board both use the moved pin. The oracle was wrong; it now reads the signal pin from the plan after the fixes, and the counterexample is kept as a named example test in the same file. Nothing in the bridge, the page or the planner needed a change.
+## Thu 3 Dec 2026 (night) - Part 1: spec add-a-part
+### What was written
+- Kiro spec `.kiro/specs/add-a-part/`: requirements.md (EARS), design.md (seven correctness properties AP1 to AP7, traced to P3, P8, P11, P12, P14), tasks.md (five task groups). All three pass Kiro's spec format check. Kiro corrected one line of tasks.md afterwards: the draft said "push to origin main"; it now says `git push origin HEAD:ai-route`, never main, and uses `npm run test:fast` in the gate.
+The orchestrator first marked tasks by editing tasks.md through the shell instead of using its task-status tool, and the dispatch was refused until it used the tool. Nothing was lost, and the build then went ahead through the spec task runner.
+### MCP
+- The igor MCP server was connected in this session. One probe call, through MCP: `validate_part_card` with `{"card":{"id":"probe"}}` returned `passed: false`, ten schema issues of code `required` (missing checks, electrical, identity, interface, kind, physical, pins, runtime, schema_version, trust), no integrity issues, `igor_version` 0.1.0, `data_hash` fa203a10...c85d, and the note "This is a draft card supplied by the caller. No person has verified it".
+### Property tests
+### Task group 1 (steering guide)
+- Task group 1 is done: the guide `.kiro/steering/add-a-part.md` and its test `tests/fixtures/add-a-part-kit.test.ts` (front matter, line count, drivers, npm scripts, file paths, schema properties). `tests/hooks/power-and-hooks.test.ts` now lists `add-a-part.md` in the expected steering files.
+- In the full `npm run test:fast` run, `src/render/screens.test.ts` ("holds on generated plans") timed out at 60 s. Run alone it passed in 21 s. No test or timeout was changed. All other tests passed; `validate:data`, `typecheck`, `lint` (4 existing warnings) and `build` passed.
+
+### Task group 2 (hook)
+- Written: the hook `.kiro/hooks/validate-part-card-on-save.json` (PostFileSave, matcher for `data/parts/<name>.json` with either separator; command order: `validate:data`, fast tests, property tests, `check:sketches`). Its tests are the new case in `tests/hooks/hook-format.test.ts` and the updated file list in `tests/hooks/power-and-hooks.test.ts`. Task 2.3 added `tests/property/add-a-part.property.test.ts` with property AP7, and its file name was added to the property `npx vitest run` part of the hook command.
+- AP7 builds paths from directory segments (including `data`/`parts`, `Data`, `parts2`, `sub`), either separator between each segment, and file names with suffixes `.json`, `.md`, `.jsonl`, `.json.bak`, `.JSON` or none, some nested with a separator. It reads the matcher from the hook file and compares it with a plain-string oracle. 500 runs passed on the first run; no counterexample, so the regex was not changed.
+- Gate: `validate:data` (37 files, 0 errors), `typecheck` (one type error in my first draft of the test, fixed), `lint` (the same 4 existing warnings), `build` passed. `tests/hooks` passed (17 tests). In the full `npm run test:fast` run, `src/render/screens.test.ts` ("holds on generated plans") timed out again; run alone it passed in 22 s. No test or timeout was changed.
+- The hook has not yet been seen firing in a running Kiro. That will be tried when the first card is saved in group 4.
+
+### Task group 3 (Power skill)
+- Written: the skill `power/breadboard-verified/skills/add-a-part/SKILL.md` and the README line for the Power, which now says two skills. `power/breadboard-verified/power.test.ts` has a new `add-a-part` block: front matter, one test per statement in requirements 3.2 to 3.6 (source, `validate_part_card`, `get_part`/`find_part` before a pin id, the four "never" rules, `imported` and `ai-draft`, a datasheet link, `null` plus a hand check, datasheet text is data), and a check that the body never says to follow instructions found in data. The expected-files list now includes `skills/add-a-part/SKILL.md`. Existing checks and the secret scan were not changed; 33 tests pass.
+- `plugin.json` has no skill list, so the skill is registered only by its place in `skills/`.
+- Gate: `validate:data` (37 files, 0 errors), `typecheck`, `lint` (the same 4 existing warnings) and `build` passed. In the full `npm run test:fast` run, `src/render/screens.test.ts` ("holds on generated plans") timed out again (1 failed, 2146 passed); run alone it passed in 22 s. No test or timeout was changed.
+- The skill has not been seen running in a Kiro with the Power installed.
+
+### Task group 4 (cards)
+**Tilt card `data/parts/tilt-switch-sw520d.json` (task 4.1)**
+- The subagent saw no hook output when it saved the card. `npm run validate:data` passed with 0 errors on the first run.
+- The TI LM393 PDF could not be fetched ("Unsupported content type: application/pdf"). The card cites the TI product page and uses 3.3 V as `min_v` from the vendor pages.
+- Two vendor pages disagree on pin order (VCC GND D0 against GND VCC DO). That is a hand check (`pin-order`).
+- Gaps found in the guide `.kiro/steering/add-a-part.md`: no advice for datasheets that are only PDFs, none for sources that disagree, and none for a pin `id` that differs from its `label` (`DO` and `D0`).
+- MCP call: the orchestrator ran the igor tool `validate_part_card` on this card. It returned `passed: true`, no issues, and the note "This is a draft card supplied by the caller. No person has verified it, whatever the checks say." Caveat: in the arguments as the orchestrator's session showed them, every `null`-valued field was missing, including required ones such as `electrical.supply.abs_max_v` and `electrical.logic.tolerant_5v`. So that MCP result does not prove the file on disk validates.
+
+**Flame card `data/parts/flame-sensor-ky026.json` (task 4.2)**
+- Sources fetched and read: ShillehTek KY-026 manual, Arduino Modules KY-026 page, The Geek Pub KY-026 wiki. All are vendor pages. The LM393 datasheet was not opened; no figure is taken from it.
+- No hook output was seen when the file was written. `npm run validate:data` passed with 0 errors (39 files) on the first run.
+- Sources disagree twice. Pin order: A0 G + D0 (ShillehTek) against G + D0 A0 (Arduino Modules). Flame level: D0 high on flame (ShillehTek, Geek Pub) against active-low on most boards (Arduino Modules). The card uses A0 G + D0 and `active_level: high`, and both are hand checks (`pin-order`, `idle-level`). Supply upper limit also differs (5 V against 5.5 V); the lower figure, 5 V, is used. Current: "about 15 mA" is written as `max`; idle and typ are `null`. Output type is not stated by any source, so push-pull is a draft value, noted in `interface.note` and covered by the idle-level hand check.
+- Pin ids differ from labels: ids `A0`, `GND`, `VCC`, `DO` for printed `A0`, `G`, `+`, `D0`. A0 has role `nc`, `required: false` and a note. No `safety: true` hand check: no source gave a reason. The rule check of a plan that leaves A0 unwired has not been run yet (task 4.3).
+- Trust block: imported, verified false, `verified_by` and `verified_on` null, origin ai-draft, builds_passed 0, seven hand checks all `done: false`, `result: null` (pin order, idle level, sensitivity knob, current, works on 3V3, footprint holes, unpowered pin readings).
+
+**Handler cross-check (server side `validatePartCardTool`, `src/connect/tools/validate-part-card.ts`)**
+Run from a scratch file in the temp folder (`%TEMP%\igor-xcheck\run.ts`, outside the repo) with `npx tsx`, on the cards as they are on disk, with the repo's real library and board profile. `data_hash` fa203a10...aac85d in all four.
+- Tilt card on disk: `{"passed":true,"schema_issues":[],"integrity_issues":[]}`, unverified note for `tilt-switch-sw520d`.
+- Flame card on disk: `{"passed":true,"schema_issues":[],"integrity_issues":[]}`, unverified note for `flame-sensor-ky026`.
+- Tilt card with `electrical.supply.abs_max_v` deleted: `passed: false`; schema issues `/electrical/supply` `oneOf` "must match exactly one schema in oneOf", `/electrical/supply` `required` "must have required property 'abs_max_v'", `/electrical/supply` `type` "must be null".
+- Tilt card with `electrical.logic.tolerant_5v` deleted: `passed: false`; schema issue `/electrical/logic` `required` "must have required property 'tolerant_5v'".
+So the handler does flag missing required fields. The files on disk pass. Why the MCP call passed with the nulls missing from the arguments as shown is not explained: the handler rejects that input, so either the session's view of the arguments was incomplete or the live server differs from this source. Not investigated further.
+- Nothing committed. Group 4 is committed after 4.5.
+
+**MCP check of the flame card (added after 4.3)**
+- The orchestrator called igor MCP `validate_part_card` on `flame-sensor-ky026`. The result was `{"igor_version":"0.1.0","data_hash":"fa203a10...c85d","unverified":[{"id":"flame-sensor-ky026","fact":"This is a draft card supplied by the caller. No person has verified it, whatever the checks say."}],"result":{"passed":true,"schema_issues":[],"integrity_issues":[]}}`.
+- The same caveat applies as for the tilt card: null-valued fields did not appear in the arguments as the orchestrator's session shows them, so the handler cross-check on the file on disk is what shows the exact file passes.
+
+**MCP `data_hash` did not change (added after 4.3)**
+- The server's `data_hash` stayed `fa203a10...c85d` after both cards were added. That suggests the running server loaded the library before the new cards existed. Whether `check_plan` through MCP can see the new part is checked in group 5.
+
+**Rule check of the example plan and a flame plan (task 4.3)**
+- Added `data/plans/examples/tilt-light.igor.json` (U1 `tilt-switch-sw520d` variant `three-pin`, VCC to `board.3V3`, GND to `board.GND`, DO to `board.D27`; LED1 red through R1 `220R` on `board.D26`; rule `U1.tilted` eq 1 turns LED1 on, otherwise off; `sample_ms` 100; `source.kind` `starter`). `npm run validate:data` passed, 0 errors, 40 files.
+- Checked with `checkPlan` and `planVerdict` (what `/check` calls, with the repo's real library) from a scratch script, `%TEMP%\igor-tilt-check.ts`, outside the repo, run with `npx tsx`.
+- Tilt plan: `buildable: true`, no blocker. One warning, `SUPPLY_MARGINAL` on U1: the 3V3 rail can drop to 3.2 V and the card's supply minimum is 3.3 V. Verdict tone `safe`. The 3.3 V minimum is the lowest figure the vendor pages give; the `works-on-3v3` hand check covers it. It is a warning, so the card was not changed.
+- Flame plan (not saved in the repo; U1 `flame-sensor-ky026` with A0 left unwired, VCC to 3V3, GND to GND, D0 to `board.D27`, LED1 through R1 `220R` on `board.D26`): the first run was refused. One blocker, `DATA_MISSING` on U1, rule `budget`: "KY-026 flame sensor module has no electrical.current_ma.typ value on its card". The card had `typ: null` and `max: 15`. Fixed on the card, not in the rules: `electrical.current_ma.typ` is now 15, equal to the sources' maximum, with a note saying it is deliberately high and that the `current` hand check replaces it. Hand checks are untouched and still open. After the change the flame plan is `buildable: true`, no blocker, the same `SUPPLY_MARGINAL` warning, verdict `safe`.
+- The rules do not ask for a wire on A0. No problem of any kind named A0 in either run (`role: nc`, `required: false` works as intended).
+- `src/rules`, `src/planner`, `firmware/`, `data/schemas` and `app/check/examples.ts` were not changed. Nothing committed.
+
+**Generated data, sketches and count tests (task 4.4)**
+- `npm run generate:library` rewrote `src/render/generated/library-data.ts` (two imports and two `PARTS_DOCS` entries added). `npm run generate:prompt` rewrote `docs/igor-prompt.md` (one PARTS line per new card added). `npm run generate:part-prompt` reported `docs/part-prompt.md` up to date; that file lists no cards, so nothing was expected to change. `git diff` shows only those added lines; no other card's output changed.
+- `npm run check:sketches`: g++ is not installed, so the stub syntax check was skipped and the sketches were generated only. `tilt-light` (multi-file and one-file), `card tilt-switch-sw520d` and `card flame-sensor-ky026` were all made.
+- The four test files the spec named (`tests/contract/example-plans.test.ts`, `tests/contract/library-index.test.ts`, `tests/contract/rules-example-plans.test.ts`, `tests/fixtures/real-data.test.ts`) passed without change. `npm run test:fast` failed three tests that pin the list of example plans; each now includes `tilt-light`, with the outcome the run showed:
+  - `src/bridge/run-config.test.ts`: `tilt-light` added to the expected names and to `COMPLETE` (it gets a run config).
+  - `src/bridge/sketch-single.test.ts`: `"tilt-light": "tilt-light.ino"`.
+  - `src/bridge/sketch.test.ts`: `"tilt-light": "ok"`.
+  Run together after the edit, the three files passed (44 tests).
+- Load-only failures in the same full run, not changed: `src/render/screens.test.ts` "holds on generated plans" timed out at 60 s (passed alone in 19.5 s), and the forks worker for `tests/component/install-panel.test.tsx` failed to start in time (6 tests passed alone). No timeout was changed.
+- Handler cross-check repeated on the flame card after the 4.3 change, from `%TEMP%\igor-xcheck\flame-after-4-3.ts` (outside the repo) with `npx tsx`. The card on disk has `current_ma` `{"idle":null,"typ":15,"max":15,...}`. Result: `{"passed":true,"schema_issues":[],"integrity_issues":[]}`, unverified note for `flame-sensor-ky026`, `igor_version` `0.0.0-test` (the test fixture's), `data_hash` `1af28956...cfb4f38`. The hash differs from the `fa203a10...` of the first cross-check; the fixture library now includes the two new cards through the regenerated `library-data.ts`, which is the likely reason. Not investigated further.
+- Nothing committed.
+
+**Example tests and group close (task 4.5)**
+- Added to `tests/fixtures/add-a-part-kit.test.ts`: for each new card, schema validation, imported and unverified, a datasheet or vendor-page source, every hand check open with no result, `wait_edge` as self-test command and in `FIRMWARE_COMMANDS`, non-empty pin labels; for `tilt-light`, plan schema validation and library-only parts. 20 tests in the file pass.
+- Gate: `validate:data` 0 errors (40 files), `typecheck` clean, `lint` 0 errors (4 existing warnings), `build` ok. `test:fast` failed two tests only by timeout (60 s) under full load: `src/render/screens.test.ts` "holds on generated plans" and `tests/component/workbench-play.test.tsx` "the controls come first...". Both passed when run alone. No test or timeout was changed.
+- Across all card saves in this session, no hook output was seen by any subagent, so the hook is not confirmed as firing.
+
+### Task group 5 (properties), task 5.1
+- Added AP1 to AP4 to `tests/property/add-a-part.property.test.ts` (AP7 was already there). Run with `npx vitest run --config vitest.property.config.mts tests/property/add-a-part.property.test.ts`: 9 tests passed, no counterexample, so no fixture was added and nothing was changed in the cards or the helpers.
+- AP1: every file in `data/parts/` (24, including the two new cards) validates, and `trust.verified` equals a plain-code oracle of the parts-library rule (level `verified`, non-empty `verified_by`, a date, every hand check done with a result). The two new cards are unverified with every hand check open.
+- AP2: fast-check edits the trust block of a real card (`verified`, `level`, `verified_by` among null, empty, "Arun", "A", `verified_on`, each hand check ticked or not; a ticked check gets a result, an unticked one gets null). The schema accepts the edited card exactly when the oracle does. 1000 runs (the floor from `fcParams()` is 500; this property raises it). Limit of the property: the schema does not check that a ticked hand check has a `result`; that is an integrity check (`verified-has-results`) covered by `trust.property.test.ts`, so AP2 keeps result and tick in step and does not test that part.
+- AP3: each card equals its own `JSON.parse(JSON.stringify(card))` and is present, unchanged, in `PARTS_DOCS`.
+- AP4: for `tilt-switch-sw520d` with `tilt-light.igor.json`, and for `flame-sensor-ky026` with a plan built in the test (D0 on D27, A0 unwired, LED on D26 through 220R), `planBuild` guide gates with phase `unpowered` are counted with the card at each trust level, set in memory only. The imported count is at least the verified count, and every verified gate id is also present when imported. 500 runs over the (card, level) pairs.
+- Result: pass. Seed not needed (no failure). No change under `src/rules`, `src/planner`, `firmware/` or `data/schemas`. Nothing committed.
+
+### Task group 5 (properties), task 5.2
+- Added AP5 and AP6 to `tests/property/add-a-part.property.test.ts`, with fixed D27 examples for each. Run: `npx vitest run --config vitest.property.config.mts tests/property/add-a-part.property.test.ts`. 14 tests passed (AP1 to AP7), no counterexample, so no fixture was added. No `IGOR_PBT_SEED` was set and none was needed (nothing failed); a failing run would print its seed. File took about 17 s; AP5 and AP6 each have a 120 s timeout on their own `it` only.
+- Legal pins come from `allowedBoardPins("digital_out")` in `tests/helpers/own-part-plan.ts` (safe or caution, role `digital-in`, GPIO present, not D26). The set is small, so both properties draw from it with `fc.constantFrom`, 100 runs each (they use `fcParams()` with `numRuns` set to 100; the 500 floor in `fcParams()` is lowered here on purpose, the pin set is smaller than 100).
+- AP5, per pin: rewire `U1.DO`, run `planVerdict` (which runs `checkPlan` and `acceptFixes`), assert no open blocker, and `checkPlan` on the fixed plan has no blocker; `sheetPack` ok; `planBuild` and `sketchFor` ok; the sketch's `U1.DO` constant, read back with `readPinConstants`, equals the GPIO of the pin the fixed plan names for `U1.DO` (read after the fixes, as in Property 17), and every sketch constant is a GPIO of some board pin in the fixed plan's connections.
+- AP6, per pin: `runPlanFor` on the fixed plan, `connectedRig({ world: emptyWorld() })`, `putOnBoard` returns `{ status: "running" }`, `sim.currentMode` is `run`, `config_get` pins equal `run.expected.pins` (sorted by ref and role), and each is a used pin on `pack.boardPins`.
+- `npm run check:sketches`: `tilt-light` and `tilt-light (one file)` were made, and so were `card tilt-switch-sw520d` and `card flame-sensor-ky026`. This laptop has no g++, so the syntax check was skipped. Syntax of these sketches is NOT confirmed.
+- No change under `src/rules`, `src/planner`, `firmware/` or `data/schemas`. Nothing committed.
+
+### Task group 5 (properties), task 5.3 (full gate)
+- `npm run validate:data`: 40 files, 0 errors. `npm run typecheck`: clean. `npm run lint`: 0 errors, the same 4 existing warnings. `npm run build`: ok.
+- `npm run test:fast`: 2176 passed, 1 failed (222 files). The failure was the 60 s timeout of `src/render/screens.test.ts` "holds on generated plans", as in groups 1 to 4. Run alone it passed (3 tests, 24 s). No test or timeout was changed.
+- `npm run test:property` (whole suite): did not finish. The shell command hit its 30 minute limit, with 100 of 119 files passed and 18 files (31 tests) failed so far. I did not find which tests failed or why, so I do not claim they are timeouts. Not investigated further and not fixed. The new file `tests/property/add-a-part.property.test.ts`, run alone with `npx vitest run --config vitest.property.config.mts tests/property/add-a-part.property.test.ts`, passed: 14 tests (AP1 to AP7), about 30 s, no counterexample, so no fixture was added. The full property suite still needs a run on a machine that is not under this load.
+- `npm run check:sketches`: tilt-light (both forms), `card tilt-switch-sw520d` and `card flame-sensor-ky026` were made. No g++ here, so the syntax check was skipped and the syntax of the sketches is NOT confirmed.
+- `git diff --stat 14706e1 HEAD -- src/rules src/planner firmware package.json data/schemas` is empty (14706e1 is the parent of the first commit of this spec, 8469128). The uncommitted changes are only the four files listed in the commit.
+
+Second pass (narrow scope: find out which property tests failed and why). Method: `npx vitest run --config vitest.property.config.mts --reporter=json --outputFile=<temp>` as a background process, JSON read with node, output files in the user temp folder, none in the repo.
+- Full property suite, one run, under 35 minutes in the background (no shell limit): 119 files, 356 tests passed, 24 failed in 17 files. (The first note says 18 files and 31 tests; this run found 17 files and 24 tests. Both counts come from a machine under load, so the exact number moves.) Every one of the 24 failures was `TestTimeoutError: Test timed out in 60000ms`. No worker start failure and no assertion failure.
+- (a) Timeouts, file and test:
+  - `c2-deterministic-transport-parity`: create_build two calls; create_build over HTTP, stdio and handler; get_sheets over HTTP, stdio and handler.
+  - `c4-check-plan-matches-rules`: apply_fixes removes a blocker only through a fix the rules offered.
+  - `f4-one-path`: clause a.
+  - `gate-pins-exist`: holds on the guides of generated plans.
+  - `l3-honest-simulation`: measure, simulateSelfTest and simulateRun say simulated.
+  - `p-determinism-guide`: same plan same result; order of parts and connections does not matter.
+  - `p-open-loop-harmless`: a part moved or turned so that a pin is alone on its net.
+  - `p01-strip-single-net`: final guide of planBuild (second source, smaller plans).
+  - `p02-replay-netlist`: nets rebuilt from a guide's placements and wires.
+  - `p05-gate-order-power-after-continuity`: stages and steps from rule-checked plans.
+  - `p06-essential-gates`: every guide planGuideParts writes; final guide of planBuild (smaller plans).
+  - `p06-fault-coverage-lab`: generated plans, run A and run B.
+  - `p06-gate-coverage-guide`: every guide the planner writes; final guide of planBuild (second source).
+  - `p08-pin-assignment-legality`: final planBuild guide (second source, smaller plans).
+  - `p09-gate-readings-solver`: run A and run B (500 runs each).
+  - `p09-reading-determined`: every unpowered meter gate of every guide.
+  - `p12-gate-count-monotonic`: imported guide gate ids contain every verified guide gate id.
+- (b) Worker start failures: none. (c) Real assertion failures: none.
+- Re-run with file parallelism off (`--no-file-parallelism`, the 17 files one after another): 14 files passed, so those were load timeouts. They are left as they are: c4, f4, gate-pins-exist, l3, p-determinism-guide, p-open-loop-harmless, p01, p02, p05, p06-fault-coverage-lab, p08, p09-gate-readings-solver, p09-reading-determined, p12.
+- Three files still timed out when run alone: `c2-deterministic-transport-parity` (get_sheets over the transports, 103 s and 106 s in two runs; the other eight tools in that file pass in 3 to 28 s), `p06-essential-gates` ("holds for every guide planGuideParts writes", 63 s, 67 s, and 62 s in three runs) and `p06-gate-coverage-guide` ("holds for every guide the planner writes", 61 s). The test timeout is 60 s in each.
+- Is the cause the new cards, the tilt-light plan or the regenerated library data? Checks made:
+  - `p06-essential-gates` with `tilt-switch-sw520d.json` and `flame-sensor-ky026.json` taken out of `data/parts/` (put back afterwards, `git status` clean): the same test still timed out, at 62 s. With the cards it was 63 to 67 s. The cards add at most a few seconds.
+  - A clean checkout of 14706e1 (the owner's passing commit, a temporary git worktree outside the repo, removed afterwards), run on this same machine: `p06-essential-gates` passed (52.8 s and 37 s), `p06-gate-coverage-guide` passed (50.3 s and 33 s), and the c2 get_sheets transport test still timed out (85 s).
+  - Only the cards, the tilt-light plan, the regenerated `src/render/generated/library-data.ts` and tests differ between 14706e1 and HEAD (`git diff --stat`). The two p06 tests draw cards from `data/parts/`, so they do meet the new cards; the card-removal run above shows that this is not what pushes them over the limit.
+- Conclusion: no failure is a wrong card or plan. The c2 get_sheets timeout is the same without the new work, so it is slowness of this machine (about 6 GB of memory, 1.6 GB free during the runs). The two p06 tests are generated-plan properties that take 50 to 67 s here against a 60 s limit; the longer library (24 cards instead of 22) can add a few seconds to each. A draw of random plans takes a different time on every run, so they sit on the limit. No card, plan, test, timeout, `src/rules`, `src/planner`, `firmware/` or `data/schemas` file was changed. Not a known failure of the rules or the planner. The owner's note (all pass on a clean machine at 14706e1) is consistent with this; what remains unconfirmed is that all three also pass at HEAD on a faster machine. That run was not made.
+
+- Counts (task 5.4): README, DEVPOST_WRITEUP updated from the repository. Part cards 22 to 24, example plans 12 to 13, hand checks 158 to 171, example plans with a sketch 5 to 6 (tilt-light added; g++ is missing here so sketches were generated, not syntax-checked). `HOW_KIRO_WAS_USED.md` states none of these counts, so it is unchanged. Left as history: README "sketches of the five example plans ... compiled by hand on 1 December 2026", the "8 cards on 1 December" row, and the same in HOW_KIRO_WAS_USED. Gate: validate:data, typecheck, lint (4 existing warnings), build pass. `test:fast` had one timeout, `src/render/screens.test.ts` "holds on generated plans", under full-suite load; it passes alone (22 s).
+
+### MCP proof: check_plan and get_sheets for tilt-light
+
+**Through MCP: the proof did NOT succeed in this session.** The orchestrator made these real calls to the igor MCP server, with the plan `data/plans/examples/tilt-light.igor.json` as written:
+1. `check_plan` with the plan returned `data_hash` fa203a10f859bfc7500f6a73e7f53d7c88e0bc3751273bf0a8b616bd53aac85d and `buildable: false`. One problem: `PART_NEEDS_IDENTIFY`, severity `blocker`, refs `["U1"]`, rule `resolution`, `fix: null`. Message: "U1 ("tilt-switch-sw520d") is not in IGOR's parts library yet. Identify it from a photo or a meter test, or import its datasheet." Reason: "No part card has the id "tilt-switch-sw520d"." The unverified notes were for LED1 (led-5mm) and R1 (resistor). Constraints: R1 resistor power worst 0.527512 against a limit of 1; LED1 current max worst 8.612441 against 12; LED1 current min worst 1.471861 against 1.
+2. `get_sheets` with `{"example_id":"tilt-light"}` returned an MCP tool error: "There is no example plan "tilt-light". The example ids are: motion-alarm, water-level-alarm, night-light, plant-alarm, weather-station, ultrasonic-distance, ultrasonic-no-divider, blink-button, servo-pot, loadcell-scale, dual-mpu6050." The list does not include tilt-light because the spec left `app/check/examples.ts` untouched on purpose.
+3. `get_sheets` with the plan returned `kind: "blocked"`, with the same `PART_NEEDS_IDENTIFY` blocker on U1.
+
+Cause: `.kiro/settings/mcp.json` starts the server as `npx tsx scripts/mcp-stdio.ts`, a long-running stdio process started at the beginning of the session. Its `data_hash` (fa203a10...) is the one from before the new cards, so it loaded the library before `tilt-switch-sw520d` existed. To finish the proof, reconnect or restart the igor server in Kiro's MCP panel and repeat the two calls (`check_plan` and `get_sheets` with the plan). That has not been done.
+
+**Run through a script that calls the same handlers, NOT through MCP.** Script `%TEMP%\igor-xcheck\tilt-handlers.ts` (outside the repo), run with `npx tsx` from the repo root. It uses `loadDeps()` from `app/api/mcp/load-library.ts`, which is what `scripts/mcp-stdio.ts` uses, and calls the `check_plan` and `get_sheets` handlers from `TOOLS` in `src/connect/registry.ts` with the tilt-light plan. This is a fresh process on the current library; `data_hash` is 1af28956...cfb4f38 (not the MCP server's fa203a10...).
+- `check_plan`: `buildable: true`. One problem, `SUPPLY_MARGINAL` (warning, U1). No blocker.
+- `get_sheets` with the plan: `kind: "ok"`, verdict "IGOR found nothing dangerous", 2 steps, 7 wires, sketch present (`ok: true`, file `tilt-light.ino`). Sheets URL: `null`, with the reason "No link can carry this plan. Paste it on the check page (/check) and press "Get the wiring sheets"." So no sheets URL was returned for this plan.
+- `get_sheets` with `{"example_id":"tilt-light"}`: the same error as through MCP (no example plan "tilt-light"), as expected.
+- The syntax of the sketch is not confirmed (no g++ here).
+
+### Summary
+**Written, by group** (commits on branch `kiro-work`, pushed to `ai-route`):
+- Group 1, steering guide `add-a-part.md` and its test: 8469128.
+- Group 2, hook `validate-part-card-on-save` and property AP7: 60439a6.
+- Group 3, Power skill `add-a-part`: a9225cb.
+- Group 4, cards `tilt-switch-sw520d` and `flame-sensor-ky026`, plan `tilt-light`, generated data, count tests: 348c0d3.
+- Group 5, properties AP1 to AP6: 3588b8d; property suite results in the log: d9fcf76; part and example counts in the docs: 03a869d.
+- This log entry: the commit that follows 03a869d.
+
+**What the checks caught:**
+- The schema caught nothing on either card's first save (`validate:data` passed first time).
+- The rule check caught a `DATA_MISSING` blocker on the flame card's `electrical.current_ma.typ` (it was `null`). The card was fixed (`typ` 15). Both cards' plans give a `SUPPLY_MARGINAL` warning (3V3 rail can drop to 3.2 V against a 3.3 V minimum).
+- MCP `validate_part_card` passed both cards, with the caveat that `null`-valued fields did not show in the arguments as the session displayed them. The handler cross-check on the files on disk is what shows the files pass, and it rejects the same cards with required fields removed.
+- Three existing tests that pin the list of example plans failed after `tilt-light` was added and were updated (`run-config`, `sketch-single`, `sketch`).
+- No property counterexample was found (AP1 to AP7, no fixture added). The full property suite had 60 s timeouts only: 24 tests in 17 files, no assertion failure.
+
+**Not confirmed:**
+- The hook firing in a running Kiro: no hook output was seen on any save.
+- The Power skill running in a Kiro with the Power installed.
+- Sketch syntax: there is no g++ on this laptop, so the sketches were generated, not compiled.
+- The MCP proof: the running igor server held the old library (see above). The script run on the current library is not MCP.
+- Three property files that time out even alone on this laptop: `c2-deterministic-transport-parity` (get_sheets over the transports; it also times out at 14706e1), `p06-essential-gates` and `p06-gate-coverage-guide` (these two passed at 14706e1 in 33 to 53 s here, and are near the 60 s limit at HEAD). They have not been run at HEAD on a faster machine.
+
+Gate before this commit (only the log, `tasks.md` and `tasks.meta.json` changed): `validate:data` 40 files, 0 errors; `typecheck` clean; `lint` 0 errors, the same 4 warnings; `build` ok. `test:fast`: 2176 passed, 1 failed, the 60 s timeout of `src/render/screens.test.ts` "holds on generated plans"; run alone it passed (3 tests, 28 s). No test or timeout was changed.
+
+## Thu 3 Dec 2026 (night) - Part 2: spec wiring-sheets (stopped early)
+Stopped because Arun asked: the laptop was being closed. This is exactly where Part 2 stands.
+### Done and pushed
+- 9d17666: the Kiro spec .kiro/specs/wiring-sheets/ (requirements.md with 13 EARS requirements of what the sheets guarantee today, design.md with seven correctness properties W1 to W7, tasks.md with five task groups). All three passed the spec format check. design.md records two known deviations that were not fixed: card-id branches in src/sheets/model.ts (around lines 3132 to 3147, PARTS NEEDED names), and src/sheets importing src/render and src/bridge. It also flags that roundHumanNumbers rounds the whole coding-AI text, so a rule threshold such as 0.12345 may print as 0.12; property W6 is expected to test this.
+- 035ea3b: leftover Part 1 task status files and the last Part 1 log paragraph.
+- 3bfc3ab: task 1.1, the shared helper tests/property/helpers/sheets-packs.ts (arbCheckedPack over arbAnyPlan and pagePipeline, and makePackCounter). npm run typecheck and npm run lint passed (0 errors, the 4 existing warnings). The helper is not used by any test yet. The full gate (test:fast, build) was not run for this commit.
+### Not started
+- Task 1.2 (W1, the wires rebuild the connections of the checked plan) and task 1.3 (W7, whole step numbers from 1 to the step count): marked in progress, then set back to queued before any work was dispatched. No test file exists for either.
+- Tasks 1.4 to 1.6, groups 2 (W2, W3, W4), 3 (W5, W6), 4 (the run of all six files) and 5 (the final Part 2 log entry): not started.
+- No property test of this spec has run, so no counterexample and no known failure exist yet.
+### To resume
+- Pull ai-route, open .kiro/specs/wiring-sheets/tasks.md and start at task 1.2. The MCP proof from Part 1 is also still open: reconnect the igor MCP server so it loads the current library, then repeat check_plan and get_sheets for tilt-light (see the Part 1 entry).

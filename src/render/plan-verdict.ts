@@ -8,6 +8,8 @@ import { validateDocument } from "../parts";
 import type { IGORPlan, SchemaValidator } from "../parts";
 import { acceptFixes, checkPlan } from "../rules";
 import type { AcceptResult, CheckResult, RuleContext } from "../rules";
+import { repairUncalibratedRules } from "./reading-repair";
+import type { DeadRule, ReadingRepair } from "./reading-repair";
 
 // ---------------------------------------------------------------------------
 // Reading what the person pasted
@@ -159,6 +161,30 @@ export interface PlanVerdict {
   accepted: AcceptResult | null;
   /** The plan IGOR would build: the fixed copy when fixes were offered, else the plan as given. */
   plan: IGORPlan;
+  /** Rules IGOR switched to a raw reading because the plan's reading needs a calibration it does not give. */
+  repairs: ReadingRepair[];
+  /** Rules still on a reading the board can never give a value: they would never switch anything on. */
+  dead: DeadRule[];
+}
+
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+/**
+ * Adds IGOR's rule repairs to the plan's revision: to this round's revision when
+ * the rules' fixes already stamped one, else a new revision letter (as `acceptFixes` stamps).
+ */
+function withRepairChanges(plan: IGORPlan, before: IGORPlan, sentences: string[]): IGORPlan {
+  const out = structuredClone(plan);
+  if (plan !== before && plan.revision !== undefined && JSON.stringify(plan.revision) !== JSON.stringify(before.revision)) {
+    out.revision = { ...plan.revision, changes: [...(plan.revision.changes ?? []), ...sentences] };
+    return out;
+  }
+  const previous = before.revision?.rev;
+  out.revision =
+    previous === undefined
+      ? { rev: "A", based_on: null, changes: [...sentences] }
+      : { rev: LETTERS[Math.min(Math.max(0, LETTERS.indexOf(previous) + 1), LETTERS.length - 1)], based_on: previous, changes: [...sentences] };
+  return out;
 }
 
 const blockers = (r: CheckResult): number => r.problems.filter((p) => p.severity === "blocker").length;
@@ -171,12 +197,20 @@ export function planVerdict(plan: IGORPlan, context: RuleContext): PlanVerdict {
   const check = checkPlan(plan, context);
   const found = blockers(check);
   const offered = check.problems.some((p) => p.fix !== null);
-  const accepted = offered ? acceptFixes(plan, context) : null;
+  const ruled = offered ? acceptFixes(plan, context) : null;
+  // A rule on a reading that needs a calibration the plan does not give is never true on the board:
+  // IGOR switches it to the part's raw reading when it can, and lists that with its other fixes.
+  const repair = repairUncalibratedRules(ruled?.plan ?? plan, context.library);
+  let accepted: AcceptResult | null = ruled;
+  if (repair.repairs.length > 0) {
+    const repaired = withRepairChanges(repair.plan, plan, repair.repairs.map((r) => r.sentence));
+    accepted = { plan: repaired, result: checkPlan(repaired, context), passes: ruled?.passes ?? 0, converged: ruled?.converged ?? true };
+  }
   const final = accepted?.result ?? check;
   const open = blockers(final);
   const fixed = Math.max(0, found - open);
   const warnings = warningsOf(final);
-  const base = { found, fixed, open, warnings, check, accepted, plan: accepted?.plan ?? plan };
+  const base = { found, fixed, open, warnings, check, accepted, plan: accepted?.plan ?? plan, repairs: repair.repairs, dead: repair.dead };
 
   if (check.problems.some((p) => p.code.startsWith("REFUSED_"))) {
     return {

@@ -8,9 +8,15 @@ import type { ValidateFunction } from "ajv/dist/2020";
 import { sortSchemaIssues } from "./issues";
 import type { SchemaIssue } from "./issues";
 
-export type DocKind = "part-card" | "board-profile" | "recipe" | "igor-plan" | "build-guide";
+export type DocKind =
+  | "part-card"
+  | "board-profile"
+  | "recipe"
+  | "igor-plan"
+  | "build-guide"
+  | "part-sketch";
 
-/** The five schema documents, parsed from data/schemas by the caller. */
+/** The schema documents, parsed from data/schemas by the caller. */
 export interface SchemaSources {
   common: object;
   partCard: object;
@@ -19,6 +25,8 @@ export interface SchemaSources {
   igorPlan: object;
   /** The build guide schema (spec 3). Optional: without it, "build-guide" documents cannot be validated. */
   buildGuide?: object;
+  /** The part sketch schema (spec 10, own-parts). Optional: without it, "part-sketch" documents cannot be validated. */
+  partSketch?: object;
 }
 
 export interface SchemaValidationResult {
@@ -51,6 +59,9 @@ export function createSchemaValidator(schemas: SchemaSources): SchemaValidator {
     ...(schemas.buildGuide === undefined
       ? []
       : [["build-guide", "build-guide", schemas.buildGuide] as const]),
+    ...(schemas.partSketch === undefined
+      ? []
+      : [["part-sketch", "part-sketch", schemas.partSketch] as const]),
   ];
 
   for (const [name, , schema] of entries) {

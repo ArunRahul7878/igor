@@ -7,7 +7,9 @@
 import { behaviourOptions, conditionWords, defaultValue } from "../../compose";
 import type { ActionOption, ReadingOption } from "../../compose";
 import type { Cmp } from "../../compose/types";
+import { conditionLeaves, isJoined } from "../../lab";
 import type { RuleFire } from "../../lab";
+import { joinedConditionWords } from "../../sheets/condition-words";
 import type { BenchSpec } from "./spec";
 
 export const CANNOT_SIMULATE = "IGOR cannot simulate this part yet";
@@ -35,7 +37,7 @@ export interface Control {
   readonly why: string | null;
 }
 
-const PRESSED = (r: ReadingOption): boolean => r.kind === "bool";
+const PRESSED = (r: ReadingOption): boolean => r.kind === "bool" && r.reading === "pressed";
 
 /** Ends of the scale in the card's words: "0 = dry air, 100 = in water" or "Higher is drier". */
 function endsOf(hint: string): readonly [string, string] | null {
@@ -45,11 +47,11 @@ function endsOf(hint: string): readonly [string, string] | null {
   return h === null ? null : ["lower", h[1]];
 }
 
-/** The readings the plan's rules and displays read, except buttons (those have their own hold control). */
+/** The readings the plan's rules (every condition of a joined one) and displays read, except buttons (those have their own hold control). */
 export function readKeys(spec: BenchSpec): string[] {
-  const b = spec.plan.behavior as { rules?: { when?: { reading?: string } }[]; display?: { lines?: string[] }[] } | undefined;
+  const b = spec.plan.behavior as { rules?: { when?: unknown }[]; display?: { lines?: string[] }[] } | undefined;
   const out = new Set<string>();
-  for (const r of b?.rules ?? []) if (r.when?.reading !== undefined) out.add(r.when.reading);
+  for (const r of b?.rules ?? []) for (const leaf of conditionLeaves(r.when)) out.add(leaf.reading);
   for (const d of b?.display ?? []) for (const line of d.lines ?? []) for (const m of line.matchAll(/\{([A-Za-z0-9_]+\.[A-Za-z0-9_]+)(?::\d+)?\}/g)) out.add(m[1]);
   return [...out];
 }
@@ -61,8 +63,9 @@ export function controlsOf(spec: BenchSpec): Control[] {
     const r = opts.readings.find((x) => `${x.ref}.${x.reading}` === key);
     if (r === undefined || PRESSED(r)) continue;
     const label = `${r.partName} ${r.label}`;
-    const base = { key, ref: r.ref, reading: r.reading, label, unitText: r.unitText, unit: r.unit, hint: r.description, ends: endsOf(r.description), step: r.step };
-    if (r.min === undefined || r.max === undefined) out.push({ ...base, min: 0, max: 0, initial: 0, simulated: false, why: CANNOT_SIMULATE });
+    const base = { key, ref: r.ref, reading: r.reading, label, unitText: r.unitText, unit: r.unit, hint: r.description, ends: r.kind === "bool" ? (["off", r.label] as const) : endsOf(r.description), step: r.step };
+    if (r.kind === "bool") out.push({ ...base, min: 0, max: 1, initial: 0, simulated: true, why: null });
+    else if (r.min === undefined || r.max === undefined) out.push({ ...base, min: 0, max: 0, initial: 0, simulated: false, why: CANNOT_SIMULATE });
     else out.push({ ...base, min: r.min, max: r.max, initial: defaultValue(r), simulated: true, why: null });
   }
   return out;
@@ -125,7 +128,7 @@ export function plainAction(opt: ActionOption, params: Readonly<Record<string, n
 }
 
 interface RuleShape {
-  when?: { reading?: string; op?: string; value?: number; for_ms?: number };
+  when?: { reading?: string; op?: string; value?: number; for_ms?: number; all?: unknown[]; any?: unknown[] };
   then?: { target?: string; action?: string; params?: Record<string, number> }[];
   otherwise?: { target?: string; action?: string; params?: Record<string, number> }[];
 }
@@ -142,12 +145,36 @@ export function ruleViews(spec: BenchSpec, fires: readonly RuleFire[]): RuleView
         return opt === undefined ? `${a.target ?? "?"} ${a.action ?? "?"}` : plainAction(opt, a.params);
       })
       .join(", ");
+  const liveOf = (r: ReadingOption, value: number): string =>
+    r.kind === "bool" ? (value >= 0.5 ? r.label : `not ${r.label}`) : `${trim(value)}${r.unitText === "" ? "" : r.unitText === "%" ? "%" : ` ${r.unitText}`}`;
   return rules.flatMap((rule, index) => {
+    const fire = fires.find((f) => f.index === index);
+    if (isJoined(rule.when)) {
+      // Each single condition in the bench's words, joined and bracketed as on the sheets; a reading no card names stays as written.
+      const leaf = (c: unknown): string => {
+        const l = c as { reading?: string; op?: string; value?: number; for_ms?: number };
+        const r = opts.readings.find((x) => `${x.ref}.${x.reading}` === l.reading);
+        return r === undefined || typeof l.value !== "number" ? `${l.reading ?? "?"} ${l.op ?? "?"} ${String(l.value)}` : conditionWords(r, (l.op ?? "eq") as Cmp, l.value, l.for_ms);
+      };
+      const lives = (fire?.leaves ?? []).flatMap((l) => {
+        const r = opts.readings.find((x) => `${x.ref}.${x.reading}` === l.reading);
+        return r === undefined || l.value === null ? [] : [liveOf(r, l.value)];
+      });
+      return [{
+        index,
+        condition: joinedConditionWords(rule.when, leaf),
+        live: lives.length === 0 ? null : [...new Set(lives)].join(", "),
+        then: words(rule.then),
+        otherwise: rule.otherwise === undefined || rule.otherwise.length === 0 ? null : words(rule.otherwise),
+        active: fire?.holds === null || fire === undefined ? null : fire.holds && !fire.waiting ? "then" : "otherwise",
+        holdMs: fire?.holdMs ?? 0,
+        waiting: fire?.waiting ?? false,
+      } satisfies RuleView];
+    }
     const key = rule.when?.reading ?? "";
     const r = opts.readings.find((x) => `${x.ref}.${x.reading}` === key);
     if (r === undefined || rule.when?.value === undefined) return [];
-    const fire = fires.find((f) => f.index === index);
-    const live = fire?.value === null || fire === undefined ? null : r.kind === "bool" ? (fire.value >= 0.5 ? "pressed" : "not pressed") : `${trim(fire.value)}${r.unitText === "" ? "" : r.unitText === "%" ? "%" : ` ${r.unitText}`}`;
+    const live = fire?.value === null || fire === undefined ? null : liveOf(r, fire.value);
     return [{
       index,
       condition: conditionWords(r, (rule.when.op ?? "eq") as Cmp, rule.when.value),
@@ -164,5 +191,5 @@ export function ruleViews(spec: BenchSpec, fires: readonly RuleFire[]): RuleView
 /** The longest wait any rule of the plan has before it acts, in ms (0 when none waits). */
 export function maxHoldMs(spec: BenchSpec): number {
   const rules = (spec.plan.behavior as { rules?: RuleShape[] } | undefined)?.rules ?? [];
-  return Math.max(0, ...rules.map((r) => (typeof r.when?.for_ms === "number" ? r.when.for_ms : 0)));
+  return Math.max(0, ...rules.flatMap((r) => conditionLeaves(r.when).map((l) => (typeof l.for_ms === "number" ? l.for_ms : 0))));
 }

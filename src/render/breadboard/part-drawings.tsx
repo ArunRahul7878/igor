@@ -27,6 +27,7 @@ import { isRailHole, parseHoleId } from "../../planner";
 import type { PartPlacement } from "../guide";
 import type { Point } from "./geometry";
 import { PITCH, holeXY } from "./geometry";
+import { fitLabelInBox } from "../fit-label";
 
 export type Family = "buzzer" | "capacitor" | "display" | "transducers" | "breakout" | "probe-lead";
 
@@ -151,6 +152,58 @@ function Name({ p, text, size = 4.2, fill = "#eef0e8" }: { p: Point; text: strin
   );
 }
 
+/**
+ * Multi-line fitted part name aligned along `f.along` (rotated -90° when vertical)
+ * so long part names wrap neatly inside the box and never run over the chip or edge.
+ */
+function FittedBoardName({
+  p,
+  along,
+  text,
+  maxWidth,
+  maxHeight,
+  maxSize = 4.4,
+  fill = "#eef0e8",
+  testAttr,
+}: {
+  p: Point;
+  along: Point;
+  text: string;
+  maxWidth: number;
+  maxHeight: number;
+  maxSize?: number;
+  fill?: string;
+  testAttr?: string;
+}) {
+  const fit = fitLabelInBox(text, maxWidth, maxHeight, {
+    maxFontSize: maxSize,
+    minFontSize: 2.2,
+    bold: true,
+    allowWrap: true,
+    lineHeightRatio: 1.18,
+  });
+  const angle = Math.abs(along.y) > 0.5 ? -90 : 0;
+  const totalH = fit.lines.length * fit.lineHeight;
+  const startY = -totalH / 2 + fit.fontSize * 0.85;
+  return (
+    <g transform={`translate(${p.x.toFixed(2)},${p.y.toFixed(2)}) rotate(${angle})`}>
+      <text
+        x={0}
+        y={startY}
+        textAnchor="middle"
+        data-bench-part-label={testAttr}
+        style={{ font: `700 ${fit.fontSize}px var(--font-plex-sans), system-ui, sans-serif`, fill }}
+      >
+        {fit.lines.map((ln, idx) => (
+          <tspan key={idx} x={0} dy={idx === 0 ? 0 : fit.lineHeight}>
+            {idx < fit.lines.length - 1 ? `${ln} ` : ln}
+          </tspan>
+        ))}
+      </text>
+    </g>
+  );
+}
+
 function Glow({ d, show }: { d: string; show: boolean }) {
   if (!show) return null;
   return <path d={d} fill="none" stroke={ACCENT} strokeWidth={4.5} strokeLinejoin="round" opacity={0.8} className="bb-glow" />;
@@ -236,13 +289,26 @@ export function FamilyBody({ family, f, card, name }: { family: Family; f: PartF
       const d = rect(f, u0, u0 + len, -0.7 * P, deep);
       const glass = rect(f, u0 + 0.06 * len, u0 + 0.94 * len, 0.55 * P, deep - 0.35 * P);
       const screen = rect(f, u0 + 0.12 * len, u0 + 0.88 * len, 0.85 * P, deep - 0.65 * P);
+      const screenW = Math.max(10, 0.76 * len - 4);
+      const screenH = Math.max(8, deep - 1.5 * P - 2);
       return (
         <g>
           <Glow d={d} show={f.current} />
           <path d={d} fill="#1d3f78" stroke="#0e2245" strokeWidth={0.8} />
           <path d={glass} fill="#101215" />
           <path d={screen} fill="#1f6fb8" opacity={0.85} />
-          {f.detail && <Name p={at(f, L / 2, (0.85 * P + deep - 0.65 * P) / 2)} text={name} size={4.4} fill="#dcecff" />}
+          {f.detail && (
+            <FittedBoardName
+              p={at(f, L / 2, (0.85 * P + deep - 0.65 * P) / 2)}
+              along={f.along}
+              text={name}
+              maxWidth={screenW}
+              maxHeight={screenH}
+              maxSize={4.4}
+              fill="#dcecff"
+              testAttr={card.id}
+            />
+          )}
           <Pins f={f} />
         </g>
       );
@@ -268,22 +334,43 @@ export function FamilyBody({ family, f, card, name }: { family: Family; f: PartF
               {f.detail && <Name p={c} text={i === 0 ? "T" : "R"} size={r * 0.6} fill="#eef0e8" />}
             </g>
           ))}
-          {f.detail && <Name p={at(f, L / 2, deep * 0.55)} text={name} size={4} />}
+          {f.detail && (
+            <FittedBoardName
+              p={at(f, L / 2, deep * 0.55)}
+              along={f.along}
+              text={name}
+              maxWidth={Math.max(12, len - 6)}
+              maxHeight={Math.max(8, deep - 0.7 * P)}
+              maxSize={4}
+              testAttr={card.id}
+            />
+          )}
           <Pins f={f} />
         </g>
       );
     }
     case "breakout": {
       // Flat board: pins along one edge, 1.3 mm in from it, the board toward `out`.
-      const len = Math.max(L + 1.2 * P, (body?.l ?? L / mm + 3) * mm);
-      const wid = Math.max(2 * P, (body?.w ?? 12) * mm);
+      // Place the chip toward the outer half and fit/wrap the part name inside the clear
+      // band between the pin header and the chip so long names never touch the chip or edge.
+      const len = Math.max(L + 1.6 * P, (body?.l ?? L / mm + 3) * mm);
+      const wid = Math.max(2.6 * P, (body?.w ?? 12) * mm);
       const u0 = L / 2 - len / 2;
       const v0 = -1.3 * mm - 0.4 * P;
       const d = rect(f, u0, u0 + len, v0, v0 + wid);
-      const chip = Math.min(wid * 0.34, len * 0.3);
-      const cc = at(f, L / 2, v0 + wid * 0.62);
+      const headerOuterV = 0.5 * P;
+      const usableBand = Math.max(8, v0 + wid - headerOuterV - 2);
+      const chip = Math.min(usableBand * 0.34, len * 0.22);
+      const chipCenterV = v0 + wid - Math.max(chip / 2 + 2.5, usableBand * 0.24);
+      const chipInnerV = chipCenterV - chip / 2;
+      const cc = at(f, L / 2, chipCenterV);
       const chipD = rect({ ...f, pins: [{ ...f.pins[0], p: cc }] }, -chip / 2, chip / 2, -chip / 2, chip / 2);
       const header = rect(f, -0.55 * P, L + 0.55 * P, -0.5 * P, 0.5 * P);
+      const labelBandTop = headerOuterV + 1.5;
+      const labelBandBottom = Math.max(labelBandTop + 6, chipInnerV - 1.5);
+      const labelV = (labelBandTop + labelBandBottom) / 2;
+      const labelMaxW = Math.max(12, len - 6);
+      const labelMaxH = Math.max(6, labelBandBottom - labelBandTop);
       return (
         <g>
           <Glow d={d} show={f.current} />
@@ -293,8 +380,18 @@ export function FamilyBody({ family, f, card, name }: { family: Family; f: PartF
             return <circle key={i} cx={h.x} cy={h.y} r={1.3 * mm} fill="#151a18" stroke="#d4ad55" strokeWidth={0.6} />;
           })}
           <path d={header} fill="#15171b" />
-          <path d={chipD} fill="#1b1c1f" stroke="#55585e" strokeWidth={0.5} />
-          {f.detail && <Name p={at(f, L / 2, v0 + wid * 0.28)} text={name} size={Math.min(4.6, (len / Math.max(4, name.length)) * 1.4)} />}
+          <path d={chipD} fill="#1b1c1f" stroke="#55585e" strokeWidth={0.5} data-bench-chip={card.id} />
+          {f.detail && (
+            <FittedBoardName
+              p={at(f, L / 2, labelV)}
+              along={f.along}
+              text={name}
+              maxWidth={labelMaxW}
+              maxHeight={labelMaxH}
+              maxSize={4.4}
+              testAttr={card.id}
+            />
+          )}
           <Pins f={f} />
         </g>
       );

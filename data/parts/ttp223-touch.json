@@ -1,0 +1,357 @@
+{
+  "schema_version": "1.0",
+  "id": "ttp223-touch",
+  "kind": "module",
+  "identity": {
+    "name": "TTP223 touch sensor module",
+    "short_name": "touch sensor",
+    "category": "input",
+    "summary": "A touch pad on a small board. Its output goes high while a finger is on the pad. Three pins. Works on 3.3 V.",
+    "aliases": [
+      "TTP223",
+      "TTP223B",
+      "TTP-223",
+      "touch sensor",
+      "capacitive touch sensor",
+      "touch sensor module",
+      "touch switch",
+      "touch button",
+      "touch pad",
+      "capacitive touch module"
+    ],
+    "markings": [
+      {
+        "text": "TTP223",
+        "where": "chip",
+        "note": "A small six-pin chip."
+      },
+      {
+        "text": "SIG VCC GND",
+        "where": "silkscreen",
+        "note": "Some boards print I/O in place of SIG, and the order differs between boards."
+      },
+      {
+        "text": "A B",
+        "where": "silkscreen",
+        "note": "Two pairs of solder pads that change how the output behaves."
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "TTP223 board with pad A or B bridged with solder",
+        "how_to_tell": "A blob of solder joins the two halves of pad A (output inverted) or pad B (output toggles on each touch). This card is for a board with both pads open."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "pads-open",
+      "name": "Single pad, A and B open",
+      "how_to_tell": "One round or square touch pad, three pins, pads A and B not bridged.",
+      "default": true,
+      "pin_order": [
+        "SIG",
+        "VCC",
+        "GND"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "SIG",
+      "label": "SIG",
+      "label_variants": [
+        "I/O",
+        "IO",
+        "OUT",
+        "Q",
+        "S",
+        "signal"
+      ],
+      "role": "digital-out",
+      "direction": "out",
+      "notes": "High while the pad is touched, low otherwise, with pads A and B open."
+    },
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "label_variants": [
+        "+",
+        "3V3",
+        "5V",
+        "VDD"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "label_variants": [
+        "-",
+        "G",
+        "VSS"
+      ],
+      "role": "ground",
+      "direction": "power"
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 2,
+      "typ_v": 3.3,
+      "max_v": 5.5,
+      "abs_max_v": 5.5,
+      "recommended_rail": "3V3",
+      "note": "Chip datasheet: 2.0 to 5.5 V, and 5.5 V is also its absolute maximum. IGOR uses 3V3 so the output is 3.3 V.",
+      "regulates_own_supply": "no"
+    },
+    "logic": {
+      "family": "follows-supply",
+      "input_high_min_v": null,
+      "input_low_max_v": null,
+      "output_high_max_v": null,
+      "tolerant_5v": null,
+      "note": "CMOS push-pull output that swings to the supply voltage."
+    },
+    "current_ma": {
+      "idle": 0.003,
+      "typ": 8,
+      "max": null,
+      "note": "The chip takes 1.5 microamps typical, 3 microamps maximum at 3 V with no load. The board's light takes more while touched and no source gives that figure. 8 mA is the chip's listed output drive at 3 V, used here as a stand-in."
+    }
+  },
+  "interface": {
+    "type": "digital",
+    "output_type": "push-pull",
+    "active_level": "high",
+    "needs_pullup": false,
+    "note": "Keep fingers off the pad for half a second after power-up while the chip settles. It answers within about 60 to 220 ms."
+  },
+  "runtime": {
+    "driver": "digital-in",
+    "readings": [
+      {
+        "id": "touched",
+        "unit": "bool",
+        "description": "1 while a finger is on the pad, 0 otherwise.",
+        "calibration": "none"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 24,
+      "w": 24
+    },
+    "note": "The three-pin header is usually supplied loose and must be soldered on. One seller lists 24 x 24 mm; smaller boards exist.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "SIG",
+      "pins": [
+        {
+          "pin_id": "SIG",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "VCC",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "GND",
+          "d_column": 2,
+          "d_half": "same"
+        }
+      ]
+    }
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 3.3 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "digital-edge-prompt",
+      "command": "wait_edge",
+      "params": {
+        "edge": "rising",
+        "glitch_us": 2000,
+        "pull": "none",
+        "timeout_ms": 10000
+      },
+      "pass": {
+        "edge_seen": true,
+        "idle_level": 0
+      },
+      "needs_user": true,
+      "prompt": "Take your hand away, then touch the pad once.",
+      "if_fail": [
+        {
+          "reading": "Pin already high before touching",
+          "likely": "Pad A is bridged (inverted output), or something is resting on the pad.",
+          "fix": "Look at pad A on the board. Keep wires and fingers away from the touch pad."
+        },
+        {
+          "reading": "Nothing happens when touched",
+          "likely": "The SIG wire is on the wrong board pin, or the board has no power.",
+          "fix": "Unplug USB and check the three wires against the step."
+        },
+        {
+          "reading": "Stays high after you let go",
+          "likely": "Pad B is bridged, so each touch toggles the output.",
+          "fix": "This card is for a board with pad B open. Remove the solder bridge or tell IGOR."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.SIG}};",
+      "setup": "pinMode({{ref}}_pin, INPUT);",
+      "loop": "if (digitalRead({{ref}}_pin) == HIGH) {\n  Serial.println(\"touched\");\n}\ndelay(50);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "TTP223-BA6 one-key touch pad detector IC datasheet (copy hosted by BinaryTech)",
+        "url": "https://binarytech-dz.com/wp-content/uploads/2022/03/TTP223B-Touch-Switch-Datasheet.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-12-01",
+        "note": "2.0 to 5.5 V, absolute maximum VSS + 5.5 V, 1.5 microamps typical and 3 microamps maximum at 3 V, CMOS output, sink 8 mA and source 4 mA typical at 3 V, response 60 ms fast mode and 220 ms low-power mode, AHLB and TOG options, 0.5 s settling after power-on."
+      },
+      {
+        "title": "AZ-Delivery TTP223B touch sensor module data sheet",
+        "url": "https://cdn.shopify.com/s/files/1/1509/1638/files/TTP223B_Touch_Sensor_Modul_Datenblatt_AZ-Delivery_Vertriebs_GmbH.pdf",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "Module 2.0 to 5.5 V, pins SIG, GND, VCC, output low at rest and high while touched, 24 x 24 mm, indicator light."
+      },
+      {
+        "title": "Hackster: All about the TTP223 capacitive touch sensor",
+        "url": "https://www.hackster.io/tarantula3/all-about-ttp223-capacitive-touch-sensor-848887",
+        "kind": "tutorial",
+        "accessed": "2026-12-01",
+        "note": "Solder pads: A open and B open is touch-to-on with a low idle output; A bridged inverts it; B bridged makes it toggle."
+      },
+      {
+        "title": "SunFounder: touch sensor module",
+        "url": "https://docs.sunfounder.com/projects/umsk/en/latest/01_components_basic/22-component_touch.html",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "Pins VCC, GND, IO. High level with a touch, low without."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Printed labels and order of the three pins.",
+        "how": "Read the board beside the pins.",
+        "expect": "SIG (or I/O), VCC, GND. The order differs between boards: go by the labels, never by position.",
+        "affects": [
+          "pins",
+          "variants",
+          "physical.footprint"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pads-a-b",
+        "what": "Pads A and B are open.",
+        "how": "Look at the two pairs of solder pads marked A and B.",
+        "expect": "No solder joins either pair.",
+        "affects": [
+          "interface.active_level",
+          "variants"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current-touched",
+        "what": "Supply current at rest and while touched, on 3V3.",
+        "how": "Meter in series with VCC, on the microamp range at rest and the mA range while touched.",
+        "expect": "A few microamps at rest. Record the touched value.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "output-level",
+        "what": "SIG voltage while touched, on 3V3.",
+        "how": "Meter red on SIG, black on GND. Touch the pad.",
+        "expect": "Close to 3.3 V.",
+        "affects": [
+          "electrical.logic"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. Three header pins 2.54 mm apart in the printed order, one column each, all in one half.",
+        "expect": "Matches physical.footprint.pins.",
+        "affects": [
+          "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the module's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Module on its own, nothing wired. Meter on resistance, then on diode. For each pair VCC and GND, VCC and SIG, SIG and GND: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twelve readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

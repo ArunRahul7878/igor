@@ -4,6 +4,7 @@
  */
 import { serializeDocument } from "../parts";
 import type { Library } from "../parts";
+import type { SheetsProvider } from "./sheets-provider";
 
 /** One thing in a result that no person has verified: a plan ref or a card id, and a plain-words fact. */
 export interface UnverifiedEntry {
@@ -19,6 +20,8 @@ export interface UnverifiedEntry {
 export interface ConnectContext {
   igorVersion: string;
   dataHash: string;
+  /** The wiring-sheet pipeline for get_sheets, supplied by the transport edge (spec mcp-sheets). */
+  sheets?: SheetsProvider;
 }
 
 export interface ResultEnvelope<T> {

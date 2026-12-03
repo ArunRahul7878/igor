@@ -1,0 +1,49 @@
+{
+  "igor_plan": "1.0",
+  "title": "Water level alarm",
+  "description": "Beeps when there is no water at the sensor. A red LED is lit while there is water.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    { "ref": "U1", "part": "water-level-sensor", "variant": "red-3pin", "name": "Water sensor" },
+    { "ref": "BZ1", "part": "active-buzzer", "variant": "module-low-trigger", "name": "Buzzer" },
+    { "ref": "LED1", "part": "led-5mm", "variant": "red", "name": "Water OK LED" },
+    { "ref": "R1", "part": "resistor", "value": "220R", "name": "LED resistor" }
+  ],
+  "connections": [
+    { "from": "U1.VCC", "to": "board.3V3", "note": "The pin printed +." },
+    { "from": "U1.GND", "to": "board.GND", "note": "The pin printed -." },
+    { "from": "U1.S", "to": "board.D34", "note": "Analog input on ADC1." },
+
+    { "from": "BZ1.VCC", "to": "board.3V3" },
+    { "from": "BZ1.GND", "to": "board.GND" },
+    { "from": "board.D25", "to": "BZ1.IO", "note": "Low = beep." },
+
+    { "from": "board.D26", "to": "R1.1" },
+    { "from": "R1.2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" }
+  ],
+  "behavior": {
+    "summary": "When the sensor reads under 400 mV (no water at the strips) for five seconds, beep every two seconds and turn the LED off. Otherwise the LED is on and the buzzer is silent. 400 mV is a starting value: adjust it for your sensor.",
+    "sample_ms": 1000,
+    "rules": [
+      {
+        "when": { "reading": "U1.level_mv", "op": "lt", "value": 400, "for_ms": 5000 },
+        "then": [
+          { "target": "BZ1", "action": "beep", "params": { "on_ms": 200, "off_ms": 1800, "count": 0 } },
+          { "target": "LED1", "action": "off" }
+        ],
+        "otherwise": [
+          { "target": "BZ1", "action": "off" },
+          { "target": "LED1", "action": "on" }
+        ]
+      }
+    ]
+  },
+  "notes": [
+    "Calibrate the water sensor dry and with its strips fully under water before relying on the 10 % threshold.",
+    "Only the striped end of the sensor goes in the water."
+  ],
+  "source": { "kind": "starter", "prompt_version": "igor-prompt-1" }
+}

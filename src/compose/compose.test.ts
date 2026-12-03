@@ -195,8 +195,13 @@ describe("the same intent as the example plans, built from parts and sentences",
     const made = makePlan({ ...empty, parts, rules }, context, BOARD);
     if (made === null || !made.ok) throw new Error("not planned");
     expect(shape(made.plan)).toEqual(shape(fixed(example("plant-alarm"))));
-    // The rules are the same; only `sample_ms` differs (the example reads every 2 s, the draft every 200 ms) and the summary text.
-    expect(made.plan.behavior?.rules).toEqual(example("plant-alarm").behavior?.rules);
+    // The actions and the button rule are the example's. The dry-soil condition is not: the draft uses the percent
+    // reading (which needs a calibration), the example the sensor's voltage, so its sketch works as downloaded.
+    // `sample_ms` differs too (the example reads every 2 s, the draft every 200 ms), and the summary text.
+    const exampleRules = example("plant-alarm").behavior!.rules!;
+    expect(made.plan.behavior?.rules?.[0]).toEqual({ ...exampleRules[0]!, when: { reading: "U1.moisture_pct", op: "lt", value: 30, for_ms: 10000 } });
+    expect(exampleRules[0]!.when).toEqual({ reading: "U1.moisture_mv", op: "gt", value: 2000, for_ms: 10000 });
+    expect(made.plan.behavior?.rules?.[1]).toEqual(exampleRules[1]);
     expect(made.blockers).toEqual([]);
   });
 

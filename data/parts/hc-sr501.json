@@ -1,0 +1,358 @@
+{
+  "schema_version": "1.0",
+  "id": "hc-sr501",
+  "kind": "module",
+  "identity": {
+    "name": "HC-SR501 PIR motion sensor",
+    "short_name": "motion sensor",
+    "category": "sensor",
+    "summary": "Senses a moving person or animal by body heat. Its output goes high for a few seconds when it sees movement. It needs 5 V. Its output is listed as 3.3 V.",
+    "aliases": [
+      "HC-SR501",
+      "HCSR501",
+      "SR501",
+      "PIR sensor",
+      "PIR motion sensor",
+      "PIR",
+      "motion sensor",
+      "motion detector",
+      "passive infrared sensor",
+      "human body sensor"
+    ],
+    "markings": [
+      {
+        "text": "HC-SR501",
+        "where": "silkscreen",
+        "note": "On the back of the board on most modules."
+      },
+      {
+        "text": "VCC OUT GND",
+        "where": "silkscreen",
+        "note": "Often hidden under the white dome. Lift the dome off to read it."
+      },
+      {
+        "text": "BISS0001",
+        "where": "chip"
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Mini PIR sensors (HC-SR505, AM312)",
+        "how_to_tell": "A much smaller dome and no adjusting knobs. Different parts with their own supply range and timing."
+      },
+      {
+        "name": "RCWL-0516 microwave motion sensor",
+        "how_to_tell": "A flat board with no dome. A different part."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "two-knob",
+      "name": "HC-SR501 with two knobs and a jumper",
+      "how_to_tell": "White dome about 23 mm across on a 32 x 24 mm board. Two adjusting knobs and a three-pin jumper on the other face.",
+      "default": true,
+      "pin_order": [
+        "VCC",
+        "OUT",
+        "GND"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "label_variants": [
+        "Vcc",
+        "+",
+        "+5V",
+        "5V"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "OUT",
+      "label": "OUT",
+      "label_variants": [
+        "Output",
+        "Dout",
+        "OUTPUT",
+        "SIG",
+        "S"
+      ],
+      "role": "digital-out",
+      "direction": "out",
+      "notes": "High while movement is seen and for the delay time after it. Low otherwise."
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "label_variants": [
+        "Ground",
+        "-"
+      ],
+      "role": "ground",
+      "direction": "power"
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 4.5,
+      "typ_v": 5,
+      "max_v": 12,
+      "abs_max_v": null,
+      "recommended_rail": "5V",
+      "note": "The datasheet gives DC 4.5 to 20 V. Two guides give 4.5 to 12 V in their text, so the lower figure is used here. The board has its own 3.3 V regulator, so the chip does not see the 5 V rail directly. 3.3 V on VCC is below the listed range.",
+      "regulates_own_supply": "yes"
+    },
+    "logic": {
+      "family": "3v3",
+      "input_high_min_v": null,
+      "input_low_max_v": null,
+      "output_high_max_v": null,
+      "tolerant_5v": null,
+      "note": "The datasheet lists the output as 3.3 V high and 0 V low. That figure is not entered in output_high_max_v until a person has measured it on a real module, so IGOR treats the output as able to reach the 5 V supply and asks for a divider."
+    },
+    "current_ma": {
+      "idle": 0.05,
+      "typ": 2,
+      "max": 65,
+      "note": "The datasheet lists a static current under 50 microamps and a power consumption of 65 mA. A tutorial lists under 2 mA. 65 mA is kept as the worst case."
+    }
+  },
+  "interface": {
+    "type": "digital",
+    "output_type": "push-pull",
+    "active_level": "high",
+    "needs_pullup": false,
+    "note": "The output stays high for the time set on the delay knob (the datasheet table gives 5 to 300 seconds), then stays low for a short lock time. Allow up to a minute after power-up before trusting it."
+  },
+  "runtime": {
+    "driver": "digital-in",
+    "readings": [
+      {
+        "id": "triggered",
+        "unit": "bool",
+        "description": "1 while the sensor reports movement, 0 otherwise. It stays 1 for the delay time set on the knob.",
+        "calibration": "none"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "flying-leads",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 32,
+      "w": 24
+    },
+    "note": "Three header pins on the knob side of the board. Use three female-to-male jumper wires to reach the breadboard. The dome is 23 mm across.",
+    "footprint": null
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 5 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "digital-edge-prompt",
+      "command": "wait_edge",
+      "params": {
+        "edge": "rising",
+        "glitch_us": 2000,
+        "pull": "none",
+        "timeout_ms": 30000
+      },
+      "pass": {
+        "edge_seen": true,
+        "idle_level": 0
+      },
+      "needs_user": true,
+      "prompt": "Wait one minute after power-up and keep still. Then wave your hand in front of the dome.",
+      "if_fail": [
+        {
+          "reading": "Pin already high before you move",
+          "likely": "The sensor is still settling after power-up, or something warm is moving in its view.",
+          "fix": "Wait a minute, keep still, point the dome away from people and try again."
+        },
+        {
+          "reading": "Nothing happens when you wave",
+          "likely": "The OUT wire is on the wrong board pin, or VCC and GND are swapped.",
+          "fix": "Unplug USB. Lift the dome, read the three labels and check each wire against the step."
+        },
+        {
+          "reading": "It triggers again and again with nobody there",
+          "likely": "Sensitivity is set too high, or the supply is noisy.",
+          "fix": "Turn the sensitivity knob back a little. Keep the sensor away from the board's antenna end."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.OUT}};",
+      "setup": "pinMode({{ref}}_pin, INPUT);",
+      "loop": "if (digitalRead({{ref}}_pin) == HIGH) {\n  Serial.println(\"movement\");\n}\ndelay(200);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "HC-SR501 PIR motion detector, product description (copy hosted by Electrokit)",
+        "url": "https://electrokit.com/upload/quick/17/af/010a_41015509-ds.pdf",
+        "kind": "datasheet",
+        "accessed": "2026-12-01",
+        "note": "DC 4.5 to 20 V, static current under 50 microamps, power consumption 65 mA, output 3.3 V high and 0 V low, delay about 0.3 s to 5 min, lock time 0.2 s, 32 x 24 mm, lens 23 mm."
+      },
+      {
+        "title": "Last Minute Engineers: How HC-SR501 PIR sensor works",
+        "url": "https://lastminuteengineers.com/pir-sensor-arduino-tutorial/",
+        "kind": "tutorial",
+        "accessed": "2026-12-01",
+        "note": "Built-in 3.3 V regulator, 3.3 V output, 4.5 to 12 V in the text (20 V in its table), under 2 mA, 30 to 60 s settling time, L and H jumper positions, labels may be hidden under the lens."
+      },
+      {
+        "title": "Components101: HC-SR501 PIR sensor",
+        "url": "https://components101.com/sensors/hc-sr501-pir-sensor",
+        "kind": "vendor-page",
+        "accessed": "2026-12-01",
+        "note": "Pin 1 Vcc, pin 2 output, pin 3 ground. Output 3.3 V when triggered, 0 V when idle. Gives both 12 V and 20 V as the highest supply."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Printed pin order on your module.",
+        "how": "Lift the white dome off and read the labels beside the three pins.",
+        "expect": "VCC, OUT, GND. Some boards are printed the other way round: go by the labels, never by position.",
+        "affects": [
+          "pins",
+          "variants"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "out-high-level",
+        "what": "Voltage on OUT when it is triggered, with the module on VIN.",
+        "how": "OUT not connected to the board. Meter red on OUT, black on GND. Wave a hand and read the meter.",
+        "expect": "About 3.3 V. Record the value; it is what goes in output_high_max_v. Anything above 3.6 V must not reach a board pin directly.",
+        "affects": [
+          "electrical.logic.output_high_max_v"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "divider-and-3v3-output",
+        "what": "Whether the divider IGOR adds still reads as high.",
+        "how": "IGOR treats the output as 5 V until the measured level is on this card, and adds a 2.2 kilohm and 3.3 kilohm divider. With the divider fitted, measure the divider tap while the sensor is triggered.",
+        "expect": "If OUT is 3.3 V the tap is about 2.0 V. The board is only sure to read a high above 2.475 V, so write the value down and whether the self-test still sees the movement.",
+        "affects": [
+          "electrical.logic",
+          "interface"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "supply-range",
+        "what": "Highest supply voltage for your module.",
+        "how": "Read the seller's listing or data sheet for your board.",
+        "expect": "20 V in the datasheet, 12 V in two guides. IGOR uses 12 V.",
+        "affects": [
+          "electrical.supply"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current",
+        "what": "Supply current when idle and when triggered.",
+        "how": "Meter in series with VCC on the mA range.",
+        "expect": "Well under 65 mA. Record both.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "works-on-vin",
+        "what": "It works from the board's VIN pin on USB power.",
+        "how": "Power it from VIN (about 4.5 to 4.8 V) and run the self-test.",
+        "expect": "Triggers on movement.",
+        "affects": [
+          "electrical.supply.min_v"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "jumper-and-knobs",
+        "what": "Jumper position and knob settings.",
+        "how": "Look at the three-pin jumper and the two knobs.",
+        "expect": "Jumper on H (the output stays high while movement continues). Record where the two knobs are set.",
+        "affects": [
+          "interface.note"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the module's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Module on its own, nothing wired. Meter on resistance, then on diode. For each pair VCC and GND, VCC and OUT, OUT and GND: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twelve readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  },
+  "notes": [
+    "The sensor needs up to a minute after power-up to settle. It can trigger by itself during that time.",
+    "A PIR sensor sees warm things that move. It does not see a person who stands still."
+  ]
+}

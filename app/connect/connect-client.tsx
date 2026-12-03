@@ -6,11 +6,14 @@ import { BridgeClient, commandApi } from "../../src/bridge/client";
 import type { CommandApi, ConnectOutcome } from "../../src/bridge/client";
 import { boardErrorText, linkErrorText } from "../../src/bridge/messages";
 import { LinkError } from "../../src/bridge/client";
+import { stopBoard } from "../../src/bridge/board-session";
 import { verifyStoredConfig } from "../../src/bridge/pin-sync";
 import type { Reply, CommandName } from "../../src/bridge/protocol";
 import { SIM_BOARD_PROFILE, SimFirmware } from "../../src/bridge/sim-firmware";
 import { emptyWorld } from "../../src/bridge/sim-world";
+import type { SimWorld } from "../../src/bridge/sim-world";
 import { WebSerialTransport, requestBoardPort, webSerialSupported } from "../../src/bridge/web-serial-transport";
+import { useLibraryContext } from "../check/library";
 import FirstContact from "./first-contact";
 import InstallPanel from "./install-panel";
 import { CONNECT_EXAMPLES, DEFAULT_CONNECT_PLAN, connectPlanFor } from "./plan-config";
@@ -36,20 +39,23 @@ function linkProblem(e: unknown): string {
   return e instanceof LinkError ? linkErrorText(e.kind) : "Something went wrong with the connection.";
 }
 
-export default function ConnectClient() {
+/** `makeSim` lets a test start the simulator in another state (for example already running a project). */
+export default function ConnectClient({ makeSim }: { makeSim?: (world: SimWorld) => SimFirmware } = {}) {
   const support = useSyncExternalStore(subscribeNever, detectSupport, () => "checking" as Support);
   const [link, setLink] = useState<Link>({ kind: "none" });
   const [log, setLog] = useState<{ id: number; tone: "ok" | "bad"; text: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [simLed, setSimLed] = useState(false);
   const [simPressed, setSimPressed] = useState(false);
+  const [boardMode, setBoardMode] = useState<"test" | "run">("test");
   const clientRef = useRef<BridgeClient | null>(null);
   const apiRef = useRef<CommandApi | null>(null);
   const simRef = useRef<SimFirmware | null>(null);
   const seq = useRef(0);
+  const context = useLibraryContext();
   const [planId, setPlanId] = useState(DEFAULT_CONNECT_PLAN);
   // The pins come from the chosen plan through planBuild and runConfigFor; none is typed here.
-  const chosen = useMemo(() => connectPlanFor(planId), [planId]);
+  const chosen = useMemo(() => connectPlanFor(planId, context), [planId, context]);
   const PINS = chosen.ok && chosen.light !== null && chosen.button !== null ? { led: chosen.light, button: chosen.button } : null;
   const [reported, setReported] = useState<{ boot: string | null; stored: string | null }>({ boot: null, stored: null });
 
@@ -74,6 +80,7 @@ export default function ConnectClient() {
           clientRef.current = null;
           apiRef.current = null;
         });
+        setBoardMode(h.mode);
         setLink({ kind: "ready", via, firmware: `${h.fw} ${h.fw_version}`, proto: `${h.proto}.${h.proto_minor}`, board: h.board });
         setReported({ boot: outcome.boot === null ? null : `reset reason ${outcome.boot.reset_reason}`, stored: h.config === null ? null : (h.config.title ?? h.config.plan_hash) });
         // Before anything else: a board that reports a stored config is checked against the chosen plan (Req 12.5, 12.6).
@@ -118,7 +125,7 @@ export default function ConnectClient() {
       world.ties[PINS.led.gpio] = { type: "led" };
       world.ties[PINS.button.gpio] = { type: "switch_to_ground", pressed: false };
     }
-    const sim = new SimFirmware({ world });
+    const sim = makeSim !== undefined ? makeSim(world) : new SimFirmware({ world });
     sim.observe((o) => {
       if (o.type === "pin" && PINS !== null && o.pin === PINS.led.gpio) setSimLed(o.driven === 1);
     });
@@ -154,6 +161,19 @@ export default function ConnectClient() {
     }
   };
 
+  /** A test refused because the board is running its project: remember that, so the page offers the way out. */
+  const noteMode = (r: Reply<CommandName>): void => {
+    if (!r.ok && r.kind === "error" && r.err.code === "E_WRONG_MODE") setBoardMode("run");
+  };
+
+  /** The same as Stop on the sheets page: release_all ends run mode and releases every pin. */
+  const switchToTest = () =>
+    act(async (api) => {
+      const out = await stopBoard(api);
+      if (out.ok) setBoardMode("test");
+      say(out.ok ? "ok" : "bad", out.text);
+    });
+
   const readStatus = () =>
     act(async (api) => {
       const r = await api.hello({});
@@ -167,6 +187,7 @@ export default function ConnectClient() {
       if (PINS === null) return;
       say("ok", `Blinking the LED on ${PINS.led.label} (GPIO${PINS.led.gpio}) three times. Watch it.`);
       const r = await api.gpio_pulse({ pin: PINS.led.gpio, active: PINS.led.active, on_ms: 300, off_ms: 300, count: 3 });
+      noteMode(r);
       say(r.ok ? "ok" : "bad", r.ok ? `Done: ${r.res.count} blinks sent.` : failure(r));
     });
 
@@ -174,6 +195,7 @@ export default function ConnectClient() {
     act(async (api) => {
       if (PINS === null) return;
       const r = await api.gpio_read({ pin: PINS.button.gpio, pull: "up" });
+      noteMode(r);
       if (!r.ok) return say("bad", failure(r));
       say("ok", r.res.level === 0 ? `Button on ${PINS.button.label}: pressed (the pin reads low).` : `Button on ${PINS.button.label}: not pressed (the pin reads high).`);
     });
@@ -261,12 +283,19 @@ export default function ConnectClient() {
             </p>
           </section>
 
+          {boardMode === "run" && (
+            <section aria-label="Board is running" className={`${box} flex flex-col gap-3`}>
+              <p role="status" className="text-[16px] text-[#ebe7db]">The board is running its project, so the tests below are switched off. Switch it to test mode to use them.</p>
+              <button type="button" className={primary} disabled={busy} onClick={switchToTest}>Switch to test mode</button>
+            </section>
+          )}
+
           <section aria-label="Prove the link" className="flex flex-col gap-3">
             <button type="button" className={primary} disabled={busy} onClick={readStatus}>Read the board&apos;s status</button>
-            <button type="button" className={primary} disabled={busy || PINS === null} onClick={blink}>
+            <button type="button" className={primary} disabled={busy || PINS === null || boardMode === "run"} onClick={blink}>
               Blink the LED{PINS !== null ? ` on ${PINS.led.label}` : ""}
             </button>
-            <button type="button" className={primary} disabled={busy || PINS === null} onClick={readButton}>
+            <button type="button" className={primary} disabled={busy || PINS === null || boardMode === "run"} onClick={readButton}>
               Read the button{PINS !== null ? ` on ${PINS.button.label}` : ""}
             </button>
             <p className="text-sm text-[#9ba39c]">

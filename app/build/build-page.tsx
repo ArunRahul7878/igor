@@ -8,7 +8,7 @@ import { GUIDE_PLAN_KEY, circuitKey, isExampleCircuit } from "../../src/render/b
 import { planVerdict } from "../../src/render/plan-verdict";
 import { plannedBuild } from "../../src/render/planner-guide";
 import { EXAMPLES } from "../check/examples";
-import { context } from "../check/library";
+import { useLibraryContext } from "../check/library";
 import GuidedBuild from "./guided-build";
 
 /** The plan handed over by the home page, or null; undefined until the browser has been asked. */
@@ -36,10 +36,11 @@ function useHandedPlan(enabled: boolean): IGORPlan | null | undefined {
  * chosen, or any pasted plan at `/build/plan`. The guide comes from `planBuild`.
  */
 export default function BuildPage({ id, preview = false }: { id: string; preview?: boolean }) {
+  const context = useLibraryContext();
   const params = useSearchParams();
   const handed = useHandedPlan(!preview);
   const example = EXAMPLES.find((e) => e.id === id);
-  const fixedExample = useMemo(() => (example === undefined ? null : planVerdict(example.plan as IGORPlan, context).plan), [example]);
+  const fixedExample = useMemo(() => (example === undefined ? null : planVerdict(example.plan as IGORPlan, context).plan), [example, context]);
 
   let plan: IGORPlan | null = fixedExample;
   if (handed !== undefined && handed !== null) {
@@ -48,7 +49,7 @@ export default function BuildPage({ id, preview = false }: { id: string; preview
   }
   const key = plan === null ? "" : circuitKey(plan);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => (plan === null ? null : plannedBuild(id, plan, context)), [id, key]);
+  const result = useMemo(() => (plan === null ? null : plannedBuild(id, plan, context)), [id, key, context]);
 
   if (plan === null) {
     if (id === "plan" && handed === undefined) return <p className="p-6 text-lg text-[#9ba39c]">Reading your plan…</p>;

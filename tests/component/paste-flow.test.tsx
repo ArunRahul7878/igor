@@ -1,153 +1,159 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import PasteFlow from "../../app/check/paste-flow";
 import { EXAMPLES } from "../../app/check/examples";
+import SheetsPage from "../../app/sheets/sheets-page";
+import { GUIDE_PLAN_KEY, SHEET_HANDOFF_KEY } from "../../src/render/build-link";
 import { promptFromDoc } from "../../src/render/igor-prompt";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
 
 const prompt = promptFromDoc(readFileSync(join(__dirname, "..", "..", "docs", "igor-prompt.md"), "utf8"));
 const planOf = (id: string) => EXAMPLES.find((e) => e.id === id)!.plan;
 const paste = (text: string) => fireEvent.change(screen.getByLabelText("The AI's answer"), { target: { value: text } });
 
 describe("paste door", () => {
-  it("copies the IGOR prompt with the site address filled in, and says nothing leaves the browser", async () => {
+  it("requires a project description before copying, shows the warning and focuses the box, then copies with MY PROJECT filled in", async () => {
     const user = userEvent.setup();
     render(<PasteFlow prompt={prompt} />);
     expect(screen.getByText("Nothing leaves your browser.")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Copy the IGOR prompt" }));
+
+    const box = screen.getByLabelText(/What do you want to build\?/i) as HTMLTextAreaElement;
+    expect(box.placeholder).toBe("A plant alarm that beeps when the soil is dry");
+    expect(box.maxLength).toBe(500);
+
+    // Empty box: copies nothing, shows warning, moves focus into the box.
+    await user.click(screen.getByRole("button", { name: "Copy the prompt for my AI" }));
+    expect(screen.getByTestId("project-error").textContent).toBe("Say what you want to build first.");
+    expect(document.activeElement).toBe(box);
+
+    // Filled box (with line breaks): copies prompt with collapsed single-line MY PROJECT: and filled URL.
+    fireEvent.change(box, { target: { value: "A plant alarm\nthat beeps when dry" } });
+    expect(screen.queryByTestId("project-error")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Copy the prompt for my AI" }));
     const copied = await navigator.clipboard.readText();
+    expect(copied.startsWith("MY PROJECT: A plant alarm that beeps when dry\n")).toBe(true);
     expect(copied).not.toContain("{{IGOR_URL}}");
     expect(copied).toContain(`Paste this plan into IGOR at ${window.location.origin}`);
   });
 
-  it("a plan with a mistake: one plain headline, what IGOR added with its reason, and Get the wiring sheets hands over the fixed plan", async () => {
+  it("a plan with a fixable mistake goes straight to /sheets/plan and shows what IGOR fixed in the screen-only strip", async () => {
     const user = userEvent.setup();
-    render(<PasteFlow prompt={prompt} />);
+    const onNav = vi.fn();
+    const { unmount } = render(<PasteFlow prompt={prompt} onNavigateToSheets={onNav} />);
     paste(`Here you go:\n\`\`\`json\n${JSON.stringify(planOf("ultrasonic-no-divider"), null, 2)}\n\`\`\``);
     await user.click(screen.getByRole("button", { name: "Check it" }));
 
-    expect(screen.getByTestId("verdict-line").textContent).toMatch(/^The AI's plan had a mistake: a 5 V signal goes to a 3\.3 V pin\. IGOR fixed it\.$/);
-    expect(screen.getByRole("img", { name: /fixed build/ })).toBeTruthy();
-    const chips = within(screen.getByRole("list", { name: "What IGOR added or changed" })).getAllByRole("button");
-    expect(chips.length).toBeGreaterThan(0);
-    expect(screen.getByTestId("mark-reason").textContent).toMatch(/^IGOR added two resistors \(2\.2 kΩ and 3\.3 kΩ\) between the HC-SR04's Echo pin and the D19 pin\./);
-    expect(screen.getAllByRole("button", { name: /Added/ }).length).toBeGreaterThan(1); // the chip and the outlines on the drawing
-
-    const sheets = screen.getByRole("link", { name: "Get the wiring sheets" });
-    expect(sheets.getAttribute("href")).toBe("/sheets/plan");
-    expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
-    sheets.addEventListener("click", (e) => e.preventDefault());
-    await user.click(sheets);
-    const handed = JSON.parse(sessionStorage.getItem("igor.guide-plan") ?? "null");
+    expect(onNav).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("img", { name: /fixed build/ })).toBeNull();
+    const handed = JSON.parse(sessionStorage.getItem(GUIDE_PLAN_KEY) ?? "null");
     expect(handed.parts.length).toBeGreaterThan((planOf("ultrasonic-no-divider") as { parts: unknown[] }).parts.length);
+    expect(sessionStorage.getItem(SHEET_HANDOFF_KEY)).not.toBeNull();
 
-    // The old report is kept behind a link, not deleted.
-    const full = screen.getByText(/Full findings/).closest("details")!;
-    expect(full.open).toBe(false);
-    await user.click(screen.getByText(/Full findings/));
-    expect(within(full).getAllByText("Blocker").length).toBeGreaterThan(0);
-    // The plain-language title and what could go wrong are on the cards.
-    expect(within(full).getAllByText(/What could go wrong/).length).toBeGreaterThan(0);
-    expect(within(full).getByText("A 5 V signal goes to a 3.3 V pin")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Step-by-step pages" }).getAttribute("href")).toBe("/build/ultrasonic-no-divider");
-  });
-
-  it("a safe plan says so and offers wiring sheets plus Build it on screen", async () => {
-    const user = userEvent.setup();
-    render(<PasteFlow prompt={prompt} />);
-    await user.click(screen.getByRole("button", { name: "Ultrasonic distance" }));
-    expect(screen.getByTestId("verdict-line").textContent).toBe("This plan is safe as written.");
-    expect(screen.getByRole("link", { name: "Get the wiring sheets" }).getAttribute("href")).toBe("/sheets/plan");
+    unmount();
+    render(<SheetsPage id="plan" />);
+    const strip = screen.getByTestId("sheet-check-strip");
+    expect(strip.className).toContain("sheet-no-print");
+    expect(screen.getByTestId("sheet-strip-summary").textContent).toMatch(
+      /IGOR checked this plan · fixed 1 thing: added 2 resistors/,
+    );
+    expect(screen.getByRole("button", { name: "Download PDF" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy for AI" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
+
+    // Full findings open on demand via "Show details".
+    expect(screen.queryByTestId("sheet-details-panel")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show details" }));
+    const details = screen.getByTestId("sheet-details-panel");
+    expect(within(details).getAllByText("Blocker").length).toBeGreaterThan(0);
+    expect(within(details).getAllByText(/What could go wrong/).length).toBeGreaterThan(0);
+    expect(within(details).getByText("A 5 V signal goes to a 3.3 V pin")).toBeTruthy();
   });
 
-  it("copies a concise coding-AI plan summary from the /check result", async () => {
+  it("a safe plan goes straight to /sheets/plan with Copy for AI and Build it on screen", async () => {
     const user = userEvent.setup();
-    render(<PasteFlow prompt={prompt} />);
+    const onNav = vi.fn();
+    const { unmount } = render(<PasteFlow prompt={prompt} onNavigateToSheets={onNav} />);
     await user.click(screen.getByRole("button", { name: "Ultrasonic distance" }));
-    const copyAi = screen.getByRole("button", { name: "Copy for your coding AI" });
+    expect(onNav).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(GUIDE_PLAN_KEY)).not.toBeNull();
+
+    unmount();
+    render(<SheetsPage id="plan" />);
+    expect(screen.getByTestId("sheet-strip-summary").textContent).toMatch(/IGOR checked this plan · safe as written/);
+    const copyAi = screen.getByRole("button", { name: "Copy for AI" });
     await user.click(copyAi);
     const copied = await navigator.clipboard.readText();
     expect(copied).toContain("IGOR checked plan");
     expect(copied).toContain("GPIO");
     expect(copied.split("\n").length).toBeLessThanOrEqual(12);
-    expect(copyAi.textContent).toBe("Copied for your coding AI");
+    expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
   });
 
-  it("offers only examples the bench can set out, so no chip leads to a dead end", () => {
+  it("a plan with remaining blockers stays on /check and shows only the blockers (no breadboard preview)", async () => {
+    const user = userEvent.setup();
+    const onNav = vi.fn();
+    render(<PasteFlow prompt={prompt} onNavigateToSheets={onNav} />);
+    const blockedPlan = {
+      igor_plan: "1.0",
+      title: "Mains lamp",
+      board: "esp32-devkit-v1-30pin",
+      power: { source: "usb" },
+      wifi: false,
+      parts: [
+        {
+          ref: "U1",
+          part: "unknown",
+          name: "Unknown sensor",
+          unknown: { description: "Unidentified sensor module" },
+        },
+      ],
+      connections: [
+        { from: "U1.VCC", to: "board.3V3" },
+        { from: "U1.GND", to: "board.GND" },
+      ],
+    };
+    paste(JSON.stringify(blockedPlan));
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+
+    expect(onNav).not.toHaveBeenCalled();
+    expect(screen.getByTestId("check-blockers")).toBeTruthy();
+    expect(screen.getByTestId("unknown-part-U1")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /fixed build/ })).toBeNull();
+  });
+
+  it("offers only examples the bench can set out, with the three newest examples first, so no chip leads to a dead end", () => {
     render(<PasteFlow prompt={prompt} />);
     const chips = within(screen.getByRole("heading", { name: /Try an example answer/ }).parentElement!).getAllByRole("button").map((b) => b.textContent);
+    expect(chips.slice(0, 3)).toEqual(["Motion alarm", "Water level alarm", "Night light"]);
     expect(chips).toContain("Ultrasonic, no divider");
     expect(chips).not.toContain("Kitchen scale");
     expect(chips).not.toContain("Servo on a knob");
   });
 
-  it("a pasted plan the bench cannot set out says which part and offers the next step", async () => {
+  it("a part with versions uses its default version to go straight to /sheets/plan and lets the user Change it there", async () => {
     const user = userEvent.setup();
-    render(<PasteFlow prompt={prompt} />);
-    paste(JSON.stringify(planOf("loadcell-scale")));
-    await user.click(screen.getByRole("button", { name: "Check it" }));
-    expect(screen.getByText(/someone needs to measure the real part first/)).toBeTruthy();
-    expect(screen.queryByRole("link", { name: "Get the wiring sheets" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Build it on screen" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Build the rest from parts" }).getAttribute("href")).toBe("/make");
-  });
-
-  it("a headline never calls a plan fine while a part is over its supply's budget", async () => {
-    const user = userEvent.setup();
-    render(<PasteFlow prompt={prompt} />);
-    paste(JSON.stringify(planOf("servo-pot")));
-    await user.click(screen.getByRole("button", { name: "Check it" }));
-    expect(screen.getByTestId("verdict-line").textContent).toMatch(/^This plan was safe\. IGOR made it more reliable: added a capacitor\. One thing is still open\.$/);
-    expect(screen.getAllByTestId("still-open").length).toBeGreaterThan(0);
-  });
-
-  it("a part with versions asks which one, in one row, before anything else", async () => {
-    const user = userEvent.setup();
-    render(<PasteFlow prompt={prompt} />);
+    const onNav = vi.fn();
+    const { unmount } = render(<PasteFlow prompt={prompt} onNavigateToSheets={onNav} />);
     await user.click(screen.getByRole("button", { name: "Desk weather station" }));
-    expect(screen.queryByRole("link", { name: "Get the wiring sheets" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Build it on screen" })).toBeNull();
-    const group = screen.getByRole("group", { name: /Which .* do you have/ });
-    const options = within(group).getAllByRole("button");
-    expect(options).toHaveLength(2);
-    await user.click(options[0]);
-    expect(screen.getByRole("link", { name: "Get the wiring sheets" }).getAttribute("href")).toBe("/sheets/plan");
-    expect(screen.getByRole("link", { name: "Build it on screen" }).getAttribute("href")).toBe("/bench/plan");
-  });
+    expect(onNav).toHaveBeenCalledTimes(1);
 
-  it("says, without opening Full findings, that the part data has not been hand-checked, and names the parts behind a fold", async () => {
-    const user = userEvent.setup();
-    render(<PasteFlow prompt={prompt} />);
-    await user.click(screen.getByRole("button", { name: "Ultrasonic distance" }));
-    const note = screen.getByTestId("unchecked-note");
-    expect(note.textContent).toMatch(/has not been hand-checked yet/);
-    expect(note.closest("details")).toBeNull();
-    await user.click(screen.getByText(/Full findings/));
-    expect(screen.getByText("Which parts")).toBeTruthy();
-  });
-
-  it("the version question is one row and the check re-runs when the pick changes", async () => {
-    const user = userEvent.setup();
-    render(<PasteFlow prompt={prompt} />);
-    await user.click(screen.getByRole("button", { name: "Desk weather station" }));
-    const group = screen.getByRole("group", { name: /Which Display do you have/ });
-    const options = within(group).getAllByRole("button");
-    expect(within(group).getByText(/GND VCC SCL SDA/)).toBeTruthy();
-    expect(within(group).getByText(/VCC GND SCL SDA/)).toBeTruthy();
-    await user.click(options[1]);
-    const again = () => within(screen.getByRole("group", { name: /Which Display do you have/ })).getAllByRole("button");
-    expect(again()[1].getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByTestId("verdict-line").textContent).toBe("This plan is safe as written.");
-    await user.click(again()[0]);
-    expect(again()[0].getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("link", { name: "Get the wiring sheets" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Build it on screen" })).toBeTruthy();
+    unmount();
+    render(<SheetsPage id="plan" />);
+    const variantRow = screen.getByTestId("default-variant-DS1");
+    expect(variantRow.textContent).toMatch(/Display:.*Not what you have\?/);
+    await user.click(within(variantRow).getByRole("button", { name: "Change" }));
+    expect(within(variantRow).getByText(/GND VCC SCL SDA/)).toBeTruthy();
+    expect(within(variantRow).getByText(/VCC GND SCL SDA/)).toBeTruthy();
+    await user.click(within(variantRow).getByRole("radio", { name: /VCC first/i }));
+    expect(screen.getByTestId("default-variant-DS1").textContent).toMatch(/VCC first/i);
   });
 
   it("text with no plan in it: one sentence, the text kept, still on the paste screen", async () => {
@@ -156,7 +162,7 @@ describe("paste door", () => {
     paste("Sure! Here is how I would wire it: connect the LED to pin 5 with a resistor.");
     await user.click(screen.getByRole("button", { name: "Check it" }));
     expect(within(screen.getByRole("alert")).getByText("This looks like a normal chat answer. Ask the AI again with the IGOR prompt so IGOR can read it.")).toBeTruthy();
-    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Copy the IGOR prompt" })).toBeTruthy();
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Copy the prompt for my AI" })).toBeTruthy();
     expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toMatch(/Sure! Here is how/);
     expect(screen.queryByTestId("verdict-line")).toBeNull();
   });

@@ -71,10 +71,11 @@ describe("A powered bench responds to its inputs", () => {
 
   it("plant alarm: dry soil makes the buzzer sound with rings on the drawing; wet silences it", async () => {
     await powered("plant-alarm");
-    slide("U1.moisture_pct", 80);
+    // The example reads the sensor's voltage: this sensor reads higher when the soil is drier.
+    slide("U1.moisture_mv", 1300);
     expect(half(0)).toBe("otherwise");
     expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(0);
-    slide("U1.moisture_pct", 10);
+    slide("U1.moisture_mv", 2600);
     // The plan waits 10 s before it acts: the wait runs on screen and "Skip" ends it.
     expect(screen.getByTestId("waiting-0").textContent).toMatch(/10 s left of 10 s/);
     expect(half(0)).toBe("otherwise");
@@ -87,7 +88,7 @@ describe("A powered bench responds to its inputs", () => {
     expect(screen.getByTestId("rule-1").textContent).toMatch(/quiet for 10 minutes/);
     expect(document.body.textContent).not.toMatch(/count 0|off 1800|\(for 600\)/);
     expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(1);
-    slide("U1.moisture_pct", 80);
+    slide("U1.moisture_mv", 1300);
     expect(document.querySelectorAll('[data-testid^="rings-"]').length).toBe(0);
   });
 
@@ -96,6 +97,9 @@ describe("A powered bench responds to its inputs", () => {
     const controls = screen.getByTestId("controls");
     const rules = screen.getByTestId("rules");
     expect(controls.compareDocumentPosition(rules) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId("alive-program-note").textContent).toBe(
+      "This shows the wiring working. The full program comes from your coding AI: use Copy for AI on the sheets.",
+    );
   });
 
   it("actions are said with units from the card's parameter keys, never as raw parameter lists", () => {

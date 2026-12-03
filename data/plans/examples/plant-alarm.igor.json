@@ -29,11 +29,11 @@
     { "from": "SW1.B", "to": "board.GND" }
   ],
   "behavior": {
-    "summary": "When soil moisture stays under 30 % for ten seconds, light the LED and beep every two seconds. Pressing the button silences the buzzer for ten minutes.",
+    "summary": "When the soil sensor reads over 2000 mV (dry soil; this sensor reads higher when drier) for ten seconds, light the LED and beep every two seconds. Pressing the button silences the buzzer for ten minutes. 2000 mV is a starting value: adjust it for your sensor.",
     "sample_ms": 2000,
     "rules": [
       {
-        "when": { "reading": "U1.moisture_pct", "op": "lt", "value": 30, "for_ms": 10000 },
+        "when": { "reading": "U1.moisture_mv", "op": "gt", "value": 2000, "for_ms": 10000 },
         "then": [
           { "target": "LED1", "action": "on" },
           { "target": "BZ1", "action": "beep", "params": { "on_ms": 200, "off_ms": 1800, "count": 0 } }

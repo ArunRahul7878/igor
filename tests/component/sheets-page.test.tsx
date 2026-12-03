@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EXAMPLES } from "../../app/check/examples";
+import PasteFlow from "../../app/check/paste-flow";
 import SheetsPage from "../../app/sheets/sheets-page";
 import { GUIDE_PLAN_KEY } from "../../src/render/build-link";
 import * as downloadPdfMod from "../../src/render/sheets/download-pdf";
@@ -103,7 +104,9 @@ describe("wiring sheets page (/sheets/[id])", () => {
     expect(copied).toContain("GPIO21");
     expect(copied).toContain("GPIO22");
     expect(copied).toContain("0x68");
-    expect(copied.split("\n").length).toBeLessThanOrEqual(12);
+    // The block is no longer cut to 12 lines: a cut dropped the behaviour rules, which are its last lines.
+    expect(copied).toContain("LED1 on when U1.accel_z_g > 1.5, else LED1 off.");
+    expect(copied).toContain("sample every 200 ms");
     expect(copyBtn.textContent).toBe("Copied");
   });
 
@@ -180,14 +183,21 @@ describe("wiring sheets page (/sheets/[id])", () => {
     expect(dlSpy).toHaveBeenCalledTimes(1);
   });
 
-  it("asks the variant question first on weather-station, then renders the sheets once picked", () => {
+  it("renders weather-station immediately with its default version and lets the user Change it from the strip", () => {
     const { container } = render(<SheetsPage id="weather-station" />);
-    expect(container.querySelector('[data-sheet="overview"]')).toBeNull();
-    expect(document.body.textContent).toMatch(/which version/i);
+    expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
+    expect(container.querySelector('[data-sheet="wire-list"]')).toBeTruthy();
 
-    const choice = screen.getByRole("radio", { name: /GND first/i });
+    const strip = screen.getByTestId("sheet-check-strip");
+    expect(strip.className).toContain("sheet-no-print");
+    const row = screen.getByTestId("default-variant-DS1");
+    expect(row.textContent).toMatch(/Not what you have\?/);
+
+    fireEvent.click(within(row).getByRole("button", { name: "Change" }));
+    const choice = within(row).getByRole("radio", { name: /VCC first/i });
     fireEvent.click(choice);
 
+    expect(screen.getByTestId("default-variant-DS1").textContent).toMatch(/VCC first/i);
     expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
     expect(container.querySelector('[data-sheet="wire-list"]')).toBeTruthy();
   });
@@ -201,6 +211,36 @@ describe("wiring sheets page (/sheets/[id])", () => {
     );
   });
 
+  it("scales on-screen sheets cleanly to fit a 360 px phone viewport without changing print/PDF output (FIX-ROUND-1 item 4)", () => {
+    const prevWidth = window.innerWidth;
+    try {
+      Object.defineProperty(window, "innerWidth", { value: 360, configurable: true });
+      const { container } = render(<SheetsPage id="plant-alarm" />);
+      const stage = container.querySelector("main.sheets-stage") as HTMLElement;
+      expect(stage).toBeTruthy();
+
+      const scale = Number(stage.getAttribute("data-sheet-scale"));
+      expect(scale).toBeGreaterThan(0.25);
+      expect(scale).toBeLessThan(0.35);
+      // Scaled width fits comfortably inside 360 px with breathing margin (no left cut-off).
+      expect(1123 * scale).toBeLessThanOrEqual(360);
+      expect(stage.style.getPropertyValue("--sheet-scale")).toBe(String(scale));
+      expect(container.querySelectorAll(".sheet-page-slot").length).toBe(
+        container.querySelectorAll("article.sheet-page").length,
+      );
+
+      // Print CSS keeps exact A4 landscape dimensions and resets transform: none !important.
+      const css = readFileSync(
+        resolve(__dirname, "../../src/render/sheets/sheets.css"),
+        "utf8",
+      );
+      expect(css).toMatch(/@media print[\s\S]*transform:\s*none\s*!important/);
+      expect(css).toMatch(/@media print[\s\S]*width:\s*297mm\s*!important/);
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: prevWidth, configurable: true });
+    }
+  });
+
   it("renders every non-variant-ambiguous example cleanly (including servo-pot and loadcell-scale)", () => {
     for (const ex of EXAMPLES) {
       if (ex.id === "weather-station") continue;
@@ -209,5 +249,59 @@ describe("wiring sheets page (/sheets/[id])", () => {
       expect(container.querySelector('[data-sheet="wire-list"]'), `${ex.id} wire list`).toBeTruthy();
       cleanup();
     }
+  });
+
+  it("auto-picks the buildable 3-pin buzzer module for a bare-buzzer plan, names it in PARTS NEEDED and the strip, and offers a one-click return button if changed back (FIX-ROUND-3 item 2)", async () => {
+    const user = userEvent.setup();
+    const bareBuzzerPlan = {
+      igor_plan: "1.0",
+      title: "Simple buzzer alert",
+      board: "esp32-devkit-v1-30pin",
+      power: { source: "usb" },
+      wifi: false,
+      parts: [
+        { ref: "BZ1", part: "active-buzzer", variant: "bare-5v", name: "Buzzer" },
+      ],
+      connections: [
+        { from: "BZ1.POS", to: "board.D25" },
+        { from: "BZ1.NEG", to: "board.GND" },
+      ],
+    };
+
+    const onNav = vi.fn();
+    const { unmount } = render(<PasteFlow prompt={null} onNavigateToSheets={onNav} />);
+    const box = screen.getByLabelText("The AI's answer") as HTMLTextAreaElement;
+    box.focus();
+    // Use fireEvent via userEvent paste/change by pasting JSON into the box.
+    await user.click(box);
+    await user.paste(JSON.stringify(bareBuzzerPlan));
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(onNav).toHaveBeenCalledTimes(1);
+    unmount();
+
+    // Sheets page renders straight away with the 3-pin module version and explanatory strip line.
+    const { container } = render(<SheetsPage id="plan" />);
+    expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
+    const stripRow = screen.getByTestId("default-variant-BZ1");
+    expect(stripRow.textContent).toMatch(
+      /Buzzer:\s*IGOR chose the 3-pin module, because .*needs more current than a board pin can give\.\s*Not what you have\?/i,
+    );
+    // Page 1 PARTS NEEDED names the chosen 3-pin module version.
+    expect(container.textContent).toContain("active buzzer (3-pin module)");
+
+    // Changing back to the bare version shows the blocker with a one-click button back to the 3-pin module.
+    await user.click(within(stripRow).getByRole("button", { name: "Change" }));
+    await user.click(within(stripRow).getByRole("radio", { name: /Bare 5 V active buzzer/i }));
+
+    const blockedAlert = screen.getByTestId("sheet-blocked-alert");
+    expect(blockedAlert.textContent).toMatch(/30 mA/);
+    const switchBackBtn = within(blockedAlert).getByRole("button", {
+      name: "Use the 3-pin buzzer module",
+    });
+    await user.click(switchBackBtn);
+
+    // One click restores the buildable sheets cleanly.
+    expect(container.querySelector('[data-sheet="overview"]')).toBeTruthy();
+    expect(screen.getByTestId("default-variant-BZ1").textContent).toMatch(/IGOR chose the 3-pin module/i);
   });
 });

@@ -1,0 +1,285 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add the provider types and extend `ConnectContext`": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209541205
+      }
+    ],
+    "1.2 Write the two MCP schemas": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209550699
+      }
+    ],
+    "1.3 List `get_sheets` in `src/connect/schema-docs.ts`": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209551104
+      }
+    ],
+    "1.4 Run the gate": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209551534
+      }
+    ],
+    "1.5 Commit and push": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209551802
+      }
+    ],
+    "1. Types, schemas, schema docs and provider interface": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209552006
+      }
+    ],
+    "2.1 Write `app/api/mcp/sheets-adapter.ts`": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209552548
+      }
+    ],
+    "2.2 Wire the provider in `app/api/mcp/load-library.ts`": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209552937
+      }
+    ],
+    "2.3 Write adapter unit tests": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209553351
+      }
+    ],
+    "2.4 Run the gate": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209554131
+      }
+    ],
+    "2.5 Commit and push": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209554579
+      }
+    ],
+    "2. Sheets adapter wired into `load-library.ts`": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209554847
+      }
+    ],
+    "3.1 Write the handler `src/connect/tools/get-sheets.ts`": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209563357
+      }
+    ],
+    "3.2 Write handler unit tests": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209564195
+      }
+    ],
+    "3.3 Register the tool": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209564701
+      }
+    ],
+    "3.4 Update tool-count tests": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209565473
+      }
+    ],
+    "3.5 Run the gate": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209566081
+      }
+    ],
+    "3.6 Commit and push": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209566549
+      }
+    ],
+    "3. Handler, registry and tool-count tests": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209566720
+      }
+    ],
+    "4.1 Write property test S1": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209567551
+      }
+    ],
+    "4.2 Write property test S2": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209567929
+      }
+    ],
+    "4.3 Write property test S3": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209568674
+      }
+    ],
+    "4.4 Write property test S4": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209569212
+      }
+    ],
+    "4.5 Write property test S5": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209570040
+      }
+    ],
+    "4.6 Fix any counterexample in the code": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209570579
+      }
+    ],
+    "4.7 Run the gate": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209571076
+      }
+    ],
+    "4.8 Commit and push": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209571730
+      }
+    ],
+    "4. Property tests S1 to S5": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796209571985
+      }
+    ],
+    "5.1 Update the Power": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210392585
+      }
+    ],
+    "5.2 Update docs that state the tool count": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210392826
+      }
+    ],
+    "5.3 Check docs and Power with a test": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210393104
+      }
+    ],
+    "5.4 Run the gate": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210393535
+      }
+    ],
+    "5.5 Commit and push": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210394087
+      }
+    ],
+    "5. Power skill, MCP docs and tool count 8 to 9": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210394272
+      }
+    ],
+    "6.1 Call the tool for a night light with an LDR and an LED": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210981424
+      }
+    ],
+    "6.2 Check the proof result": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210981999
+      }
+    ],
+    "6.3 Append the dated entry to `docs/kiro-log.md`": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210982614
+      }
+    ],
+    "6.4 Run the gate": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210983133
+      }
+    ],
+    "6.5 Commit and push": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210983703
+      }
+    ],
+    "6. Live proof and log entry": [
+      {
+        "executionId": "8d4d3221-d353-4935-8b7e-1dc78d4adae3",
+        "chatSessionId": "sess_15daf68d-4c4c-4212-831b-424662a56882",
+        "timestamp": 1796210983969
+      }
+    ]
+  }
+}

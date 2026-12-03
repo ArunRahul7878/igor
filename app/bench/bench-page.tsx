@@ -12,7 +12,7 @@ import { planVerdict } from "../../src/render/plan-verdict";
 import { plannedBuild } from "../../src/render/planner-guide";
 import { benchSpec } from "../../src/render/workbench";
 import { EXAMPLES } from "../check/examples";
-import { context } from "../check/library";
+import { useLibraryContext } from "../check/library";
 import Workbench from "./workbench";
 
 /** The plan handed over by the home page, or null; undefined until the browser has been asked. */
@@ -35,29 +35,30 @@ function useHandedPlan(): IGORPlan | null | undefined {
 
 /** `/bench/<id>`: an example plan (after IGOR's fixes), or the pasted plan at `/bench/plan`, on the Workbench. */
 export default function BenchPage({ id }: { id: string }) {
+  const context = useLibraryContext();
   const params = useSearchParams();
   const handed = useHandedPlan();
   const example = EXAMPLES.find((e) => e.id === id);
-  const fixedExample = useMemo(() => (example === undefined ? null : planVerdict(example.plan as IGORPlan, context).plan), [example]);
+  const fixedExample = useMemo(() => (example === undefined ? null : planVerdict(example.plan as IGORPlan, context).plan), [example, context]);
   const handedPlan: IGORPlan | null = handed !== undefined && handed !== null && (id === "plan" || (fixedExample !== null && isExampleCircuit(handed, fixedExample))) ? handed : null;
   const basePlan: IGORPlan | null = handedPlan ?? fixedExample;
   // Which version of a part the person holds, when its card has several and the plan does not say (the same question /check asks).
   const [picks, setPicks] = useState<Record<string, string>>({});
-  const questions = useMemo(() => (basePlan === null ? [] : variantQuestions(basePlan, checkPlan(basePlan, context), context.library)), [basePlan]);
+  const questions = useMemo(() => (basePlan === null ? [] : variantQuestions(basePlan, checkPlan(basePlan, context), context.library)), [basePlan, context]);
   const plan: IGORPlan | null = useMemo(
-    () => (basePlan === null ? null : Object.entries(picks).reduce((p, [ref, v]) => (questions.some((q) => q.ref === ref) ? withVariant(p, ref, v) : p), basePlan)),
-    [basePlan, picks, questions],
+    () => (basePlan === null ? null : Object.entries(picks).reduce((p, [ref, v]) => (questions.some((q) => q.ref === ref) ? withVariant(p, ref, v, context.library) : p), basePlan)),
+    [basePlan, picks, questions, context.library],
   );
   const unanswered = questions.filter((q) => picks[q.ref] === undefined);
   const key = plan === null ? "" : circuitKey(plan) + JSON.stringify(picks);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const built = useMemo(() => (plan === null ? null : plannedBuild(id, plan, context)), [id, key]);
+  const built = useMemo(() => (plan === null ? null : plannedBuild(id, plan, context)), [id, key, context]);
   const spec = useMemo(() => {
     if (plan === null || built === null || !built.ok) return null;
     const s = benchSpec(id, plan, built.build.planner, context);
     return s.ok ? s.spec : null;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [built]);
+  }, [built, context]);
 
   if (plan === null) {
     if (id === "plan" && handed === undefined) return <p className="p-6 text-lg text-[#9ba39c]">Reading your plan…</p>;

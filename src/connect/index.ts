@@ -19,7 +19,16 @@ export { TOOL_NAMES, publishedSchema, toolSchemas } from "./schema-docs";
 export type { ToolName } from "./schema-docs";
 export { TOOLS, registeredTools } from "./registry";
 export type { ToolDef } from "./registry";
-export { igorPrompt, wordCount } from "./igor-prompt";
+export { MAX_PROJECT_CHARS, igorPrompt, sanitizeProjectText, wordCount } from "./igor-prompt";
+export type { IgorPromptOptions } from "./igor-prompt";
+export type {
+  SheetsFix,
+  SheetsOutcome,
+  SheetsPartVersion,
+  SheetsProvider,
+  SheetsStepView,
+  SheetsWireView,
+} from "./sheets-provider";
 export { hasPlanBuild } from "./planner-gate";
 export { parsePinConstants, parseRunConfigPins, pinMismatches } from "./pin-sync";
 export type { PinConstant, PinMismatch } from "./pin-sync";

@@ -1,0 +1,346 @@
+{
+  "schema_version": "1.0",
+  "id": "tilt-switch-sw520d",
+  "kind": "module",
+  "identity": {
+    "name": "SW-520D tilt switch module",
+    "short_name": "tilt switch",
+    "category": "sensor",
+    "summary": "A ball tilt switch and a comparator on a small board. Its output goes high while the board is tipped over and is low while it stands upright. It stays changed for as long as it is tipped.",
+    "aliases": [
+      "SW-520D",
+      "SW520D",
+      "tilt switch",
+      "tilt sensor",
+      "tilt sensor module",
+      "tilt switch module",
+      "ball tilt sensor",
+      "ball switch",
+      "tilt angle sensor",
+      "tip-over sensor"
+    ],
+    "markings": [
+      {
+        "text": "SW-520D",
+        "where": "body",
+        "note": "On the gold-coloured cylinder at the corner of the board."
+      },
+      {
+        "text": "VCC GND D0",
+        "where": "silkscreen"
+      },
+      {
+        "text": "LM393",
+        "where": "chip"
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "SW-420 vibration sensor module",
+        "how_to_tell": "Same board layout, but the cylinder is marked SW-420. It answers knocks with short pulses and does not stay changed when tipped.",
+        "part": "sw-420-vibration"
+      },
+      {
+        "name": "Other three-pin tilt switch modules",
+        "how_to_tell": "Some have no chip or knob, only a bare switch. Some give the opposite level when tipped. Read the marking on the cylinder and run the idle level hand check."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "three-pin",
+      "name": "Three pins VCC GND D0",
+      "how_to_tell": "Small board about 32 by 14 mm with a gold cylinder marked SW-520D, a blue knob, an 8-pin chip, two lights and three pins.",
+      "default": true,
+      "pin_order": [
+        "VCC",
+        "GND",
+        "DO"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "label_variants": [
+        "+",
+        "3V3",
+        "5V"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "label_variants": [
+        "-",
+        "G"
+      ],
+      "role": "ground",
+      "direction": "power"
+    },
+    {
+      "id": "DO",
+      "label": "D0",
+      "label_variants": [
+        "DO",
+        "OUT",
+        "SIG",
+        "S"
+      ],
+      "role": "digital-out",
+      "direction": "out",
+      "notes": "High while the board is tipped, low while it stands upright. Some batches work the other way round."
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.3,
+      "typ_v": 3.3,
+      "max_v": 5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Both vendor pages list 3.3 to 5 V for the board. The LM393 datasheet could not be opened as text, so no lower chip limit is used; 3.3 V is the lowest figure a source gives. IGOR uses 3V3 so the output is 3.3 V.",
+      "regulates_own_supply": "no"
+    },
+    "logic": {
+      "family": "follows-supply",
+      "input_high_min_v": null,
+      "input_low_max_v": null,
+      "output_high_max_v": null,
+      "tolerant_5v": null,
+      "note": "One vendor page says the output swings 0 to 3.3 V when the board is powered from 3V3 and near 5 V when powered from 5 V. Another calls it TTL level."
+    },
+    "current_ma": {
+      "idle": null,
+      "typ": 15,
+      "max": null,
+      "note": "One vendor page gives about 15 mA, mostly the lights. No source gives a maximum, so it is null."
+    }
+  },
+  "interface": {
+    "type": "digital",
+    "output_type": "push-pull",
+    "active_level": "high",
+    "needs_pullup": false,
+    "note": "One vendor page calls D0 a push-pull logic level; the comparator chip is open-collector, so the board must carry its own pull-up. Treat this as unconfirmed until the unpowered pin readings are done. The contacts bounce for about 10 to 50 ms while the ball rolls, so a reading near the tipping point can flicker."
+  },
+  "runtime": {
+    "driver": "digital-in",
+    "readings": [
+      {
+        "id": "tilted",
+        "unit": "bool",
+        "description": "1 while the board is tipped over, 0 while it stands upright. Stays 1 for as long as it is tipped.",
+        "calibration": "none"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 32,
+      "w": 14
+    },
+    "note": "Three pins in a row on one edge of the board. Mount it so the cylinder stands upright when your device is upright. Body size is the approximate figure from one vendor page.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "VCC",
+      "pins": [
+        {
+          "pin_id": "VCC",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "GND",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "DO",
+          "d_column": 2,
+          "d_half": "same"
+        }
+      ]
+    }
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 3.3 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "digital-edge-prompt",
+      "command": "wait_edge",
+      "params": {
+        "edge": "rising",
+        "glitch_us": 0,
+        "pull": "none",
+        "timeout_ms": 10000
+      },
+      "pass": {
+        "edge_seen": true,
+        "idle_level": 0
+      },
+      "needs_user": true,
+      "prompt": "Stand the breadboard upright and still for a moment, then tip it over on its side.",
+      "if_fail": [
+        {
+          "reading": "Pin already high while upright",
+          "likely": "The knob is at one end, or this board works the other way round.",
+          "fix": "Turn the knob until the second light on the board goes out while upright. If it never does, tip the board the other way and watch the light."
+        },
+        {
+          "reading": "Nothing happens when tipped",
+          "likely": "The D0 wire is on the wrong board pin, or the cylinder is lying flat so it never tips past its angle.",
+          "fix": "Hold the module so the cylinder is upright, then tip it slowly past 45 degrees. If the second light never changes, turn the knob a little and try again. Then check the wires against the step."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.DO}};",
+      "setup": "pinMode({{ref}}_pin, INPUT);",
+      "loop": "if (digitalRead({{ref}}_pin) == HIGH) {\n  Serial.println(\"tilted\");\n}\ndelay(50);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Kiro, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "Components101: SW-520D tilt sensor module",
+        "url": "https://components101.com/sensors/sw-520d-tilt-sensor-module",
+        "kind": "vendor-page",
+        "accessed": "2026-12-03",
+        "note": "Three pins GND, VCC, DO. Supply 3.3 to 5 V, TTL level output. The switch is open when the body lies flat and closed when it is vertical, through a comparator: output low when flat, high when vertical. The page's own list gives 'maximum output current 15mA'."
+      },
+      {
+        "title": "ShillehTek: SW-520D tilt ball switch module manual",
+        "url": "https://shillehtek.com/blogs/shillehtek-product-manuals/tilt-switch-sw-520d-vibration-sensor-manual",
+        "kind": "vendor-page",
+        "accessed": "2026-12-03",
+        "note": "Pins VCC, GND, D0. LM393, blue knob, power light and output light. 3.3 to 5 V, about 15 mA mostly the lights, push-pull logic level. Tilted gives high, but some batches invert it. Contacts bounce 10 to 50 ms. Board about 32 x 14 mm. Output swings 0 to 3.3 V when powered from 3V3. Its own table is contradictory about which state is 'level', so the idle level is a hand check."
+      },
+      {
+        "title": "Texas Instruments LM393 product page",
+        "url": "https://www.ti.com/product/LM393",
+        "kind": "vendor-page",
+        "accessed": "2026-12-03",
+        "note": "Confirms the LM393 is a dual comparator with a TTL, MOS and CMOS compatible output and about 200 uA supply current per comparator on the B version. The datasheet PDF at https://www.ti.com/lit/ds/symlink/lm393.pdf could not be fetched as text in this session, so no figure is taken from it."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Printed labels and order of the three pins.",
+        "how": "Read the board beside the pins. One vendor page lists the pins as VCC, GND, D0 and another as GND, VCC, DO, so the order is not settled.",
+        "expect": "VCC GND D0.",
+        "affects": [
+          "pins",
+          "variants",
+          "physical.footprint"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "idle-level",
+        "what": "D0 rests low when the board stands upright and goes high when it is tipped over.",
+        "how": "Board on 3V3. Meter red on D0, black on GND. Read it with the cylinder upright, then tip the board over on its side and read again.",
+        "expect": "Near 0 V upright. Towards 3.3 V when tipped. If it is the other way round, the card's active level must change.",
+        "affects": [
+          "interface.active_level",
+          "interface.output_type",
+          "electrical.logic"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current",
+        "what": "Supply current on 3V3, upright and tipped.",
+        "how": "Meter in series with VCC on the mA range.",
+        "expect": "About 15 mA or less. Record both readings.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "works-on-3v3",
+        "what": "It works from the board's 3V3 pin, and the knob can be set to a crisp tipping point.",
+        "how": "Run the self-test with the other parts of your build powered. Watch the second light while tipping.",
+        "expect": "The light and D0 change together. No source gives a chip limit for the lower supply, so 3.3 V is the lowest figure used.",
+        "affects": [
+          "electrical.supply.min_v"
+        ],
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the first pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. Three header pins 2.54 mm apart in the printed order, one column each, all in one half.",
+        "expect": "Matches physical.footprint.pins.",
+        "affects": [
+          "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the module's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Module on its own, nothing wired. Meter on resistance, then on diode. For each pair VCC and GND, VCC and DO, DO and GND: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twelve readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

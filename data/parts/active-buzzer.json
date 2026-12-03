@@ -130,7 +130,7 @@
         "library": null,
         "snippet": {
           "globals": "const int {{ref}}_pin = {{pin.IO}};",
-          "setup": "pinMode({{ref}}_pin, OUTPUT);\ndigitalWrite({{ref}}_pin, HIGH);",
+          "setup": "digitalWrite({{ref}}_pin, HIGH);  // off level first, so the buzzer does not beep at power-up\npinMode({{ref}}_pin, OUTPUT);\ndigitalWrite({{ref}}_pin, HIGH);  // again: newer ESP32 cores ignore a write before pinMode",
           "loop": "digitalWrite({{ref}}_pin, LOW);\ndelay(150);\ndigitalWrite({{ref}}_pin, HIGH);\ndelay(850);"
         }
       }
