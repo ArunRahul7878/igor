@@ -250,6 +250,10 @@ Kiro wrote the extension and built most of it. Claude agents built three task gr
 
 Claude agents, directed by the owner's Claude chat, built these with no Kiro spec: the blink and beep defaults (`73bdb38`, `3f95c7d`), the repair of a rule on an uncalibrated reading (`0ffb3ab`), "all" and "any" rule conditions in the prompt, the sheets wording and the bench (`eb4223b`, `9f3b1f3`), and the "No board in the list?" port help on the sheets page and in the Install panel (`1597897`, `fc84d6e`).
 
+## Built outside any Kiro spec on 4 December
+
+Part cards in plan links. The owner asked that a stranger who clones the repo, has Kiro add a part card locally and calls `get_sheets` gets a public link that reaches the sheets. A Claude agent built it on 4 December, outside any Kiro spec, on top of Kiro's plan link (the codec `87a5f60`, the `get_sheets` links `e1e08e6`, opening a link on /check `2c9459c`, all from spec `mcp-sheets`). The link may now carry the cards the public library does not have (`&parts=`, listed by `data/published-parts.json` and `npm run publish:parts`). On the site a carried card is offered in the unknown part's box and, after one click, enters only as the person's own part, through the same checks as "Add this part"; it never becomes or replaces a library part. See "The `get_sheets` link" in `docs/connect.md`.
+
 ## Still open
 
 - A hook seen firing in a running Kiro, and the Power installed and its skills run there.
