@@ -1442,3 +1442,41 @@ Second pass (narrow scope: find out which property tests failed and why). Method
 - Conclusion: no failure is a wrong card or plan. The c2 get_sheets timeout is the same without the new work, so it is slowness of this machine (about 6 GB of memory, 1.6 GB free during the runs). The two p06 tests are generated-plan properties that take 50 to 67 s here against a 60 s limit; the longer library (24 cards instead of 22) can add a few seconds to each. A draw of random plans takes a different time on every run, so they sit on the limit. No card, plan, test, timeout, `src/rules`, `src/planner`, `firmware/` or `data/schemas` file was changed. Not a known failure of the rules or the planner. The owner's note (all pass on a clean machine at 14706e1) is consistent with this; what remains unconfirmed is that all three also pass at HEAD on a faster machine. That run was not made.
 
 - Counts (task 5.4): README, DEVPOST_WRITEUP updated from the repository. Part cards 22 to 24, example plans 12 to 13, hand checks 158 to 171, example plans with a sketch 5 to 6 (tilt-light added; g++ is missing here so sketches were generated, not syntax-checked). `HOW_KIRO_WAS_USED.md` states none of these counts, so it is unchanged. Left as history: README "sketches of the five example plans ... compiled by hand on 1 December 2026", the "8 cards on 1 December" row, and the same in HOW_KIRO_WAS_USED. Gate: validate:data, typecheck, lint (4 existing warnings), build pass. `test:fast` had one timeout, `src/render/screens.test.ts` "holds on generated plans", under full-suite load; it passes alone (22 s).
+
+### MCP proof: check_plan and get_sheets for tilt-light
+
+**Through MCP: the proof did NOT succeed in this session.** The orchestrator made these real calls to the igor MCP server, with the plan `data/plans/examples/tilt-light.igor.json` as written:
+1. `check_plan` with the plan returned `data_hash` fa203a10f859bfc7500f6a73e7f53d7c88e0bc3751273bf0a8b616bd53aac85d and `buildable: false`. One problem: `PART_NEEDS_IDENTIFY`, severity `blocker`, refs `["U1"]`, rule `resolution`, `fix: null`. Message: "U1 ("tilt-switch-sw520d") is not in IGOR's parts library yet. Identify it from a photo or a meter test, or import its datasheet." Reason: "No part card has the id "tilt-switch-sw520d"." The unverified notes were for LED1 (led-5mm) and R1 (resistor). Constraints: R1 resistor power worst 0.527512 against a limit of 1; LED1 current max worst 8.612441 against 12; LED1 current min worst 1.471861 against 1.
+2. `get_sheets` with `{"example_id":"tilt-light"}` returned an MCP tool error: "There is no example plan "tilt-light". The example ids are: motion-alarm, water-level-alarm, night-light, plant-alarm, weather-station, ultrasonic-distance, ultrasonic-no-divider, blink-button, servo-pot, loadcell-scale, dual-mpu6050." The list does not include tilt-light because the spec left `app/check/examples.ts` untouched on purpose.
+3. `get_sheets` with the plan returned `kind: "blocked"`, with the same `PART_NEEDS_IDENTIFY` blocker on U1.
+
+Cause: `.kiro/settings/mcp.json` starts the server as `npx tsx scripts/mcp-stdio.ts`, a long-running stdio process started at the beginning of the session. Its `data_hash` (fa203a10...) is the one from before the new cards, so it loaded the library before `tilt-switch-sw520d` existed. To finish the proof, reconnect or restart the igor server in Kiro's MCP panel and repeat the two calls (`check_plan` and `get_sheets` with the plan). That has not been done.
+
+**Run through a script that calls the same handlers, NOT through MCP.** Script `%TEMP%\igor-xcheck\tilt-handlers.ts` (outside the repo), run with `npx tsx` from the repo root. It uses `loadDeps()` from `app/api/mcp/load-library.ts`, which is what `scripts/mcp-stdio.ts` uses, and calls the `check_plan` and `get_sheets` handlers from `TOOLS` in `src/connect/registry.ts` with the tilt-light plan. This is a fresh process on the current library; `data_hash` is 1af28956...cfb4f38 (not the MCP server's fa203a10...).
+- `check_plan`: `buildable: true`. One problem, `SUPPLY_MARGINAL` (warning, U1). No blocker.
+- `get_sheets` with the plan: `kind: "ok"`, verdict "IGOR found nothing dangerous", 2 steps, 7 wires, sketch present (`ok: true`, file `tilt-light.ino`). Sheets URL: `null`, with the reason "No link can carry this plan. Paste it on the check page (/check) and press "Get the wiring sheets"." So no sheets URL was returned for this plan.
+- `get_sheets` with `{"example_id":"tilt-light"}`: the same error as through MCP (no example plan "tilt-light"), as expected.
+- The syntax of the sketch is not confirmed (no g++ here).
+
+### Summary
+**Written, by group** (commits on branch `kiro-work`, pushed to `ai-route`):
+- Group 1, steering guide `add-a-part.md` and its test: 8469128.
+- Group 2, hook `validate-part-card-on-save` and property AP7: 60439a6.
+- Group 3, Power skill `add-a-part`: a9225cb.
+- Group 4, cards `tilt-switch-sw520d` and `flame-sensor-ky026`, plan `tilt-light`, generated data, count tests: 348c0d3.
+- Group 5, properties AP1 to AP6: 3588b8d; property suite results in the log: d9fcf76; part and example counts in the docs: 03a869d.
+- This log entry: the commit that follows 03a869d.
+
+**What the checks caught:**
+- The schema caught nothing on either card's first save (`validate:data` passed first time).
+- The rule check caught a `DATA_MISSING` blocker on the flame card's `electrical.current_ma.typ` (it was `null`). The card was fixed (`typ` 15). Both cards' plans give a `SUPPLY_MARGINAL` warning (3V3 rail can drop to 3.2 V against a 3.3 V minimum).
+- MCP `validate_part_card` passed both cards, with the caveat that `null`-valued fields did not show in the arguments as the session displayed them. The handler cross-check on the files on disk is what shows the files pass, and it rejects the same cards with required fields removed.
+- Three existing tests that pin the list of example plans failed after `tilt-light` was added and were updated (`run-config`, `sketch-single`, `sketch`).
+- No property counterexample was found (AP1 to AP7, no fixture added). The full property suite had 60 s timeouts only: 24 tests in 17 files, no assertion failure.
+
+**Not confirmed:**
+- The hook firing in a running Kiro: no hook output was seen on any save.
+- The Power skill running in a Kiro with the Power installed.
+- Sketch syntax: there is no g++ on this laptop, so the sketches were generated, not compiled.
+- The MCP proof: the running igor server held the old library (see above). The script run on the current library is not MCP.
+- Three property files that time out even alone on this laptop: `c2-deterministic-transport-parity` (get_sheets over the transports; it also times out at 14706e1), `p06-essential-gates` and `p06-gate-coverage-guide` (these two passed at 14706e1 in 33 to 53 s here, and are near the 60 s limit at HEAD). They have not been run at HEAD on a faster machine.
