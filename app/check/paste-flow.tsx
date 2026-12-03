@@ -182,6 +182,7 @@ export default function PasteFlow({
   // A link that carries a plan (#plan=...) is turned into the text a person would have pasted and
   // handed to the same submit() as the "Check it" button. Runs once; no check is added or skipped.
   const openPlanLink = (hash: string): void => {
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
     const decoded = decodePlanLink(hash.slice(PLAN_HASH.length));
     if (!decoded.ok) {
       setProblem({
@@ -194,7 +195,6 @@ export default function PasteFlow({
       setText(JSON.stringify(decoded.plan, null, 2));
       submit(JSON.stringify(decoded.plan));
     }
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
   };
   useLayoutEffect(() => {
     const hash = window.location.hash;
