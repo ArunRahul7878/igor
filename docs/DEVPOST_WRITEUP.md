@@ -36,7 +36,7 @@ On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and othe
 
 ## Accomplishments that we're proud of
 
-- It works on a bench. On 2 December I wired the LED and button plan from the sheets, uploaded IGOR's sketch, and the LED followed the button. IGOR's firmware installed from the browser, and "Put it on my board" ran the same plan on the first try. On 3 December it ran again from a second computer.
+- It works on a bench. On 2 December I wired the LED and button plan from the sheets, uploaded IGOR's sketch, and the LED followed the button. Then "Put it on my board" ran the same plan from the browser, first try. On 3 December it ran again from a second computer, and so did a water level sensor plan.
 - Property tests that found real bugs. One fix had moved a buzzer that must stay off at power-up onto a pin that pulses at boot.
 - 2,206 fast tests passed on 3 December; 380 property tests passed on 3 December at commit 3588b8d.
 - One plan file feeds the sheets, PDF, sketch and MCP tools, so the pin numbers agree.
@@ -49,7 +49,7 @@ On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and othe
 
 ## What's next for IGOR
 
-- More hardware. One plan has run on one real board. The firmware's own wiring tests have only run against a simulated board.
+- More hardware. Two plans have run on one real board. The firmware's own wiring tests have only run against a simulated board.
 - Hand-check the part data. All 24 part cards are unverified drafts.
 - Kiro: a hook and the Power seen running in Kiro; the wiring-sheets property tests; per-step tests.
 - Sketches for the ultrasonic sensor, displays, servo and load cell.
