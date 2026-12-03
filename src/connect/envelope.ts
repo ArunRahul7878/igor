@@ -22,6 +22,11 @@ export interface ConnectContext {
   dataHash: string;
   /** The wiring-sheet pipeline for get_sheets, supplied by the transport edge (spec mcp-sheets). */
   sheets?: SheetsProvider;
+  /**
+   * Set only by the stdio transport when a reload of the part library failed (spec mcp-sheets,
+   * Requirement 18.4): one plain sentence naming the file. `envelope()` adds it to `unverified`.
+   */
+  loadNotice?: { file: string; sentence: string };
 }
 
 export interface ResultEnvelope<T> {
@@ -84,7 +89,7 @@ export function envelope<T>(
   return {
     igor_version: ctx.igorVersion,
     data_hash: ctx.dataHash,
-    unverified: sortUnverified(unverified),
+    unverified: sortUnverified(ctx.loadNotice === undefined ? unverified : [...unverified, { id: ctx.loadNotice.file, fact: ctx.loadNotice.sentence }]),
     result,
   };
 }

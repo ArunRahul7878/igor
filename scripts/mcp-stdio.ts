@@ -7,10 +7,10 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { registerAll } from "../src/connect/server-wiring";
-import { loadDeps, DEFAULT_SITE_URL } from "../app/api/mcp/load-library";
+import { DEFAULT_SITE_URL } from "../app/api/mcp/load-library";
 import type { McpDeps } from "../app/api/mcp/load-library";
+import { buildReloadingServer, loadReloadableDeps } from "../app/api/mcp/library-watch";
 import { buildSheetsProvider } from "../app/api/mcp/sheets-adapter";
-import { context } from "../app/check/library";
 
 export const LOCAL_SITE_BASE = "http://localhost:3000";
 
@@ -28,13 +28,12 @@ export function buildServer(deps: McpDeps): McpServer {
 }
 
 export async function main(): Promise<void> {
-  const loaded = await loadDeps();
   const siteBase = siteBaseFromEnv(process.env.IGOR_SITE_URL);
-  const deps: McpDeps = {
-    ...loaded,
-    ctx: { ...loaded.ctx, sheets: buildSheetsProvider(context, { siteBase, localSiteBase: LOCAL_SITE_BASE }) },
-  };
-  serveStdio(() => buildServer(deps));
+  // Every tool call first checks data/parts and data/plans/examples and reloads on a change (spec mcp-sheets,
+  // Requirement 18); every reloaded library gets a provider with this site base and the local link (Requirement 17).
+  const live = loadReloadableDeps({ sheets: (context) => buildSheetsProvider(context, { siteBase, localSiteBase: LOCAL_SITE_BASE }) });
+  await live.current();
+  serveStdio(() => buildReloadingServer(live));
 }
 
 if (process.argv[1] !== undefined && /mcp-stdio\.[cm]?[tj]s$/.test(process.argv[1])) {
