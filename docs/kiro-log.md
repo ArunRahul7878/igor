@@ -1411,3 +1411,32 @@ So the handler does flag missing required fields. The files on disk pass. Why th
 - `npm run test:property` (whole suite): did not finish. The shell command hit its 30 minute limit, with 100 of 119 files passed and 18 files (31 tests) failed so far. I did not find which tests failed or why, so I do not claim they are timeouts. Not investigated further and not fixed. The new file `tests/property/add-a-part.property.test.ts`, run alone with `npx vitest run --config vitest.property.config.mts tests/property/add-a-part.property.test.ts`, passed: 14 tests (AP1 to AP7), about 30 s, no counterexample, so no fixture was added. The full property suite still needs a run on a machine that is not under this load.
 - `npm run check:sketches`: tilt-light (both forms), `card tilt-switch-sw520d` and `card flame-sensor-ky026` were made. No g++ here, so the syntax check was skipped and the syntax of the sketches is NOT confirmed.
 - `git diff --stat 14706e1 HEAD -- src/rules src/planner firmware package.json data/schemas` is empty (14706e1 is the parent of the first commit of this spec, 8469128). The uncommitted changes are only the four files listed in the commit.
+
+Second pass (narrow scope: find out which property tests failed and why). Method: `npx vitest run --config vitest.property.config.mts --reporter=json --outputFile=<temp>` as a background process, JSON read with node, output files in the user temp folder, none in the repo.
+- Full property suite, one run, under 35 minutes in the background (no shell limit): 119 files, 356 tests passed, 24 failed in 17 files. (The first note says 18 files and 31 tests; this run found 17 files and 24 tests. Both counts come from a machine under load, so the exact number moves.) Every one of the 24 failures was `TestTimeoutError: Test timed out in 60000ms`. No worker start failure and no assertion failure.
+- (a) Timeouts, file and test:
+  - `c2-deterministic-transport-parity`: create_build two calls; create_build over HTTP, stdio and handler; get_sheets over HTTP, stdio and handler.
+  - `c4-check-plan-matches-rules`: apply_fixes removes a blocker only through a fix the rules offered.
+  - `f4-one-path`: clause a.
+  - `gate-pins-exist`: holds on the guides of generated plans.
+  - `l3-honest-simulation`: measure, simulateSelfTest and simulateRun say simulated.
+  - `p-determinism-guide`: same plan same result; order of parts and connections does not matter.
+  - `p-open-loop-harmless`: a part moved or turned so that a pin is alone on its net.
+  - `p01-strip-single-net`: final guide of planBuild (second source, smaller plans).
+  - `p02-replay-netlist`: nets rebuilt from a guide's placements and wires.
+  - `p05-gate-order-power-after-continuity`: stages and steps from rule-checked plans.
+  - `p06-essential-gates`: every guide planGuideParts writes; final guide of planBuild (smaller plans).
+  - `p06-fault-coverage-lab`: generated plans, run A and run B.
+  - `p06-gate-coverage-guide`: every guide the planner writes; final guide of planBuild (second source).
+  - `p08-pin-assignment-legality`: final planBuild guide (second source, smaller plans).
+  - `p09-gate-readings-solver`: run A and run B (500 runs each).
+  - `p09-reading-determined`: every unpowered meter gate of every guide.
+  - `p12-gate-count-monotonic`: imported guide gate ids contain every verified guide gate id.
+- (b) Worker start failures: none. (c) Real assertion failures: none.
+- Re-run with file parallelism off (`--no-file-parallelism`, the 17 files one after another): 14 files passed, so those were load timeouts. They are left as they are: c4, f4, gate-pins-exist, l3, p-determinism-guide, p-open-loop-harmless, p01, p02, p05, p06-fault-coverage-lab, p08, p09-gate-readings-solver, p09-reading-determined, p12.
+- Three files still timed out when run alone: `c2-deterministic-transport-parity` (get_sheets over the transports, 103 s and 106 s in two runs; the other eight tools in that file pass in 3 to 28 s), `p06-essential-gates` ("holds for every guide planGuideParts writes", 63 s, 67 s, and 62 s in three runs) and `p06-gate-coverage-guide` ("holds for every guide the planner writes", 61 s). The test timeout is 60 s in each.
+- Is the cause the new cards, the tilt-light plan or the regenerated library data? Checks made:
+  - `p06-essential-gates` with `tilt-switch-sw520d.json` and `flame-sensor-ky026.json` taken out of `data/parts/` (put back afterwards, `git status` clean): the same test still timed out, at 62 s. With the cards it was 63 to 67 s. The cards add at most a few seconds.
+  - A clean checkout of 14706e1 (the owner's passing commit, a temporary git worktree outside the repo, removed afterwards), run on this same machine: `p06-essential-gates` passed (52.8 s and 37 s), `p06-gate-coverage-guide` passed (50.3 s and 33 s), and the c2 get_sheets transport test still timed out (85 s).
+  - Only the cards, the tilt-light plan, the regenerated `src/render/generated/library-data.ts` and tests differ between 14706e1 and HEAD (`git diff --stat`). The two p06 tests draw cards from `data/parts/`, so they do meet the new cards; the card-removal run above shows that this is not what pushes them over the limit.
+- Conclusion: no failure is a wrong card or plan. The c2 get_sheets timeout is the same without the new work, so it is slowness of this machine (about 6 GB of memory, 1.6 GB free during the runs). The two p06 tests are generated-plan properties that take 50 to 67 s here against a 60 s limit; the longer library (24 cards instead of 22) can add a few seconds to each. A draw of random plans takes a different time on every run, so they sit on the limit. No card, plan, test, timeout, `src/rules`, `src/planner`, `firmware/` or `data/schemas` file was changed. Not a known failure of the rules or the planner. The owner's note (all pass on a clean machine at 14706e1) is consistent with this; what remains unconfirmed is that all three also pass at HEAD on a faster machine. That run was not made.
