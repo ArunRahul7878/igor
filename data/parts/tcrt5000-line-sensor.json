@@ -273,7 +273,7 @@
     "verified_by": null,
     "verified_on": null,
     "origin": "ai-draft",
-    "drafted_by": "Claude, from the sources below",
+    "drafted_by": "Kiro, from the sources below",
     "builds_passed": 0,
     "sources": [
       {
