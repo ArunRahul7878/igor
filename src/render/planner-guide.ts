@@ -20,6 +20,7 @@
 import type { FaultEntry, GuideGate, GuideStep, Hole, IGORBoardProfile, IGORBuildGuide, IGORPlan, Library, Placement } from "../parts";
 import { expectWords, faultsOfGuide, holeId, planBuild, probeWords, wordsFor } from "../planner";
 import type { GuideFault, Words } from "../planner";
+import { conditionLeaves, evaluateRules, isJoined } from "../lab";
 import { checkPlan, resolvePlan } from "../rules";
 import type { RuleContext } from "../rules";
 import { gateMembers } from "./guide";
@@ -114,13 +115,32 @@ function faultOf(e: FaultEntry): FaultSignature {
   };
 }
 
-/** A behaviour the drawing can act out: a button that lights an LED while held, from the plan's own rules. */
+/** The button of a plain "REF.pressed eq 1" condition, or null. */
+function pressedRef(cond: unknown): string | null {
+  const c = cond as { reading?: unknown; op?: unknown; value?: unknown } | undefined;
+  const [ref, what] = typeof c?.reading === "string" ? c.reading.split(".") : [];
+  return what === "pressed" && c?.op === "eq" && c.value === 1 && ref !== undefined ? ref : null;
+}
+
+/**
+ * For a rule that joins conditions with "all" / "any": the one button whose holding alone makes it true
+ * (and nothing held false), when every condition is a button press; else null (the drawing cannot act it out).
+ */
+function joinedButton(plan: IGORPlan, rule: { when?: unknown }): string | null {
+  const refs = conditionLeaves(rule.when).map((l) => pressedRef(l));
+  if (refs.length === 0 || refs.some((ref) => ref === null)) return null;
+  const only = { ...plan, behavior: { ...plan.behavior, rules: [rule] } } as IGORPlan;
+  const holds = (held: Set<string>) => evaluateRules(only, held, new Map()).fires[0]?.holds;
+  if (holds(new Set()) !== false) return null;
+  return (refs as string[]).find((ref) => holds(new Set([ref])) === true) ?? null;
+}
+
+/** A behaviour the drawing can act out: a button that lights an LED while held, from the plan's own rules (a joined rule of button presses too). */
 export function aliveOf(plan: IGORPlan, library: Library): BuildGuide["alive"] {
   const rules = (plan.behavior as { rules?: { when?: { reading?: string; op?: string; value?: unknown }; then?: { target?: string; action?: string }[]; otherwise?: { target?: string; action?: string }[] }[] } | undefined)?.rules ?? [];
   for (const r of rules) {
-    const reading = r.when?.reading ?? "";
-    const [buttonRef, what] = reading.split(".");
-    if (what !== "pressed" || r.when?.op !== "eq" || r.when.value !== 1) continue;
+    const buttonRef = isJoined(r.when) ? joinedButton(plan, r) : pressedRef(r.when);
+    if (buttonRef === null) continue;
     const on = (r.then ?? []).find((t) => t.action === "on");
     if (on?.target === undefined) continue;
     const led = plan.parts.find((p) => p.ref === on.target);

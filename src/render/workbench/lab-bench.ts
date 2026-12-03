@@ -8,7 +8,7 @@
  * not stop the virtual bench). Every reading is simulated and says so.
  */
 import type { GuideGate, IGORBuildGuide } from "../../parts";
-import { flatSteps, modeOf, readGateAt, readProbes, runState } from "../../lab";
+import { conditionLeaves, flatSteps, modeOf, readGateAt, readProbes, runState } from "../../lab";
 import type { LabContext, MeterMode, Reading, RunState } from "../../lab";
 import { expectWords } from "../../planner";
 import { deRef } from "../planner-guide";
@@ -323,13 +323,15 @@ export function powerCheck(spec: BenchSpec, state: BenchState, answers: Readonly
 // Powered run
 // ---------------------------------------------------------------------------
 
-/** Refs of the push buttons the plan's behaviour reads (`SW1.pressed`). */
+/** Refs of the push buttons the plan's behaviour reads (`SW1.pressed`), in joined conditions too. */
 export function buttonRefs(spec: BenchSpec): string[] {
-  const rules = (spec.plan.behavior as { rules?: { when?: { reading?: string } }[] } | undefined)?.rules ?? [];
+  const rules = (spec.plan.behavior as { rules?: { when?: unknown }[] } | undefined)?.rules ?? [];
   const out = new Set<string>();
   for (const r of rules) {
-    const [ref, what] = (r.when?.reading ?? "").split(".");
-    if (what === "pressed" && spec.plan.parts.some((p) => p.ref === ref)) out.add(ref);
+    for (const leaf of conditionLeaves(r.when)) {
+      const [ref, what] = leaf.reading.split(".");
+      if (what === "pressed" && spec.plan.parts.some((p) => p.ref === ref)) out.add(ref);
+    }
   }
   return [...out];
 }

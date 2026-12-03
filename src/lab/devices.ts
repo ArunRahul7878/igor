@@ -23,7 +23,7 @@ import { interfaceOf } from "./circuit";
 import type { PlannerFault } from "./fault-apply";
 import { nodeOfKey, readAllGates } from "./gate-read";
 import type { GateRead, LabContext } from "./gate-read";
-import { displayLines, evaluateRules } from "./rules-run";
+import { conditionLeaves, displayLines, evaluateRules } from "./rules-run";
 import type { Command, Readings, RuleFire } from "./rules-run";
 import { measure } from "./meter";
 import { solveDC } from "./solve";
@@ -160,18 +160,20 @@ export function simulateSelfTest(ctx: LabContext, ref: string, circuit: Circuit)
 // ---------------------------------------------------------------------------
 
 interface Rule {
-  when?: { reading?: string; op?: string; value?: unknown };
+  when?: unknown;
   then?: { target?: string; action?: string }[];
   otherwise?: { target?: string; action?: string }[];
 }
 
-/** Rules whose condition is a button being pressed: the only ones the lab can evaluate without a sensor value. */
+/** Rules with a condition on a button being pressed (in a joined condition too): the ones the lab can try by holding it. */
 function buttonRules(plan: IGORPlan): { button: string; rule: Rule }[] {
   const rules = (plan.behavior as { rules?: Rule[] } | undefined)?.rules ?? [];
   const out: { button: string; rule: Rule }[] = [];
   for (const rule of rules) {
-    const [button, what] = (rule.when?.reading ?? "").split(".");
-    if (what === "pressed" && rule.when?.op === "eq" && rule.when.value === 1) out.push({ button, rule });
+    for (const leaf of conditionLeaves(rule.when)) {
+      const [button, what] = leaf.reading.split(".");
+      if (what === "pressed" && leaf.op === "eq" && leaf.value === 1) out.push({ button, rule });
+    }
   }
   return out;
 }
