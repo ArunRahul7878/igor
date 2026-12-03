@@ -35,7 +35,7 @@ const OUTPUT_LEVEL: Readonly<Record<string, PartSketch["output_level"]>> = {
 export type SketchFromCardResult = { ok: true; sketch: PartSketch } | { ok: false; reason: string };
 
 export type LinkedOwnCardResult =
-  | { ok: true; card: IGORPartCard; sketch: PartSketch; draftedBy: string | null }
+  | { ok: true; card: IGORPartCard; sketch: PartSketch }
   | { ok: false; reason: string };
 
 function obj(v: unknown): Record<string, unknown> | null {
@@ -69,8 +69,13 @@ function allStrings(v: unknown, out: string[], limit: number, depth = 0): void {
   if (o !== null) for (const x of Object.values(o)) allStrings(x, out, limit, depth + 1);
 }
 
-/** The Part_Sketch a person would paste for this card, or the plain reason there is none. */
-export function sketchFromCard(raw: unknown): SketchFromCardResult {
+/**
+ * The Part_Sketch a person would paste for this card, or the plain reason there is none. `wired` holds the pin
+ * names (id or printed label) the plan connects on this part. A pin the card marks not connected (`nc`), or marks
+ * not required and the plan leaves unwired, becomes an "unused" pin in its printed place; a plan that wires an `nc`
+ * pin refuses the card.
+ */
+export function sketchFromCard(raw: unknown, wired: ReadonlySet<string> = new Set()): SketchFromCardResult {
   try {
     const card = obj(raw);
     const identity = obj(card?.identity);
@@ -87,7 +92,12 @@ export function sketchFromCard(raw: unknown): SketchFromCardResult {
       const pin = obj(p);
       const label = str(pin?.label) ?? "";
       const role = str(pin?.role) ?? "";
-      const mapped = Object.prototype.hasOwnProperty.call(ROLE_FROM_CARD, role) ? ROLE_FROM_CARD[role] : undefined;
+      const isWired = [str(pin?.id), label].some((n) => n !== null && n !== "" && wired.has(n.trim().toLowerCase()));
+      if (role === "nc" && isWired) {
+        return { ok: false, reason: `The plan connects its pin "${label.slice(0, 40)}", which the card marks as not connected.` };
+      }
+      const unused = role === "nc" || (pin?.required === false && !isWired);
+      const mapped = unused ? "unused" : Object.prototype.hasOwnProperty.call(ROLE_FROM_CARD, role) ? ROLE_FROM_CARD[role] : undefined;
       if (mapped === undefined) {
         return {
           ok: false,
@@ -131,24 +141,24 @@ export function sketchFromCard(raw: unknown): SketchFromCardResult {
  */
 export function ownCardFromLinkedCard(
   raw: unknown,
-  options: { validator: SchemaValidator; draftedOn: string; takenIds: ReadonlySet<string> },
+  options: { validator: SchemaValidator; draftedOn: string; takenIds: ReadonlySet<string>; wired?: ReadonlySet<string> },
 ): LinkedOwnCardResult {
   try {
-    const read = sketchFromCard(raw);
+    const read = sketchFromCard(raw, options.wired);
     if (!read.ok) return read;
     const checked = checkSketch(read.sketch, options.validator);
     if (!checked.ok) {
       if ("refused" in checked) return { ok: false, reason: checked.headline };
       return { ok: false, reason: checked.issues[0]?.message ?? "IGOR could not use this part description." };
     }
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the trust block is the card's own claim and is never read
     const { trust, ...rest } = obj(raw) ?? {};
     const words: string[] = [];
     allStrings(rest, words, 5000);
     const probe = checkSketch({ ...read.sketch, notes: words }, options.validator);
     if (!probe.ok && "refused" in probe) return { ok: false, reason: probe.headline };
     const card = mapSketchToCard({ sketch: checked.sketch, draftedOn: options.draftedOn, takenIds: options.takenIds });
-    const draftedBy = str(obj(trust)?.drafted_by);
-    return { ok: true, card, sketch: checked.sketch, draftedBy: draftedBy === null || draftedBy.trim() === "" ? null : draftedBy.trim() };
+    return { ok: true, card, sketch: checked.sketch };
   } catch {
     return { ok: false, reason: "It is not a part card IGOR can read." };
   }

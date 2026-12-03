@@ -21,7 +21,7 @@ import { KNOCK_PLAN, SCRATCH_CARD } from "../helpers/link-parts-fixtures";
 
 const USE = "Use the card from this link";
 const CONSENT =
-  "This link brings a card for it, drafted by “a person's photos and an AI's reading” and not hand-checked. IGOR will treat it as your own part.";
+  "This link brings a card for it. The card was made outside IGOR and is not hand-checked. IGOR will treat it as your own part.";
 
 function partsText(cards: object[]): string {
   const r = encodePartsLink(cards, (b) => deflateRawSync(b));
@@ -76,7 +76,10 @@ describe("/check link with a carried card", () => {
     const box = screen.getByTestId("unknown-part-U1");
     expect(box.textContent).toContain("is not in IGOR's parts library yet");
     const offer = await within(box).findByTestId("link-card-U1");
-    expect(offer.textContent).toContain(CONSENT.replace("“a person's photos and an AI's reading”", `“${SCRATCH_CARD.trust.drafted_by}”`));
+    expect(offer.textContent).toBe(`${CONSENT}${USE}`);
+    // No text from the link appears in IGOR's sentence.
+    expect(box.textContent).not.toContain(SCRATCH_CARD.trust.drafted_by!);
+    expect(box.textContent).not.toContain(SCRATCH_CARD.identity.name);
     expect(within(box).getByRole("button", { name: "Add this part" })).toBeTruthy();
     // Nothing is added before the click.
     expect(localStorage.getItem(MY_PARTS_KEY)).toBeNull();
@@ -174,6 +177,20 @@ describe("/check link with a carried card: safety rules", () => {
     expect(screen.getByRole("button", { name: "Add this part" })).toBeTruthy();
   });
 
+  it("an unused pin the plan leaves unwired keeps the card usable, as an nc pin in its printed place", async () => {
+    const user = userEvent.setup();
+    const onNav = vi.fn();
+    const nc = clone(SCRATCH_CARD);
+    nc.pins = [nc.pins[0], { id: "NC", label: "NC", role: "nc", direction: "passive", required: false }, ...nc.pins.slice(1)] as IGORPartCard["pins"];
+    openLink(`#plan=${planText(KNOCK_PLAN)}&parts=${partsText([nc])}`);
+    render(<PasteFlow prompt={null} onNavigateToSheets={onNav} />);
+    await user.click(await screen.findByRole("button", { name: USE }));
+    expect(onNav).toHaveBeenCalledTimes(1);
+    const saved = JSON.parse(localStorage.getItem(MY_PARTS_KEY)!) as { cards?: IGORPartCard[] } | IGORPartCard[];
+    const card = (Array.isArray(saved) ? saved : (saved.cards ?? []))[0];
+    expect(card.pins.map((p) => [p.label, p.role])).toEqual([["VCC", "power"], ["NC", "nc"], ["GND", "ground"], ["DO", "digital-out"]]);
+  });
+
   it("3b: a carried card for an id the plan does not use is ignored", async () => {
     const other = { ...clone(SCRATCH_CARD), id: "zz-not-in-this-plan" };
     openLink(`#plan=${planText(KNOCK_PLAN)}&parts=${partsText([other])}`);
@@ -187,16 +204,20 @@ describe("/check link with a carried card: safety rules", () => {
   it("3c: a card the own-parts check refuses shows the box with one sentence and no button", async () => {
     const hot = clone(SCRATCH_CARD);
     hot.electrical.supply!.max_v = 24;
+    const pwm = clone(SCRATCH_CARD);
+    pwm.pins = [...pwm.pins, { id: "PWM", label: "PWM", role: "pwm-in", direction: "in" }] as IGORPartCard["pins"];
     const nc = clone(SCRATCH_CARD);
     nc.pins = [...nc.pins, { id: "NC", label: "NC", role: "nc", direction: "passive", required: false }] as IGORPartCard["pins"];
+    const wiresNc = { ...clone(KNOCK_PLAN), connections: [...KNOCK_PLAN.connections, { from: "U1.NC", to: "board.D34" }] };
     const mains = clone(SCRATCH_CARD);
     mains.notes = ["Runs from mains through its own supply."];
-    for (const [card, reason] of [
-      [hot, "IGOR does not handle anything above 12 V DC."],
-      [nc, 'Its pin "NC" is a kind of pin your own parts cannot have.'],
-      [mains, "IGOR does not handle mains voltage."],
+    for (const [card, reason, plan] of [
+      [hot, "IGOR does not handle anything above 12 V DC.", KNOCK_PLAN],
+      [pwm, 'Its pin "PWM" is a kind of pin your own parts cannot have.', KNOCK_PLAN],
+      [nc, 'The plan connects its pin "NC", which the card marks as not connected.', wiresNc],
+      [mains, "IGOR does not handle mains voltage.", KNOCK_PLAN],
     ] as const) {
-      openLink(`#plan=${planText(KNOCK_PLAN)}&parts=${partsText([card])}`);
+      openLink(`#plan=${planText(plan)}&parts=${partsText([card])}`);
       render(<PasteFlow prompt={null} />);
       const note = await screen.findByTestId("link-card-unusable-U1");
       expect(note.textContent).toBe(`The card in this link could not be used. ${reason}`);

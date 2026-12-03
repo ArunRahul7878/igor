@@ -399,7 +399,8 @@ export function replaceUnknownWithRemap(
   }
 
   const board = options.library?.boardProfiles.get(plan.board)?.board;
-  const targetPins = cardEffectivePins(card);
+  // A pin marked not connected (nc) is never a wire end, so it is never a target or a choice.
+  const targetPins = cardEffectivePins(card).filter((p) => p.role !== "nc");
   const targetPowerPins = targetPins.filter((p) => p.role === "power");
   const targetGroundPins = targetPins.filter((p) => p.role === "ground");
   const targetSignalPins = targetPins.filter((p) => p.role !== "power" && p.role !== "ground");

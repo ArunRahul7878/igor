@@ -41,6 +41,10 @@ interface RoleMapping {
   connects_to: "board";
 }
 
+// "unused" (added 4 December 2026 for part cards carried in links): a pin that is left unconnected. It becomes an
+// `nc` pin with `required` false, keeps its place in the printed order, carries no electrical role, and a plan that
+// wires it is refused (src/render/plan-verdict.ts). The part prompt does not offer it.
+
 const ROLE_TABLE: Readonly<Record<SketchRole, RoleMapping>> = {
   power: { role: "power", direction: "power", connects_to: "board" },
   ground: { role: "ground", direction: "power", connects_to: "board" },
@@ -49,6 +53,7 @@ const ROLE_TABLE: Readonly<Record<SketchRole, RoleMapping>> = {
   analog_out: { role: "analog-out", direction: "out", connects_to: "board" },
   i2c_sda: { role: "i2c-sda", direction: "bidir", connects_to: "board" },
   i2c_scl: { role: "i2c-scl", direction: "in", connects_to: "board" },
+  unused: { role: "nc", direction: "passive", connects_to: "board" },
 };
 
 function foldId(name: string): string {
@@ -151,7 +156,7 @@ function deriveOwnRuntimeAndCode(
   pins: readonly Pin[],
   iface: Interface,
 ): { runtime: IGORPartCard["runtime"]; code?: IGORPartCard["code"] } {
-  const signalPins = pins.filter((p) => p.role !== "power" && p.role !== "ground");
+  const signalPins = pins.filter((p) => p.role !== "power" && p.role !== "ground" && p.role !== "nc");
   if (signalPins.length !== 1) {
     return { runtime: { driver: "none", readings: [], actions: [] } };
   }
@@ -339,7 +344,7 @@ export function mapSketchToCard(input: MapCardInput): IGORPartCard {
       role: mapped.role,
       direction: mapped.direction,
       connects_to: mapped.connects_to,
-      required: true,
+      required: mapped.role !== "nc",
     };
   }) as IGORPartCard["pins"];
 

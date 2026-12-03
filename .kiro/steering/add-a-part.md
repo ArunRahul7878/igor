@@ -95,7 +95,7 @@ No MCP restart is needed. The igor stdio server reads `data/parts/` again before
 
 ## The public site and links
 
-`data/published-parts.json` lists the cards the public site has. A new card is not on it, so a get_sheets link for a plan that uses it carries the card (`&parts=`), and the public site offers it as the person's own part, not hand-checked, after one click. Only the pins, supply range, output level and current survive that, and a card with a pin kind own parts lack (such as `nc`) is not offered. Do not edit the list; a maintainer runs `npm run publish:parts` when the card is merged.
+`data/published-parts.json` lists the cards the public site has. A new card is not on it, so a get_sheets link for a plan that uses it carries the card (`&parts=`), and the public site offers it as the person's own part, not hand-checked, after one click. Only the pins, supply range, output level and current survive that. An `nc` pin, or a pin with `required` false that the plan leaves unwired, stays as an unused pin; a card with a pin kind own parts lack (such as `pwm-in`) is not offered. Do not edit the list; a maintainer runs `npm run publish:parts` when the card is merged.
 
 ## What is a protocol change
 

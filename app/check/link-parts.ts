@@ -20,7 +20,7 @@ export type LinkPartsState =
   | { kind: "read"; cards: ReadonlyArray<Record<string, unknown>> };
 
 export type LinkCardOffer =
-  | { ok: true; card: IGORPartCard; draftedBy: string | null }
+  | { ok: true; card: IGORPartCard }
   | { ok: false; reason: string };
 
 export const PARTS_UNREADABLE_SENTENCE =
@@ -82,14 +82,17 @@ export function linkCardOffers(
       offers.set(ref, { ok: false, reason: IN_LIBRARY_REASON });
       continue;
     }
-    const made = ownCardFromLinkedCard(card, { validator, draftedOn, takenIds });
-    offers.set(ref, made.ok ? { ok: true, card: made.card, draftedBy: made.draftedBy } : { ok: false, reason: made.reason });
+    // The pin names this plan wires on the part: a pin the card marks not connected must not be one of them.
+    const wired = new Set<string>();
+    for (const c of plan.connections ?? []) {
+      for (const ep of [c.from, c.to]) if (typeof ep === "string" && ep.startsWith(`${ref}.`)) wired.add(ep.slice(ref.length + 1).trim().toLowerCase());
+    }
+    const made = ownCardFromLinkedCard(card, { validator, draftedOn, takenIds, wired });
+    offers.set(ref, made.ok ? { ok: true, card: made.card } : { ok: false, reason: made.reason });
   }
   return offers;
 }
 
-/** The consent sentence shown in the unknown part's box. */
-export function linkCardSentence(draftedBy: string | null): string {
-  const who = draftedBy === null ? "someone else" : `“${draftedBy.length > 80 ? `${draftedBy.slice(0, 79)}…` : draftedBy}”`;
-  return `This link brings a card for it, drafted by ${who} and not hand-checked. IGOR will treat it as your own part.`;
-}
+/** The consent sentence shown in the unknown part's box. Fixed wording: no text from the link is shown in it. */
+export const LINK_CARD_SENTENCE =
+  "This link brings a card for it. The card was made outside IGOR and is not hand-checked. IGOR will treat it as your own part.";

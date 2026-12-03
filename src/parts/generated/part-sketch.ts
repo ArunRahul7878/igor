@@ -18,311 +18,311 @@ h: number
  */
 pins: [{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}]|[{
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
-idle?: ("high" | "low" | null)
-}, {
-label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]|[{
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}]|[{
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }, {
 label: string
-role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl")
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
+idle?: ("high" | "low" | null)
+}, {
+label: string
+role: ("power" | "ground" | "digital_out" | "digital_in" | "analog_out" | "i2c_sda" | "i2c_scl" | "unused")
 idle?: ("high" | "low" | null)
 }]
 supply: ({

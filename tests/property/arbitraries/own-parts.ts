@@ -78,6 +78,7 @@ const PIN_BASE_LABELS: Record<PartSketchRole, readonly string[]> = {
   analog_out: ["AO", "AOUT", "AN", "SENSE"],
   i2c_sda: ["SDA", "DATA"],
   i2c_scl: ["SCL", "CLK"],
+  unused: ["NC"], // type completeness only: no shape below picks "unused", so generated sketches are unchanged
 };
 
 const HEX_CHARS = "0123456789ABCDEFabcdef";

@@ -17,7 +17,7 @@ import { AiRefusalBox } from "./ai-refusal";
 import { Report } from "./check-client";
 import { EXAMPLES } from "./examples";
 import { baseContext, notifyMyPartsChanged, useLibraryContext, withExtraOwnCards } from "./library";
-import { linkCardOffers, linkCardSentence, NO_INFLATE_SENTENCE, PARTS_UNREADABLE_SENTENCE } from "./link-parts";
+import { LINK_CARD_SENTENCE, linkCardOffers, NO_INFLATE_SENTENCE, PARTS_UNREADABLE_SENTENCE } from "./link-parts";
 import type { LinkPartsState } from "./link-parts";
 import { CopyPromptButton, ProjectBox, btnPrimary, btnSecondary } from "./project-box";
 import {
@@ -802,7 +802,7 @@ export function BlockerResult({
                     }
                     return (
                       <div className="space-y-2" data-testid={`link-card-${item.ref}`}>
-                        <p className="text-[15px] leading-snug text-[#ebe7db]">{linkCardSentence(offer.draftedBy)}</p>
+                        <p className="text-[15px] leading-snug text-[#ebe7db]">{LINK_CARD_SENTENCE}</p>
                         <button
                           type="button"
                           onClick={() => takeLinkCard(item.ref, offer.card)}

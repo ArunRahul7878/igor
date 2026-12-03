@@ -27,14 +27,23 @@ describe("ownCardFromLinkedCard", () => {
     expect(r.card.trust).toMatchObject({ level: "imported", verified: false, origin: "user-import" });
     expect(r.card.pins.map((p) => p.id)).toEqual(["VCC", "GND", "DO"]);
     expect(r.card.electrical.supply?.abs_max_v).toBeCloseTo(5.3);
-    expect(r.draftedBy).toBe((card.trust as { drafted_by: string }).drafted_by);
   });
 
-  it("refuses a card with a pin kind own parts cannot have (the TCRT5000's unused AO pin)", () => {
-    expect(ownCardFromLinkedCard(read("data/parts/tcrt5000-line-sensor.json"), opts)).toEqual({
+  it("keeps a not-connected pin (the TCRT5000's AO) in its printed place as an unused nc pin", () => {
+    const r = ownCardFromLinkedCard(read("data/parts/tcrt5000-line-sensor.json"), opts);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.card.pins.map((p) => [p.id, p.role, p.required])).toEqual([["VCC", "power", true], ["GND", "ground", true], ["DO", "digital-out", true], ["AO", "nc", false]]);
+    expect(r.card.physical.footprint?.pins.map((p) => [p.pin_id, p.d_column])).toEqual([["VCC", 0], ["GND", 1], ["DO", 2], ["AO", 3]]);
+    expect(r.card.runtime.driver).toBe("digital-in");
+  });
+
+  it("refuses the card when the plan wires its not-connected pin, and keeps refusing pin kinds own parts lack", () => {
+    expect(ownCardFromLinkedCard(read("data/parts/tcrt5000-line-sensor.json"), { ...opts, wired: new Set(["ao"]) })).toEqual({
       ok: false,
-      reason: 'Its pin "AO" is a kind of pin your own parts cannot have.',
+      reason: 'The plan connects its pin "AO", which the card marks as not connected.',
     });
+    expect(ownCardFromLinkedCard(read("data/parts/sg90.json"), opts)).toMatchObject({ ok: false, reason: expect.stringContaining("a kind of pin your own parts cannot have") });
   });
 
   it("refuses hazard words anywhere outside trust, and junk, without throwing", () => {

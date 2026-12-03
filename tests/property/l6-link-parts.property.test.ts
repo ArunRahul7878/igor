@@ -64,12 +64,26 @@ const arbRenamedLibraryCard: fc.Arbitrary<IGORPartCard> = fc
   .tuple(fc.constantFrom(...libraryCards), arbId)
   .map(([card, id]) => ({ ...card, id, identity: { ...card.identity, name: `Zz ${id}`, aliases: [] } }) as IGORPartCard);
 
-const arbCarried = fc.oneof(arbDressedCard, arbRenamedLibraryCard);
+/** A dressed card with a not-connected pin (role nc, or not required) at any place in the printed order. */
+const arbWithUnusedPin: fc.Arbitrary<IGORPartCard> = fc
+  .tuple(arbDressedCard, fc.nat(12), fc.boolean(), fc.constantFrom("NC", "AO", "A0", "EN"))
+  .filter(([card, , , label]) => card.pins.every((p) => p.label !== label && p.id !== label))
+  .map(([card, at, asNc, label]) => {
+    const pins = [...card.pins];
+    const pin = asNc
+      ? { id: label, label, role: "nc", direction: "passive", required: false }
+      : { id: label, label, role: "analog-out", direction: "out", required: false };
+    pins.splice(at % (pins.length + 1), 0, pin as (typeof pins)[number]);
+    return { ...card, pins } as IGORPartCard;
+  });
 
-/** A plan with U1 = the carried card: power to 3V3, ground to GND, every other pin to its own GPIO; plus an LED. */
+const arbCarried = fc.oneof(arbDressedCard, arbRenamedLibraryCard, arbWithUnusedPin);
+
+/** A plan with U1 = the carried card: power to 3V3, ground to GND, every other pin to its own GPIO (pins the card
+ * does not require are left unwired); plus an LED. */
 function planUsing(card: IGORPartCard): IGORPlan {
   let g = 0;
-  const connections = card.pins.map((p) => ({
+  const connections = card.pins.filter((p) => p.required !== false).map((p) => ({
     from: `U1.${p.id}`,
     to: p.role === "power" ? "board.3V3" : p.role === "ground" ? "board.GND" : `board.${GPIOS[g++ % GPIOS.length]}`,
   }));
@@ -108,9 +122,13 @@ function outcomeWith(plan: IGORPlan, own: IGORPartCard): unknown {
   };
 }
 
+/** The pin names the plan wires on U1, folded, as /check passes them. */
+const wiredOnU1 = (plan: IGORPlan) =>
+  new Set(plan.connections.flatMap((c) => [c.from, c.to]).filter((e) => e.startsWith("U1.")).map((e) => e.slice(3).trim().toLowerCase()));
+
 /** The "Add this part" paste box: the printed sketch, read, checked and mapped as app/parts/add-flow.tsx does. */
-function byHand(card: IGORPartCard): IGORPartCard | null {
-  const sketch = sketchFromCard(card);
+function byHand(card: IGORPartCard, wired: ReadonlySet<string>): IGORPartCard | null {
+  const sketch = sketchFromCard(card, wired);
   if (!sketch.ok) return null;
   const read = readPastedSketch(printSketch(sketch.sketch), ctx.validator);
   if (!read.ok) return null;
@@ -223,7 +241,7 @@ describe("Link parts: safety rules", () => {
       fc.property(arbCarried, (card) => {
         const plan = planUsing(card);
         const offer = offerFor(plan, [card]).get("U1");
-        const hand = byHand(card);
+        const hand = byHand(card, wiredOnU1(plan));
         expect(offer).toBeDefined();
         if (!offer!.ok) return; // refusing more than the paste box is allowed; it never adds a part
         expect(hand).not.toBeNull();
@@ -236,5 +254,23 @@ describe("Link parts: safety rules", () => {
       }),
       fcParams(),
     );
+  });
+
+  it("3e with unused pins: the TCRT5000 and flame sensor cards are offered, AO stays in its place, and wiring it blocks", () => {
+    for (const id of ["tcrt5000-line-sensor", "flame-sensor-ky026"]) {
+      const lib = ctx.library.partCards.get(id)!.card;
+      const card = { ...lib, id: `zz-${id}`, identity: { ...lib.identity, name: `Zz ${id}`, aliases: [] } } as IGORPartCard;
+      const plan = planUsing(card);
+      const offer = offerFor(plan, [card]).get("U1");
+      expect(offer?.ok, id).toBe(true);
+      if (!offer?.ok) continue;
+      expect(offer.card).toEqual(byHand(card, wiredOnU1(plan)));
+      expect(offer.card.pins.map((p) => p.label)).toEqual(card.pins.map((p) => p.label));
+      const nc = offer.card.pins.find((p) => p.role === "nc")!;
+      expect(nc.required).toBe(false);
+      expect(outcomeWith(plan, offer.card)).toEqual(outcomeWith(plan, byHand(card, wiredOnU1(plan))!));
+      const wiresIt = { ...plan, connections: [...plan.connections, { from: `U1.${nc.id}`, to: "board.D34" }] } as IGORPlan;
+      expect(offerFor(wiresIt, [card]).get("U1")?.ok).toBe(false);
+    }
   });
 });
