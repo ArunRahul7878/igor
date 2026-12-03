@@ -3,13 +3,14 @@
   "hooks": [
     {
       "name": "validate-part-card-on-save",
-      "description": "When a part card is saved, validate data, run the card tests and the sketch check.",
+      "description": "When a part card is saved, run the whole part-card check: regenerate the library and prompts, validate data, run the card fast tests, the card property tests and the sketch check.",
       "trigger": "PostFileSave",
       "matcher": "^data[\\\\/]parts[\\\\/][^\\\\/]+\\.json$",
       "action": {
         "type": "command",
-        "command": "npm run validate:data && npx vitest run --config vitest.fast.config.mts tests/fixtures/parts-structure.test.ts tests/fixtures/real-data.test.ts tests/contract/library-index.test.ts && npx vitest run --config vitest.property.config.mts tests/property/p11-card-round-trip.property.test.ts tests/property/p12-imported-gates.property.test.ts tests/property/trust.property.test.ts tests/property/add-a-part.property.test.ts && npm run check:sketches"
-      }
+        "command": "npm run check:part-card"
+      },
+      "timeout": 300
     }
   ]
 }

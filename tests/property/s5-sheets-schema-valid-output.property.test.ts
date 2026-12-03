@@ -4,7 +4,8 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { compileToolSchemas } from "../../src/connect";
 import { TOOLS } from "../../src/connect/registry";
-import { defaultProfile, library, makeCtx } from "../helpers/connect-fixtures";
+import { LINK_LIMIT } from "../../src/connect/plan-link";
+import { defaultProfile, examplePlan, library, makeCtx } from "../helpers/connect-fixtures";
 import { arbGarbage, arbMutatedInput, arbValidInput } from "./arbitraries/mcp-inputs";
 import { fcParams } from "./helpers/fc-config";
 
@@ -12,8 +13,26 @@ const board = defaultProfile();
 const tool = TOOLS.find((t) => t.name === "get_sheets")!;
 const validate = compileToolSchemas().output.get("get_sheets")!;
 const ctxPromise = makeCtx();
+// The stdio shape: the link also carries local_url and local_note.
+const localCtxPromise = makeCtx(library, { siteBase: "https://igor.test", localSiteBase: "http://localhost:3000" });
+// The url-null shape: a plan too big for a link.
+const bigPlan = { ...examplePlan("night-light"), notes: ["x".repeat(LINK_LIMIT)] };
 
 describe("Property 5: get_sheets results match the published output schema (S5)", { timeout: 1_200_000 }, () => {
+  it("holds for the three sheets shapes: plain link, link with local_url, and url null", async () => {
+    for (const [ctx, input] of [
+      [await ctxPromise, { example_id: "night-light" }],
+      [await ctxPromise, { plan: examplePlan("night-light") }],
+      [await localCtxPromise, { example_id: "night-light" }],
+      [await localCtxPromise, { plan: examplePlan("night-light") }],
+      [await ctxPromise, { plan: bigPlan }],
+    ] as const) {
+      const out = JSON.parse(JSON.stringify(tool.handler(input, library, board, ctx))) as { result: { kind: string } };
+      expect(out.result.kind).toBe("ok");
+      if (!validate(out)) throw new Error(JSON.stringify(validate.errors?.slice(0, 3)));
+    }
+  });
+
   for (const [name, arb] of [
     ["valid inputs", arbValidInput("get_sheets")],
     ["garbage inputs", arbGarbage],

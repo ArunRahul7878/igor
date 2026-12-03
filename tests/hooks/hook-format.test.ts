@@ -93,7 +93,7 @@ describe("the repo command hooks", () => {
       file: ".kiro/hooks/validate-part-card-on-save.json",
       yes: ["data/parts/led-5mm.json"],
       no: ["data/parts/sub/x.json", "data/parts/notes.md", "data/plans/examples/a.igor.json", "src/parts/index.ts"],
-      commands: ["npm run validate:data", "npm run check:sketches"],
+      commands: ["npm run check:part-card"],
     },
   ];
 
@@ -126,13 +126,13 @@ describe("the repo command hooks", () => {
     ]);
   });
 
-  it("validate-part-card-on-save runs validate, then the tests, then the sketch check", () => {
+  it("validate-part-card-on-save runs only npm run check:part-card, with a 300 second timeout (spec mcp-sheets, Requirement 20)", () => {
     const f = read(".kiro/hooks/validate-part-card-on-save.json") as HookFile;
-    const parts = (f.hooks[0].action.command as string).split("&&").map((s) => s.trim());
-    expect(parts[0]).toBe("npm run validate:data");
-    expect(parts[parts.length - 1]).toBe("npm run check:sketches");
-    expect(parts.length).toBeGreaterThan(2);
-    for (const mid of parts.slice(1, -1)) expect(mid).toMatch(/^npx vitest run /);
+    const h = f.hooks[0];
+    expect(h.action.command).toBe("npm run check:part-card");
+    for (const op of ["&&", ";", "|"]) expect(h.action.command).not.toContain(op);
+    expect(h.timeout).toBe(300);
+    expect(pkg.scripts["check:part-card"]).toBe("tsx scripts/check-part-card.ts");
   });
 
   it("leaves .kiro/hooks-paused as it was (it does not exist in this repository)", () => {

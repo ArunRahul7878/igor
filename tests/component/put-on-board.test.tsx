@@ -11,10 +11,11 @@ import { EXAMPLES } from "../../app/check/examples";
 import { baseContext } from "../../app/check/library";
 import BoardStrip from "../../app/sheets/board-strip";
 import SheetsPage from "../../app/sheets/sheets-page";
+import { PORT_HELP_STEPS, PORT_HELP_TITLE } from "../../app/connect/port-help";
 import type { FlashLoader, InstallDeps } from "../../src/bridge/flash";
 import { PROTO_MAJOR, PROTO_MINOR } from "../../src/bridge/protocol";
 import { runPlanFor } from "../../src/bridge/run-plan";
-import { FW_VERSION, SimFirmware } from "../../src/bridge/sim-firmware";
+import { FW_VERSION, SIM_BOARD_PROFILE, SimFirmware } from "../../src/bridge/sim-firmware";
 import { emptyWorld } from "../../src/bridge/sim-world";
 import type { Transport } from "../../src/bridge/transport";
 import type { IGORPlan } from "../../src/parts";
@@ -295,5 +296,80 @@ describe("leaving while the board runs (spec firmware-and-bridge task 9, follow-
     render(<BoardStrip context={baseContext} run={run} supported />);
     expect(screen.queryByTestId("put-on-board")).toBeNull();
     expect(screen.getByTestId("board-unavailable").textContent).toMatch(/Light sensor's percent reading, which needs a two-point calibration/);
+  });
+});
+
+describe("an empty port list", () => {
+  const cancelled = async (): Promise<Transport> => {
+    throw new DOMException("No port selected by the user.", "NotFoundError");
+  };
+
+  it("closing the port list with no port chosen shows the help, and the button stays", async () => {
+    const user = userEvent.setup();
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={cancelled} />);
+    expect(screen.queryByTestId("port-help")).toBeNull();
+    await user.click(screen.getByTestId("put-on-board"));
+    const help = await screen.findByTestId("port-help");
+    expect(help.textContent).toContain(PORT_HELP_TITLE);
+    const items = within(help).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([...PORT_HELP_STEPS]);
+    expect(items[0]).toMatch(/only charge/);
+    expect(items[1]).toMatch(/Device Manager.*CP2102 USB to UART Bridge Controller.*CH340.*Silicon Labs CP210x driver.*CH341SER driver from WCH/);
+    const link = within(help).getByRole("link", { name: "Silicon Labs CP210x driver" });
+    expect(link.getAttribute("href")).toBe("https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(within(help).getAllByRole("link")).toHaveLength(1);
+    expect(items[2]).toMatch(/Arduino Serial Monitor or another IGOR tab/);
+    expect(items[3]).toMatch(/Unplug the board, plug it in again and press the button again/);
+    expect(screen.queryByTestId("port-help-toggle")).toBeNull();
+    expect(screen.queryByTestId("board-problem")).toBeNull();
+    expect(screen.getByTestId("put-on-board")).toBeTruthy();
+  });
+
+  it("choosing a port shows no help", async () => {
+    const user = userEvent.setup();
+    const l = links();
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={l.openLink} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("live-line").textContent).toMatch(/1840 mV/), { timeout: 4000 });
+    expect(screen.queryByTestId("port-help")).toBeNull();
+    expect(screen.queryByTestId("port-help-toggle")).toBeNull();
+  });
+
+  it("a port that will not open still says so, with no help block", async () => {
+    const user = userEvent.setup();
+    const busyPort = async (): Promise<Transport> => {
+      throw new DOMException("Failed to open serial port.", "NetworkError");
+    };
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported openLink={busyPort} />);
+    await user.click(screen.getByTestId("put-on-board"));
+    await waitFor(() => expect(screen.getByTestId("board-problem").textContent).toMatch(/Could not open the port/));
+    expect(screen.queryByTestId("port-help")).toBeNull();
+  });
+
+  it("\"Board not in the list?\" under the button opens the same help", async () => {
+    const user = userEvent.setup();
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported />);
+    const toggle = screen.getByTestId("port-help-toggle");
+    expect(toggle.textContent).toBe("Board not in the list?");
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const items = within(screen.getByTestId("port-help")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([...PORT_HELP_STEPS]);
+    await user.click(toggle);
+    expect(screen.queryByTestId("port-help")).toBeNull();
+  });
+
+  it("the help names only chips the port filter lets through", () => {
+    const chips = (SIM_BOARD_PROFILE.usb_serial?.usb_ids ?? []).map((u) => u.chip);
+    expect(PORT_HELP_STEPS[1]).toContain(`with a ${chips.slice(0, -1).join(", ")} or ${chips[chips.length - 1]} chip`);
+  });
+
+  it("no Web Serial: the browser sentence alone, no port help", () => {
+    render(<BoardStrip context={baseContext} run={runOf(WATER)} supported={false} />);
+    expect(screen.getByTestId("board-no-serial")).toBeTruthy();
+    expect(screen.queryByTestId("port-help-toggle")).toBeNull();
   });
 });

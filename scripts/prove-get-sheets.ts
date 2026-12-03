@@ -6,7 +6,12 @@
  */
 import { writeFileSync } from "node:fs";
 import { TOOLS } from "../src/connect/registry";
-import { loadDeps } from "../app/api/mcp/load-library";
+import type { ConnectContext } from "../src/connect";
+import { loadDeps, DEFAULT_SITE_URL } from "../app/api/mcp/load-library";
+import { buildSheetsProvider } from "../app/api/mcp/sheets-adapter";
+import { context } from "../app/check/library";
+
+type SheetsView = { url: string; local_url?: string; local_note?: string } | { url: null; reason: string };
 
 const plan = {
   igor_plan: "1.0",
@@ -53,6 +58,30 @@ async function main(): Promise<void> {
     out.push(`#### Call: \`${name}\``, "", "Arguments:", "", "```json", JSON.stringify(args), "```", "", "Result:", "", "```json", JSON.stringify(result, null, 2), "```", "");
   }
   writeFileSync(process.argv[2] ?? "prove-get-sheets.md", out.join("\n"));
+
+  // Print the sheets link, for the hosted setup and for the stdio setup (which adds a local link).
+  const getSheets = TOOLS.find((t) => t.name === "get_sheets");
+  if (getSheets === undefined) throw new Error("tool get_sheets is not registered");
+  const variants: Array<[string, ConnectContext]> = [
+    ["hosted", deps.ctx],
+    ["stdio", { ...deps.ctx, sheets: buildSheetsProvider(context, { siteBase: DEFAULT_SITE_URL, localSiteBase: "http://localhost:3000" }) }],
+  ];
+  for (const [label, ctx] of variants) {
+    const result = getSheets.handler({ plan }, deps.lib, deps.profile, ctx) as { result: { sheets?: SheetsView } };
+    const sheets = result.result.sheets;
+    process.stdout.write(`[${label}]\n`);
+    if (sheets === undefined) {
+      process.stdout.write("  no sheets field in the result\n");
+      continue;
+    }
+    if (sheets.url === null) {
+      process.stdout.write(`  url: null\n  reason: ${sheets.reason}\n`);
+      continue;
+    }
+    process.stdout.write(`  url: ${sheets.url}\n`);
+    if (sheets.local_url !== undefined) process.stdout.write(`  local_url: ${sheets.local_url}\n`);
+    if (sheets.local_note !== undefined) process.stdout.write(`  local_note: ${sheets.local_note}\n`);
+  }
 }
 
 main().catch((e: unknown) => {

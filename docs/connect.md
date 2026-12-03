@@ -51,9 +51,44 @@ With a client that takes a command, use `npx tsx scripts/mcp-stdio.ts` from the 
 | `validate_part_card` | Checks a draft card against the schema and the integrity checks; returns issues only and never treats a draft as verified. |
 | `create_build` | Makes the guided build (stages, wires, meter checks, gates) for a plan with no blocker. |
 | `pin_sync_check` | Compares the pin constants in firmware source or a run config with the GPIO pins the plan assigns; every difference is a blocker. |
-| `get_sheets` | Returns the checked wiring sheets for a plan or an example id (`example_id`), as text and JSON: the verdict and what IGOR fixed, the part versions it chose and why, each step's numbered wires with their before-you-power and check-it-works lines, the plan text for a coding AI, the one-file Arduino sketch or the reason there is none, and the sheets URL. A refused plan returns the reason and a plan with a blocker returns the problems; neither returns sheets. |
+| `get_sheets` | Returns the checked wiring sheets for a plan or an example id (`example_id`), as text and JSON: the verdict and what IGOR fixed, the part versions it chose and why, each step's numbered wires with their before-you-power and check-it-works lines, the plan text for a coding AI, the one-file Arduino sketch or the reason there is none, and a link to the sheets (see "The `get_sheets` link"). A refused plan returns the reason and a plan with a blocker returns the problems; neither returns sheets or a link. |
 
 Every tool has a published input and output JSON Schema (`data/schemas/mcp/`), and `tools/list` carries them.
+
+## The `get_sheets` link
+
+Every set of sheets that `get_sheets` returns comes with a link in `sheets.url`. The agent can hand that link to the user to click.
+
+- **A plan:** `<site>/check#plan=<text>`. The checked plan is packed into the link, so the page opens with that plan already loaded. Nothing is stored on the server.
+- **An example (`example_id`):** `<site>/sheets/<id>`, for instance `/sheets/night-light`.
+- **Refused plan, or a plan with a blocker:** no sheets and no link. The result gives the reason or the problems, as before.
+
+### Which site
+
+- **Hosted server:** `<site>` is the address the call came in on. A call to `https://one.example/api/mcp` gets links on `https://one.example`. The hosted result has no `local_url`.
+- **Stdio server:** `<site>` is the value of the environment variable `IGOR_SITE_URL` (a trailing `/` is dropped). If it is unset or empty, the default is `https://igor-arun-rahuls-projects.vercel.app`.
+
+### `local_url` (stdio only)
+
+The stdio server also returns `sheets.local_url`. It is the same path on `http://localhost:3000`. With it comes `sheets.local_note`, one sentence:
+
+> A part that exists only in this folder's library opens on a site started from this folder (npm run dev), not on the public site, until its card is merged.
+
+Use `local_url` for a part you added in this folder and have not merged. Start the site with `npm run dev` first. The hosted server never returns `local_url` or `local_note`.
+
+### A plan too big for a link
+
+A link holds at most 16,000 characters (`LINK_LIMIT` in `src/connect/plan-link.ts`). If the packed plan is longer, the sheets still come back in full: steps, wires, the plan text and the sketch. Only the link is missing, and `sheets` is then `{ "url": null, "reason": "..." }` with a plain reason. The agent should say the link is too long and show the sheets and the plan text instead.
+
+### New cards on stdio, no restart
+
+Before each tool call, the stdio server looks at the file names and modified times under `data/parts/` and `data/plans/examples/`.
+
+- If a file was added, removed or changed, it loads the library again and runs the tool on the new library. A new card is found on the next call.
+- If nothing changed, it reads no card and uses the library it already holds.
+- If a card fails to parse or validate, the server keeps the last good library, keeps answering with it and stays running. The result carries a Load_Notice, one sentence in `unverified` that names the failed file, for example: "IGOR kept the last working part library because `<file>` failed to load." It appears on every call until the file is fixed. The call after the fix loads the new library with no notice.
+
+The hosted server does not reload. It uses the library it was built with.
 
 ## Pin constants
 

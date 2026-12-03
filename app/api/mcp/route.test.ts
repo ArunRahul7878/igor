@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRouteHandler } from "./handler";
 import { MAX_BODY_BYTES, TokenBucketLimiter } from "../../../src/connect/limiter";
-import { rpcHttp } from "../../../tests/helpers/mcp-rpc";
+import { parseRpcBody, rpcHttp } from "../../../tests/helpers/mcp-rpc";
 
 const post = (body: BodyInit, headers: Record<string, string> = {}): Request =>
   new Request("http://localhost/api/mcp", {
@@ -74,5 +74,30 @@ describe("route: protocol errors", () => {
     expect(result.structuredContent.result.kind).toBe("schema_error");
     expect(result.structuredContent.result.issues.length).toBeGreaterThan(0);
     expect(result.isError).toBe(true);
+  });
+});
+
+describe("route: links follow the request origin", () => {
+  it("gives two requests from different origins two different link origins, and no local link", async () => {
+    const handler = createRouteHandler();
+    const call = async (origin: string, ip: string): Promise<{ url: string; local_url?: string }> => {
+      const res = await handler(
+        new Request(`${origin}/api/mcp`, {
+          method: "POST",
+          headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "x-forwarded-for": ip },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_sheets", arguments: { example_id: "night-light" } } }),
+        }),
+      );
+      const rpc = parseRpcBody(await res.text());
+      const out = rpc.result as { structuredContent: { result: { kind: string; sheets: { url: string; local_url?: string } } } };
+      expect(out.structuredContent.result.kind).toBe("ok");
+      return out.structuredContent.result.sheets;
+    };
+    const a = await call("https://one.example", "198.51.100.11");
+    const b = await call("https://two.example", "198.51.100.12");
+    expect(a.url).toBe("https://one.example/sheets/night-light");
+    expect(b.url).toBe("https://two.example/sheets/night-light");
+    expect(a).not.toHaveProperty("local_url");
+    expect(b).not.toHaveProperty("local_url");
   });
 });

@@ -16,6 +16,7 @@ import { WebSerialTransport, requestBoardPort, webSerialSupported } from "../../
 import { useLibraryContext } from "../check/library";
 import FirstContact from "./first-contact";
 import InstallPanel from "./install-panel";
+import { PortHelp, PortHelpToggle } from "./port-help";
 import { CONNECT_EXAMPLES, DEFAULT_CONNECT_PLAN, connectPlanFor } from "./plan-config";
 
 type Support = "checking" | "yes" | "phone" | "no";
@@ -43,6 +44,8 @@ function linkProblem(e: unknown): string {
 export default function ConnectClient({ makeSim }: { makeSim?: (world: SimWorld) => SimFirmware } = {}) {
   const support = useSyncExternalStore(subscribeNever, detectSupport, () => "checking" as Support);
   const [link, setLink] = useState<Link>({ kind: "none" });
+  /** The port list was closed with no port chosen: show what usually causes an empty list. */
+  const [noPort, setNoPort] = useState(false);
   const [log, setLog] = useState<{ id: number; tone: "ok" | "bad"; text: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [simLed, setSimLed] = useState(false);
@@ -103,6 +106,7 @@ export default function ConnectClient({ makeSim }: { makeSim?: (world: SimWorld)
 
   const connectBoard = async () => {
     setLog([]);
+    setNoPort(false);
     setLink({ kind: "connecting", via: "board" });
     try {
       const port = await requestBoardPort(SIM_BOARD_PROFILE.usb_serial?.usb_ids ?? []);
@@ -111,6 +115,7 @@ export default function ConnectClient({ makeSim }: { makeSim?: (world: SimWorld)
       finishConnect(client, "board", await client.connect());
     } catch (e) {
       const cancelled = e instanceof DOMException && e.name === "NotFoundError";
+      setNoPort(cancelled);
       setLink(cancelled ? { kind: "none" } : { kind: "problem", text: e instanceof LinkError ? linkProblem(e) : "Could not open the port. Another program (a serial monitor, the Arduino IDE) may be using it." });
     }
   };
@@ -259,6 +264,7 @@ export default function ConnectClient({ makeSim }: { makeSim?: (world: SimWorld)
           {link.kind === "problem" && (
             <p role="alert" className="rounded-lg border border-[#e5604d] bg-[#2a1714] px-3 py-2.5 text-[15px] leading-snug text-[#ffd9d2]">{link.text}</p>
           )}
+          {support === "yes" && (noPort && link.kind === "none" ? <PortHelp /> : <PortHelpToggle />)}
         </section>
       )}
 

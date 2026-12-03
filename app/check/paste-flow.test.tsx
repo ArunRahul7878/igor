@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ownparts from "../../src/ownparts";
+import { encodePlanLink } from "../../src/connect/plan-link";
 import { baseContext, notifyMyPartsChanged } from "./library";
 import { EXAMPLES } from "./examples";
 import PasteFlow from "./paste-flow";
@@ -387,5 +388,65 @@ describe("check page unknown-part add flow (Task 7.4)", () => {
     const between = copied.slice(copied.indexOf("PARTS  ("), copied.indexOf("END PARTS"));
     expect(between).toContain(`${fc51Card.id} — ${fc51Card.identity.name} (your own part).`);
     expect(between).toContain("Pins: VCC GND OUT.");
+  });
+});
+
+describe("check page plan link (#plan=) (spec mcp-sheets task 9.2)", () => {
+  const BROKEN =
+    "IGOR could not read the plan in that link. It may have been cut short when it was copied. You can paste the plan below instead.";
+  const linkPlan = EXAMPLES.find((e) => e.id === "ultrasonic-no-divider")!.plan;
+
+  const setHash = (hash: string) => window.history.replaceState(null, "", `/check${hash}`);
+
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+    sessionStorage.clear();
+  });
+
+  it("a valid #plan= hash fills the Paste_Box, shows the same result as pasting the same JSON, and removes the hash", async () => {
+    const user = userEvent.setup();
+    render(<PasteFlow prompt={null} />);
+    fireEvent.change(screen.getByLabelText("The AI's answer"), {
+      target: { value: JSON.stringify(linkPlan) },
+    });
+    await user.click(screen.getByRole("button", { name: "Check it" }));
+    expect(screen.getByTestId("opening-sheets")).toBeTruthy();
+    const pasted = sessionStorage.getItem("igor.guide-plan");
+    expect(pasted).not.toBeNull();
+    sessionStorage.clear();
+    cleanup();
+
+    const encoded = encodePlanLink(linkPlan as never);
+    expect(encoded.ok).toBe(true);
+    if (!encoded.ok) return;
+    setHash(`#plan=${encoded.text}`);
+    render(<PasteFlow prompt={null} />);
+
+    expect(screen.getByTestId("opening-sheets")).toBeTruthy();
+    expect(sessionStorage.getItem("igor.guide-plan")).toBe(pasted);
+    expect(window.location.hash).toBe("");
+    expect(window.location.pathname).toBe("/check");
+    await user.click(screen.getByRole("button", { name: "Paste another plan" }));
+    expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toBe(
+      JSON.stringify(linkPlan, null, 2),
+    );
+  });
+
+  it("a bad hash shows the broken-link sentence, leaves the Paste_Box empty and typeable, and removes the hash", () => {
+    setHash("#plan=%%%not-a-plan");
+    render(<PasteFlow prompt={null} />);
+
+    expect(screen.getByRole("alert").textContent).toContain(BROKEN);
+    expect(window.location.hash).toBe("");
+    const box = screen.getByLabelText("The AI's answer") as HTMLTextAreaElement;
+    expect(box.value).toBe("");
+    fireEvent.change(box, { target: { value: "hello" } });
+    expect(box.value).toBe("hello");
+  });
+
+  it("no hash behaves as before: empty Paste_Box and no broken-link sentence", () => {
+    render(<PasteFlow prompt={null} />);
+    expect((screen.getByLabelText("The AI's answer") as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByText(BROKEN)).toBeNull();
   });
 });

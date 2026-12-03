@@ -29,6 +29,8 @@ export type {
   SheetsStepView,
   SheetsWireView,
 } from "./sheets-provider";
+export { LINK_LIMIT, decodePlanLink, encodePlanLink } from "./plan-link";
+export type { DecodeLinkResult, EncodeLinkResult } from "./plan-link";
 export { hasPlanBuild } from "./planner-gate";
 export { parsePinConstants, parseRunConfigPins, pinMismatches } from "./pin-sync";
 export type { PinConstant, PinMismatch } from "./pin-sync";

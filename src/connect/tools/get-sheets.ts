@@ -83,7 +83,10 @@ export function getSheets(
   if (refusals.length > 0) return refusalFrom(ctx, refusals, unverified);
   let outcome: SheetsOutcome;
   try {
-    outcome = provider.sheetsFor(plan);
+    outcome =
+      given.example_id !== undefined
+        ? provider.sheetsFor(plan, { exampleId: given.example_id })
+        : provider.sheetsFor(plan);
   } catch {
     return errorResult(ctx, "IGOR could not make the wiring sheets for this plan.");
   }

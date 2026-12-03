@@ -17,9 +17,11 @@ import { WebSerialTransport, requestBoardPort, webSerialSupported } from "../../
 import type { RuleContext } from "../../src/rules";
 import InstallPanel from "../connect/install-panel";
 import type { InstallPanelProps } from "../connect/install-panel";
+import { PortHelp, PortHelpToggle } from "../connect/port-help";
 
 type Phase =
   | { kind: "idle" }
+  | { kind: "no_port" }
   | { kind: "working"; text: string }
   | { kind: "no_igor"; text: string }
   | { kind: "refused"; text: string }
@@ -123,7 +125,7 @@ function BoardStripInner({ run, context, supported, openLink = openBoardLink, in
       try {
         transport = await openLink();
       } catch (e) {
-        if (e instanceof DOMException && e.name === "NotFoundError") setPhase({ kind: "idle" });
+        if (e instanceof DOMException && e.name === "NotFoundError") setPhase({ kind: "no_port" });
         else setPhase({ kind: "refused", text: "Could not open the port. Another program (a serial monitor, the Arduino IDE) may be using it." });
         return;
       }
@@ -251,13 +253,13 @@ function BoardStripInner({ run, context, supported, openLink = openBoardLink, in
 
   return (
     <div className="flex flex-col gap-2 border-t border-[#23282d] pt-2" data-testid="board-strip">
-      {(phase.kind === "idle" || phase.kind === "stopped" || phase.kind === "refused" || phase.kind === "no_igor") && (
+      {(phase.kind === "idle" || phase.kind === "no_port" || phase.kind === "stopped" || phase.kind === "refused" || phase.kind === "no_igor") && (
         <p className="text-sm text-[#9ba39c]">
           The board will start driving its pins as the plan says. Do the wiring and the meter checks on the sheets first.
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {(phase.kind === "idle" || phase.kind === "stopped" || phase.kind === "refused" || phase.kind === "no_igor") && (
+        {(phase.kind === "idle" || phase.kind === "no_port" || phase.kind === "stopped" || phase.kind === "refused" || phase.kind === "no_igor") && (
           <button type="button" data-testid="put-on-board" onClick={press} className={primary}>
             Put it on my board
           </button>
@@ -279,6 +281,7 @@ function BoardStripInner({ run, context, supported, openLink = openBoardLink, in
         )}
         {phase.kind === "working" && <span className="text-sm text-[#c9c5b9]" role="status">{phase.text}</span>}
       </div>
+      {phase.kind === "no_port" ? <PortHelp /> : phase.kind !== "running" && <PortHelpToggle />}
 
       {(phase.kind === "refused" || phase.kind === "no_igor" || phase.kind === "lost") && (
         <p role="alert" data-testid="board-problem" className="rounded-lg border border-[#e5604d] bg-[#2a1714] px-3 py-2 text-sm text-[#ffd9d2]">

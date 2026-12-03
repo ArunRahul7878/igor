@@ -58,12 +58,17 @@ export function createRouteHandler(options: HandlerOptions = {}): (req: Request)
   const limiter = options.limiter ?? new TokenBucketLimiter();
   const now = options.now ?? (() => Date.now());
   const getDeps = options.deps ?? loadDeps;
-  let mcp: Promise<(req: Request) => Promise<Response>> | null = null;
-  const mcpHandler = (): Promise<(req: Request) => Promise<Response>> => {
-    if (mcp === null) {
-      mcp = getDeps().then((deps) => createMcpHandler((server) => registerAll(server, deps), { serverInfo: { name: "igor", version: deps.ctx.igorVersion } }));
-    }
-    return mcp;
+  /**
+   * The library and its provider are loaded once (`getDeps` is memoized). The MCP handler is
+   * built per request so each result links to the origin the request came in on. Hosted
+   * results carry no `local_url`: `withSiteBase` is called with the origin only.
+   */
+  const mcpHandler = async (req: Request): Promise<(req: Request) => Promise<Response>> => {
+    const deps = await getDeps();
+    const origin = new URL(req.url).origin;
+    const sheets = deps.ctx.sheets?.withSiteBase(origin);
+    const perRequest: McpDeps = { ...deps, ctx: { ...deps.ctx, sheets } };
+    return createMcpHandler((server) => registerAll(server, perRequest), { serverInfo: { name: "igor", version: deps.ctx.igorVersion } });
   };
 
   return async (req: Request): Promise<Response> => {
@@ -82,6 +87,6 @@ export function createRouteHandler(options: HandlerOptions = {}): (req: Request)
       if (bytes === null) return tooLarge();
       forward = new Request(req.url, { method: req.method, headers: req.headers, body: bytes as BodyInit });
     }
-    return (await mcpHandler())(forward);
+    return (await mcpHandler(req))(forward);
   };
 }

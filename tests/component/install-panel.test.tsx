@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import InstallPanel from "../../app/connect/install-panel";
+import { PORT_HELP_STEPS, PORT_HELP_TITLE } from "../../app/connect/port-help";
 import type { FlashLoader, InstallDeps } from "../../src/bridge/flash";
 import { PROTO_MAJOR, PROTO_MINOR } from "../../src/bridge/protocol";
 import { FW_VERSION } from "../../src/bridge/sim-firmware";
@@ -122,6 +123,32 @@ describe("Install IGOR on my board", () => {
     await user.click(screen.getByRole("button", { name: "Yes, replace the program on my board" }));
     await screen.findByRole("button", { name: "Yes, replace the program on my board" });
     expect(f.calls).toEqual([]);
+  });
+
+  it("closing the port chooser with no port chosen shows the port help; a new try clears it", async () => {
+    const user = userEvent.setup();
+    const f = fake();
+    let asked = 0;
+    const requestPort = async (): Promise<SerialPortLike> => {
+      asked += 1;
+      if (asked === 1) throw new DOMException("No port selected", "NotFoundError");
+      throw new Error("the port is busy");
+    };
+    render(<InstallPanel supported requestPort={requestPort} makeDeps={() => f.deps} />);
+    expect(screen.queryByTestId("install-port-help")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Install IGOR on my board" }));
+    expect(screen.queryByTestId("install-port-help")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Yes, replace the program on my board" }));
+    const help = await screen.findByTestId("install-port-help");
+    expect(help.textContent).toContain(PORT_HELP_TITLE);
+    expect(within(help).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...PORT_HELP_STEPS]);
+    expect(within(help).getByRole("link", { name: "Silicon Labs CP210x driver" }).getAttribute("href")).toBe("https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers");
+    expect(f.calls).toEqual([]);
+    // Any other failure to get a port goes back to the confirmation as before, without the help.
+    await user.click(screen.getByRole("button", { name: "Yes, replace the program on my board" }));
+    await waitFor(() => expect(asked).toBe(2));
+    await waitFor(() => expect(screen.queryByTestId("install-port-help")).toBeNull());
+    expect(screen.getByRole("button", { name: "Yes, replace the program on my board" })).toBeTruthy();
   });
 
   it("blocked while a connection is open", () => {

@@ -38,7 +38,12 @@ export interface StdioSession {
 }
 
 /** An in-memory stdio session over the same `buildServer` the stdio script serves. */
-export async function stdioSession(deps: McpDeps): Promise<StdioSession> {
+export function stdioSession(deps: McpDeps): Promise<StdioSession> {
+  return stdioSessionFrom(() => buildServer(deps));
+}
+
+/** An in-memory stdio session over any server factory (the reloading server of spec mcp-sheets task 10). */
+export async function stdioSessionFrom(factory: Parameters<typeof serveStdio>[0]): Promise<StdioSession> {
   const pending = new Map<number, (m: Rpc) => void>();
   const transport = {
     onmessage: undefined as ((m: unknown) => void) | undefined,
@@ -52,7 +57,7 @@ export async function stdioSession(deps: McpDeps): Promise<StdioSession> {
       transport.onclose?.();
     },
   };
-  const handle = serveStdio(() => buildServer(deps), { transport: transport as never });
+  const handle = serveStdio(factory, { transport: transport as never });
   const call = (method: string, params: Record<string, unknown> = {}): Promise<Rpc> =>
     new Promise((resolve) => {
       const id = nextId++;

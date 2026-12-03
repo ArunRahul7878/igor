@@ -103,10 +103,15 @@
               ]
             },
             "sheets": {
+              "description": "Link to the printable sheets. For a plan input, url is <site>/check#plan=<text>, a link that opens the checked plan on /check. For an example_id input, url is <site>/sheets/<id>. local_url and local_note appear only on the stdio server. url is null, with a reason, when the plan is too large for a link.",
               "oneOf": [
                 {
                   "type": "object",
-                  "properties": { "url": { "type": "string", "pattern": "^/sheets/" } },
+                  "properties": {
+                    "url": { "type": "string", "minLength": 1 },
+                    "local_url": { "type": "string", "minLength": 1 },
+                    "local_note": { "type": "string" }
+                  },
                   "required": ["url"],
                   "additionalProperties": false
                 },

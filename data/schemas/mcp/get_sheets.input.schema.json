@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://nozzleandvernier.com/igor/schemas/mcp/get_sheets.input.schema.json",
   "title": "get_sheets input",
-  "description": "Exactly one of: an IGOR plan, or the id of an example plan.",
+  "description": "Exactly one of: an IGOR plan, or the id of an example plan. The result carries a sheets link: for a plan input it is <site>/check#plan=<text>, which opens the checked plan on /check; for an example_id input it is <site>/sheets/<id>.",
   "type": "object",
   "properties": {
     "plan": {

@@ -23,6 +23,9 @@ import {
 } from "./replace-unknown";
 import type { UnmappedPinQuestion } from "./replace-unknown";
 import { tryOpenSheetsForPlan } from "./sheet-handoff";
+import { decodePlanLink } from "../../src/connect/plan-link";
+
+const PLAN_HASH = "#plan=";
 
 class AddFlowErrorBoundary extends Component<
   { children: ReactNode; onReset: () => void },
@@ -175,6 +178,30 @@ export default function PasteFlow({
     });
     return false;
   };
+
+  // A link that carries a plan (#plan=...) is turned into the text a person would have pasted and
+  // handed to the same submit() as the "Check it" button. Runs once; no check is added or skipped.
+  const openPlanLink = (hash: string): void => {
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+    const decoded = decodePlanLink(hash.slice(PLAN_HASH.length));
+    if (!decoded.ok) {
+      setProblem({
+        kind: "paste",
+        chat: false,
+        words:
+          "IGOR could not read the plan in that link. It may have been cut short when it was copied. You can paste the plan below instead.",
+      });
+    } else {
+      setText(JSON.stringify(decoded.plan, null, 2));
+      submit(JSON.stringify(decoded.plan));
+    }
+  };
+  useLayoutEffect(() => {
+    const hash = window.location.hash;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the address once on mount (an outside value) and must act at once, like a paste
+    if (hash.startsWith(PLAN_HASH)) openPlanLink(hash);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount by design
+  }, []);
 
   if (openingSheets) {
     return (

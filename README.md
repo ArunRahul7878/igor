@@ -148,7 +148,7 @@ The MCP server gives an agent the same rule engine the website uses. It needs no
 
 - HTTP: `POST /api/mcp` (Streamable HTTP, stateless).
 - Stdio: `npm run mcp:stdio`. The `igor` entry in `.kiro/settings/mcp.json` runs this for Kiro.
-- Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets` (the checked wiring sheets, plan text and sketch as text and JSON).
+- Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets` (the checked wiring sheets, plan text and sketch as text and JSON, plus a link that opens the plan on `/check`, or `/sheets/<id>` for an example).
 - Kiro Power: `power/breadboard-verified/` (plugin file, MCP entry, two skills, one hook to copy into `.kiro/hooks/`).
 
 Details and client settings: [`docs/connect.md`](docs/connect.md).
@@ -157,7 +157,7 @@ Details and client settings: [`docs/connect.md`](docs/connect.md).
 
 From the owner's tests on 2 and 3 December 2026 (see "Known limits" for what was and was not tested).
 
-- **Board not in the port list.** The board may not appear in the browser's port list until its USB-serial driver is installed. CP2102 boards: Silicon Labs "CP210x Universal Windows Driver". CH340 boards: WCH "CH341SER". Until then Windows Device Manager shows the board under "Other devices" with a warning mark.
+- **Board not in the port list.** The board may not appear in the browser's port list until its USB-serial driver is installed. Windows usually needs it; Mac and Linux usually do not. To tell which chip on Windows, open Device Manager: an entry with a yellow mark named "CP2102 USB to UART Bridge Controller" means a CP210x chip; "USB2.0-Serial" or "USB Serial" means a CH340 chip. CP210x: install the [Silicon Labs CP210x driver](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers). CH340: install the CH341SER driver from WCH (wch-ic.com). After installing, unplug the board, plug it in again and press the button again. The sheets page and `/connect` show the same help when the port list is closed with no port chosen, and under "Board not in the list?".
 
 - **Blank Serial Monitor.** After an upload the Serial Monitor can stay blank. Press the EN button on the board once and the lines start.
 - **Blue or white LED too dim.** The sheets ask for 220 Ω in series with an LED. On a 3.3 V pin that can leave a blue or white LED very dim; in the test a blue LED needed 47 Ω. Use 47 to 100 Ω for a blue or white LED only. Keep 220 Ω for red, yellow and green: 47 Ω on a red LED draws about 30 mA, more than a board pin should supply. IGOR does not yet pick the resistor by LED colour.

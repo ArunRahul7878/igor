@@ -12,6 +12,7 @@ import { context } from "../../check/library";
 import { buildSheetsProvider } from "./sheets-adapter";
 
 export const DEFAULT_BOARD_ID = "esp32-devkit-v1-30pin";
+export const DEFAULT_SITE_URL = "https://igor-arun-rahuls-projects.vercel.app";
 
 export interface McpDeps {
   lib: Library;
@@ -28,7 +29,7 @@ export function loadDeps(): Promise<McpDeps> {
       const lib = context.library;
       const profile = lib.boardProfiles.get(DEFAULT_BOARD_ID)?.board;
       if (profile === undefined) throw new Error(`default board profile ${DEFAULT_BOARD_ID} is missing`);
-      return { lib, profile, ctx: { igorVersion: pkg.version, dataHash: await dataHash(lib), sheets: buildSheetsProvider(context) } };
+      return { lib, profile, ctx: { igorVersion: pkg.version, dataHash: await dataHash(lib), sheets: buildSheetsProvider(context, { siteBase: DEFAULT_SITE_URL }) } };
     })();
   }
   return cached;
