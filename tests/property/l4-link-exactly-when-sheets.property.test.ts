@@ -10,6 +10,9 @@ import { defaultProfile, examplePlan, library, libraryWithHazard, makeCtx, TEST_
 import { arbAnyPlan } from "./arbitraries/mcp-inputs";
 import { arbFault } from "./arbitraries/rule-plan";
 import { fcParams } from "./helpers/fc-config";
+import { buildSheetsProvider } from "../../app/api/mcp/sheets-adapter";
+import { contextWith, KNOCK_PLAN, SCRATCH_CARD } from "../helpers/link-parts-fixtures";
+import { PARTS_PARAM } from "../../src/connect/parts-link";
 
 const board = defaultProfile();
 const tool = TOOLS.find((t) => t.name === "get_sheets")!;
@@ -90,6 +93,26 @@ describe("Property L4: a link exactly when sheets", { timeout: 1_200_000 }, () =
         }
         expect((out.steps as unknown[]).length).toBeGreaterThan(0);
         expect((out.wires as unknown[]).length).toBeGreaterThan(0);
+      }),
+      fcParams(),
+    );
+  });
+
+  // Link parts (Claude agent, 4 December 2026, outside any Kiro spec). With a card in the library that is not
+  // published, the rule still holds, and an ok link carries the card exactly when the checked plan uses it.
+  it("holds with an unpublished card in the library; the link carries it exactly when the plan uses it", async () => {
+    const scratch = contextWith([SCRATCH_CARD]);
+    const ctx = { ...(await ctxPromise), sheets: buildSheetsProvider(scratch, { siteBase: TEST_SITE_BASE }) };
+    const board2 = defaultProfile(scratch.library);
+    fc.assert(
+      fc.property(fc.oneof(fc.constant(KNOCK_PLAN), arbFault(KNOCK_PLAN, scratch.library).map((f) => f.plan)), (plan) => {
+        const out = tool.handler({ plan }, scratch.library, board2, ctx).result as Out;
+        expectLinkExactlyWhenSheets(out);
+        if (out.kind !== "ok") return;
+        const sheets = out.sheets as { url: string; carried_parts: string[] };
+        const uses = plan.parts.some((p) => p.part === SCRATCH_CARD.id);
+        expect(sheets.url.includes(PARTS_PARAM)).toBe(sheets.carried_parts.length > 0);
+        expect(sheets.carried_parts).toEqual(uses ? [SCRATCH_CARD.id] : []);
       }),
       fcParams(),
     );

@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { decodePlanLink, LINK_LIMIT } from "../../src/connect/plan-link";
+import { decodePartsLink, PARTS_TEXT_LIMIT, streamInflateRaw } from "../../src/connect/parts-link";
 import { fcParams } from "./helpers/fc-config";
 
 // Feature: mcp-sheets, Property L3: Invalid link text never throws
@@ -86,5 +87,18 @@ describe("Property L3: Invalid link text never throws", () => {
       expect(t.length).toBeGreaterThan(LINK_LIMIT);
       expectRefused(t);
     }), params);
+  });
+
+  // Link parts (Claude agent, 4 December 2026, outside any Kiro spec): the parts value never rejects either.
+  it("decodePartsLink refuses every invalid text above without rejecting, and text over its limit", { timeout: 300_000 }, async () => {
+    const overParts = fc.integer({ min: PARTS_TEXT_LIMIT + 1, max: PARTS_TEXT_LIMIT + 2000 }).map((n) => "A".repeat(n));
+    await fc.assert(
+      fc.asyncProperty(fc.oneof(nonAlphabetStrings, foreignInsideAlphabet, invalidUtf8, notJson, arrayOrPrimitive, overParts), async (t) => {
+        const r = await decodePartsLink(t, streamInflateRaw);
+        expect(r.ok).toBe(false);
+        if (!r.ok) expect(r.reason.length).toBeGreaterThan(0);
+      }),
+      params,
+    );
   });
 });
