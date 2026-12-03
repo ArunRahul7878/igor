@@ -31,7 +31,7 @@ Or run it locally from a clone of this repository (after `npm install`):
 }
 ```
 
-The Power `power/breadboard-verified/` bundles the same two servers (`igor`, `igor-stdio`), a skill that tells the agent how to work in stages, and a pin-sync hook to copy into `.kiro/hooks/`. The Power and hook file formats follow Kiro's documentation, and still need checking inside Kiro.
+The Power `power/breadboard-verified/` bundles the same two servers (`igor`, `igor-stdio`), a skill that tells the agent how to work in stages, and a pin-sync hook to copy into `.kiro/hooks/`. The Power and hook file formats follow Kiro's documentation. Two of the repository's own hooks were seen firing in Kiro on 4 December; the Power's install and its pin-sync hook still need checking inside Kiro.
 
 ## Another MCP client
 
@@ -80,6 +80,8 @@ Use `local_url` for a part you added in this folder and have not merged. Start t
 
 ### A part the public site does not have yet: the link carries its card
 
+Built by a Claude agent on 4 December 2026, at the owner's request and outside any Kiro spec, extending Kiro's plan link from the `mcp-sheets` spec.
+
 When the plan uses a part card that is in this server's library but not in `data/published-parts.json` (the ids the public site's library holds), the link also carries that card:
 
 `<site>/check#plan=<text>&parts=<text>`
@@ -94,10 +96,10 @@ On the site, the plan opens as usual. The unknown part's box ("... is not in IGO
 
 Nothing is added before that click. The click adds the part to My parts (where it is listed and can be removed) and goes on to the sheets, exactly as if the person had added the part with "Add this part". A carried card never becomes a library part:
 
-- The card is read back into the short part description a person pastes into "Add this part", and that description goes through the same checks and the same card builder. Only what an own part can hold survives: printed name, pins, supply range, output level, current. The card's own trust, absolute maximum, 5 V tolerance, firmware code and footprint are dropped, and the part gets an own part's limits and extra checks. Its sheets can therefore differ from `local_url`, which uses the full card.
+- The card is read back into the short part description a person pastes into "Add this part", and that description goes through the same checks and the same card builder. Only what an own part can hold survives: printed name, pins, supply range, output level, current. The card's own trust, absolute maximum, 5 V tolerance, firmware code and footprint are dropped, and the part gets an own part's limits and extra checks. Its sheets can therefore differ from those of `local_url`, which uses the full card. This is a limit of the design, not a fault in one card.
 - The sentence is fixed: no text from the link appears in it. The part's name from the card appears only where an own part's name already does once it is added (My parts, the sheets).
-- A pin the card marks not connected (`nc`), or marks not required and the plan leaves unwired, stays in its printed place as an unused pin: the sheets say it stays empty, and a plan that wires an own part's unused pin is blocked (`ENDPOINT_UNKNOWN`, as for a pin the part does not have). So the TCRT5000 and flame sensor cards, with their unused AO pin, are carried and usable.
-- A card is refused, with one sentence in the box, when a part added by hand would be refused (above 12 V, mains, bare lithium cells, chargers, big motors; any of these words anywhere in the card counts), when it has a pin kind own parts cannot have (for example `pwm-in`, SPI or UART pins: "Its pin "PWM" is a kind of pin your own parts cannot have."), when the plan wires a pin the card marks not connected, or when its id, name or an alias is already in the site's library. A link can never replace or shadow a library card.
+- A pin the card marks not connected (`nc`), or marks not required and the plan leaves unwired, stays in its printed place as an unused pin: the sheets say it stays empty, and a plan that wires an own part's unused pin is blocked (`ENDPOINT_UNKNOWN`, as for a pin the part does not have). So cards like the TCRT5000 and flame sensor cards, with their unused AO pin, can be carried and used.
+- A card is refused, with one sentence in the box, when a part added by hand would be refused (above 12 V, mains, bare lithium cells, chargers, big motors; any of these words anywhere in the card counts; every such hazard case is refused), when it has a pin kind own parts cannot have (for example `pwm-in`, SPI or UART pins: "Its pin "PWM" is a kind of pin your own parts cannot have."), when the plan wires a pin the card marks not connected, or when its id, name or an alias is already in the site's library. A link can never replace or shadow a library card.
 - A card for a part the plan does not use is ignored. A `parts` value that cannot be read (cut short, corrupted, too long) never stops the plan: it opens as before, with one sentence that the part data could not be read. A browser without `DecompressionStream` gets one sentence too.
 
 The whole link (path and hash) is kept under 60,000 characters. When the cards would pass that, the result is the plain plan link, `carried_parts` is empty, and `sheets.parts_note` says which card was left out and why. A TCRT5000 card plus a small plan makes a link of about 7,500 characters.
@@ -105,6 +107,8 @@ The whole link (path and hash) is kept under 60,000 characters. When the cards w
 `data/published-parts.json` is written only by `npm run publish:parts`. A maintainer runs it when a card is merged for the public site. `npm run check:part-card` and `npm run generate:library` do not touch it, so a card added in a folder is carried until it is published. If someone forgets to run it, links carry a card the site already has, and the site ignores it.
 
 On the stdio server, `local_note` then says that the public link carries the card and that the site asks once before using it.
+
+Known issue: opening a second `#plan=` link while already on `/check` needs a reload. The page reads the link once, when it opens.
 
 ### A plan too big for a link
 

@@ -32,12 +32,14 @@ To start from your own sentence, use the box **What do you want to build?** on t
 | Output | What it is |
 |---|---|
 | Wiring sheets | A4 landscape pages at `/sheets/<example>` or `/sheets/plan`. One overview page, one page per step, one wire list page with tick boxes. |
-| Each step page | The step's wires numbered and coloured, the rest faded. Three boxes: **WIRES IN THIS STEP**, **BEFORE YOU POWER** (continuity checks with a multimeter while USB is unplugged) and **CHECK IT WORKS**. |
+| Each step page | The step's wires numbered and coloured, the rest faded. Three boxes: **WIRES IN THIS STEP**, **BEFORE YOU POWER** (meter checks while USB is unplugged, see below) and **CHECK IT WORKS**. |
 | PDF | **Download PDF** builds the same pages in the browser. **Print / Save as PDF** uses the browser's print dialog. |
 | Plan text | **Copy for AI** gives the checked plan as short text (7 to 12 lines for the 13 example plans): parts, pins, pins never to use, behaviour. It is also printed on the last sheet under **FOR YOUR CODING AI**. |
 | Sketch | **Download the sketch** saves one `.ino` file for the Arduino IDE. Only for plans the export supports (see [Known limits](#known-limits)). |
 | Put it on my board | On a sheets page, in Chrome or Edge on a computer, with IGOR's firmware on the board: stores the checked plan on the board over USB, checks that the board's pins are the sheets' pins, and runs it with no Arduino IDE. A live panel shows the readings and outputs; **Stop** releases every pin. It works for plans IGOR can draw as a breadboard build and turn into board settings: 10 of the 12 page examples (all but `servo-pot` and `loadcell-scale`, whose pin spacing nobody has measured). |
 | Your own part | On `/parts`, describe a part IGOR does not know from photos of its printed pin labels. With the hosted AI on, choose 1 to 3 photos. With it off, copy the part prompt into any AI chat with your photos and paste the answer back. |
+
+The meter checks before power are a design choice, not a check of every wire. They are the essential set the planner picks (`src/planner/faults/essential.ts`): enough checks to catch every wiring mistake that could damage a part or the board, and none that could be dropped without leaving such a mistake uncaught. A missing or loose signal or ground wire that cannot damage anything gets no meter check; it shows up at the **CHECK IT WORKS** step.
 
 A rule that says "blink" or "beep" without times runs with IGOR's defaults on the board and in the sketch (blink 500 ms on, 500 ms off; beep 200 ms on, 800 ms off), and the sheets say which times.
 
@@ -54,11 +56,11 @@ These four parts do not normally belong together. One guesses, one never guesses
 | 3 | Printable bench sheets | Turns the checked plan into pages a person follows with jumper wires and a multimeter. | `src/sheets/`, `src/render/sheets/`, `app/sheets/` |
 | 4 | Machine-readable outputs | The plan text, the Arduino sketch, an MCP server with 9 tools and a Kiro Power, so a coding agent can check a plan and keep its pin numbers equal to the plan's. | `src/bridge/sketch.ts`, `src/connect/`, `app/api/mcp/`, `power/breadboard-verified/` |
 
-Part 2 is held in place by property-based tests: 123 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 14 regression test files in `tests/fixtures/counterexamples/`.
+Part 2 is held in place by property-based tests: 124 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 14 regression test files in `tests/fixtures/counterexamples/`. Of the 124 files, one (L6, link-carried part cards) is a test-only property added by a Claude agent on 4 December; it is not in a Kiro spec.
 
 ## Who built what
 
-Kiro wrote all 11 specs. It built the first two, and on 2 and 3 December, with the hackathon credits, the `get_sheets` MCP tool, "Put it on my board" and the add-a-part kit. When Kiro credits ran low on 29 November, other tools built the rest. The table says which.
+Kiro wrote all 11 specs. It built the first two, and on 2 and 3 December, with the hackathon credits, the `get_sheets` MCP tool, "Put it on my board" and the add-a-part kit; on 4 December it used the kit to add the 25th part card. When Kiro credits ran low on 29 November, other tools built the rest. The table says which.
 
 | Area | Spec | Built by |
 |---|---|---|
@@ -70,12 +72,13 @@ Kiro wrote all 11 specs. It built the first two, and on 2 and 3 December, with t
 | "Put it on my board" (`app/sheets/board-strip.tsx`, `src/bridge/run-plan.ts`, `board-session.ts`, `live-panel.ts`, `thresholds.ts`) | Kiro's amendment to `firmware-and-bridge` (requirement 27) | Kiro |
 | MCP server, Kiro Power (`src/connect`, `power/`) | Kiro spec `connect` | Claude agents |
 | `get_sheets` MCP tool and its links (`src/connect/plan-link.ts`, `/check#plan=`) | Kiro spec `mcp-sheets`, extended by Kiro on 3 December | Kiro. From the 3 December extension, Claude agents built the stdio library reload, `check:part-card` and the new hook command from Kiro's task list, and fixed three bugs in Kiro's link code found by the cloud gate. |
-| Add-a-part kit: steering guide, save hook, Power skill, 2 cards, the `tilt-light` example | Kiro spec `add-a-part` | Kiro. `tilt-light` registered as a page example by a Claude agent. |
+| Add-a-part kit: steering guide, save hook, Power skill, 3 cards, the `tilt-light` example | Kiro spec `add-a-part` | Kiro: 2 cards on 3 December, the TCRT5000 line sensor on 4 December (reviewed and merged by Claude agents). `tilt-light` registered as a page example by a Claude agent. |
+| Plan links that carry a part card (`src/connect/parts-link.ts`, `app/check/link-parts.ts`, `npm run publish:parts`) | No Kiro spec. Asked for by the owner on 4 December, on top of Kiro's plan link from `mcp-sheets`. | Claude agents |
 | Your own part from photos (`src/ownparts`) | Kiro spec `own-parts`. Three amendments written by Claude are labelled as such in the spec. | Antigravity (Gemini) |
 | Wiring sheets (`src/sheets`, `src/render/sheets`) | No Kiro spec. Brief written by Claude. | Antigravity (Gemini). Sheet-text fixes, the sketch download and the "Board not in the list?" help by Claude agents. |
 | Hosted AI route (`src/ai`, `app/api/ai`) | No Kiro spec. Brief written by Claude. | Antigravity (Gemini) |
 | Pages, drawings, on-screen bench (`app/`, `src/render`, `src/compose`) | No Kiro spec was run for these. Kiro wrote `render-guide-print`; none of its tasks was started. | Claude agents, then Antigravity |
-| Steering files, schemas, first part cards | Drafted with Claude before the first Kiro session | Claude drafts. Claude agents added 3 more cards on 29 November and 8 on 1 December; Kiro added 2 with the kit on 3 December. |
+| Steering files, schemas, first part cards | Drafted with Claude before the first Kiro session | Claude drafts. Claude agents added 3 more cards on 29 November and 8 on 1 December; Kiro added 2 with the kit on 3 December and 1 on 4 December. |
 | Decisions, testing on the bench, every hardware check | | Arun |
 
 Measured on this branch on 1 December 2026:
@@ -103,12 +106,12 @@ Checks:
 npm run validate:data  # every file in data/ against its JSON Schema
 npm run typecheck      # TypeScript, strict
 npm run lint
-npm run test:fast      # 2,277 tests in 230 files, about 3 minutes
-npm run test:property  # 397 tests in 126 files, about 35 minutes
+npm run test:fast      # 2,315 tests in 236 files, about 3 minutes
+npm run test:property  # 410 tests in 127 files, about 35 minutes
 npm run build
 ```
 
-`npm test` runs `test:fast` and then `test:property`. Both counts are from runs on 3 December 2026 at commit 274b7da, where every test passed. Times are rough.
+`npm test` runs `test:fast` and then `test:property`. Both counts are from runs on 4 December 2026 at commit 8c5feae, where every test passed. Times are rough.
 
 Also:
 
@@ -149,7 +152,7 @@ The MCP server gives an agent the same rule engine the website uses. It needs no
 - HTTP: `POST /api/mcp` (Streamable HTTP, stateless).
 - Stdio: `npm run mcp:stdio`. The `igor` entry in `.kiro/settings/mcp.json` runs this for Kiro.
 - Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `validate_part_card`, `create_build`, `pin_sync_check`, `get_sheets` (the checked wiring sheets, plan text and sketch as text and JSON). Every plan that gets sheets also gets a link: `/check#plan=...` with the plan packed into the link, or `/sheets/<id>` for an example. Over stdio the result also has `local_url`, the same path on `http://localhost:3000`, for a part that exists only in your folder.
-- A part the public site does not have yet: the plan link also carries its card (`&parts=`, ids in `sheets.carried_parts`). On the site, the unknown part's box offers "Use the card from this link"; one click adds it to My parts as the person's own part, not hand-checked, through the same checks as "Add this part". A carried card never becomes a library part and never replaces one. Which cards the public site has is `data/published-parts.json`; a maintainer runs `npm run publish:parts` when a card is merged. Details: [`docs/connect.md`](docs/connect.md).
+- A part the public site does not have yet: the plan link also carries its card (`&parts=`, ids in `sheets.carried_parts`). Built by a Claude agent on 4 December, at the owner's request and outside any Kiro spec, extending Kiro's plan link. On the site, the unknown part's box says "This link brings a card for it. The card was made outside IGOR and is not hand-checked. IGOR will treat it as your own part." and offers "Use the card from this link"; one click adds it to My parts through the same checks as "Add this part". Unused pins keep their printed place and can never be wired; other pin kinds an own part cannot have, and every hazard case, are refused. A carried card never becomes a library part and never replaces one. Limit: a carried card is cut down to what an own part can hold, so its sheets can differ from the local link's. Which cards the public site has is `data/published-parts.json`; a maintainer runs `npm run publish:parts` when a card is merged. Details: [`docs/connect.md`](docs/connect.md).
 - New part cards on stdio: the server notices an added, changed or removed file under `data/parts/` before the next call and loads the library again, so a new card is found with no restart. The hosted server does not reload.
 - Checking a new card: `npm run check:part-card` runs the data check, the card tests, the card property tests and the sketch check in one command. The add-a-part save hook runs the same command.
 - Kiro Power: `power/breadboard-verified/` (plugin file, MCP entry, two skills, one hook to copy into `.kiro/hooks/`).
@@ -172,13 +175,15 @@ From the owner's tests on 2 and 3 December 2026 (see "Known limits" for what was
 - **Sketch compile.** The sketches of the five example plans that have one, and of one own-part plan, compile for the board `esp32:esp32:esp32doit-devkit-v1` with `arduino-cli` and ESP32 core 4.0.0. That check was run by hand on 1 December 2026; the `tilt-light` sketch was compiled the same way in a review on 3 December. It is not part of the test suite. The app does not compile anything, and the sketch file says so.
 - **Sketch coverage.** The export writes code for parts that are switched or read through one digital or analog pin: in the examples, a button, LEDs, a buzzer module, a tilt switch, and the motion, light, soil and water level sensors. It writes no sketch for a plan that uses the ultrasonic sensor's distance, a display, a servo, the load cell, or a BME280 or MPU-6050 reading. Of the 13 example plans, 6 get a sketch. For the rest, the sheets point to the plan text for a coding AI.
 - **Board test firmware.** The firmware in `firmware/` ran on a real ESP32 on 2 and 3 December 2026 for the LED and button plan and, on 3 December, the water level sensor plan (above). Its step-by-step wiring tests have not run on a real board and are not offered on the sheets page; they run against a simulated board: native tests with a fake hardware layer, and a simulator written in TypeScript.
-- **Part data is unverified.** All 24 part cards and the board profile are drafts written by AI from datasheets (`trust.level: "imported"`, `verified: false`). The cards list 171 hand checks for a person with a meter; none is done. The board profile lists 19; one is done. The rules treat every card as unverified.
+- **Part data is unverified.** All 25 part cards and the board profile are drafts written by AI from datasheets and vendor pages (`trust.level: "imported"`, `verified: false`). The cards list 178 hand checks for a person with a meter; none is done. The board profile lists 19; one is done. The rules treat every card as unverified.
 - **PIR motion sensor.** IGOR treats the HC-SR501 output as able to reach 5 V until someone measures it, so it adds a 2.2 kΩ and 3.3 kΩ divider. If the output is really 3.3 V, the divider leaves about 2.0 V at the board pin. The board is only sure to read a high above 2.475 V, so the motion alarm may miss the signal. This is an open hand check on the card.
 - **Relay module.** A plan with the 5 V low-trigger relay module is buildable but carries the warning `LEVEL_TOO_LOW`: a 3.3 V pin may not switch that relay off. IGOR has no level-shifter part to offer as a fix. IGOR does not check what is wired to the relay's screw terminals and does not guide mains wiring.
 - **One board.** ESP32 DevKit V1, 30 pins. Other boards need a board profile.
-- **Kiro side not yet confirmed in Kiro.** The five hook files and the Power follow Kiro's documented formats and are covered by format tests, but nobody has yet recorded a hook firing or the Power installed in a running Kiro. See `docs/HOW_KIRO_WAS_USED.md`.
+- **Kiro side, partly confirmed.** On 4 December, after a matcher fix, two of the five hooks were seen firing in a running Kiro when its agent saved a part card. The other three have not been seen firing, and the Power has not been recorded as installed in a running Kiro. See `docs/HOW_KIRO_WAS_USED.md`, section 3.
 - **Specs not finished.** `render-guide-print`: no task started. `virtual-lab`: 13 sub-tasks open. `firmware-and-bridge`: 6 sub-tasks open, including the per-step tests. `wiring-sheets`: 1 of 19 sub-tasks done; its property tests are not written. `tests/e2e/` holds no test.
 - **A fix can be lost when two fixes touch one wire.** If one fix removes a connection and another moves the same connection in the same pass, the move is lost but is still listed among the fixes. It was seen only on a nonsense plan and is not fixed (`docs/HOW_KIRO_WAS_USED.md`, "Still open").
+- **`check_plan` and `get_sheets` disagree on a bare active buzzer.** `check_plan` says not buildable (`LOAD_NEEDS_DRIVER`, no fix); `get_sheets` builds the same plan by switching to the buzzer module. Recorded on 3 December, not changed.
+- **A second plan link on `/check` needs a reload.** Opening another `#plan=` link while already on `/check` does not load it until the page is reloaded.
 - **Three example plans have no breadboard guide.** `loadcell-scale`, `servo-pot` and `servo-pot-vin` use parts whose pin spacing nobody has measured. They still get wiring sheets, which use jumper wires and do not need hole positions.
 
 ## Repo map
@@ -196,7 +201,7 @@ From the owner's tests on 2 and 3 December 2026 (see "Known limits" for what was
 | `src/ownparts`, `src/ai`, `src/compose` | Your own parts; hosted AI adapter; plans from the parts you have |
 | `src/bridge`, `firmware/` | Serial protocol, simulator, sketch export; board test firmware (PlatformIO) |
 | `src/connect` | MCP tools and the IGOR prompt generator |
-| `data/` | Schemas, 1 board profile, 24 part cards, 2 recipes, 13 example plans (12 with a page) |
+| `data/` | Schemas, 1 board profile, 25 part cards, 2 recipes, 13 example plans (12 with a page) |
 | `docs/` | Prompts, protocol contract, briefs, the build log, submission write-ups |
 | `tests/` | Property, contract, component and hook tests; counterexample fixtures |
 

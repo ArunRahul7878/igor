@@ -26,7 +26,7 @@ The hosted AI is optional: without it you copy a prompt into any AI and paste th
 
 Spec first. Kiro wrote 11 specs. It built the first two, the part loader and the rule engine, with their property tests. On 2 and 3 December it built an MCP sheets tool, "Put it on my board" and an add-a-part kit. Nine steering files set its rules, for example "fail closed"; eight were drafted with Claude beforehand.
 
-On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and other tools built; a log records who built what. Claude agents built the planner, circuit solver, firmware bridge and MCP server from Kiro's task lists. Antigravity (Gemini) built the wiring sheets and hosted AI route from Claude's briefs, and Kiro's `own-parts` spec. On 3 December Claude agents built part of Kiro's link extension and fixed its browser bugs. `docs/HOW_KIRO_WAS_USED.md` has the full account.
+On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and other tools built; a log records who built what. Claude agents built the planner, circuit solver, firmware bridge and MCP server from Kiro's task lists. Antigravity (Gemini) built the wiring sheets and hosted AI route from Claude's briefs, and Kiro's `own-parts` spec. On 3 December Claude agents built part of Kiro's link extension and fixed its browser bugs. No hook fired until Kiro's probe hook showed its matchers expected relative paths; Kiro fixed them. A Claude agent made plan links carry a new part's card. `docs/HOW_KIRO_WAS_USED.md` has the full account.
 
 ## Challenges we ran into
 
@@ -38,7 +38,7 @@ On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and othe
 
 - It works on a bench. On 2 December I wired the LED and button plan from the sheets, uploaded IGOR's sketch, and the LED followed the button. Then "Put it on my board" ran the same plan from the browser, first try. On 3 December it ran again from a second computer, and so did a water level sensor plan.
 - Property tests that found real bugs. One fix had moved a buzzer that must stay off at power-up onto a pin that pulses at boot.
-- 2,277 fast tests and all 397 property tests pass at commit 274b7da.
+- 2,315 fast tests and all 410 property tests pass at commit 8c5feae.
 - One plan file feeds the sheets, PDF, sketch and MCP tools, so the pin numbers agree.
 
 ## What we learned
@@ -50,6 +50,6 @@ On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and othe
 ## What's next for IGOR
 
 - More hardware. Two plans have run on one real board. The firmware's own wiring tests have only run against a simulated board.
-- Hand-check the part data. All 24 part cards are unverified drafts.
-- Kiro: a hook and the Power seen running in Kiro; the wiring-sheets property tests; per-step tests.
+- Hand-check the part data. All 25 part cards are unverified drafts.
+- Kiro: the Power seen running in Kiro; the wiring-sheets property tests; per-step tests.
 - Sketches for the ultrasonic sensor, displays, servo and load cell.
