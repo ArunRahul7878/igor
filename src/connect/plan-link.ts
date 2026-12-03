@@ -21,7 +21,7 @@ const NOT_VALID = "That link's plan text is not valid.";
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 const VALUE: Record<string, number> = Object.fromEntries([...ALPHABET].map((c, i) => [c, i]));
 
-function toBase64url(bytes: Uint8Array): string {
+export function toBase64url(bytes: Uint8Array): string {
   let out = "";
   for (let i = 0; i < bytes.length; i += 3) {
     const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
@@ -32,7 +32,7 @@ function toBase64url(bytes: Uint8Array): string {
 }
 
 /** Bytes of base64url text already checked against the alphabet, with length % 4 not 1. Extra low bits are dropped, as Node does. */
-function fromBase64url(text: string): Uint8Array {
+export function fromBase64url(text: string): Uint8Array {
   const out = new Uint8Array(Math.floor((text.length * 3) / 4));
   let o = 0;
   for (let i = 0; i < text.length; i += 4) {
@@ -44,6 +44,11 @@ function fromBase64url(text: string): Uint8Array {
   }
   return out.subarray(0, o);
 }
+/** True when `text` is base64url without padding that `fromBase64url` can read. */
+export function isBase64urlText(text: string): boolean {
+  return /^[A-Za-z0-9_-]*$/.test(text) && text.length % 4 !== 1;
+}
+
 const NOT_A_PLAN = "That link does not decode to a plan.";
 
 /** Base64url of the UTF-8 bytes of `JSON.stringify(plan)`. Never throws. */
@@ -71,7 +76,7 @@ export function encodePlanLink(plan: IGORPlan): EncodeLinkResult {
 export function decodePlanLink(text: string): DecodeLinkResult {
   if (typeof text !== "string") return { ok: false, reason: NOT_VALID };
   if (text.length > LINK_LIMIT) return { ok: false, reason: "That link is too long for IGOR to read." };
-  if (!/^[A-Za-z0-9_-]*$/.test(text) || text.length % 4 === 1) return { ok: false, reason: NOT_VALID };
+  if (!isBase64urlText(text)) return { ok: false, reason: NOT_VALID };
   let json: string;
   try {
     json = new TextDecoder("utf-8", { fatal: true }).decode(fromBase64url(text));
