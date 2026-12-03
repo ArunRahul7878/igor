@@ -368,9 +368,16 @@ describe("sketchFor", () => {
       const r = withAction("beep", { on_ms: 200, off_ms: 300 });
       expect(r.ok && r.files["motion-alarm.ino"]).toContain("igor_pattern(&igor_out_BZ1, 200, 300, 0);");
     });
-    it("a beep with no on_ms, a fractional off_ms or a mute with no time gives no sketch instead of code that does not compile", () => {
+    it("a beep with no times runs with IGOR's default ones (200 ms on, 800 ms off)", () => {
+      // Changed on 3 Dec 2026: a beep without on_ms used to give no sketch; it now gets BEEP_DEFAULT_MS (blink-default.ts).
+      const r = withAction("beep", undefined);
+      expect(r.ok).toBe(true);
+      expect(r.ok && r.files["motion-alarm.ino"]).toContain("igor_pattern(&igor_out_BZ1, 200, 800, 0);");
+      const half = withAction("beep", { off_ms: 300 });
+      expect(half.ok && half.files["motion-alarm.ino"]).toContain("igor_pattern(&igor_out_BZ1, 200, 300, 0);");
+    });
+    it("a fractional off_ms, a negative count or a mute with no time gives no sketch instead of code that does not compile", () => {
       for (const [action, params, name] of [
-        ["beep", undefined, "on_ms"],
         ["beep", { on_ms: 200, off_ms: 0.5 }, "off_ms"],
         ["beep", { on_ms: 200, off_ms: 300, count: -1 }, "count"],
         ["mute", {}, "for_s"],

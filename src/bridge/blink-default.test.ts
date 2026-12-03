@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { sheetPack } from "../sheets/model";
-import { library, profile, ruleContext } from "../../tests/helpers/bridge-guides";
+import { library, planAndGuide, profile, ruleContext } from "../../tests/helpers/bridge-guides";
 import { waterBlinkPlan } from "../../tests/helpers/water-blink-plan";
-import { BLINK_DEFAULT_MS, blinkParams, blinkUsesDefault, rulesWithBlinkDefaults } from "./blink-default";
+import { BEEP_DEFAULT_MS, BLINK_DEFAULT_MS, blinkParams, blinkUsesDefault, rulesWithBlinkDefaults } from "./blink-default";
 import { liveRows } from "./live-panel";
 import { initialRunView } from "./run-view";
 import { runPlanFor } from "./run-plan";
@@ -17,6 +17,66 @@ describe("BLINK_DEFAULT_MS", () => {
   it("is 500 ms on and 500 ms off, inside the firmware's 1..60000", () => {
     expect(BLINK_DEFAULT_MS).toEqual({ on_ms: 500, off_ms: 500 });
     expect(Object.isFrozen(BLINK_DEFAULT_MS)).toBe(true);
+  });
+});
+
+describe("BEEP_DEFAULT_MS", () => {
+  it("is 200 ms on and 800 ms off (a short beep once a second), inside the firmware's 1..60000", () => {
+    expect(BEEP_DEFAULT_MS).toEqual({ on_ms: 200, off_ms: 800 });
+    expect(Object.isFrozen(BEEP_DEFAULT_MS)).toBe(true);
+  });
+});
+
+describe("blinkParams for a beep", () => {
+  it("fills what a beep leaves out and keeps what it gives", () => {
+    expect(blinkParams("beep", undefined)).toEqual({ on_ms: 200, off_ms: 800 });
+    expect(blinkParams("beep", {})).toEqual({ on_ms: 200, off_ms: 800 });
+    expect(blinkParams("beep", { on_ms: 100 })).toEqual({ on_ms: 100, off_ms: 800 });
+    expect(blinkParams("beep", { off_ms: 900, count: 3 })).toEqual({ on_ms: 200, off_ms: 900, count: 3 });
+    expect(blinkParams("beep", { on_ms: 50, off_ms: 60 })).toEqual({ on_ms: 50, off_ms: 60 });
+    expect(blinkParams("beep", { on_ms: 0.5 })).toEqual({ on_ms: 0.5, off_ms: 800 });
+    expect(blinkUsesDefault("beep", undefined)).toBe(true);
+    expect(blinkUsesDefault("beep", { on_ms: 1, off_ms: 1 })).toBe(false);
+  });
+  it("rulesWithBlinkDefaults completes a beep with its own times, not the blink ones", () => {
+    const rules = [{ when: {}, then: [{ target: "BZ1", action: "beep" }, { target: "LED1", action: "blink" }] }];
+    expect(rulesWithBlinkDefaults(rules)).toEqual([
+      { when: {}, then: [{ target: "BZ1", action: "beep", params: { on_ms: 200, off_ms: 800 } }, { target: "LED1", action: "blink", params: { on_ms: 500, off_ms: 500 } }] },
+    ]);
+  });
+});
+
+describe("the motion alarm with a beep and no times", () => {
+  const beepPlan = () => {
+    const { plan } = structuredClone(planAndGuide("motion-alarm")!);
+    const cmd = (plan.behavior!.rules as unknown as { then: { target: string; action: string; params?: unknown }[] }[])[0]!.then.find((c) => c.target === "BZ1")!;
+    delete cmd.params;
+    return plan;
+  };
+
+  it("gets a run config with the default beep times, and the plan itself keeps no params", () => {
+    const plan = beepPlan();
+    const run = runPlanFor(plan, ruleContext);
+    expect(run.ok).toBe(true);
+    if (!run.ok) return;
+    expect(run.config.rules?.[0]).toMatchObject({ then: [{ target: "LED1", action: "on" }, { target: "BZ1", action: "beep", params: { on_ms: 200, off_ms: 800 } }] });
+    expect((plan.behavior!.rules![0] as unknown as { then: { params?: unknown }[] }).then[1]!.params).toBeUndefined();
+  });
+
+  it("gets a sketch that beeps 200 ms on, 800 ms off", () => {
+    const plan = beepPlan();
+    const run = runPlanFor(plan, ruleContext);
+    if (!run.ok) throw new Error("no run");
+    const r = sketchFor(plan, run.guide, library, profile);
+    expect(r.ok).toBe(true);
+    expect(r.ok && Object.values(r.files).join("\n")).toContain("igor_pattern(&igor_out_BZ1, 200, 800, 0);");
+  });
+
+  it("the sheet's rule line says the times the board will use", () => {
+    const pack = sheetPack("motion-beep", beepPlan(), ruleContext);
+    expect(pack.ok).toBe(true);
+    if (!pack.ok) return;
+    expect(JSON.stringify(pack.pack)).toMatch(/beeps \(200 ms on, 800 ms off\)/);
   });
 });
 
@@ -31,10 +91,11 @@ describe("blinkParams", () => {
   it("keeps a wrong value as it is, so the checks still refuse it", () => {
     expect(blinkParams("blink", { on_ms: 0.5 })).toEqual({ on_ms: 0.5, off_ms: 500 });
   });
-  it("leaves every other action alone, beep included", () => {
-    expect(blinkParams("beep", undefined)).toBeUndefined();
+  it("leaves every other action alone", () => {
+    // Until 3 Dec 2026 a beep was left alone too; it now has its own default (BEEP_DEFAULT_MS).
     expect(blinkParams("on", { x: 1 })).toEqual({ x: 1 });
-    expect(blinkUsesDefault("beep", undefined)).toBe(false);
+    expect(blinkParams("off", undefined)).toBeUndefined();
+    expect(blinkUsesDefault("on", undefined)).toBe(false);
     expect(blinkUsesDefault("blink", { on_ms: 1, off_ms: 1 })).toBe(false);
     expect(blinkUsesDefault("blink", { on_ms: 1 })).toBe(true);
   });

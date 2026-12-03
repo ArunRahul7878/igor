@@ -337,7 +337,7 @@ export function sketchFor(plan: IGORPlan, guide: BuildGuide, library: PartLibrar
       problems.push(problem("SKETCH_RULE_UNSUPPORTED", `Rule ${ruleIndex + 1} acts on ${cmd.target}, which this sketch export cannot drive yet. Write that part of the sketch by hand.`, { ref: cmd.target, field: `behavior.rules[${ruleIndex}]` }));
       return null;
     }
-    // A blink with no times runs with IGOR's default ones, the same as on the board (blink-default.ts).
+    // A blink or beep with no times runs with IGOR's default ones, the same as on the board (blink-default.ts).
     const p = blinkParams(cmd.action, cmd.params) ?? {};
     const badParam = (name: string, [lo, hi]: readonly [number, number]): null => {
       problems.push(problem("SKETCH_RULE_UNSUPPORTED", `Rule ${ruleIndex + 1} asks ${cmd.target} to "${cmd.action}", but its ${name} must be a whole number from ${lo} to ${hi}. Correct the plan, or write that part of the sketch by hand.`, { ref: cmd.target, field: `behavior.rules[${ruleIndex}]` }));

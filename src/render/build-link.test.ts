@@ -47,6 +47,7 @@ describe("buildLink", () => {
       "ultrasonic-no-divider",
       "blink-button",
       "dual-mpu6050",
+      "tilt-light",
     ]);
     const blinkPlan = planVerdict(EXAMPLES.find((e) => e.id === "blink-button")!.plan as IGORPlan, context).plan;
     expect(buildLink(blinkPlan, guideFor)).toEqual({ ready: true, href: "/build/blink-button", guideId: "blink-button", handOver: true });

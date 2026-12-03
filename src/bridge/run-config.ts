@@ -220,7 +220,7 @@ export function runConfigFor(plan: IGORPlan, guide: BuildGuide, library: PartLib
   }
 
   const behavior = plan.behavior;
-  // A blink with no times gets IGOR's default ones (blink-default.ts): the firmware requires both.
+  // A blink or beep with no times gets IGOR's default ones (blink-default.ts): the firmware requires both.
   const rules = rulesWithBlinkDefaults(clone((behavior?.rules ?? []) as unknown as JsonObject[]));
   const display = clone((behavior?.display ?? []) as unknown as JsonObject[]);
   const config: RunConfig = { plan_hash: hash.ok ? hash.hash : "", title: plan.title, devices };

@@ -47,7 +47,7 @@ describe("a part the person added from photos, saved in the browser's own-parts 
 });
 
 describe("which example plans get the button on /sheets/[id]", () => {
-  it("every example either has the button or shows the sentence why not, and nine get the button and two do not (the sets the log lists)", () => {
+  it("every example either has the button or shows the sentence why not, and ten get the button and two do not (the sets the log lists)", () => {
     stubSerial();
     const gets: string[] = [];
     const not: Record<string, string> = {};
@@ -58,7 +58,7 @@ describe("which example plans get the button on /sheets/[id]", () => {
       cleanup();
     }
     expect({ gets: gets.sort(), not }).toEqual({
-      gets: ["blink-button", "dual-mpu6050", "motion-alarm", "night-light", "plant-alarm", "ultrasonic-distance", "ultrasonic-no-divider", "water-level-alarm", "weather-station"],
+      gets: ["blink-button", "dual-mpu6050", "motion-alarm", "night-light", "plant-alarm", "tilt-light", "ultrasonic-distance", "ultrasonic-no-divider", "water-level-alarm", "weather-station"],
       not: {
         "servo-pot": "IGOR cannot put this plan on a board yet. IGOR does not know yet where the pins of the Potentiometer, 10 kilohm linear (B10K), three terminals sit on a breadboard, so it cannot draw a safe build for this plan; someone needs to measure the real part first.",
         "loadcell-scale": "IGOR cannot put this plan on a board yet. IGOR does not know yet where the pins of the HX711 load-cell amplifier module sit on a breadboard, so it cannot draw a safe build for this plan; someone needs to measure the real part first.",

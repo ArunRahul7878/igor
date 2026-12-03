@@ -22,6 +22,7 @@ describe("wiring sheets page: Download the sketch", () => {
       ["water-level-alarm", "water-level-alarm.ino"],
       ["blink-button", "led-on-while-the-button-is-held.ino"],
       ["motion-alarm", "motion-alarm.ino"],
+      ["tilt-light", "tilt-light.ino"],
     ] as const) {
       render(<SheetsPage id={id} />);
       const toolbar = document.querySelector<HTMLElement>("header.sheet-toolbar")!;

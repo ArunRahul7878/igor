@@ -35,13 +35,16 @@ describe("sheets page: a blink with no times", () => {
   it("when a plan can neither go on the board nor become a sketch, the strip does not point to a sketch download", () => {
     stubSerial();
     const plan = waterBlinkPlan();
-    // A beep with no times: still refused by the board and by the sketch export (left for later).
-    (plan.behavior!.rules![0]! as unknown as { otherwise: { action: string }[] }).otherwise[0]!.action = "beep";
+    // A beep of 0 ms on: refused by the board and by the sketch export. (Until 3 Dec 2026 this
+    // test used a beep with no times, which now runs with IGOR's default beep times.)
+    const cmd = (plan.behavior!.rules![0]! as unknown as { otherwise: { action: string; params?: unknown }[] }).otherwise[0]!;
+    cmd.action = "beep";
+    cmd.params = { on_ms: 0, off_ms: 800 };
     sessionStorage.setItem(GUIDE_PLAN_KEY, JSON.stringify(plan));
     render(<SheetsPage id="plan" />);
     expect(screen.queryByRole("button", { name: "Download the sketch" })).toBeNull();
     const strip = screen.getByTestId("board-unavailable").textContent ?? "";
-    expect(strip).toMatch(/^IGOR cannot put this plan on a board yet\. The board would refuse these settings \(rules\[0\]\.otherwise\[0\]\.params\.on_ms: missing\)\. This is a gap in IGOR, not in your wiring\.$/);
+    expect(strip).toMatch(/^IGOR cannot put this plan on a board yet\. The board would refuse these settings \(rules\[0\]\.otherwise\[0\]\.params\.on_ms: range\)\. This is a gap in IGOR, not in your wiring\.$/);
     expect(strip).not.toContain("Download sketch");
   });
 });

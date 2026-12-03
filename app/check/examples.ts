@@ -13,6 +13,7 @@ import blinkButton from "../../data/plans/examples/blink-button.igor.json";
 import servoPot from "../../data/plans/examples/servo-pot.igor.json";
 import loadcellScale from "../../data/plans/examples/loadcell-scale.igor.json";
 import dualMpu6050 from "../../data/plans/examples/dual-mpu6050.igor.json";
+import tiltLight from "../../data/plans/examples/tilt-light.igor.json";
 
 export interface ExamplePlan {
   id: string;
@@ -87,5 +88,11 @@ export const EXAMPLES: readonly ExamplePlan[] = [
     title: "Two motion sensors",
     description: "Two GY-521 boards on one I2C bus, both at the same address.",
     plan: dualMpu6050,
+  },
+  {
+    id: "tilt-light",
+    title: "Tilt light",
+    description: "Lights a red LED while a tilt switch is tipped over.",
+    plan: tiltLight,
   },
 ];
