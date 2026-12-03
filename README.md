@@ -54,7 +54,7 @@ These four parts do not normally belong together. One guesses, one never guesses
 | 3 | Printable bench sheets | Turns the checked plan into pages a person follows with jumper wires and a multimeter. | `src/sheets/`, `src/render/sheets/`, `app/sheets/` |
 | 4 | Machine-readable outputs | The plan text, the Arduino sketch, an MCP server with 9 tools and a Kiro Power, so a coding agent can check a plan and keep its pin numbers equal to the plan's. | `src/bridge/sketch.ts`, `src/connect/`, `app/api/mcp/`, `power/breadboard-verified/` |
 
-Part 2 is held in place by property-based tests: 123 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 13 regression test files in `tests/fixtures/counterexamples/`.
+Part 2 is held in place by property-based tests: 123 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 14 regression test files in `tests/fixtures/counterexamples/`.
 
 ## Who built what
 
@@ -103,12 +103,12 @@ Checks:
 npm run validate:data  # every file in data/ against its JSON Schema
 npm run typecheck      # TypeScript, strict
 npm run lint
-npm run test:fast      # 2,275 tests in 229 files, about 2 minutes
-npm run test:property  # 397 tests in 126 files at commit 37be419, about 26 minutes
+npm run test:fast      # 2,277 tests in 230 files, about 3 minutes
+npm run test:property  # 397 tests in 126 files, about 35 minutes
 npm run build
 ```
 
-`npm test` runs `test:fast` and then `test:property`. The fast count is from a run on 3 December 2026 at commit ddac4f1. The property count is from a full run on 3 December at commit 37be419, where 396 passed and the transport parity property C2 failed; `ddac4f1` updated C2 for the per-transport link origin, and the C2, L4, S4 and S5 files then passed. Times are rough.
+`npm test` runs `test:fast` and then `test:property`. Both counts are from runs on 3 December 2026 at commit 274b7da, where every test passed. Times are rough.
 
 Also:
 
@@ -177,6 +177,7 @@ From the owner's tests on 2 and 3 December 2026 (see "Known limits" for what was
 - **One board.** ESP32 DevKit V1, 30 pins. Other boards need a board profile.
 - **Kiro side not yet confirmed in Kiro.** The five hook files and the Power follow Kiro's documented formats and are covered by format tests, but nobody has yet recorded a hook firing or the Power installed in a running Kiro. See `docs/HOW_KIRO_WAS_USED.md`.
 - **Specs not finished.** `render-guide-print`: no task started. `virtual-lab`: 13 sub-tasks open. `firmware-and-bridge`: 6 sub-tasks open, including the per-step tests. `wiring-sheets`: 1 of 19 sub-tasks done; its property tests are not written. `tests/e2e/` holds no test.
+- **A fix can be lost when two fixes touch one wire.** If one fix removes a connection and another moves the same connection in the same pass, the move is lost but is still listed among the fixes. It was seen only on a nonsense plan and is not fixed (`docs/HOW_KIRO_WAS_USED.md`, "Still open").
 - **Three example plans have no breadboard guide.** `loadcell-scale`, `servo-pot` and `servo-pot-vin` use parts whose pin spacing nobody has measured. They still get wiring sheets, which use jumper wires and do not need hole positions.
 
 ## Repo map

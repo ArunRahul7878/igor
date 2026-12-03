@@ -5,7 +5,7 @@
 1. One sentence in, step-by-step visual wiring sheets out, for an ESP32 DevKit V1.
 2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, visual wiring sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 9-tool MCP server, Kiro Power).
 3. Try it: press "See IGOR fix an AI's wiring mistake" on the home page. No typing, no AI call.
-4. Kiro wrote all 11 specs (187 requirements, 133 correctness properties) and built the rule engine, the MCP sheets tool and its links, "Put it on my board" and an add-a-part kit. Its property tests caught 7 bugs in its own code, and on 2 December one in the sheet code another tool had built.
+4. Kiro wrote all 11 specs (187 requirements, 133 correctness properties) and built the rule engine, the MCP sheets tool and its links, "Put it on my board" and an add-a-part kit. Its property tests caught 7 bugs in its own code, one in the sheet code another tool had built (2 December), and one where the sheets wired a part the checked plan lacked (3 December).
 5. Code split on 1 December: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. On 2 December a sketch IGOR wrote ran on a real ESP32 DevKit V1 that I wired from IGOR's sheets; IGOR also put that plan on the board from the browser.
 
 ## Inspiration
@@ -38,7 +38,7 @@ On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and othe
 
 - It works on a bench. On 2 December I wired the LED and button plan from the sheets, uploaded IGOR's sketch, and the LED followed the button. Then "Put it on my board" ran the same plan from the browser, first try. On 3 December it ran again from a second computer, and so did a water level sensor plan.
 - Property tests that found real bugs. One fix had moved a buzzer that must stay off at power-up onto a pin that pulses at boot.
-- 2,275 fast tests passed; 396 of 397 property tests at commit 37be419 (one outdated, since updated).
+- 2,277 fast tests and all 397 property tests pass at commit 274b7da.
 - One plan file feeds the sheets, PDF, sketch and MCP tools, so the pin numbers agree.
 
 ## What we learned

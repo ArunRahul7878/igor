@@ -2,13 +2,13 @@
 
 This is the Kiro write-up for the Kiroween 2026 submission. It is ordered by Kiro feature. Each section says what was done, where the evidence is, and one concrete outcome. It then says plainly which work Kiro did and which work other tools did.
 
-The counts in the short version, in the spec table and in "Where the numbers come from" were taken on 3 December 2026, on `ai-route` commit `ddac4f1`. The commit and line split between tools was measured on 1 December and says so. The commands are at the end. Kiro's sessions of 2 and 3 December have their own sections near the end. The day-by-day record is [`kiro-log.md`](kiro-log.md).
+The counts in the short version, in the spec table and in "Where the numbers come from" were taken on 3 December 2026, on commit `274b7da`. The commit and line split between tools was measured on 1 December and says so. The commands are at the end. Kiro's sessions of 2 and 3 December have their own sections near the end. The day-by-day record is [`kiro-log.md`](kiro-log.md).
 
 ## Short version
 
 - Kiro wrote all 11 specs in `.kiro/specs/`, holding 187 requirements and 133 correctness properties. 8 were written by 1 December (142 requirements, 104 properties). On 2 December Kiro wrote `mcp-sheets` (12 requirements, 5 properties) and amended `firmware-and-bridge` (requirement 27, properties 12 to 16). On 3 December it wrote `add-a-part` (6 requirements, 7 properties) and `wiring-sheets` (13 requirements, 7 properties), and extended `mcp-sheets` (requirements 13 to 25, properties L1 to L5).
 - Kiro built the part loader and the whole electrical rule engine, the part that decides whether a plan is safe; on 1 December that was 26 % of the code in the repo. With the hackathon credits it built again: the `get_sheets` MCP tool and "Put it on my board" on 2 December, the add-a-part kit on 3 December, and on the same day the sheets links of `get_sheets`. Claude agents built three task groups of that extension and fixed three bugs in Kiro's link code (section "3 December: Kiro extends `mcp-sheets`").
-- Kiro's property tests found 8 real counterexamples in its own rule engine. Seven were bugs in the code and one was a bug in a test. On 2 December one more found a bug in the sheet code another tool had built. Each is kept as a regression test.
+- Kiro's property tests found 8 real counterexamples in its own rule engine. Seven were bugs in the code and one was a bug in a test. On 2 December one more found a bug in the sheet code another tool had built, and on 3 December Kiro's property S1 found a case where the sheets wired a part the checked plan did not have; a Claude agent fixed it. Each is kept as a regression test.
 - Kiro credits ran low on 29 November. From then until 2 December Kiro wrote specs, and Claude agents and Antigravity (Gemini) built from them or from briefs written by Claude.
 - Not yet seen in a running Kiro: any of the five hook files firing, and the Power installed. Kiro did call IGOR's MCP tools through the connected server on 3 December. Early that day its `check_plan` and `get_sheets` calls for the new example failed, because the server still held the old parts library. Later, after a real restart, `find_part`, `get_part`, `check_plan`, `apply_fixes` and `get_sheets` all answered through the server. Details below.
 
@@ -23,8 +23,8 @@ The counts in the short version, in the spec table and in "Where the numbers com
 | MCP tools IGOR serves | 9 | `src/connect/registry.ts` |
 | Powers | 1, with 2 skills | `power/breadboard-verified/` |
 | Property test files | 123 | `tests/property/*.property.test.ts` |
-| Counterexamples kept as tests | 13 | `tests/fixtures/counterexamples/` |
-| Tests | 2,275 fast tests in 229 files passed on 3 December 2026 at commit `ddac4f1`. The last full property run, on 3 December at commit `37be419`: 396 of 397 passed; the failure was property C2, which did not yet allow the per-transport link origin. `ddac4f1` updated C2, and the C2, L4, S4 and S5 files then passed | `npm run test:fast`, `npm run test:property` |
+| Counterexamples kept as tests | 14 | `tests/fixtures/counterexamples/` |
+| Tests | 2,277 fast tests in 230 files passed on 3 December 2026 at commit `274b7da`. The full property suite passes at `274b7da`: 397 of 397 tests in 126 files, run on 3 December. At `37be419` one older property, C2 (transport parity), failed because it had not been updated for the per-transport link origin; it was updated in `ddac4f1` | `npm run test:fast`, `npm run test:property` |
 
 ## 1. Spec-driven development
 
@@ -128,7 +128,8 @@ Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `v
 
 - 123 property test files in `tests/property/`, using fast-check. All take their run count from `tests/property/helpers/fc-config.ts`, which sets a floor of 500. Some tests lower it on purpose, with a reason in the file: four side assertions in three files, properties 16 and 17 of `firmware-and-bridge` (300 runs), and AP5 and AP6 of `add-a-part` (100 runs over a small set of pins).
 - Who first added each file: Kiro 59, Claude agents 50, Antigravity 14.
-- 13 counterexample tests in `tests/fixtures/counterexamples/`. Kiro added 8 while building the rule engine and 1 on 2 December. Claude agents added 4.
+- 14 counterexample tests in `tests/fixtures/counterexamples/`. Kiro added 8 while building the rule engine and 1 on 2 December. Claude agents added 5, the last on 3 December from a counterexample found by Kiro's property S1 (below).
+- The full property suite passes at `274b7da`: 126 files, 397 tests, 0 failed, about 35 minutes, run in the cloud on 3 December.
 
 **Outcomes: bugs Kiro's property tests caught in Kiro's own code.** All are in `kiro-log.md` with their fast-check seeds.
 
@@ -141,6 +142,8 @@ Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `v
 | `1183171846` | The code was right and the test's oracle was wrong. | The oracle was fixed. No rule changed. |
 
 The other three from Kiro's sessions: a powered check that claimed to protect against wiring faults, problem messages longer than the two sentences the requirement allows, and output that depended on the order of parts in the plan.
+
+**Outcome on 3 December: Kiro's S1 found a bug in the checked plan.** On the last full property run, at `fa2e09a`, property S1 (every wire in the sheets is in the checked plan, written by Kiro on 2 December) found a counterexample on its 243rd generated plan (seed `-1653281484`). The sheets wired a 470 µF capacitor C1 that the checked plan did not contain. The cause: the fix loop stops once no blocker has a fix, so a fix that appears only after an earlier fix (the servo's capacitor, once its GND wire is corrected) was not applied to the checked plan, while the sheets step ran the check again and applied it. A plan a real user could write hits it: a servo with its ground wire forgotten. The pieces date from 29 and 30 November: the stopping rule in `src/rules/fixes/converge.ts` is Kiro's (`08eff52`, `rules-and-recipes` task 10, as its spec asks), the verdict in `src/render/plan-verdict.ts` is a Claude agent's (`2d708d9`), and the sheets model in `src/sheets/model.ts` is Antigravity's (`4b44bcc`). A Claude agent fixed it in `src/render/plan-verdict.ts` (`274b7da`, 12 lines, outside the rule engine). The sheets of all 13 example plans are byte-identical before and after. The case is kept as `tests/fixtures/counterexamples/sheets-wire-part-not-in-checked-plan.test.ts`.
 
 **Limits, stated in the log.** The fixes were not reverted to show each counterexample test failing, so "fails without the fix" rests on the recorded counterexample. One later property test, built by a Claude agent, found two cases where the simple meter model in Kiro's rule code disagrees with the circuit solver. They are pinned in `tests/fixtures/counterexamples/l1-naive-meter-disagreements.test.ts` and are not fixed.
 
@@ -253,6 +256,8 @@ Claude agents, directed by the owner's Claude chat, built these with no Kiro spe
 - The `tilt-light` example itself through MCP. The live proof ran `check_plan` and `get_sheets` on a new tilt alarm plan with the same tilt switch card, not on the example.
 - The `wiring-sheets` property tests W1 to W7 (from task 1.2).
 - Per-step tests on the sheets page (`firmware-and-bridge` task 9.7).
+- A lost fix. In a plan where one fix removes a connection and another fix moves the same connection in the same pass, the move is lost but is still listed among the fixes. Seen only on a nonsense plan (servo signal on EN, ground on TX0), found while fixing the S1 counterexample. It is inside the rule engine and was left unfixed before the deadline.
+- `check_plan` and `get_sheets` disagree on a bare active buzzer. `check_plan` reports the plan as not buildable (`LOAD_NEEDS_DRIVER`) with no fix offered, while `get_sheets` builds the same plan by switching to the buzzer module. Kiro logged this on 3 December; it is not changed.
 
 ## Where the numbers come from
 
@@ -266,12 +271,12 @@ Claude agents, directed by the owner's Claude chat, built these with no Kiro spe
 | 5 hooks, 1 in the Power | `ls .kiro/hooks/*.json \| wc -l`; `ls power/*/hooks/*.json \| wc -l` |
 | 9 MCP tools | the `def(` entries of `TOOLS` in `src/connect/registry.ts`; `tools/list` on `npm run mcp:stdio` and on `POST /api/mcp` |
 | 123 property test files | `git ls-files \| grep -c '\.property\.test\.ts$'` |
-| 13 counterexample tests | `ls tests/fixtures/counterexamples/*.test.ts \| wc -l` |
+| 14 counterexample tests | `ls tests/fixtures/counterexamples/*.test.ts \| wc -l` |
 | 24 part cards | `ls data/parts/*.json \| wc -l` |
 | 13 example plan files, 12 with a page | `ls data/plans/examples/*.igor.json \| wc -l`; the entries of `EXAMPLES` in `app/check/examples.ts` |
 | 6 example plans with a one-file sketch | `npm run check:sketches`, the "(one file)" lines of example plans |
 | 67 problem codes | `npx tsx -e 'import {PROBLEM_CODES} from "./src/rules/problems"; console.log(Object.keys(PROBLEM_CODES).length)'` |
-| 2,275 tests in 229 files (3 December, commit `ddac4f1`) | `npm run test:fast` |
-| 397 property tests in 126 files (3 December, commit `37be419`) | `npm run test:property` (the 126 files are the 123 property files and 3 other tests in `tests/property/`). 396 passed; C2 failed and was updated in `ddac4f1` |
+| 2,277 tests in 230 files (3 December, commit `274b7da`) | `npm run test:fast` |
+| 397 property tests in 126 files, all passed (3 December, commit `274b7da`) | `npm run test:property` (the 126 files are the 123 property files and 3 other tests in `tests/property/`) |
 | 224 commits and the split (1 December) | `git log --format='%h %an %ad %s' --date=short`, classified as described above |
 | Lines by builder (1 December) | `git blame -w --line-porcelain HEAD -- <file>` over the folders named above |
