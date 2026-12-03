@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { PORT_HELP_STEPS } from "../../app/connect/port-help";
 import userEvent from "@testing-library/user-event";
 import ConnectClient from "../../app/connect/connect-client";
 import { FW_VERSION } from "../../src/bridge/sim-firmware";
 import { PROTO_MAJOR, PROTO_MINOR } from "../../src/bridge/protocol";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  Reflect.deleteProperty(navigator, "serial");
+});
 
 describe("/connect page", () => {
   it("says plainly that this browser has no Web Serial, and still offers the simulator", () => {
@@ -128,5 +132,24 @@ describe("/connect shows the problems of a plan that is still blocked after IGOR
       for (const s of c.sentences) expect(list.textContent, id).toContain(s);
       expect(screen.queryByText(/Board settings built from this plan/), id).toBeNull();
     }
+  });
+
+  it("closing the port list with no port chosen shows the port help; the link under the button opens the same help", async () => {
+    const user = userEvent.setup();
+    Object.defineProperty(navigator, "serial", {
+      value: { requestPort: async () => { throw new DOMException("No port selected by the user.", "NotFoundError"); } },
+      configurable: true,
+    });
+    render(<ConnectClient />);
+    await user.click(screen.getByTestId("port-help-toggle"));
+    const opened = within(screen.getByTestId("port-help")).getAllByRole("listitem").map((li) => li.textContent);
+    expect(opened).toEqual([...PORT_HELP_STEPS]);
+    await user.click(screen.getByTestId("port-help-toggle"));
+    expect(screen.queryByTestId("port-help")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Connect my board" }));
+    const help = await screen.findByTestId("port-help");
+    expect(within(help).getAllByRole("listitem").map((li) => li.textContent)).toEqual([...PORT_HELP_STEPS]);
+    expect(screen.queryByTestId("port-help-toggle")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });
