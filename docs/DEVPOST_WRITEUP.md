@@ -3,10 +3,10 @@
 ## Judges' TL;DR
 
 1. One sentence in, step-by-step visual wiring sheets out, for an ESP32 DevKit V1.
-2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, visual wiring sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 9-tool MCP server (one tool returns the checked wiring sheets, plan text and sketch), Kiro Power).
+2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, visual wiring sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 9-tool MCP server, Kiro Power).
 3. Try it: press "See IGOR fix an AI's wiring mistake" on the home page. No typing, no AI call.
-4. Kiro wrote all 9 specs (154 requirements, 109 correctness properties) and built the rule engine. Its property tests caught 7 bugs in its own code, and on 2 December one in the sheet code another tool had built.
-5. Code split: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. On 2 December a sketch IGOR wrote ran on a real ESP32 DevKit V1 that I wired from IGOR's sheets.
+4. Kiro wrote all 11 specs (174 requirements, 128 correctness properties) and built the rule engine, the MCP sheets tool, "Put it on my board" and an add-a-part kit. Its property tests caught 7 bugs in its own code, and on 2 December one in the sheet code another tool had built.
+5. Code split on 1 December: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. On 2 December a sketch IGOR wrote ran on a real ESP32 DevKit V1 that I wired from IGOR's sheets; IGOR also put that plan on the board from the browser.
 
 ## Inspiration
 
@@ -18,15 +18,15 @@ AI chats now write wiring for anyone, and their mistakes read as confidently as 
 
 You type one sentence. An AI writes a wiring plan. IGOR checks it against part data with fixed electrical rules (67 problem codes): 5 V into a 3.3 V pin, too much current for a pin, boot and input-only pins, missing resistors, supply range. It fixes what it can and says so.
 
-Then it draws wiring sheets: an overview, a page per step with numbered coloured wires, multimeter checks before power, and what to see when it works. You get a PDF, a short plan text for a coding AI, and for supported plans an Arduino sketch. You can add an unknown part from photos of its pin labels.
+Then it draws wiring sheets: an overview, a page per step with numbered coloured wires, multimeter checks before power, and what to see when it works. You get a PDF, a short plan text for a coding AI, and for supported plans an Arduino sketch. "Put it on my board" (Chrome or Edge on a computer) stores the checked plan on the ESP32 and runs it. You can add an unknown part from photos of its pin labels.
 
 The hosted AI is optional: without it you copy a prompt into any AI and paste the answer back. Coding agents use the same rules over MCP.
 
 ## How we built it
 
-Spec first. Kiro wrote 9 specs. It built the first two, the part loader and the rule engine, with their property tests, and on 2 December the ninth: an MCP tool that returns the wiring sheets. Eight steering files, drafted with Claude beforehand, set its rules, for example "fail closed".
+Spec first. Kiro wrote 11 specs. It built the first two, the part loader and the rule engine, with their property tests. On 2 and 3 December it built an MCP sheets tool, "Put it on my board" and an add-a-part kit. Nine steering files set its rules, for example "fail closed"; eight were drafted with Claude beforehand.
 
-On day two Kiro credits ran low. After that Kiro wrote specs and other tools built; a log records who built what. Claude agents built the planner, circuit solver, firmware bridge and MCP server from Kiro's task lists. Antigravity (Gemini) built the wiring sheets and hosted AI route from Claude's briefs, and Kiro's `own-parts` spec. `docs/HOW_KIRO_WAS_USED.md` has the full account.
+On day two Kiro credits ran low. Until 2 December Kiro only wrote specs and other tools built; a log records who built what. Claude agents built the planner, circuit solver, firmware bridge and MCP server from Kiro's task lists. Antigravity (Gemini) built the wiring sheets and hosted AI route from Claude's briefs, and Kiro's `own-parts` spec. `docs/HOW_KIRO_WAS_USED.md` has the full account.
 
 ## Challenges we ran into
 
@@ -36,9 +36,9 @@ On day two Kiro credits ran low. After that Kiro wrote specs and other tools bui
 
 ## Accomplishments that we're proud of
 
-- It works on a bench. On 2 December I wired the LED and button plan from the sheets, uploaded the sketch IGOR wrote, and the LED followed the button. IGOR's own firmware also installed from the browser on that board and answered.
+- It works on a bench. On 2 December I wired the LED and button plan from the sheets, uploaded IGOR's sketch, and the LED followed the button. IGOR's firmware installed from the browser, and "Put it on my board" ran the same plan on the first try. On 3 December it ran again from a second computer.
 - Property tests that found real bugs. One fix had moved a buzzer that must stay off at power-up onto a pin that pulses at boot.
-- 2,425 tests pass, 342 of them in the property tier.
+- 2,206 fast tests passed on 3 December; 380 property tests passed on 3 December at commit 3588b8d.
 - One plan file feeds the sheets, PDF, sketch and MCP tools, so the pin numbers agree.
 
 ## What we learned
@@ -49,7 +49,7 @@ On day two Kiro credits ran low. After that Kiro wrote specs and other tools bui
 
 ## What's next for IGOR
 
-- More hardware. One plan has run on one real board. The board firmware's own wiring tests have only run against a simulated board.
+- More hardware. One plan has run on one real board. The firmware's own wiring tests have only run against a simulated board.
 - Hand-check the part data. All 24 part cards are unverified drafts.
-- Two planned Kiro sessions, not done: a kit for adding a part, and putting a plan on the board from the browser. The MCP tool that returns the sheets was built by Kiro on 2 December.
+- Kiro: a hook and the Power seen running in Kiro; the wiring-sheets property tests; per-step tests.
 - Sketches for the ultrasonic sensor, displays, servo and load cell.

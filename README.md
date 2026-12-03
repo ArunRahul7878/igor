@@ -4,7 +4,7 @@ You type one sentence, for example "a water level alarm with a buzzer and an LED
 
 Built for Kiroween 2026, Frankenstein category. Solo entry.
 
-- Live site: https://igor-arun-rahuls-projects.vercel.app (**TO CONFIRM:** that this address serves the `ai-route` branch this README describes)
+- Live site: https://igor-arun-rahuls-projects.vercel.app (serves the `main` branch)
 - How Kiro was used, and who built what: [`docs/HOW_KIRO_WAS_USED.md`](docs/HOW_KIRO_WAS_USED.md)
 - Devpost text: [`docs/DEVPOST_WRITEUP.md`](docs/DEVPOST_WRITEUP.md)
 - Day-by-day build record: [`docs/kiro-log.md`](docs/kiro-log.md)
@@ -36,7 +36,10 @@ To start from your own sentence, use the box **What do you want to build?** on t
 | PDF | **Download PDF** builds the same pages in the browser. **Print / Save as PDF** uses the browser's print dialog. |
 | Plan text | **Copy for AI** gives the checked plan as short text (7 to 12 lines for the 13 example plans): parts, pins, pins never to use, behaviour. It is also printed on the last sheet under **FOR YOUR CODING AI**. |
 | Sketch | **Download the sketch** saves one `.ino` file for the Arduino IDE. Only for plans the export supports (see [Known limits](#known-limits)). |
+| Put it on my board | On a sheets page, in Chrome or Edge on a computer, with IGOR's firmware on the board: stores the checked plan on the board over USB, checks that the board's pins are the sheets' pins, and runs it with no Arduino IDE. A live panel shows the readings and outputs; **Stop** releases every pin. It works for plans IGOR can draw as a breadboard build and turn into board settings: 10 of the 12 page examples (all but `servo-pot` and `loadcell-scale`, whose pin spacing nobody has measured). |
 | Your own part | On `/parts`, describe a part IGOR does not know from photos of its printed pin labels. With the hosted AI on, choose 1 to 3 photos. With it off, copy the part prompt into any AI chat with your photos and paste the answer back. |
+
+A rule that says "blink" or "beep" without times runs with IGOR's defaults on the board and in the sketch (blink 500 ms on, 500 ms off; beep 200 ms on, 800 ms off), and the sheets say which times.
 
 Other pages, built earlier and still working: `/make` (start from the parts you have), `/bench/<example>` (wire the build on screen with a simulated meter), `/build/<example>` (wire-by-wire guide) and `/connect` (board link over Web Serial, with a simulator).
 
@@ -51,11 +54,11 @@ These four parts do not normally belong together. One guesses, one never guesses
 | 3 | Printable bench sheets | Turns the checked plan into pages a person follows with jumper wires and a multimeter. | `src/sheets/`, `src/render/sheets/`, `app/sheets/` |
 | 4 | Machine-readable outputs | The plan text, the Arduino sketch, an MCP server with 9 tools and a Kiro Power, so a coding agent can check a plan and keep its pin numbers equal to the plan's. | `src/bridge/sketch.ts`, `src/connect/`, `app/api/mcp/`, `power/breadboard-verified/` |
 
-Part 2 is held in place by property-based tests: 108 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 12 regression test files in `tests/fixtures/counterexamples/`.
+Part 2 is held in place by property-based tests: 117 files named `*.property.test.ts` in `tests/property/` (fast-check, a floor of 500 runs set in `tests/property/helpers/fc-config.ts`). The counterexamples they found are kept as 13 regression test files in `tests/fixtures/counterexamples/`.
 
 ## Who built what
 
-Kiro wrote all 8 specs and built the first two of them. When Kiro credits ran low on 29 November, other tools built the rest. The table says which.
+Kiro wrote all 11 specs. It built the first two, and on 2 and 3 December, with the hackathon credits, the `get_sheets` MCP tool, "Put it on my board" and the add-a-part kit. When Kiro credits ran low on 29 November, other tools built the rest. The table says which.
 
 | Area | Spec | Built by |
 |---|---|---|
@@ -63,13 +66,16 @@ Kiro wrote all 8 specs and built the first two of them. When Kiro credits ran lo
 | Rule engine, fixes, recipes (`src/rules`) and its property tests | Kiro spec `rules-and-recipes`. Claude drafted the first requirements; Kiro corrected them and wrote the design and tasks. | Kiro. Claude agents later changed some rules after a review (8 % of the lines there now). |
 | Planner (`src/planner`) | Kiro spec `planner` | Claude agents, from Kiro's task list |
 | Circuit solver and simulated meter (`src/lab`) | Kiro spec `virtual-lab` | Claude agents, from Kiro's task list |
-| Board test firmware, serial bridge, sketch export (`firmware/`, `src/bridge`) | Kiro spec `firmware-and-bridge` | Claude agents |
+| Board test firmware, serial bridge, sketch export (`firmware/`, `src/bridge`) | Kiro spec `firmware-and-bridge` | Claude agents. The blink and beep defaults (3 December) by Claude agents. |
+| "Put it on my board" (`app/sheets/board-strip.tsx`, `src/bridge/run-plan.ts`, `board-session.ts`, `live-panel.ts`, `thresholds.ts`) | Kiro's amendment to `firmware-and-bridge` (requirement 27) | Kiro |
 | MCP server, Kiro Power (`src/connect`, `power/`) | Kiro spec `connect` | Claude agents |
+| `get_sheets` MCP tool | Kiro spec `mcp-sheets` | Kiro |
+| Add-a-part kit: steering guide, save hook, Power skill, 2 cards, the `tilt-light` example | Kiro spec `add-a-part` | Kiro. `tilt-light` registered as a page example by a Claude agent. |
 | Your own part from photos (`src/ownparts`) | Kiro spec `own-parts`. Three amendments written by Claude are labelled as such in the spec. | Antigravity (Gemini) |
 | Wiring sheets (`src/sheets`, `src/render/sheets`) | No Kiro spec. Brief written by Claude. | Antigravity (Gemini). Sheet-text fixes and the sketch download by Claude agents. |
 | Hosted AI route (`src/ai`, `app/api/ai`) | No Kiro spec. Brief written by Claude. | Antigravity (Gemini) |
 | Pages, drawings, on-screen bench (`app/`, `src/render`, `src/compose`) | No Kiro spec was run for these. Kiro wrote `render-guide-print`; none of its tasks was started. | Claude agents, then Antigravity |
-| Steering files, schemas, first part cards | Drafted with Claude before the first Kiro session | Claude drafts. Claude agents added 3 more cards on 29 November and 8 on 1 December. |
+| Steering files, schemas, first part cards | Drafted with Claude before the first Kiro session | Claude drafts. Claude agents added 3 more cards on 29 November and 8 on 1 December; Kiro added 2 with the kit on 3 December. |
 | Decisions, testing on the bench, every hardware check | | Arun |
 
 Measured on this branch on 1 December 2026:
@@ -97,12 +103,12 @@ Checks:
 npm run validate:data  # every file in data/ against its JSON Schema
 npm run typecheck      # TypeScript, strict
 npm run lint
-npm run test:fast      # 2,083 tests in 216 files, about 2 minutes
-npm run test:property  # 342 tests in 111 files (108 property files, 3 others), about 12 minutes
+npm run test:fast      # 2,206 tests in 224 files, about 2 minutes
+npm run test:property  # 380 tests in 119 files at commit 3588b8d, about 15 minutes
 npm run build
 ```
 
-`npm test` runs `test:fast` and then `test:property`. The test counts and times are from one run on 1 December 2026 on a 2-core machine.
+`npm test` runs `test:fast` and then `test:property`. The fast count is from a run on 3 December 2026; the property count is from a run on 3 December at commit 3588b8d. Times are rough.
 
 Also:
 
@@ -149,7 +155,9 @@ Details and client settings: [`docs/connect.md`](docs/connect.md).
 
 ## Notes from the first real build
 
-From the owner's test on 2 December 2026 (see "Known limits" for what was and was not tested).
+From the owner's tests on 2 and 3 December 2026 (see "Known limits" for what was and was not tested).
+
+- **Board not in the port list.** The board may not appear in the browser's port list until its USB-serial driver is installed. CP2102 boards: Silicon Labs "CP210x Universal Windows Driver". CH340 boards: WCH "CH341SER". Until then Windows Device Manager shows the board under "Other devices" with a warning mark.
 
 - **Blank Serial Monitor.** After an upload the Serial Monitor can stay blank. Press the EN button on the board once and the lines start.
 - **Blue or white LED too dim.** The sheets ask for 220 Ω in series with an LED. On a 3.3 V pin that can leave a blue or white LED very dim; in the test a blue LED needed 47 Ω. Use 47 to 100 Ω for a blue or white LED only. Keep 220 Ω for red, yellow and green: 47 Ω on a red LED draws about 30 mA, more than a board pin should supply. IGOR does not yet pick the resistor by LED colour.
@@ -157,25 +165,25 @@ From the owner's test on 2 December 2026 (see "Known limits" for what was and wa
 
 ## Known limits
 
-- **Hardware test: one plan, one board.** On 2 December 2026 the owner wired the LED and button plan from the sheets on a real ESP32 DevKit V1, compiled the downloaded sketch in Arduino IDE and uploaded it. The Serial Monitor showed `SW1.pressed=1 LED1=on` and the LED lit; a jumper touched to GND stood in for the button. IGOR's firmware was also installed from the browser (`/connect`) on that board and answered with its version (igor 0.2.0, protocol 1.1). No other plan or sketch has been tried on hardware.
-- **Sketch compile.** The sketches of the five example plans that have one, and of one own-part plan, compile for the board `esp32:esp32:esp32doit-devkit-v1` with `arduino-cli` and ESP32 core 4.0.0. That check was run by hand on 1 December 2026; it is not part of the test suite. The app does not compile anything, and the sketch file says so.
-- **Sketch coverage.** The export writes code for parts that are switched or read through one digital or analog pin: in the examples, a button, LEDs, a buzzer module, and the motion, light, soil and water level sensors. It writes no sketch for a plan that uses the ultrasonic sensor's distance, a display, a servo, the load cell, or a BME280 or MPU-6050 reading. Of the 13 example plans, 6 get a sketch. For the rest, the sheets point to the plan text for a coding AI.
-- **Board test firmware.** The firmware in `firmware/` that lets a board test its own wiring has only run against a simulated board: native tests with a fake hardware layer, and a simulator written in TypeScript. On 2 December 2026 it was installed on a real ESP32 from the browser and answered status reads; its wiring tests have not run on a real board.
+- **Hardware test: one plan, one board.** As reported by the owner. On 2 December 2026 he wired the LED and button plan from the sheets on a real ESP32 DevKit V1, compiled the downloaded sketch in Arduino IDE and uploaded it. The Serial Monitor showed `SW1.pressed=1 LED1=on` and the LED lit; a jumper touched to GND stood in for the button. IGOR's firmware was installed from the browser (`/connect`) on that board and answered with its version (igor 0.2.0, protocol 1.1); its blink and read-button tests worked. The same plan then ran with "Put it on my board" on the first try. On 3 December it ran again with "Put it on my board" from a second computer, after the CP210x USB driver was installed. Nothing else has been reported on real hardware: not the water sensor plan, not the live number editor, not Stop and then a power cycle (the board starting the stored plan by itself).
+- **Sketch compile.** The sketches of the five example plans that have one, and of one own-part plan, compile for the board `esp32:esp32:esp32doit-devkit-v1` with `arduino-cli` and ESP32 core 4.0.0. That check was run by hand on 1 December 2026; the `tilt-light` sketch was compiled the same way in a review on 3 December. It is not part of the test suite. The app does not compile anything, and the sketch file says so.
+- **Sketch coverage.** The export writes code for parts that are switched or read through one digital or analog pin: in the examples, a button, LEDs, a buzzer module, a tilt switch, and the motion, light, soil and water level sensors. It writes no sketch for a plan that uses the ultrasonic sensor's distance, a display, a servo, the load cell, or a BME280 or MPU-6050 reading. Of the 13 example plans, 6 get a sketch. For the rest, the sheets point to the plan text for a coding AI.
+- **Board test firmware.** The firmware in `firmware/` ran on a real ESP32 on 2 and 3 December 2026 for the LED and button plan only (above). Its step-by-step wiring tests have not run on a real board and are not offered on the sheets page; they run against a simulated board: native tests with a fake hardware layer, and a simulator written in TypeScript.
 - **Part data is unverified.** All 24 part cards and the board profile are drafts written by AI from datasheets (`trust.level: "imported"`, `verified: false`). The cards list 171 hand checks for a person with a meter; none is done. The board profile lists 19; one is done. The rules treat every card as unverified.
 - **PIR motion sensor.** IGOR treats the HC-SR501 output as able to reach 5 V until someone measures it, so it adds a 2.2 kΩ and 3.3 kΩ divider. If the output is really 3.3 V, the divider leaves about 2.0 V at the board pin. The board is only sure to read a high above 2.475 V, so the motion alarm may miss the signal. This is an open hand check on the card.
 - **Relay module.** A plan with the 5 V low-trigger relay module is buildable but carries the warning `LEVEL_TOO_LOW`: a 3.3 V pin may not switch that relay off. IGOR has no level-shifter part to offer as a fix. IGOR does not check what is wired to the relay's screw terminals and does not guide mains wiring.
 - **One board.** ESP32 DevKit V1, 30 pins. Other boards need a board profile.
-- **Kiro side not yet confirmed in Kiro.** The four hook files and the Power follow Kiro's documented formats and are covered by format tests, but nobody has yet recorded a hook firing or the Power installed in a running Kiro. See `docs/HOW_KIRO_WAS_USED.md`.
-- **Specs not finished.** `render-guide-print`: no task started. `virtual-lab`: 13 sub-tasks open. `firmware-and-bridge`: 5 sub-tasks open. `tests/e2e/` holds no test.
+- **Kiro side not yet confirmed in Kiro.** The five hook files and the Power follow Kiro's documented formats and are covered by format tests, but nobody has yet recorded a hook firing or the Power installed in a running Kiro. See `docs/HOW_KIRO_WAS_USED.md`.
+- **Specs not finished.** `render-guide-print`: no task started. `virtual-lab`: 13 sub-tasks open. `firmware-and-bridge`: 6 sub-tasks open, including the per-step tests. `wiring-sheets`: 1 of 19 sub-tasks done; its property tests are not written. `tests/e2e/` holds no test.
 - **Three example plans have no breadboard guide.** `loadcell-scale`, `servo-pot` and `servo-pot-vin` use parts whose pin spacing nobody has measured. They still get wiring sheets, which use jumper wires and do not need hole positions.
 
 ## Repo map
 
 | Path | What |
 |---|---|
-| `.kiro/specs/` | 8 Kiro specs: `parts-and-schemas`, `rules-and-recipes`, `planner`, `render-guide-print`, `virtual-lab`, `firmware-and-bridge`, `connect`, `own-parts` |
-| `.kiro/steering/` | 8 steering files: product, tech, structure, electrical safety, parts library, firmware protocol, testing, workflow |
-| `.kiro/hooks/`, `.kiro/settings/mcp.json` | 4 hooks; 3 MCP servers for Kiro (Context7, Playwright, IGOR's own) |
+| `.kiro/specs/` | 11 Kiro specs: `parts-and-schemas`, `rules-and-recipes`, `planner`, `render-guide-print`, `virtual-lab`, `firmware-and-bridge`, `connect`, `own-parts`, `mcp-sheets`, `add-a-part`, `wiring-sheets` |
+| `.kiro/steering/` | 9 steering files: product, tech, structure, electrical safety, parts library, firmware protocol, testing, workflow, add a part |
+| `.kiro/hooks/`, `.kiro/settings/mcp.json` | 5 hooks; 3 MCP servers for Kiro (Context7, Playwright, IGOR's own) |
 | `power/breadboard-verified/` | The Kiro Power |
 | `app/` | Pages and the two API routes |
 | `src/parts`, `src/rules` | Part data loading; the rule engine |
@@ -184,7 +192,7 @@ From the owner's test on 2 December 2026 (see "Known limits" for what was and wa
 | `src/ownparts`, `src/ai`, `src/compose` | Your own parts; hosted AI adapter; plans from the parts you have |
 | `src/bridge`, `firmware/` | Serial protocol, simulator, sketch export; board test firmware (PlatformIO) |
 | `src/connect` | MCP tools and the IGOR prompt generator |
-| `data/` | Schemas, 1 board profile, 24 part cards, 2 recipes, 13 example plans |
+| `data/` | Schemas, 1 board profile, 24 part cards, 2 recipes, 13 example plans (12 with a page) |
 | `docs/` | Prompts, protocol contract, briefs, the build log, submission write-ups |
 | `tests/` | Property, contract, component and hook tests; counterexample fixtures |
 

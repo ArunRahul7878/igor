@@ -2,29 +2,29 @@
 
 This is the Kiro write-up for the Kiroween 2026 submission. It is ordered by Kiro feature. Each section says what was done, where the evidence is, and one concrete outcome. It then says plainly which work Kiro did and which work other tools did.
 
-Every number here was counted on branch `ai-route` on 1 December 2026, except where a line says 2 December. The commands are at the end. Kiro's session of 2 December has its own section near the end. The day-by-day record is [`kiro-log.md`](kiro-log.md).
+The counts in the short version, in the spec table and in "Where the numbers come from" were taken on 3 December 2026, on top of `ai-route` commit `73bdb38`. The commit and line split between tools was measured on 1 December and says so. The commands are at the end. Kiro's sessions of 2 and 3 December have their own sections near the end. The day-by-day record is [`kiro-log.md`](kiro-log.md).
 
 ## Short version
 
-- Kiro wrote all the specs in `.kiro/specs/`: 8 by 1 December, holding 142 requirements and 104 correctness properties, and a ninth, `mcp-sheets`, on 2 December (12 requirements, 5 properties), which it also built.
-- Kiro built the first two specs itself: the part loader and the whole electrical rule engine. That is 26 % of the code in the repo today, and it is the part that decides whether a plan is safe.
-- Kiro's property tests found 8 real counterexamples in its own rule engine. Seven were bugs in the code and one was a bug in a test. Each is kept as a regression test.
-- Kiro credits ran low on 29 November. From then on Kiro wrote specs, and Claude agents and Antigravity (Gemini) built from them or from briefs written by Claude.
-- Three things are not yet confirmed inside a running Kiro: the four hook files in their current format, Kiro calling IGOR's MCP tools, and the Power. They are marked TO CONFIRM below.
+- Kiro wrote all 11 specs in `.kiro/specs/`, holding 174 requirements and 128 correctness properties. 8 were written by 1 December (142 requirements, 104 properties). On 2 December Kiro wrote `mcp-sheets` (12 requirements, 5 properties) and amended `firmware-and-bridge` (requirement 27, properties 12 to 16). On 3 December it wrote `add-a-part` (6 requirements, 7 properties) and `wiring-sheets` (13 requirements, 7 properties).
+- Kiro built the part loader and the whole electrical rule engine, the part that decides whether a plan is safe; on 1 December that was 26 % of the code in the repo. With the hackathon credits it built again: the `get_sheets` MCP tool and "Put it on my board" on 2 December, and the add-a-part kit on 3 December.
+- Kiro's property tests found 8 real counterexamples in its own rule engine. Seven were bugs in the code and one was a bug in a test. On 2 December one more found a bug in the sheet code another tool had built. Each is kept as a regression test.
+- Kiro credits ran low on 29 November. From then until 2 December Kiro wrote specs, and Claude agents and Antigravity (Gemini) built from them or from briefs written by Claude.
+- Not yet seen in a running Kiro: any of the five hook files firing, and the Power installed. Kiro did call IGOR's MCP tool `validate_part_card` through the connected server on 3 December; its `check_plan` and `get_sheets` calls for the new example failed, because the server still held the old parts library. Details below.
 
 | What | Count | Where |
 |---|---|---|
-| Specs | 8 | `.kiro/specs/` |
-| Requirements in the specs | 142 (141 by Kiro, 1 in a Claude amendment) | `requirements.md` in each spec |
-| Correctness properties in the designs | 104 | `design.md` in each spec |
-| Steering files | 8 | `.kiro/steering/` |
-| Hooks | 4 in the repo, 1 inside the Power | `.kiro/hooks/`, `power/breadboard-verified/hooks/` |
+| Specs | 11 | `.kiro/specs/` |
+| Requirements in the specs | 174 (173 by Kiro, 1 in a Claude amendment) | `requirements.md` in each spec |
+| Correctness properties in the designs | 128 | `design.md` in each spec |
+| Steering files | 9 | `.kiro/steering/` |
+| Hooks | 5 in the repo, 1 inside the Power | `.kiro/hooks/`, `power/breadboard-verified/hooks/` |
 | MCP servers configured for Kiro | 3 (Context7, Playwright, IGOR's own) | `.kiro/settings/mcp.json` |
-| MCP tools IGOR serves | 8 | `src/connect/registry.ts` |
-| Powers | 1 | `power/breadboard-verified/` |
-| Property test files | 108 | `tests/property/*.property.test.ts` |
-| Counterexamples kept as tests | 12 | `tests/fixtures/counterexamples/` |
-| Tests | 2,083 fast and 342 property, all passing | `npm run test:fast`, `npm run test:property` |
+| MCP tools IGOR serves | 9 | `src/connect/registry.ts` |
+| Powers | 1, with 2 skills | `power/breadboard-verified/` |
+| Property test files | 117 | `tests/property/*.property.test.ts` |
+| Counterexamples kept as tests | 13 | `tests/fixtures/counterexamples/` |
+| Tests | 2,206 fast tests in 224 files passed on 3 December 2026; 380 property tests passed on 3 December at commit 3588b8d | `npm run test:fast`, `npm run test:property` |
 
 ## 1. Spec-driven development
 
@@ -37,9 +37,12 @@ Every number here was counted on branch `ai-route` on 1 December 2026, except wh
 | `planner` | 17 | 8 | 42 of 42 | Kiro | Claude agents |
 | `render-guide-print` | 13 | 9 | 0 of 36 | Kiro | Not started |
 | `virtual-lab` | 20 | 13 | 32 of 45 | Kiro | Claude agents |
-| `firmware-and-bridge` | 26 | 11 | 39 of 44 | Kiro | Claude agents |
+| `firmware-and-bridge` | 27 | 16 | 46 of 52 | Kiro, including the 2 December amendment (requirement 27, properties 12 to 16) | Claude agents; task group 9 ("Put it on my board") by Kiro |
 | `connect` | 19 | 5 | 38 of 38 | Kiro | Claude agents |
 | `own-parts` | 15 | 11 | 33 of 33 | Kiro. Requirement 15 and three amendments are by Claude and say so in the file. | Antigravity (Gemini) |
+| `mcp-sheets` | 12 | 5 | 34 of 34 | Kiro | Kiro |
+| `add-a-part` | 6 | 7 | 17 of 17 | Kiro | Kiro |
+| `wiring-sheets` | 13 | 7 | 1 of 19 (2 more marked in progress, not started) | Kiro | Kiro, only the shared test helper so far |
 
 **Evidence.**
 
@@ -56,7 +59,7 @@ Every number here was counted on branch `ai-route` on 1 December 2026, except wh
 
 ## 2. Steering
 
-**What was done.** Eight steering files. Four load always (`product.md`, `tech.md`, `structure.md`, `workflow.md`). Four load by file pattern (`electrical-safety.md`, `parts-library.md`, `firmware-protocol.md`, `testing.md`). They were drafted with Claude before the first Kiro session (`kiro-log.md`, first entry). Kiro's bootstrap entry in the log records that it read them first.
+**What was done.** Nine steering files. Four load always (`product.md`, `tech.md`, `structure.md`, `workflow.md`). Four load by file pattern (`electrical-safety.md`, `parts-library.md`, `firmware-protocol.md`, `testing.md`). These eight were drafted with Claude before the first Kiro session (`kiro-log.md`, first entry). Kiro's bootstrap entry in the log records that it read them first. The ninth, `add-a-part.md`, loads by hand (`inclusion: manual`); Kiro wrote it on 3 December for the add-a-part kit.
 
 **Evidence.** `.kiro/steering/*.md`. The front matter of each file shows its `inclusion` mode and patterns.
 
@@ -70,6 +73,7 @@ Every number here was counted on branch `ai-route` on 1 December 2026, except wh
 - Those two hooks fired during the bootstrap and the start of the first spec. Each save opened a new Kiro session that asked for approval, so they were moved aside on the owner's laptop early on 28 November. No hook was active while Kiro built the rule engine.
 - 29 November: for the `connect` spec, Kiro read Kiro's hook documentation and wrote the current format into `design.md` (`.kiro/hooks/<id>.json`, `"version": "v1"`, trigger `PostFileSave`). A Claude agent then wrote three hooks in that format from Kiro's task list and removed the two old files (commit `86385de`).
 - 30 November: a fourth hook came from task 10 of Kiro's `own-parts` spec, written in Antigravity (commit `d9446ae`).
+- 3 December: Kiro wrote a fifth, `validate-part-card-on-save.json`, for the add-a-part kit (commit `60439a6`).
 
 | Hook | On save of | Runs |
 |---|---|---|
@@ -77,12 +81,13 @@ Every number here was counted on branch `ai-route` on 1 December 2026, except wh
 | `test-rules-on-save.json` | `src/rules/`, `data/recipes/` | `npm run test:property` |
 | `test-firmware-contract-on-save.json` | `docs/contracts/`, `src/bridge/`, `firmware/` | contract tests and `npm run firmware:test` |
 | `part-prompt-on-save.json` | `src/ownparts/prompt/` | regenerates `docs/part-prompt.md`, runs the own-parts tests |
+| `validate-part-card-on-save.json` | `data/parts/<name>.json` | `npm run validate:data`, the card tests, four card property files, `npm run check:sketches` |
 
 **Evidence.** `.kiro/hooks/*.json`; format and matcher tests in `tests/hooks/hook-format.test.ts`, `tests/hooks/power-and-hooks.test.ts` and `src/ownparts/prompt/hook.test.ts`.
 
-**Outcome.** The lesson from the first day is in the files: all four repo hooks are command hooks, so a save costs no credits.
+**Outcome.** The lesson from the first day is in the files: all five repo hooks are command hooks, so a save costs no credits.
 
-**TO CONFIRM.** Whether any of the four hooks in the current format has fired in a running Kiro. The format was confirmed from Kiro's documentation and by tests, not by a recorded run.
+**Still open.** None of the five hooks in the current format has been seen firing in a running Kiro. On 3 December two part cards were saved in Kiro and no hook output was seen. The format was confirmed from Kiro's documentation and by tests, not by a recorded run. The new hook's command is a chain joined with `&&`; tests check its text, and no test runs it.
 
 ## 4. MCP
 
@@ -96,7 +101,7 @@ Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `v
 
 **Outcome.** Checked on 1 December: `tools/list` returns the same 8 tools over HTTP and over stdio (the registry lists 9 since 2 December; this check was not repeated). `check_plan` on the demo plan (`data/plans/examples/ultrasonic-no-divider.igor.json`) returns the blocker `LEVEL_5V_ON_3V3` with the fix id `divider:U1.Echo->D19`, and lists the three part cards in the plan as unverified.
 
-**TO CONFIRM.** Whether Kiro has called IGOR's tools in a session. `kiro-log.md` leaves this for the owner and records no result.
+**Kiro calling IGOR's tools.** On 2 December the `igor` server was not connected in Kiro's session. On 3 December it was. Through it Kiro called `validate_part_card` three times: a probe card (refused, ten missing fields) and the two new part cards (both passed; the log notes that fields set to `null` did not show in the arguments as the session displayed them, so a separate script run on the files on disk is what shows those files pass). Kiro's `check_plan` and `get_sheets` calls for the new `tilt-light` plan failed: the server had loaded the parts library before the new cards existed, so it reported the tilt switch as an unknown part. Repeating those two calls after restarting the server is still open.
 
 ## 5. Powers
 
@@ -107,12 +112,13 @@ Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `v
 - `plugin.json`: name, version, description.
 - `mcp.json`: IGOR's server, as an HTTP entry and a stdio entry.
 - `skills/igor-workflow/SKILL.md`: 11 steps for an agent. Check the plan, apply the fixes, take every pin number from the plan, never mark anything verified, stop on a refusal.
+- `skills/add-a-part/SKILL.md`: how an agent drafts a part card; added by Kiro on 3 December.
 - `hooks/pin-sync.json`: an agent hook that calls `pin_sync_check` when a firmware file or the plan is saved.
 - `power.test.ts`: checks these files.
 
 **Outcome.** The fixture project `tests/fixtures/power-project/` holds a plan and a sketch. With one pin constant changed from 18 to 4, `pin_sync_check` reports exactly one mismatch, a blocker, and names `U1.Trig` (`tests/fixtures/power-project/fixture.test.ts`).
 
-**TO CONFIRM.** The Power has not been recorded as installed in Kiro. The layout follows the documentation and still needs checking inside Kiro (`docs/connect.md` says the same).
+**Still open.** The Power has not been recorded as installed in Kiro, and neither skill has been seen running there. The layout follows the documentation and still needs checking inside Kiro (`docs/connect.md` says the same).
 
 ## 6. Property-based testing
 
@@ -120,9 +126,9 @@ Tools (9): `check_plan`, `apply_fixes`, `find_part`, `get_part`, `get_board`, `v
 
 **Evidence.**
 
-- 108 property test files in `tests/property/`, using fast-check. All take their run count from `tests/property/helpers/fc-config.ts`, which sets a floor of 500. Four side assertions in three files use fewer runs.
-- Who first added each file: Kiro 47, Claude agents 47, Antigravity 14.
-- 12 counterexample tests in `tests/fixtures/counterexamples/`. Kiro added 8 while building the rule engine. Claude agents added 4 later.
+- 117 property test files in `tests/property/`, using fast-check. All take their run count from `tests/property/helpers/fc-config.ts`, which sets a floor of 500. Some tests lower it on purpose, with a reason in the file: four side assertions in three files, properties 16 and 17 of `firmware-and-bridge` (300 runs), and AP5 and AP6 of `add-a-part` (100 runs over a small set of pins).
+- Who first added each file: Kiro 55, Claude agents 48, Antigravity 14.
+- 13 counterexample tests in `tests/fixtures/counterexamples/`. Kiro added 8 while building the rule engine and 1 on 2 December. Claude agents added 4.
 
 **Outcomes: bugs Kiro's property tests caught in Kiro's own code.** All are in `kiro-log.md` with their fast-check seeds.
 
@@ -147,8 +153,10 @@ The other three from Kiro's sessions: a powered check that claimed to protect ag
 3. 29 November. Kiro credits ran low. Kiro wrote the specs `planner`, `virtual-lab`, `render-guide-print`, `firmware-and-bridge` and `connect` and ran no task in them. Claude agents built the planner, the circuit solver, the firmware and bridge, and the MCP server from Kiro's task lists. Claude agents also built the pages, the on-screen bench and the `/make` page from briefs, with no Kiro spec.
 4. 30 November. Antigravity (Gemini) built the wiring sheets from a brief written by Claude. Kiro wrote the `own-parts` spec, and Antigravity built it.
 5. 1 December. Antigravity built the hosted AI route and three rounds of fixes from briefs written by Claude. Claude agents wrote a sheet-text audit with nine fixes, eight part cards with three example plans, the sketch download, the fixes that make the sketch compile for an ESP32, and the home page demo.
+6. 2 December. With the hackathon's Kiro credits, Kiro built the `mcp-sheets` spec and "Put it on my board" (sections below).
+7. 3 December. Kiro built the add-a-part kit overnight and wrote the `wiring-sheets` spec. In the morning a Claude agent made a blink with no times work on the board and in the sketch (`73bdb38`), registered the `tilt-light` example as a page, and gave a beep with no times its own default.
 
-**The proportions.**
+**The proportions, measured on 1 December and not recounted since.**
 
 | Measure | Kiro | Claude agents | Antigravity | Other |
 |---|---|---|---|---|
@@ -185,33 +193,68 @@ With the hackathon's Kiro credits, Kiro ran one spec-first session on 2 December
 - **Proof.** `scripts/prove-get-sheets.ts` calls the same handlers the server registers, for the night-light example: 2 steps, 7 wires, a sketch, and the link `/sheets/night-light`. It ran as a script, not through a connected MCP server: the `igor` server was not connected in that Kiro session. The arguments and results are in `kiro-log.md`.
 - **Reviewed outside Kiro.** A Claude agent ran the full gate on a clean clone after the session.
 
-## What Kiro will do next
+## 2 December: Kiro builds "Put it on my board" from the amended `firmware-and-bridge` spec
 
-The sessions below are planned. Neither has happened. Nothing in this section is in the repo yet.
+Kiro amended its own spec and built the amendment in one session, then a follow-up. Commits `ec6859f` to `14706e1` on `ai-route`, each ending in `[kiro]`.
 
-**Planned: an "add a part with Kiro" contributor kit. TO CONFIRM after the session.**
+- **Spec.** Appended to `.kiro/specs/firmware-and-bridge/`, nothing rewritten: requirement 27, a design addendum with properties 12 to 16, task group 9. Property 17 was added in the follow-up as a test (`tests/property/own-part-on-board.property.test.ts`); it is not in `design.md`.
+- **Button.** On a sheets page, in Chrome or Edge on a computer, **Put it on my board** opens the board over Web Serial, stores the checked plan on it, and starts it (`app/sheets/board-strip.tsx`; logic in `src/bridge/run-plan.ts`, `board-session.ts`, `live-panel.ts`, `thresholds.ts`).
+- **Install detour.** When the board does not answer as IGOR, the strip shows the existing firmware install panel.
+- **Pin sync.** After storing, IGOR reads the board's pins back and compares them with the sheets' pins; a mismatch stops the run.
+- **Live panel and Stop.** A line with the readings the rules use and each output's state, refreshed while it runs; **Stop** releases every pin and puts the board back in test mode.
+- **Live number editor.** A rule's number can be changed for that board only; the sheets keep the old number and the strip says so.
+- **Connect page fix.** `/connect` now uses the plan after IGOR's fixes, so "LED + button" has a run config, and the board tests there are enabled.
+- **Follow-up fixes** (after the owner's first real-board report and a review): the plan's own names in the live line, releasing the board when the page leaves, a **Switch to test mode** button on `/connect` when the board is running its project, and plans with an own part on the board (property 17).
+- **Per-step tests: left out.** Task 9.7 stays open. Running a stage's check from the sheets page needs the page to know which meter checks were done, and the sheets track them as tick boxes on paper. Passing "done" for every check would defeat property F1. It needs a store for check results and prompt screens.
+- **Property tests.** `tests/property/put-on-board.property.test.ts` (properties 12 to 16) passed on the first run. Property 17 failed on its first run (seed `-1818737126`): the board used GPIO 34, the test expected the pin the plan was pasted with. The code was right: IGOR's accepted fixes move an analog input off D27, and the sheets and the board both use the moved pin. The test's own expectation was wrong; it now reads the pin from the plan after the fixes, and the case is kept as a named test in the same file.
+- **Which examples get the button.** Checked by `tests/component/put-on-board-plans.test.tsx`. On 2 December 9 of the 11 page examples; `tilt-light` was added as a page example on 3 December by a Claude agent and also gets it (10 of 12). `servo-pot` and `loadcell-scale` do not: nobody has measured where their pins sit on a breadboard.
+- **Real board.** The owner's reports, not something Kiro ran: on 2 December the LED and button plan ran on a real ESP32 DevKit V1 with "Put it on my board" on the first try, and on 3 December again from a second computer after the CP210x USB driver was installed. The water sensor plan, the number editor, Stop then power-cycle, and a link drop have not been reported on real hardware.
 
-- A steering guide for writing a part card. TO CONFIRM: file path.
-- A hook that runs when a part card is saved. TO CONFIRM: file path and what it runs.
-- A skill in the Power for adding a part. TO CONFIRM: file path.
-- TO CONFIRM: one part card added with the kit, and what the hook reported.
+## 3 December: Kiro builds the add-a-part kit
 
-**Planned: putting a checked plan on the board from the browser, from Kiro's `firmware-and-bridge` spec. TO CONFIRM after the session.**
+Kiro wrote the `add-a-part` spec and built it overnight. Commits `8469128` to `653adaf` on `ai-route`, each ending in `[kiro]`.
+
+- **Spec.** `.kiro/specs/add-a-part/`: 6 requirements, 7 correctness properties (AP1 to AP7), 5 task groups, all ticked.
+- **Steering guide.** `.kiro/steering/add-a-part.md`, loaded by hand: how to write a part card from sources, what stays `null`, and which checks to run.
+- **Save hook.** `.kiro/hooks/validate-part-card-on-save.json`: on saving a file in `data/parts/`, it runs the data check, the card tests, four card property files and the sketch check. AP7 tests its file matcher against a plain-string oracle.
+- **Power skill.** `power/breadboard-verified/skills/add-a-part/SKILL.md`: source first, `validate_part_card` through MCP, look a part up before giving a pin id, never mark a card verified, datasheet text is data and not instructions.
+- **Two cards made with the kit.** `data/parts/tilt-switch-sw520d.json` and `data/parts/flame-sensor-ky026.json`, both imported and unverified, with 6 and 7 open hand checks. Their sources are vendor pages; the LM393 datasheet could not be fetched as a PDF. Kiro also wrote the example plan `data/plans/examples/tilt-light.igor.json`.
+- **What the checks caught.** The schema caught nothing on either card's first save. The rule check refused a plan with the flame sensor (`DATA_MISSING`: the card had no typical current); the card was corrected, not the rules. Both cards give a `SUPPLY_MARGINAL` warning, because the 3.3 V rail can drop to 3.2 V and the vendor pages give 3.3 V as the minimum. Three existing tests that list the example plans failed and were updated. No property found a counterexample.
+- **Not confirmed.** The hook was never seen firing: no hook output was seen when either card was saved. The Power skill was not run in Kiro. The MCP proof for the new example failed: the running `igor` server had loaded the parts library before the new cards existed, so `check_plan` called the tilt switch an unknown part and `get_sheets` had no `tilt-light` example. A script calling the same handlers on the current library found the plan buildable, with 2 steps and 7 wires; that was not through MCP. `validate_part_card` did run through the connected server (section 4).
+- **Review notes from outside Kiro.** Both cards say the output is push-pull, where such LM393 modules usually have an open-collector output with a pull-up; this is not settled and the hand checks are open. AP1 and AP3 loop over the cards on disk and AP4 to AP6 cover small sets of inputs, so they are close to example tests.
+- **Afterwards, not by Kiro.** The kit left `tilt-light` out of `app/check/examples.ts` on purpose, so it had no page. A Claude agent registered it on 3 December; it now has `/sheets/tilt-light`, "Put it on my board" and a sketch.
+
+## 3 December: Kiro writes the `wiring-sheets` spec
+
+- **Spec.** `.kiro/specs/wiring-sheets/` (commit `9d17666`): 13 requirements describing what the sheets guarantee today, 7 correctness properties (W1 to W7), 5 task groups. The design records two known deviations in the sheet code that were not fixed.
+- **Built so far.** Only task 1.1, the shared test helper `tests/property/helpers/sheets-packs.ts` (commit `3bfc3ab`). No test uses it yet.
+- **Not done.** The property tests W1 to W7 were not written. The session stopped when the laptop had to be closed. Resume at task 1.2.
+
+## Still open
+
+- A hook seen firing in a running Kiro, and the Power installed and its skills run there.
+- The MCP proof for `tilt-light`: restart the `igor` server in Kiro and repeat `check_plan` and `get_sheets`.
+- The `wiring-sheets` property tests W1 to W7 (from task 1.2).
+- Per-step tests on the sheets page (`firmware-and-bridge` task 9.7).
 
 ## Where the numbers come from
 
 | Number | Command, run in the repo root |
 |---|---|
-| 8 specs | `ls -d .kiro/specs/*/ \| wc -l` |
-| 142 requirements | `grep -cE '^### Requirement' .kiro/specs/*/requirements.md` and add |
-| 104 properties | `grep -cE '^### Property [0-9A-Za-z]+' .kiro/specs/*/design.md` and add |
-| Sub-tasks ticked | `grep -cE '^\s+- \[x\]\*? [0-9]+\.[0-9]+' .kiro/specs/<spec>/tasks.md`, and `\[ \]` for open ones |
-| 8 steering files | `ls .kiro/steering/*.md \| wc -l` |
-| 4 hooks, 1 in the Power | `ls .kiro/hooks/*.json \| wc -l`; `ls power/*/hooks/*.json \| wc -l` |
-| 9 MCP tools | `tools/list` on `npm run mcp:stdio` and on `POST /api/mcp` |
-| 108 property test files | `git ls-files \| grep -c '\.property\.test\.ts$'` |
-| 12 counterexample tests | `ls tests/fixtures/counterexamples/*.test.ts \| wc -l` |
-| 2,083 tests in 216 files | `npm run test:fast` |
-| 342 tests in 111 files | `npm run test:property` (the 111 files are the 108 above and 3 other tests in `tests/property/`) |
-| 224 commits and the split | `git log --format='%h %an %ad %s' --date=short`, classified as described above |
-| Lines by builder | `git blame -w --line-porcelain HEAD -- <file>` over the folders named above |
+| 11 specs | `ls -d .kiro/specs/*/ \| wc -l` |
+| 174 requirements | `cat .kiro/specs/*/requirements.md \| grep -cE '^### Requirement'` |
+| 128 properties | `cat .kiro/specs/*/design.md \| grep -cE '^### Property [0-9A-Za-z]+'` |
+| Sub-tasks ticked | `grep -cE '^\s+- \[x\]\*? [0-9]+\.[0-9]+' .kiro/specs/<spec>/tasks.md`, and `\[ \]` for open ones (`\[~\]` for in progress) |
+| 9 steering files | `ls .kiro/steering/*.md \| wc -l` |
+| 5 hooks, 1 in the Power | `ls .kiro/hooks/*.json \| wc -l`; `ls power/*/hooks/*.json \| wc -l` |
+| 9 MCP tools | the `def(` entries of `TOOLS` in `src/connect/registry.ts`; `tools/list` on `npm run mcp:stdio` and on `POST /api/mcp` |
+| 117 property test files | `git ls-files \| grep -c '\.property\.test\.ts$'` |
+| 13 counterexample tests | `ls tests/fixtures/counterexamples/*.test.ts \| wc -l` |
+| 24 part cards | `ls data/parts/*.json \| wc -l` |
+| 13 example plan files, 12 with a page | `ls data/plans/examples/*.igor.json \| wc -l`; the entries of `EXAMPLES` in `app/check/examples.ts` |
+| 6 example plans with a one-file sketch | `npm run check:sketches`, the "(one file)" lines of example plans |
+| 67 problem codes | `npx tsx -e 'import {PROBLEM_CODES} from "./src/rules/problems"; console.log(Object.keys(PROBLEM_CODES).length)'` |
+| 2,206 tests in 224 files (3 December) | `npm run test:fast` |
+| 380 property tests in 119 files (3 December, commit `3588b8d`) | `npm run test:property` (the 119 files were the 116 property files of that commit and 3 other tests in `tests/property/`) |
+| 224 commits and the split (1 December) | `git log --format='%h %an %ad %s' --date=short`, classified as described above |
+| Lines by builder (1 December) | `git blame -w --line-porcelain HEAD -- <file>` over the folders named above |
