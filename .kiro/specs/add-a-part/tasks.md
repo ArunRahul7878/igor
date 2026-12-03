@@ -86,11 +86,11 @@ Limits for every task: no change under `src/rules/`, `src/planner/` or `firmware
     - **Property 5: The example plan holds on any legal pin**
     - **Property 6: Put it on my board reaches run mode with the sheets' pins**
     - **Validates: Requirements 4.9, 5.5, 5.7, 5.8 (P3, P8, P14)**
-  - [-] 5.3 Run the full gate
+  - [x] 5.3 Run the full gate
     - `npm ci` is not needed; run `npm run validate:data`, `npm run typecheck`, `npm run lint`, `npm run test:fast`, `npm run build`, `npm run check:sketches`. Fix failures in the new files and in count-pinning tests only. If a property finds a counterexample, keep the shrunk input in `tests/fixtures/counterexamples/` and write it up in `docs/kiro-log.md`; do not weaken the property.
     - Confirm `git diff --stat` shows no change under `src/rules/`, `src/planner/` or `firmware/`, and no change to `package.json` dependencies.
     - _Requirements: 5.6, 5.9, 6.1 to 6.4_
-  - [~] 5.4 Update the numbers in the three docs
+  - [-] 5.4 Update the numbers in the three docs
     - Count from the repository: part cards in `data/parts/*.json`, example plans in `data/plans/examples/*.igor.json`, hand checks across the cards (the sum of `trust.hand_checks` lengths), and the number of example plans that get a sketch from `npm run check:sketches`.
     - Change only those numbers, in `README.md` (the `12 example plans` in the Plan text row, the `Of the 12 example plans, 5 get a sketch` line, `All 22 part cards`, `158 hand checks`, and the `data/` table row), in `docs/HOW_KIRO_WAS_USED.md`, and in `docs/DEVPOST_WRITEUP.md` (`All 22 part cards`). Search each file for other part, example and hand-check counts and update them the same way. Leave every other word and number as it is.
     - Check with `git diff` that each changed line differs only by those numbers.

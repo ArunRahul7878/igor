@@ -34,7 +34,7 @@ To start from your own sentence, use the box **What do you want to build?** on t
 | Wiring sheets | A4 landscape pages at `/sheets/<example>` or `/sheets/plan`. One overview page, one page per step, one wire list page with tick boxes. |
 | Each step page | The step's wires numbered and coloured, the rest faded. Three boxes: **WIRES IN THIS STEP**, **BEFORE YOU POWER** (continuity checks with a multimeter while USB is unplugged) and **CHECK IT WORKS**. |
 | PDF | **Download PDF** builds the same pages in the browser. **Print / Save as PDF** uses the browser's print dialog. |
-| Plan text | **Copy for AI** gives the checked plan as short text (7 to 12 lines for the 12 example plans): parts, pins, pins never to use, behaviour. It is also printed on the last sheet under **FOR YOUR CODING AI**. |
+| Plan text | **Copy for AI** gives the checked plan as short text (7 to 12 lines for the 13 example plans): parts, pins, pins never to use, behaviour. It is also printed on the last sheet under **FOR YOUR CODING AI**. |
 | Sketch | **Download the sketch** saves one `.ino` file for the Arduino IDE. Only for plans the export supports (see [Known limits](#known-limits)). |
 | Your own part | On `/parts`, describe a part IGOR does not know from photos of its printed pin labels. With the hosted AI on, choose 1 to 3 photos. With it off, copy the part prompt into any AI chat with your photos and paste the answer back. |
 
@@ -159,9 +159,9 @@ From the owner's test on 2 December 2026 (see "Known limits" for what was and wa
 
 - **Hardware test: one plan, one board.** On 2 December 2026 the owner wired the LED and button plan from the sheets on a real ESP32 DevKit V1, compiled the downloaded sketch in Arduino IDE and uploaded it. The Serial Monitor showed `SW1.pressed=1 LED1=on` and the LED lit; a jumper touched to GND stood in for the button. IGOR's firmware was also installed from the browser (`/connect`) on that board and answered with its version (igor 0.2.0, protocol 1.1). No other plan or sketch has been tried on hardware.
 - **Sketch compile.** The sketches of the five example plans that have one, and of one own-part plan, compile for the board `esp32:esp32:esp32doit-devkit-v1` with `arduino-cli` and ESP32 core 4.0.0. That check was run by hand on 1 December 2026; it is not part of the test suite. The app does not compile anything, and the sketch file says so.
-- **Sketch coverage.** The export writes code for parts that are switched or read through one digital or analog pin: in the examples, a button, LEDs, a buzzer module, and the motion, light, soil and water level sensors. It writes no sketch for a plan that uses the ultrasonic sensor's distance, a display, a servo, the load cell, or a BME280 or MPU-6050 reading. Of the 12 example plans, 5 get a sketch. For the rest, the sheets point to the plan text for a coding AI.
+- **Sketch coverage.** The export writes code for parts that are switched or read through one digital or analog pin: in the examples, a button, LEDs, a buzzer module, and the motion, light, soil and water level sensors. It writes no sketch for a plan that uses the ultrasonic sensor's distance, a display, a servo, the load cell, or a BME280 or MPU-6050 reading. Of the 13 example plans, 6 get a sketch. For the rest, the sheets point to the plan text for a coding AI.
 - **Board test firmware.** The firmware in `firmware/` that lets a board test its own wiring has only run against a simulated board: native tests with a fake hardware layer, and a simulator written in TypeScript. On 2 December 2026 it was installed on a real ESP32 from the browser and answered status reads; its wiring tests have not run on a real board.
-- **Part data is unverified.** All 22 part cards and the board profile are drafts written by AI from datasheets (`trust.level: "imported"`, `verified: false`). The cards list 158 hand checks for a person with a meter; none is done. The board profile lists 19; one is done. The rules treat every card as unverified.
+- **Part data is unverified.** All 24 part cards and the board profile are drafts written by AI from datasheets (`trust.level: "imported"`, `verified: false`). The cards list 171 hand checks for a person with a meter; none is done. The board profile lists 19; one is done. The rules treat every card as unverified.
 - **PIR motion sensor.** IGOR treats the HC-SR501 output as able to reach 5 V until someone measures it, so it adds a 2.2 kΩ and 3.3 kΩ divider. If the output is really 3.3 V, the divider leaves about 2.0 V at the board pin. The board is only sure to read a high above 2.475 V, so the motion alarm may miss the signal. This is an open hand check on the card.
 - **Relay module.** A plan with the 5 V low-trigger relay module is buildable but carries the warning `LEVEL_TOO_LOW`: a 3.3 V pin may not switch that relay off. IGOR has no level-shifter part to offer as a fix. IGOR does not check what is wired to the relay's screw terminals and does not guide mains wiring.
 - **One board.** ESP32 DevKit V1, 30 pins. Other boards need a board profile.
@@ -184,7 +184,7 @@ From the owner's test on 2 December 2026 (see "Known limits" for what was and wa
 | `src/ownparts`, `src/ai`, `src/compose` | Your own parts; hosted AI adapter; plans from the parts you have |
 | `src/bridge`, `firmware/` | Serial protocol, simulator, sketch export; board test firmware (PlatformIO) |
 | `src/connect` | MCP tools and the IGOR prompt generator |
-| `data/` | Schemas, 1 board profile, 22 part cards, 2 recipes, 12 example plans |
+| `data/` | Schemas, 1 board profile, 24 part cards, 2 recipes, 13 example plans |
 | `docs/` | Prompts, protocol contract, briefs, the build log, submission write-ups |
 | `tests/` | Property, contract, component and hook tests; counterexample fixtures |
 

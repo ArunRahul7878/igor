@@ -50,6 +50,6 @@ On day two Kiro credits ran low. After that Kiro wrote specs and other tools bui
 ## What's next for IGOR
 
 - More hardware. One plan has run on one real board. The board firmware's own wiring tests have only run against a simulated board.
-- Hand-check the part data. All 22 part cards are unverified drafts.
+- Hand-check the part data. All 24 part cards are unverified drafts.
 - Two planned Kiro sessions, not done: a kit for adding a part, and putting a plan on the board from the browser. The MCP tool that returns the sheets was built by Kiro on 2 December.
 - Sketches for the ultrasonic sensor, displays, servo and load cell.
