@@ -6,10 +6,12 @@ import { INSTALL_FAILURE_TEXT, installIgor } from "../../src/bridge/flash";
 import { SIM_BOARD_PROFILE } from "../../src/bridge/sim-firmware";
 import type { SerialPortLike } from "../../src/bridge/web-serial-transport";
 import { requestBoardPort } from "../../src/bridge/web-serial-transport";
+import { PortHelp } from "./port-help";
 
 type Phase =
   | { kind: "idle" }
-  | { kind: "confirm" }
+  /** noPort: the port list was closed with no port chosen, so the help for an empty list shows. */
+  | { kind: "confirm"; noPort?: boolean }
   | { kind: "choosing" }
   | { kind: "running"; progress: InstallProgress }
   | { kind: "done"; fwVersion: string; chip: string }
@@ -60,8 +62,9 @@ export default function InstallPanel({ supported, blocked = null, requestPort, m
       let port: SerialPortLike;
       try {
         port = await (requestPort ?? (() => requestBoardPort(SIM_BOARD_PROFILE.usb_serial?.usb_ids ?? [])))();
-      } catch {
-        setPhase({ kind: "confirm" }); // the person closed the port chooser
+      } catch (e) {
+        // The person closed the port chooser. With no port chosen, say what usually empties the list.
+        setPhase({ kind: "confirm", noPort: e instanceof DOMException && e.name === "NotFoundError" });
         return;
       }
       const deps = await (makeDeps ?? defaultDeps)(port);
@@ -109,6 +112,7 @@ export default function InstallPanel({ supported, blocked = null, requestPort, m
             </li>
             <li>Keep the cable in until IGOR says it is done.</li>
           </ol>
+          {phase.noPort === true && <PortHelp testId="install-port-help" />}
           <p role="note" className="rounded-lg border border-[#f2b33d] bg-[#2a2210] px-3 py-2.5 text-[15px] leading-snug text-[#ffe7b3]">
             <strong>This replaces whatever program is on the board now.</strong> Anything it was doing before stops for good.
           </p>
