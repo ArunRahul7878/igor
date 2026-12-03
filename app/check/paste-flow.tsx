@@ -11,11 +11,14 @@ import type { PictureMark } from "../../src/render/check-picture";
 import { planVerdict, readPastedPlan } from "../../src/render/plan-verdict";
 import { resolveDefaultVariants, variantQuestions, withVariant } from "../../src/render/variant-choice";
 import { AddPartFlow } from "../parts/add-flow";
+import { saveOwnCard } from "../../src/ownparts";
 import { AiProgress } from "./ai-progress";
 import { AiRefusalBox } from "./ai-refusal";
 import { Report } from "./check-client";
 import { EXAMPLES } from "./examples";
-import { baseContext, useLibraryContext, withExtraOwnCards } from "./library";
+import { baseContext, notifyMyPartsChanged, useLibraryContext, withExtraOwnCards } from "./library";
+import { linkCardOffers, linkCardSentence, NO_INFLATE_SENTENCE, PARTS_UNREADABLE_SENTENCE } from "./link-parts";
+import type { LinkPartsState } from "./link-parts";
 import { CopyPromptButton, ProjectBox, btnPrimary, btnSecondary } from "./project-box";
 import {
   replaceUnknownWithRemap,
@@ -24,8 +27,15 @@ import {
 import type { UnmappedPinQuestion } from "./replace-unknown";
 import { tryOpenSheetsForPlan } from "./sheet-handoff";
 import { decodePlanLink } from "../../src/connect/plan-link";
+import { canStreamInflate, decodePartsLink, splitPlanLinkHash, streamInflateRaw } from "../../src/connect/parts-link";
 
 const PLAN_HASH = "#plan=";
+const SESSION_ONLY_FALLBACK = "IGOR could not save this. It will be gone when you close this page.";
+
+function todayIsoDate(): string {
+  const now = new Date();
+  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-${String(now.getUTCDate()).padStart(2, "0")}`;
+}
 
 class AddFlowErrorBoundary extends Component<
   { children: ReactNode; onReset: () => void },
@@ -118,6 +128,8 @@ export default function PasteFlow({
   const [text, setText] = useState("");
   const [submitted, setSubmitted] = useState<string | null>(null);
   const [openingSheets, setOpeningSheets] = useState(false);
+  // Part cards carried by the link this page was opened with, for that link's plan text only.
+  const [linkParts, setLinkParts] = useState<{ planText: string; state: LinkPartsState } | null>(null);
   const [problem, setProblem] = useState<
     | { kind: "paste"; words: string; chat: boolean }
     | { kind: "ai-refusal"; text: string }
@@ -181,9 +193,12 @@ export default function PasteFlow({
 
   // A link that carries a plan (#plan=...) is turned into the text a person would have pasted and
   // handed to the same submit() as the "Check it" button. Runs once; no check is added or skipped.
+  // A link may also carry part cards (&parts=...). They are read after the plan, never change how the plan is read,
+  // and are only offered in the box of an unknown part (see link-parts.ts); unreadable cards give one sentence.
   const openPlanLink = (hash: string): void => {
     window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-    const decoded = decodePlanLink(hash.slice(PLAN_HASH.length));
+    const split = splitPlanLinkHash(hash) ?? { plan: hash.slice(PLAN_HASH.length), parts: null };
+    const decoded = decodePlanLink(split.plan);
     if (!decoded.ok) {
       setProblem({
         kind: "paste",
@@ -192,8 +207,24 @@ export default function PasteFlow({
           "IGOR could not read the plan in that link. It may have been cut short when it was copied. You can paste the plan below instead.",
       });
     } else {
+      const planText = JSON.stringify(decoded.plan);
+      if (split.parts !== null) {
+        const partsText = split.parts;
+        if (!canStreamInflate()) {
+          setLinkParts({ planText, state: { kind: "unreadable", sentence: NO_INFLATE_SENTENCE } });
+        } else {
+          setLinkParts({ planText, state: { kind: "loading" } });
+          void decodePartsLink(partsText, streamInflateRaw).then((r) => {
+            setLinkParts((cur) =>
+              cur === null || cur.planText !== planText
+                ? cur
+                : { planText, state: r.ok ? { kind: "read", cards: r.cards } : { kind: "unreadable", sentence: PARTS_UNREADABLE_SENTENCE } },
+            );
+          });
+        }
+      }
       setText(JSON.stringify(decoded.plan, null, 2));
-      submit(JSON.stringify(decoded.plan));
+      submit(planText);
     }
   };
   useLayoutEffect(() => {
@@ -242,16 +273,25 @@ export default function PasteFlow({
           right={
             <button
               type="button"
-              onClick={() => setSubmitted(null)}
+              onClick={() => {
+                setLinkParts(null);
+                setSubmitted(null);
+              }}
               className="min-h-10 text-[15px] text-[#9ba39c] underline underline-offset-4"
             >
               Paste another plan
             </button>
           }
         />
+        {linkParts !== null && linkParts.planText === submitted && linkParts.state.kind === "unreadable" && (
+          <p role="alert" className="rounded-lg border border-[#f2b33d] bg-[#221f14] p-3 text-[14px] text-[#f6d48a]" data-testid="link-parts-note">
+            {linkParts.state.sentence}
+          </p>
+        )}
         <BlockerResult
           key={submitted}
           text={submitted}
+          linkParts={linkParts !== null && linkParts.planText === submitted ? linkParts.state : undefined}
           aiEnabled={aiEnabled}
           onNavigateToSheets={onNavigateToSheets}
           onHandedOff={() => {
@@ -283,6 +323,7 @@ export default function PasteFlow({
             stepNumber="1"
             onBeforeAiRequest={() => setProblem(null)}
             onAiAnswer={(answer, startedAt) => {
+              setLinkParts(null);
               setText(answer);
               return submit(answer, startedAt, true);
             }}
@@ -298,6 +339,7 @@ export default function PasteFlow({
             onChange={(e) => {
               setText(e.target.value);
               setProblem(null);
+              setLinkParts(null);
             }}
             rows={5}
             spellCheck={false}
@@ -318,7 +360,16 @@ export default function PasteFlow({
               )}
             </div>
           )}
-          <button type="button" onClick={() => submit(text)} className={btnPrimary}>Check it</button>
+          <button
+            type="button"
+            onClick={() => {
+              setLinkParts(null);
+              submit(text);
+            }}
+            className={btnPrimary}
+          >
+            Check it
+          </button>
           <p className="text-[13px] text-[#6f7872]" data-testid="privacy-line">
             {aiEnabled
               ? "Make my plan sends your sentence to IGOR's server and an AI service. Nothing is stored. Everything else stays in your browser."
@@ -333,6 +384,7 @@ export default function PasteFlow({
                 <button
                   type="button"
                   onClick={() => {
+                    setLinkParts(null);
                     const t = JSON.stringify(ex.plan, null, 2);
                     setText(t);
                     submit(t);
@@ -389,11 +441,14 @@ function applyAllReplacements(
  */
 export function BlockerResult({
   text,
+  linkParts,
   aiEnabled = false,
   onNavigateToSheets,
   onHandedOff,
 }: {
   text: string;
+  /** Part cards carried by the link this plan came from, if any. */
+  linkParts?: LinkPartsState;
   aiEnabled?: boolean;
   onNavigateToSheets?: () => void;
   onHandedOff: () => void;
@@ -405,6 +460,8 @@ export function BlockerResult({
   const [sessionCards, setSessionCards] = useState<IGORPartCard[]>([]);
   const [sessionNote, setSessionNote] = useState<string | null>(null);
   const [addingRef, setAddingRef] = useState<string | null>(null);
+  const [linkSaveError, setLinkSaveError] = useState<{ ref: string; note: string } | null>(null);
+  const [draftedOn] = useState(todayIsoDate);
 
   const context = useMemo(
     () => withExtraOwnCards(libContext, sessionCards),
@@ -615,6 +672,40 @@ export function BlockerResult({
     unknownBlockers.push({ ref, message: p.message, label });
   }
 
+  // Cards the link carries, offered only in the box of an unknown part whose id they have (link-parts.ts).
+  const linkOffers =
+    linkParts?.kind === "read"
+      ? linkCardOffers(
+          out.originalPlan,
+          unknownBlockers.map((u) => u.ref),
+          linkParts.cards,
+          context.library,
+          context.validator,
+          draftedOn,
+          new Set(baseContext.library.partCards.keys()),
+        )
+      : new Map<string, never>();
+
+  // "Use the card from this link": saved exactly as the "Save part" button of "Add this part" saves a part.
+  const takeLinkCard = (targetRef: string, card: IGORPartCard) => {
+    setLinkSaveError(null);
+    try {
+      const res = saveOwnCard(card, libContext.validator);
+      if (res.ok) {
+        notifyMyPartsChanged();
+        applyCardReplacement(targetRef, card, null);
+        return;
+      }
+      if (res.note.includes("gone when you close this page")) {
+        applyCardReplacement(targetRef, card, res.note);
+        return;
+      }
+      setLinkSaveError({ ref: targetRef, note: res.note });
+    } catch {
+      applyCardReplacement(targetRef, card, SESSION_ONLY_FALLBACK);
+    }
+  };
+
   const before = buildCheckView(out.plan, verdict.check, context.library);
   const revision =
     verdict.accepted === null
@@ -699,6 +790,32 @@ export function BlockerResult({
               </p>
               {addingRef !== item.ref ? (
                 <div className="space-y-2">
+                  {(() => {
+                    const offer = linkOffers.get(item.ref);
+                    if (offer === undefined) return null;
+                    if (!offer.ok) {
+                      return (
+                        <p className="text-[15px] leading-snug text-[#f6d48a]" data-testid={`link-card-unusable-${item.ref}`}>
+                          The card in this link could not be used. {offer.reason}
+                        </p>
+                      );
+                    }
+                    return (
+                      <div className="space-y-2" data-testid={`link-card-${item.ref}`}>
+                        <p className="text-[15px] leading-snug text-[#ebe7db]">{linkCardSentence(offer.draftedBy)}</p>
+                        <button
+                          type="button"
+                          onClick={() => takeLinkCard(item.ref, offer.card)}
+                          className="min-h-11 rounded-lg bg-[#f2b33d] px-3 text-[14px] font-bold text-[#1a1405] hover:bg-[#f7c560]"
+                        >
+                          Use the card from this link
+                        </button>
+                        {linkSaveError !== null && linkSaveError.ref === item.ref && (
+                          <p role="alert" className="text-[14px] text-[#ffd9d2]">{linkSaveError.note}</p>
+                        )}
+                      </div>
+                    );
+                  })()}
                   {savedOwnCards.length > 0 && (
                     <div className="flex flex-wrap gap-2" data-testid={`saved-own-picks-${item.ref}`}>
                       {savedOwnCards.map((card) => (

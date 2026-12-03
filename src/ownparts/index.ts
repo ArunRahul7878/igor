@@ -22,6 +22,8 @@ export {
   migrateOwnCard,
 } from "./sketch/card-mapper";
 export type { MapCardInput } from "./sketch/card-mapper";
+export { ownCardFromLinkedCard, sketchFromCard } from "./sketch/card-to-sketch";
+export type { LinkedOwnCardResult, SketchFromCardResult } from "./sketch/card-to-sketch";
 export { decodeMyParts, encodeMyParts } from "./store/parts-store-codec";
 export type { MyPartsReadResult } from "./store/parts-store-codec";
 export {
