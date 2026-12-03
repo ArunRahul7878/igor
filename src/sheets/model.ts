@@ -1215,12 +1215,18 @@ function durationWords(ms: number): string {
 type CardLookup = (ref: string) => IGORPartCard | null;
 type NameLookup = (ref: string) => string;
 
+/** A nested `all` or `any` inside another, in brackets, so "a and (b or c)" cannot be read two ways. */
+function grouped(cond: unknown, words: string): string {
+  const nested = typeof cond === "object" && cond !== null && (Array.isArray((cond as { all?: unknown }).all) || Array.isArray((cond as { any?: unknown }).any));
+  return nested && words !== "" ? `(${words})` : words;
+}
+
 /** A plan condition as words a person can check by looking: "the HC-SR04 distance is under 20 cm". */
 function conditionWords(cond: unknown, cardOf: CardLookup, nameOf: NameLookup): string {
   if (typeof cond !== "object" || cond === null) return "";
   const c = cond as { reading?: string; op?: string; value?: number; for_ms?: number; all?: unknown[]; any?: unknown[] };
-  if (Array.isArray(c.all)) return c.all.map((x) => conditionWords(x, cardOf, nameOf)).join(" and ");
-  if (Array.isArray(c.any)) return c.any.map((x) => conditionWords(x, cardOf, nameOf)).join(" or ");
+  if (Array.isArray(c.all)) return c.all.map((x) => grouped(x, conditionWords(x, cardOf, nameOf))).join(" and ");
+  if (Array.isArray(c.any)) return c.any.map((x) => grouped(x, conditionWords(x, cardOf, nameOf))).join(" or ");
   if (c.reading === undefined || c.op === undefined || c.value === undefined) return "";
   const dot = c.reading.indexOf(".");
   const ref = dot >= 0 ? c.reading.slice(0, dot) : c.reading;
@@ -1488,8 +1494,8 @@ const OP_SYMBOL: Readonly<Record<string, string>> = {
 function formatCondition(cond: unknown): string {
   if (typeof cond !== "object" || cond === null) return "";
   const c = cond as { reading?: string; op?: string; value?: number; for_ms?: number; all?: unknown[]; any?: unknown[] };
-  if (Array.isArray(c.all)) return c.all.map(formatCondition).join(" and ");
-  if (Array.isArray(c.any)) return c.any.map(formatCondition).join(" or ");
+  if (Array.isArray(c.all)) return c.all.map((x) => grouped(x, formatCondition(x))).join(" and ");
+  if (Array.isArray(c.any)) return c.any.map((x) => grouped(x, formatCondition(x))).join(" or ");
   if (c.reading !== undefined && c.op !== undefined && c.value !== undefined) {
     const dur = c.for_ms !== undefined ? ` for ${c.for_ms >= 1000 ? `${c.for_ms / 1000}s` : `${c.for_ms}ms`}` : "";
     return `${c.reading} ${OP_SYMBOL[c.op] ?? c.op} ${c.value}${dur}`;

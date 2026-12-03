@@ -116,6 +116,18 @@ export function blinkTarget(): SketchTarget {
   return { name: "water-level-blink", plan, context };
 }
 
+/** A rule that joins two conditions: light under 1200 mV and the button pressed ("all"), and the same with "any". */
+export function allAnyTargets(): SketchTarget[] {
+  const plan = JSON.parse(readFileSync(join(ROOT, "tests/fixtures/light-and-button.igor.json"), "utf8")) as IGORPlan;
+  const any = structuredClone(plan);
+  const rule = any.behavior!.rules![0] as unknown as { when: { all?: unknown[]; any?: unknown[] } };
+  rule.when = { any: rule.when.all };
+  return [
+    { name: "light-and-button-all", plan, context },
+    { name: "light-or-button-any", plan: { ...any, title: "LED on when it is dark or the button is pressed" }, context },
+  ];
+}
+
 export function exampleTargets(): SketchTarget[] {
   return readdirSync(EXAMPLES_DIR)
     .filter((f) => f.endsWith(".igor.json"))
@@ -252,7 +264,7 @@ function main(): void {
 
   let failed = 0;
   let written = 0;
-  const all = [...[...exampleTargets(), ownPartTarget(), blinkTarget()].flatMap((t) => generate(t)), ...cardDemos()];
+  const all = [...[...exampleTargets(), ownPartTarget(), blinkTarget(), ...allAnyTargets()].flatMap((t) => generate(t)), ...cardDemos()];
   for (const g of all) {
     if (!g.ok) {
       // A plan the export refuses is not a failure of this check: it writes no files (fail closed).

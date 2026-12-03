@@ -1,0 +1,36 @@
+{
+  "igor_plan": "1.0",
+  "title": "LED on when it is dark and the button is pressed",
+  "description": "A red LED that lights while the room is dark and the push button is held.",
+  "board": "esp32-devkit-v1-30pin",
+  "power": { "source": "usb" },
+  "wifi": false,
+  "parts": [
+    { "ref": "U1", "part": "ldr-ky018", "variant": "ky-018", "name": "Light sensor" },
+    { "ref": "SW1", "part": "push-button", "variant": "four-leg", "name": "Push button" },
+    { "ref": "LED1", "part": "led-5mm", "variant": "red", "name": "Status LED" },
+    { "ref": "R1", "part": "resistor", "value": "220R", "name": "LED resistor" }
+  ],
+  "connections": [
+    { "from": "U1.VCC", "to": "board.3V3" },
+    { "from": "U1.GND", "to": "board.GND" },
+    { "from": "U1.S", "to": "board.D34", "note": "Analog input on ADC1." },
+    { "from": "SW1.A", "to": "board.D27", "note": "Uses the internal pull-up." },
+    { "from": "SW1.B", "to": "board.GND" },
+    { "from": "board.D26", "to": "R1.1" },
+    { "from": "R1.2", "to": "LED1.A" },
+    { "from": "LED1.K", "to": "board.GND" }
+  ],
+  "behavior": {
+    "summary": "The LED is on while the light sensor reads under 1200 mV and the button is pressed, and off otherwise.",
+    "sample_ms": 100,
+    "rules": [
+      {
+        "when": { "all": [{ "reading": "U1.light_mv", "op": "lt", "value": 1200 }, { "reading": "SW1.pressed", "op": "eq", "value": 1 }] },
+        "then": [{ "target": "LED1", "action": "on" }],
+        "otherwise": [{ "target": "LED1", "action": "off" }]
+      }
+    ]
+  },
+  "source": { "kind": "ai-chat", "prompt_version": "igor-prompt-1" }
+}

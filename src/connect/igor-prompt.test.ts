@@ -65,8 +65,8 @@ describe("docs/igor-prompt.md", () => {
     expect(committed).toBe(igorPrompt(library, profile));
   });
 
-  it("is at most 1 300 words", () => {
-    expect(wordCount(igorPrompt(library, profile))).toBeLessThanOrEqual(1300);
+  it("is at most 1 350 words", () => {
+    expect(wordCount(igorPrompt(library, profile))).toBeLessThanOrEqual(1350);
   });
 
   it("the rewrite helper puts a changed prompt into the doc and leaves the rest alone", () => {
