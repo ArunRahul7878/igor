@@ -1482,3 +1482,16 @@ Cause: `.kiro/settings/mcp.json` starts the server as `npx tsx scripts/mcp-stdio
 - Three property files that time out even alone on this laptop: `c2-deterministic-transport-parity` (get_sheets over the transports; it also times out at 14706e1), `p06-essential-gates` and `p06-gate-coverage-guide` (these two passed at 14706e1 in 33 to 53 s here, and are near the 60 s limit at HEAD). They have not been run at HEAD on a faster machine.
 
 Gate before this commit (only the log, `tasks.md` and `tasks.meta.json` changed): `validate:data` 40 files, 0 errors; `typecheck` clean; `lint` 0 errors, the same 4 warnings; `build` ok. `test:fast`: 2176 passed, 1 failed, the 60 s timeout of `src/render/screens.test.ts` "holds on generated plans"; run alone it passed (3 tests, 28 s). No test or timeout was changed.
+
+## Thu 3 Dec 2026 (night) - Part 2: spec wiring-sheets (stopped early)
+Stopped because Arun asked: the laptop was being closed. This is exactly where Part 2 stands.
+### Done and pushed
+- 9d17666: the Kiro spec .kiro/specs/wiring-sheets/ (requirements.md with 13 EARS requirements of what the sheets guarantee today, design.md with seven correctness properties W1 to W7, tasks.md with five task groups). All three passed the spec format check. design.md records two known deviations that were not fixed: card-id branches in src/sheets/model.ts (around lines 3132 to 3147, PARTS NEEDED names), and src/sheets importing src/render and src/bridge. It also flags that roundHumanNumbers rounds the whole coding-AI text, so a rule threshold such as 0.12345 may print as 0.12; property W6 is expected to test this.
+- 035ea3b: leftover Part 1 task status files and the last Part 1 log paragraph.
+- 3bfc3ab: task 1.1, the shared helper tests/property/helpers/sheets-packs.ts (arbCheckedPack over arbAnyPlan and pagePipeline, and makePackCounter). npm run typecheck and npm run lint passed (0 errors, the 4 existing warnings). The helper is not used by any test yet. The full gate (test:fast, build) was not run for this commit.
+### Not started
+- Task 1.2 (W1, the wires rebuild the connections of the checked plan) and task 1.3 (W7, whole step numbers from 1 to the step count): marked in progress, then set back to queued before any work was dispatched. No test file exists for either.
+- Tasks 1.4 to 1.6, groups 2 (W2, W3, W4), 3 (W5, W6), 4 (the run of all six files) and 5 (the final Part 2 log entry): not started.
+- No property test of this spec has run, so no counterexample and no known failure exist yet.
+### To resume
+- Pull ai-route, open .kiro/specs/wiring-sheets/tasks.md and start at task 1.2. The MCP proof from Part 1 is also still open: reconnect the igor MCP server so it loads the current library, then repeat check_plan and get_sheets for tilt-light (see the Part 1 entry).
