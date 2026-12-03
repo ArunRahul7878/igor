@@ -5,7 +5,7 @@
       "name": "validate-part-card-on-save",
       "description": "When a part card is saved, run the whole part-card check: regenerate the library and prompts, validate data, run the card fast tests, the card property tests and the sketch check.",
       "trigger": "PostFileSave",
-      "matcher": "^data[\\\\/]parts[\\\\/][^\\\\/]+\\.json$",
+      "matcher": "^(?:(?:[A-Za-z]:)?[\\\\/](?:.*[\\\\/])?)?data[\\\\/]parts[\\\\/][^\\\\/]+\\.json$",
       "action": {
         "type": "command",
         "command": "npm run check:part-card"

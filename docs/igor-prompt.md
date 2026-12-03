@@ -58,6 +58,7 @@ soil-moisture-capacitive — Capacitive soil moisture sensor v1.2. Pins: GND VCC
 sound-sensor-lm393 — Sound sensor module, 3-pin (LM393). Pins: OUT GND VCC. Power: 3V3. Readings: loud.
 ssd1306-oled-i2c — SSD1306 OLED display, 0.96 inch, 128x64, I2C. Pins: GND VCC SCL SDA. Power: 3V3. Actions: show clear. Use it in "display".
 sw-420-vibration — SW-420 vibration sensor module. Pins: VCC GND DO. Power: 3V3. Readings: shaking.
+tcrt5000-line-sensor — TCRT5000 line tracking sensor module (4 pins, LM393). Pins: VCC GND DO AO. Power: 3V3. Readings: line.
 tilt-switch-sw520d — SW-520D tilt switch module. Pins: VCC GND DO. Power: 3V3. Readings: tilted.
 ttp223-touch — TTP223 touch sensor module. Pins: SIG VCC GND. Power: 3V3. Readings: touched.
 water-level-sensor — Water level sensor. Pins: S VCC GND. Power: 3V3. Readings: level_mv.

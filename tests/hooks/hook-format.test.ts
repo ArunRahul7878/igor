@@ -47,6 +47,15 @@ function checkFormat(f: HookFile): void {
 const matches = (h: Hook, p: string): boolean => new RegExp(h.matcher as string).test(p);
 const both = (p: string): string[] => [p, p.replace(/\//g, "\\")];
 
+/**
+ * Kiro passes PostFileSave hooks an absolute file_path. A probe hook on 2026-12-03 recorded
+ * "d:\\Arun Dec 3rd\\igor\\data\\parts\\active-buzzer.json" (lower-case drive, backslashes) for an
+ * agent save on Windows. The macOS and Linux roots are assumed forms of the same thing.
+ */
+const PROBED_PATH = "d:\\Arun Dec 3rd\\igor\\data\\parts\\active-buzzer.json";
+const ROOTS = ["d:\\Arun Dec 3rd\\igor\\", "C:\\Users\\HP\\igor\\", "/Users/arun/igor/", "/home/arun/igor/"];
+const rooted = (p: string): string[] => ROOTS.map((r) => (r.includes("\\") ? r + p.replace(/\//g, "\\") : r + p));
+
 describe("the pin-sync hook", () => {
   const f = read("power/breadboard-verified/hooks/pin-sync.json") as HookFile;
   const h = f.hooks[0];
@@ -74,8 +83,10 @@ describe("the pin-sync hook", () => {
 
 describe("the repo command hooks", () => {
   const pkg = read("package.json") as { scripts: Record<string, string> };
-  const cases: { file: string; yes: string[]; no: string[]; commands: string[] }[] = [
-    { file: ".kiro/hooks/validate-data-on-save.json", yes: ["data/parts/led-5mm.json", "data/plans/examples/a.igor.json"], no: ["src/data/x.json", "README.md", "data/readme.md"], commands: ["npm run validate:data"] },
+  // noRelative: refused as a relative path only. Under an absolute root the matcher cannot tell
+  // <root>/src/data/x.json from a workspace whose root is <root>/src, so it matches.
+  const cases: { file: string; yes: string[]; no: string[]; noRelative?: string[]; commands: string[] }[] = [
+    { file: ".kiro/hooks/validate-data-on-save.json", yes: ["data/parts/led-5mm.json", "data/plans/examples/a.igor.json"], no: ["README.md", "data/readme.md"], noRelative: ["src/data/x.json"], commands: ["npm run validate:data"] },
     { file: ".kiro/hooks/test-rules-on-save.json", yes: ["src/rules/index.ts", "data/recipes/r.json"], no: ["src/parts/index.ts", "docs/rules/a.md"], commands: ["npm run test:property"] },
     {
       file: ".kiro/hooks/test-firmware-contract-on-save.json",
@@ -98,15 +109,16 @@ describe("the repo command hooks", () => {
   ];
 
   for (const c of cases) {
-    it(`${c.file}: format, command, and matcher with / and \\`, () => {
+    it(`${c.file}: format, command, and matcher with / and \\, relative and absolute`, () => {
       const f = read(c.file) as HookFile;
       checkFormat(f);
       expect(f.hooks).toHaveLength(1);
       const h = f.hooks[0];
       expect(h.action.type).toBe("command");
       for (const cmd of c.commands) expect(h.action.command).toContain(cmd);
-      for (const p of c.yes) for (const q of both(p)) expect(matches(h, q), q).toBe(true);
-      for (const p of c.no) for (const q of both(p)) expect(matches(h, q), q).toBe(false);
+      for (const p of c.yes) for (const q of [...both(p), ...rooted(p)]) expect(matches(h, q), q).toBe(true);
+      for (const p of c.no) for (const q of [...both(p), ...rooted(p)]) expect(matches(h, q), q).toBe(false);
+      for (const p of c.noRelative ?? []) for (const q of both(p)) expect(matches(h, q), q).toBe(false);
       for (const part of (h.action.command as string).split("&&").map((s) => s.trim())) {
         const m = /^npm run ([\w:-]+)$/.exec(part);
         if (m !== null) expect(pkg.scripts[m[1]], `script ${m[1]}`).toBeDefined();
@@ -133,6 +145,11 @@ describe("the repo command hooks", () => {
     for (const op of ["&&", ";", "|"]) expect(h.action.command).not.toContain(op);
     expect(h.timeout).toBe(300);
     expect(pkg.scripts["check:part-card"]).toBe("tsx scripts/check-part-card.ts");
+  });
+
+  it("validate-part-card-on-save matches the exact path Kiro sent in the 2026-12-03 probe", () => {
+    const h = (read(".kiro/hooks/validate-part-card-on-save.json") as HookFile).hooks[0];
+    expect(matches(h, PROBED_PATH)).toBe(true);
   });
 
   it("leaves .kiro/hooks-paused as it was (it does not exist in this repository)", () => {

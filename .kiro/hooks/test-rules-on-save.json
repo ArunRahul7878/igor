@@ -5,7 +5,7 @@
       "name": "test-rules-on-save",
       "description": "When a rules file or a recipe is saved, run the property tests.",
       "trigger": "PostFileSave",
-      "matcher": "^(src[\\\\/]rules[\\\\/]|data[\\\\/]recipes[\\\\/])",
+      "matcher": "^(?:(?:[A-Za-z]:)?[\\\\/](?:.*[\\\\/])?)?(src[\\\\/]rules[\\\\/]|data[\\\\/]recipes[\\\\/])",
       "action": {
         "type": "command",
         "command": "npm run test:property"

@@ -26,6 +26,7 @@ import parts_soil_moisture_capacitive from "../../../data/parts/soil-moisture-ca
 import parts_sound_sensor_lm393 from "../../../data/parts/sound-sensor-lm393.json";
 import parts_ssd1306_oled_i2c from "../../../data/parts/ssd1306-oled-i2c.json";
 import parts_sw_420_vibration from "../../../data/parts/sw-420-vibration.json";
+import parts_tcrt5000_line_sensor from "../../../data/parts/tcrt5000-line-sensor.json";
 import parts_tilt_switch_sw520d from "../../../data/parts/tilt-switch-sw520d.json";
 import parts_ttp223_touch from "../../../data/parts/ttp223-touch.json";
 import parts_water_level_sensor from "../../../data/parts/water-level-sensor.json";
@@ -64,6 +65,7 @@ export const PARTS_DOCS: readonly NamedDocument[] = [
   { fileName: "sound-sensor-lm393.json", json: parts_sound_sensor_lm393 },
   { fileName: "ssd1306-oled-i2c.json", json: parts_ssd1306_oled_i2c },
   { fileName: "sw-420-vibration.json", json: parts_sw_420_vibration },
+  { fileName: "tcrt5000-line-sensor.json", json: parts_tcrt5000_line_sensor },
   { fileName: "tilt-switch-sw520d.json", json: parts_tilt_switch_sw520d },
   { fileName: "ttp223-touch.json", json: parts_ttp223_touch },
   { fileName: "water-level-sensor.json", json: parts_water_level_sensor },

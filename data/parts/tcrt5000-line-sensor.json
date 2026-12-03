@@ -1,0 +1,408 @@
+{
+  "schema_version": "1.0",
+  "id": "tcrt5000-line-sensor",
+  "kind": "module",
+  "identity": {
+    "name": "TCRT5000 line tracking sensor module (4 pins, LM393)",
+    "short_name": "line sensor",
+    "category": "sensor",
+    "summary": "An infrared light and a light sensor side by side, pointing down at a surface a few millimetres away. A white surface reflects the light and a black line does not. A comparator turns this into a yes or no signal on DO; a knob sets the switching point. AO gives a raw analog level and is not used by IGOR.",
+    "aliases": [
+      "TCRT5000",
+      "TCRT5000L",
+      "TCRT5000 module",
+      "TCRT5000 sensor",
+      "TCRT5000 IR sensor",
+      "TCRT5000 line sensor",
+      "TCRT5000 line tracking sensor",
+      "TCRT5000 line tracking module",
+      "TCRT5000 line follower sensor",
+      "line tracking sensor",
+      "line tracking module",
+      "line tracker",
+      "line follower sensor",
+      "line sensor",
+      "IR line sensor",
+      "IR line tracking sensor",
+      "IR reflective sensor",
+      "infrared reflective sensor",
+      "reflectance sensor"
+    ],
+    "markings": [
+      {
+        "text": "TCRT5000",
+        "where": "body",
+        "note": "Printed on the black block that holds the blue infrared light and the black light sensor."
+      },
+      {
+        "text": "LM393",
+        "where": "chip"
+      },
+      {
+        "text": "VCC GND DO AO",
+        "where": "silkscreen",
+        "note": "Some boards print D0 and A0 with a zero."
+      }
+    ],
+    "lookalikes": [
+      {
+        "name": "Three-pin line tracking module (S, V+, G), such as the SunFounder or KY-033 board",
+        "how_to_tell": "Three pins and no analog pin. Same sensor and comparator, but a different pin order. Read the printed labels; this card is for the four-pin board."
+      },
+      {
+        "name": "TCRT5000 sensor arrays (three or five sensors on one board)",
+        "how_to_tell": "A long board with several black-and-blue sensors in a row and one output pin per sensor. A different part."
+      },
+      {
+        "name": "Infrared obstacle sensor modules (FC-51 and similar)",
+        "how_to_tell": "Two separate round 5 mm lights (one clear, one dark) instead of one black block with the TCRT5000 name. They see objects centimetres away, not a line a few millimetres away."
+      }
+    ],
+    "image": null
+  },
+  "variants": [
+    {
+      "id": "four-pin-vcc-gnd-do-ao",
+      "name": "Four pins VCC GND DO AO",
+      "how_to_tell": "Small board about 32 by 14 mm with a black block holding a blue and a black lens at one end, a blue knob, an 8-pin chip, two lights and four pins labelled VCC, GND, DO and AO.",
+      "default": true,
+      "pin_order": [
+        "VCC",
+        "GND",
+        "DO",
+        "AO"
+      ]
+    }
+  ],
+  "pins": [
+    {
+      "id": "VCC",
+      "label": "VCC",
+      "label_variants": [
+        "V+",
+        "+",
+        "3V3",
+        "5V"
+      ],
+      "role": "power",
+      "direction": "power"
+    },
+    {
+      "id": "GND",
+      "label": "GND",
+      "label_variants": [
+        "G",
+        "-"
+      ],
+      "role": "ground",
+      "direction": "power"
+    },
+    {
+      "id": "DO",
+      "label": "DO",
+      "label_variants": [
+        "D0",
+        "OUT",
+        "S",
+        "DOUT"
+      ],
+      "role": "digital-out",
+      "direction": "out",
+      "notes": "Two sources say DO is low over white and high over a black line on most boards, with the second light on over white. Two others say the opposite. Run the idle level hand check."
+    },
+    {
+      "id": "AO",
+      "label": "AO",
+      "label_variants": [
+        "A0",
+        "AOUT"
+      ],
+      "role": "nc",
+      "direction": "out",
+      "required": false,
+      "notes": "Analog output of the raw reflection level. IGOR does not use it: leave this pin unwired."
+    }
+  ],
+  "electrical": {
+    "supply": {
+      "min_v": 3.3,
+      "typ_v": 3.3,
+      "max_v": 5,
+      "abs_max_v": null,
+      "recommended_rail": "3V3",
+      "note": "Three module pages list 3.3 to 5 V. The LM393 comparator itself runs from 2 V, but the board also drives an infrared light, and no source gives the lowest supply for the whole board, so 3.3 V is kept as the minimum. No absolute maximum is given. IGOR uses 3V3 so DO stays at 3.3 V; two pages say the module works from an ESP32's 3.3 V."
+    },
+    "logic": {
+      "family": "follows-supply",
+      "input_high_min_v": null,
+      "input_low_max_v": null,
+      "output_high_max_v": null,
+      "tolerant_5v": null,
+      "note": "The LM393 has an open-collector output. The module pages read DO with a plain input and no pull-up, so the board carries its own pull-up to its supply: powered from 3V3, DO's high level is 3.3 V. Powered from 5 V it would be about 5 V, which an ESP32 pin does not tolerate."
+    },
+    "current_ma": {
+      "idle": null,
+      "typ": 20,
+      "max": null,
+      "note": "One vendor page gives an operating current of about 20 mA. No source gives a maximum. The current hand check replaces this with a measurement."
+    }
+  },
+  "interface": {
+    "type": "digital",
+    "output_type": "open-collector",
+    "active_level": "high",
+    "needs_pullup": false,
+    "note": "Sources disagree on which level means a black line. SunFounder and ElectroGeek say high over black and low over white, with the second light on over white. ShillehTek's and Canada Robotix's code treat low as the line. High is used here and the idle level hand check settles it. The sensor only works 1 to 15 mm above the surface; sunlight and strong lamps can upset it."
+  },
+  "runtime": {
+    "driver": "digital-in",
+    "readings": [
+      {
+        "id": "line",
+        "unit": "bool",
+        "description": "1 while the sensor is over a black line (little light reflected), 0 over a white surface.",
+        "calibration": "none"
+      }
+    ],
+    "actions": []
+  },
+  "physical": {
+    "mount": "breadboard",
+    "connector": "male-header",
+    "pitch_mm": 2.54,
+    "body_mm": {
+      "l": 32,
+      "w": 14
+    },
+    "note": "Four pins in a row at one end of the board; the sensor is at the other end. Body size is the 32 by 14 mm figure from one vendor page. Point the sensor down at the surface, about 2 to 5 mm away.",
+    "footprint": {
+      "origin": "ai-draft",
+      "anchor_pin": "VCC",
+      "pins": [
+        {
+          "pin_id": "VCC",
+          "d_column": 0,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "GND",
+          "d_column": 1,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "DO",
+          "d_column": 2,
+          "d_half": "same"
+        },
+        {
+          "pin_id": "AO",
+          "d_column": 3,
+          "d_half": "same"
+        }
+      ]
+    }
+  },
+  "checks": {
+    "meter": [
+      {
+        "id": "supply-not-shorted",
+        "title": "Module supply is not shorted",
+        "phase": "part-alone",
+        "mode": "resistance",
+        "red": "pin:VCC",
+        "black": "pin:GND",
+        "expect": {
+          "min": 30,
+          "max": 100000000,
+          "unit": "ohm"
+        },
+        "why": "A shorted module would pull the 3.3 V rail to ground. The lower bound only rules out a dead short; the module's own reading is a hand check.",
+        "protects_against": [
+          "supply-short",
+          "broken-part"
+        ],
+        "if_fail": [
+          {
+            "reading": "Under 30 ohm and steady",
+            "likely": "A damaged module, or the two pins are not the supply and ground pins as labelled.",
+            "fix": "Read the labels on the module and try another one. Do not power it."
+          }
+        ]
+      }
+    ],
+    "self_test": {
+      "method": "digital-edge-prompt",
+      "command": "wait_edge",
+      "params": {
+        "edge": "rising",
+        "glitch_us": 0,
+        "pull": "none",
+        "timeout_ms": 10000
+      },
+      "pass": {
+        "edge_seen": true,
+        "idle_level": 0
+      },
+      "needs_user": true,
+      "prompt": "Hold the sensor about 5 mm above a white sheet of paper, then slide a strip of black tape under it.",
+      "if_fail": [
+        {
+          "reading": "Pin already high over the white paper",
+          "likely": "The sensor is too far from the paper, the knob is set wrong, or this board works the other way round.",
+          "fix": "Hold it about 5 mm above the paper and turn the knob until the second light comes on over white. If the light only comes on over the black tape, this board works the other way round: note it for the idle level hand check."
+        },
+        {
+          "reading": "Nothing happens over the black tape",
+          "likely": "The DO wire is on the wrong board pin, the sensor is too far from the surface, or the tape reflects infrared.",
+          "fix": "Hold the sensor about 5 mm above the tape and watch the second light. If the light changes, check the DO wire against the step. If it does not, try matt black electrical tape."
+        }
+      ]
+    }
+  },
+  "code": {
+    "library": null,
+    "snippet": {
+      "globals": "const int {{ref}}_pin = {{pin.DO}};",
+      "setup": "pinMode({{ref}}_pin, INPUT);",
+      "loop": "if (digitalRead({{ref}}_pin) == HIGH) {\n  Serial.println(\"line\");\n}\ndelay(100);"
+    }
+  },
+  "trust": {
+    "level": "imported",
+    "verified": false,
+    "verified_by": null,
+    "verified_on": null,
+    "origin": "ai-draft",
+    "drafted_by": "Claude, from the sources below",
+    "builds_passed": 0,
+    "sources": [
+      {
+        "title": "ShillehTek: TCRT5000 IR reflective line follower sensor manual",
+        "url": "https://shillehtek.com/blogs/shillehtek-product-manuals/tcrt5000-ir-reflective-line-follower-sensor-for-arduino-robot-manual",
+        "kind": "vendor-page",
+        "accessed": "2026-12-04",
+        "note": "Four pins VCC, GND, DO, AO. Vishay TCRT5000 with LM393 and trim pot, power light and DO light. 3.3 to 5 V, operating current about 20 mA, 950 nm, 1 to 15 mm (best 2 to 5 mm), about 32 x 14 mm. Says 3.3 V works on an ESP32. Its code treats DO low as the line; its FAQ says the light is off over white and on over black, and that the polarity depends on the knob."
+      },
+      {
+        "title": "SunFounder: Line Tracking Module",
+        "url": "https://docs.sunfounder.com/projects/sf-components/en/latest/component_track_module.html",
+        "kind": "vendor-page",
+        "accessed": "2026-12-04",
+        "note": "A three-pin board (S, V+, G) with the same TCRT5000 and LM393. 3.3 to 5 V. Output low normally and high over a black line; low with the light on over white. Detection 1 to 8 mm."
+      },
+      {
+        "title": "ElectroGeek: Sensor TCRT5000 con Arduino",
+        "url": "https://www.electrogeekshop.com/tcrt5000-arduino/",
+        "kind": "tutorial",
+        "accessed": "2026-12-04",
+        "note": "Four pins VCC, GND, DO, AO (some boards have no AO). LM393 and preset. 3.3 to 5 V, 2 to 15 mm, 950 nm. On most modules DO is low over white and high over black, and the light is on over white; some modules are inverted. Works on an ESP32 at 3.3 V."
+      },
+      {
+        "title": "Canada Robotix: Infrared sensor module (TCRT5000) with adjustable reference guide",
+        "url": "https://www.canadarobotix.com/blogs/how-to/infrared-sensor-module-tcrt5000-guide-adjustable",
+        "kind": "tutorial",
+        "accessed": "2026-12-04",
+        "note": "A three-pin board without analog output. LM393, potentiometer, status light. 3 to 5 V in one place and 3.3 to 5 V in another. Its code reads HIGH over white and LOW over black, the opposite of SunFounder and ElectroGeek."
+      },
+      {
+        "title": "Texas Instruments LM393 product page",
+        "url": "https://www.ti.com/product/LM393",
+        "kind": "datasheet",
+        "accessed": "2026-12-04",
+        "note": "Open-collector output. Supply 2 V minimum, 36 V maximum. Quiescent current 0.225 mA per channel typical."
+      }
+    ],
+    "hand_checks": [
+      {
+        "id": "pin-order",
+        "what": "Printed labels and order of the four pins.",
+        "how": "Read the board beside the pins. Three-pin boards with S, V+, G are sold under the same name.",
+        "expect": "VCC GND DO AO (or D0 and A0 with a zero).",
+        "affects": [
+          "pins",
+          "variants",
+          "physical.footprint"
+        ],
+        "safety": true,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "idle-level",
+        "what": "DO is low over white and high over a black line.",
+        "how": "Board on 3V3. Meter red on DO, black on GND. Hold the sensor about 5 mm above white paper, then above black electrical tape.",
+        "expect": "Near 0 V over white. Close to 3.3 V over black. If it is the other way round, the card's active level must change.",
+        "affects": [
+          "interface.active_level",
+          "electrical.logic",
+          "checks.self_test"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "output-pullup",
+        "what": "DO is pulled up on the board, so it reads high with nothing else connected.",
+        "how": "Board on 3V3, DO not wired to anything. Meter red on DO, black on GND, sensor over black tape.",
+        "expect": "Close to 3.3 V. Near 0 V or floating means the board has no pull-up and the card needs needs_pullup true.",
+        "affects": [
+          "interface.output_type",
+          "interface.needs_pullup",
+          "electrical.logic"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "current",
+        "what": "Supply current on 3V3 over white and over black.",
+        "how": "Meter in series with VCC on the mA range.",
+        "expect": "About 20 mA or less. Record both readings, the higher as the maximum.",
+        "affects": [
+          "electrical.current_ma"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "works-on-3v3",
+        "what": "It works from the board's 3V3 pin.",
+        "how": "Run the self-test with the other parts of your build powered.",
+        "expect": "DO changes between white and black. No source gives a lower supply limit for the whole board, so 3.3 V is the lowest figure used.",
+        "affects": [
+          "electrical.supply.min_v"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "footprint-holes",
+        "what": "Which breadboard hole each pin lands in relative to the VCC pin.",
+        "how": "Push the part into a breadboard and read off the column offset of each pin from the first pin, and whether it sits in the same half-row or across the centre gap. Four header pins 2.54 mm apart in the printed order, one column each, all in one half.",
+        "expect": "Matches physical.footprint.pins.",
+        "affects": [
+          "physical.footprint"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      },
+      {
+        "id": "pins-unpowered",
+        "what": "What the module's pins read to each other with nothing connected and USB unplugged.",
+        "how": "Module on its own, nothing wired. Meter on resistance, then on diode. For each pair VCC and GND, VCC and DO, DO and GND, VCC and AO, AO and GND: red on the first pin, black on the second, write down the reading, then swap the probes and write it down again.",
+        "expect": "Write down all twenty readings. The Virtual Lab assumes a healthy module reads open (OL) between its supply pin and ground in both directions; anything else needs the card corrected.",
+        "affects": [
+          "checks.meter"
+        ],
+        "safety": false,
+        "done": false,
+        "result": null
+      }
+    ]
+  }
+}

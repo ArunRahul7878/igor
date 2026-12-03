@@ -5,7 +5,7 @@
       "name": "part-prompt-on-save",
       "description": "When a file under src/ownparts/prompt/ is saved, regenerate docs/part-prompt.md and run the ownparts tests.",
       "trigger": "PostFileSave",
-      "matcher": "^src[\\\\/]ownparts[\\\\/]prompt[\\\\/]",
+      "matcher": "^(?:(?:[A-Za-z]:)?[\\\\/](?:.*[\\\\/])?)?src[\\\\/]ownparts[\\\\/]prompt[\\\\/]",
       "action": {
         "type": "command",
         "command": "npm run generate:part-prompt && npx vitest run --config vitest.fast.config.mts src/ownparts"
