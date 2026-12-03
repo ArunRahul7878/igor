@@ -23,7 +23,8 @@
     "generate:prompt": "tsx scripts/gen-igor-prompt.ts",
     "generate:part-prompt": "tsx scripts/gen-part-prompt.ts",
     "check:sketches": "tsx scripts/check-sketches.ts",
-    "check:part-card": "tsx scripts/check-part-card.ts"
+    "check:part-card": "tsx scripts/check-part-card.ts",
+    "publish:parts": "tsx scripts/publish-parts.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
