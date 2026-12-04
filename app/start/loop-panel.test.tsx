@@ -230,8 +230,8 @@ describe("home loop panel: the video branch", () => {
     }
   });
 
-  it("the repo ships the recorded loop and no still: the home page plays it with the built-in poster", () => {
-    expect(existsSync(join(process.cwd(), "public", "demo-loop.mp4"))).toBe(true);
-    expect(findDemoVideo()).toEqual({ src: "/demo-loop.mp4", poster: BUILT_IN_POSTER });
+  it("the repo ships no video file: the home page uses the frames", () => {
+    expect(existsSync(join(process.cwd(), "public", "demo-loop.mp4"))).toBe(false);
+    expect(findDemoVideo()).toBeNull();
   });
 });
