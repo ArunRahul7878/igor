@@ -5,6 +5,7 @@ You type one sentence, for example "a water level alarm with a buzzer and an LED
 Built for Kiroween 2026, Frankenstein category. Solo entry.
 
 - Live site: https://igor-arun-rahuls-projects.vercel.app (serves the `main` branch)
+- Demo video (2:53): https://youtu.be/hPr9Q-Zk7yg
 - How Kiro was used, and who built what: [`docs/HOW_KIRO_WAS_USED.md`](docs/HOW_KIRO_WAS_USED.md)
 - Devpost text: [`docs/DEVPOST_WRITEUP.md`](docs/DEVPOST_WRITEUP.md)
 - Day-by-day build record: [`docs/kiro-log.md`](docs/kiro-log.md)
