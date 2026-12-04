@@ -2,12 +2,12 @@
 
 This is the Kiro write-up for the Kiroween 2026 submission. It is ordered by Kiro feature. Each section says what was done, where the evidence is, and one concrete outcome. It then says plainly which work Kiro did and which work other tools did.
 
-The counts in the short version, in the spec table and in "Where the numbers come from" were taken on 4 December 2026, on commit `8c5feae`. The commit and line split between tools was measured on 1 December and says so. The commands are at the end. Kiro's sessions of 2, 3 and 4 December have their own sections near the end. The day-by-day record is [`kiro-log.md`](kiro-log.md).
+The counts in the short version, in the spec table and in "Where the numbers come from" were taken on 4 December 2026, on commit `8c5feae`. The commit and line split between tools was recounted on the final code on 4 December 2026, on commit `b9b9aec`, by the same method as on 1 December; the 1 December figures are kept beside the new ones. The commands are at the end. Kiro's sessions of 2, 3 and 4 December have their own sections near the end. The day-by-day record is [`kiro-log.md`](kiro-log.md).
 
 ## Short version
 
 - Kiro wrote all 11 specs in `.kiro/specs/`, holding 187 requirements and 133 correctness properties. 8 were written by 1 December (142 requirements, 104 properties). On 2 December Kiro wrote `mcp-sheets` (12 requirements, 5 properties) and amended `firmware-and-bridge` (requirement 27, properties 12 to 16). On 3 December it wrote `add-a-part` (6 requirements, 7 properties) and `wiring-sheets` (13 requirements, 7 properties), and extended `mcp-sheets` (requirements 13 to 25, properties L1 to L5). These counts are of Kiro's specs only: the test-only property L6, added by a Claude agent on 4 December, is in no spec.
-- Kiro built the part loader and the whole electrical rule engine, the part that decides whether a plan is safe; on 1 December that was 26 % of the code in the repo. With the hackathon credits it built again: the `get_sheets` MCP tool and "Put it on my board" on 2 December, the add-a-part kit on 3 December, and on the same day the sheets links of `get_sheets`. On 4 December it used the kit to add the 25th part card. Claude agents built three task groups of that extension and fixed three bugs in Kiro's link code (section "3 December: Kiro extends `mcp-sheets`").
+- Kiro built the part loader and the whole electrical rule engine, the part that decides whether a plan is safe. Kiro's lines were 26 % of the code in the repo on 1 December and are 27 % of the final code (4 December). With the hackathon credits it built again: the `get_sheets` MCP tool and "Put it on my board" on 2 December, the add-a-part kit on 3 December, and on the same day the sheets links of `get_sheets`. On 4 December it used the kit to add the 25th part card. Claude agents built three task groups of that extension and fixed three bugs in Kiro's link code (section "3 December: Kiro extends `mcp-sheets`").
 - Kiro's property tests found 8 real counterexamples in its own rule engine. Seven were bugs in the code and one was a bug in a test. On 2 December one more found a bug in the sheet code another tool had built, and on 3 December Kiro's property S1 found a case where the sheets wired a part the checked plan did not have; a Claude agent fixed it. Each is kept as a regression test.
 - Kiro credits ran low on 29 November. From then until 2 December Kiro wrote specs, and Claude agents and Antigravity (Gemini) built from them or from briefs written by Claude.
 - Hooks: until 4 December no hook in the current format had been seen firing. A probe hook written by Kiro showed why (the matchers expected a relative path, Kiro passes an absolute one); after Kiro's fix, two hooks were seen firing on 4 December (section 3). Not yet seen in a running Kiro: the Power installed. Kiro did call IGOR's MCP tools through the connected server on 3 December. Early that day its `check_plan` and `get_sheets` calls for the new example failed, because the server still held the old parts library. Later, after a real restart, `find_part`, `get_part`, `check_plan`, `apply_fixes` and `get_sheets` all answered through the server. Details below.
@@ -168,21 +168,34 @@ The other three from Kiro's sessions: a powered check that claimed to protect ag
 7. 3 December. Kiro built the add-a-part kit overnight and wrote the `wiring-sheets` spec. Claude agents gave a blink and a beep with no times their own defaults on the board and in the sketch (`73bdb38`, `3f95c7d`), registered the `tilt-light` example as a page, repaired rules on an uncalibrated reading (`0ffb3ab`), and added "all" and "any" rule conditions to the prompt, the sheets wording and the bench (`eb4223b`, `9f3b1f3`). Kiro also extended `mcp-sheets` and built most of it; Claude agents built the rest, fixed what the cloud gate found, and added help for a board missing from the port list (`1597897`, `fc84d6e`), outside any Kiro spec.
 8. Night of 3 to 4 December. Kiro found why no hook fired and fixed the matchers (`f61fe0c`), and added the 25th part card with the add-a-part kit (`c82a3d3`). Claude agents reviewed and merged it, then built plan links that carry a part card, outside any Kiro spec.
 
-**The proportions, measured on 1 December and not recounted since.**
+**The proportions, measured on 4 December 2026, on commit `b9b9aec`, with the 1 December figures beside them.**
 
-| Measure | Kiro | Claude agents | Antigravity | Other |
-|---|---|---|---|---|
-| Commits (224) | 28 | 143 | 44 | 9 (briefs and hand edits pushed by the owner) |
-| Lines of code now in the repo (122,089) | 26 % | 54 % | 20 % | |
-| Lines in `.kiro/specs/` (12,025) | 95 % | 2 % | 1 % | 3 % (what is left of Claude's first requirements draft) |
-| Property test files first added (108) | 47 | 47 | 14 | |
+| Measure | Kiro | Claude agents | Antigravity | Other | 1 December |
+|---|---|---|---|---|---|
+| Commits (288) | 59 | 176 | 44 | 9 (briefs and hand edits pushed by the owner) | 224: Kiro 28, Claude agents 143, Antigravity 44, other 9 |
+| Lines of code now in the repo (130,339) | 27 % | 54 % | 19 % | | 122,089: Kiro 26 %, Claude agents 54 %, Antigravity 20 % |
+| Lines in `.kiro/specs/` (16,473) | 96 % | 1 % | 1 % | 2 % (what is left of Claude's first requirements draft) | 12,025: 95 %, 2 %, 1 %, 3 % |
+| Property test files first added (124) | 59 | 51 | 14 | | 108: 47, 47, 14 |
+| Counterexample tests first added (14) | 9 | 5 | 0 | | 12: 8, 4, 0 |
 
-Lines of code by module: `src/parts` is 88 % Kiro. `src/rules` is 92 % Kiro. `src/planner`, `src/lab`, `src/bridge`, `src/compose` and `firmware/` are 100 % Claude agents. `src/connect` is 90 % Claude agents. `src/ownparts` and `src/ai` are 99 % and 100 % Antigravity. `src/sheets` is 73 % Antigravity and 27 % Claude agents. `app/` is 54 % Claude agents and 46 % Antigravity.
+Lines of code by module on 4 December, with 1 December in brackets where it changed: `src/parts` is 88 % Kiro. `src/rules` is 92 % Kiro. `src/planner`, `src/lab`, `src/compose` and `firmware/` are 100 % Claude agents. `src/bridge` is 97 % Claude agents and 3 % Kiro (100 % Claude agents). `src/connect` is 81 % Claude agents, 11 % Kiro and 8 % Antigravity (90 % Claude agents, 10 % Antigravity). `src/ai` is 100 % Antigravity. `src/ownparts` is 93 % Antigravity and 7 % Claude agents (99 % Antigravity). `src/sheets` is 72 % Antigravity, 27 % Claude agents and 1 % Kiro (73 % and 27 %). `app/` is 54 % Claude agents, 41 % Antigravity and 5 % Kiro (54 % and 46 %). Not listed on 1 December: `src/render` is 68 % Claude agents and 32 % Antigravity; `tests/` is 50 % Kiro, 41 % Claude agents and 9 % Antigravity; `scripts/` is 78 % Claude agents, 17 % Kiro and 5 % Antigravity; `power/` is 74 % Claude agents and 26 % Kiro.
+
+Lines added on the last three days, from `git log --numstat` over the same folders and with the same files left out (by author date; lines deleted are small and not shown):
+
+| Day | Kiro | Claude agents | Antigravity |
+|---|---|---|---|
+| 2 December | 2,453 | 0 | 0 |
+| 3 December | 1,492 | 2,944 | 0 |
+| 4 December (to the last commit, 04:57) | 0 | 2,069 | 0 |
+| Total | 3,945 | 5,013 | 0 |
+
+Neither count includes `data/parts/`, so Kiro's work of 4 December, the TCRT5000 part card (`c82a3d3`, 408 lines), is not in them, and neither are the part cards the other tools wrote.
 
 **How these were measured, and their limits.**
 
-- Kiro and Antigravity both ran on the owner's laptop, so both commit under his name, `ArunRahul7878`. Commits by Claude agents carry the author name `Claude`. The split of the owner's commits is by date and commit subject, checked against `kiro-log.md`: Kiro's commits end on 29 November, plus the `own-parts` spec commit `7d5fb2b` on 30 November.
-- Lines are counted with `git blame -w` over `src/`, `app/`, `firmware/`, `scripts/`, `tests/` and `power/`, leaving out generated files, images and stored guide fixtures. Blame credits a line to the last commit that changed it.
+- Kiro and Antigravity both ran on the owner's laptop, so both commit under his name, `ArunRahul7878`. Commits by Claude agents carry the author name `Claude`; the one merge commit (`fc2baed`, made by the Claude director) is counted with them. Up to 1 December the owner's commits are split by date and commit subject, checked against `kiro-log.md`: Kiro's to 29 November plus the `own-parts` spec commit `7d5fb2b` on 30 November, Antigravity's on 30 November and 1 December, and 9 briefs and hand edits (among them `d653f9e`, `d27d066`, `b499518` and `14d1e48`). Each of the 31 owner commits of 2 to 4 December was classified by itself, by its `[kiro]` tag, then the log and session notes, then its subject and files. 30 end in `[kiro]`. The other, the hook matcher fix `f61fe0c`, has no tag; it is counted as Kiro's because its message reports a probe hook run in Kiro and the owner's account in section 3 says Kiro made it. None of the 31 is Antigravity's, and none is left unattributed.
+- Lines are counted with `git blame -w` over `src/`, `app/`, `firmware/`, `scripts/`, `tests/` and `power/`, leaving out generated files (a path containing `/generated/`, `.generated.` or `_generated.`: 12 files), images (`app/favicon.ico`) and the stored guide fixtures `tests/fixtures/guides/*.json` (5 files). Blame credits a line to the last commit that changed it, so a builder who edits another's line takes it. Run on the 1 December commit `020332a` with these exclusions, the count gives 121,746 lines (0.3 % below the 122,089 reported then) with the same 26 / 54 / 20 split and the same module percentages, and exactly the 12,025 spec lines and their split.
+- The count leaves out `data/` (part cards, schemas, example plans) and `docs/`.
 - `kiro-log.md` has no entry for the second and third fix rounds, the sketch work or the home page demo of 1 December. For those, this file relies on the commit messages and on the briefs in `docs/briefs/ai-route/`.
 
 **Other things a reader should know.**
@@ -308,5 +321,6 @@ See "The `get_sheets` link" in [`connect.md`](connect.md).
 | 67 problem codes | `npx tsx -e 'import {PROBLEM_CODES} from "./src/rules/problems"; console.log(Object.keys(PROBLEM_CODES).length)'` |
 | 2,315 tests in 236 files (4 December, commit `8c5feae`) | `npm run test:fast` |
 | 410 property tests in 127 files, all passed (4 December, commit `8c5feae`) | `npm run test:property` (the 127 files are the 124 property files and 3 other tests in `tests/property/`) |
-| 224 commits and the split (1 December) | `git log --format='%h %an %ad %s' --date=short`, classified as described above |
-| Lines by builder (1 December) | `git blame -w --line-porcelain HEAD -- <file>` over the folders named above |
+| 288 commits and the split (4 December, `b9b9aec`; 224 on 1 December) | `git log --format='%h %an %ad %s' --date=short`, classified as described above |
+| Lines by builder (4 December, `b9b9aec`; also run on `020332a` for 1 December) | `git blame -w --line-porcelain HEAD -- <file>` over the folders named above, files left out as described above |
+| Lines added per day, 2 to 4 December | `git log --numstat --format='@%h %an %ad' --date=short -- src app firmware scripts tests power`, same files left out |

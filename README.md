@@ -81,11 +81,12 @@ Kiro wrote all 11 specs. It built the first two, and on 2 and 3 December, with t
 | Steering files, schemas, first part cards | Drafted with Claude before the first Kiro session | Claude drafts. Claude agents added 3 more cards on 29 November and 8 on 1 December; Kiro added 2 with the kit on 3 December and 1 on 4 December. |
 | Decisions, testing on the bench, every hardware check | | Arun |
 
-Measured on this branch on 1 December 2026:
+Measured on the final code on 4 December 2026 (commit `b9b9aec`), with the 1 December count in brackets:
 
-- Commits: 224. Kiro 28, Claude agents 143, Antigravity 44, briefs and hand edits pushed by Arun 9.
-- Lines of code now in `src/`, `app/`, `firmware/`, `scripts/`, `tests/` and `power/` (git blame, generated files left out): Kiro 26 %, Claude agents 54 %, Antigravity 20 %.
-- Lines in `.kiro/specs/`: Kiro 95 %.
+- Commits: 288. Kiro 59, Claude agents 176, Antigravity 44, briefs and hand edits pushed by Arun 9 (224: 28, 143, 44, 9).
+- Lines of code now in `src/`, `app/`, `firmware/`, `scripts/`, `tests/` and `power/` (git blame, generated files left out): Kiro 27 %, Claude agents 54 %, Antigravity 19 % (Kiro 26 %, Claude agents 54 %, Antigravity 20 %).
+- Lines added from 2 to 4 December in those folders: Kiro 3,945, Claude agents 5,013, Antigravity none.
+- Lines in `.kiro/specs/`: Kiro 96 % (95 %).
 
 The method and the full account are in [`docs/HOW_KIRO_WAS_USED.md`](docs/HOW_KIRO_WAS_USED.md).
 
@@ -184,6 +185,7 @@ From the owner's tests on 2 and 3 December 2026 (see "Known limits" for what was
 - **A fix can be lost when two fixes touch one wire.** If one fix removes a connection and another moves the same connection in the same pass, the move is lost but is still listed among the fixes. It was seen only on a nonsense plan and is not fixed (`docs/HOW_KIRO_WAS_USED.md`, "Still open").
 - **`check_plan` and `get_sheets` disagree on a bare active buzzer.** `check_plan` says not buildable (`LOAD_NEEDS_DRIVER`, no fix); `get_sheets` builds the same plan by switching to the buzzer module. Recorded on 3 December, not changed.
 - **A second plan link on `/check` needs a reload.** Opening another `#plan=` link while already on `/check` does not load it until the page is reloaded.
+- **A supply above 12 V is stopped by the plan-format check, not by IGOR's refusal.** A pasted plan with `power.external_v` above 12 fails the plan schema (`must be <= 12`; `/check` shows it as "should be <= 12"), so the person sees a format error instead of IGOR's own sentence refusing anything above 12 V.
 - **Three example plans have no breadboard guide.** `loadcell-scale`, `servo-pot` and `servo-pot-vin` use parts whose pin spacing nobody has measured. They still get wiring sheets, which use jumper wires and do not need hole positions.
 
 ## Repo map

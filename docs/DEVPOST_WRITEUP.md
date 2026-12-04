@@ -6,7 +6,7 @@
 2. Four parts stitched together: an AI that guesses a wiring plan, a rule engine that never guesses, visual wiring sheets for the bench, and outputs for coding agents (plan text, Arduino sketch, 9-tool MCP server, Kiro Power).
 3. Try it: press "See IGOR fix an AI's wiring mistake" on the home page. No typing, no AI call.
 4. Kiro wrote all 11 specs (187 requirements, 133 correctness properties) and built the rule engine, the MCP sheets tool and its links, "Put it on my board" and an add-a-part kit. Its property tests caught 7 bugs in its own code, one in the sheet code another tool had built (2 December), and one where the sheets wired a part the checked plan lacked (3 December).
-5. Code split on 1 December: Kiro 26 %, Claude agents 54 %, Antigravity 20 %. On 2 December a sketch IGOR wrote ran on a real ESP32 DevKit V1 that I wired from IGOR's sheets; IGOR also put that plan on the board from the browser.
+5. Code split on the final code (4 December): Kiro 27 %, Claude agents 54 %, Antigravity 19 %; on 1 December 26, 54, 20. On 2 December a sketch IGOR wrote ran on a real ESP32 DevKit V1 that I wired from IGOR's sheets; IGOR also put that plan on the board from the browser.
 
 ## Inspiration
 
